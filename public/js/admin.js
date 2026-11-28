@@ -3488,19 +3488,22 @@ function paPintar() {
     }
     cuerpo.append(gp);
 
-    // Quién la atiende: lista que se abre y se cierra (solo personal de cocina).
-    const gu = el('details', 'cr-platillos cr-usuarios');
-    gu.open = false;
-    const sumU = el('summary', '', c.usuarios.length ? `Quién la atiende (${c.usuarios.length})` : 'Quién la atiende');
-    gu.append(sumU);
+    // Quién la atiende: mismo estilo que «Qué prepara» (grupo con título y, dentro, el desplegable «Cocina» con sus usuarios).
+    const gu = el('fieldset', 'cr-grupo');
+    gu.append(el('legend', '', 'Quién la atiende'));
+    const detU = el('details', 'cr-platillos');
+    detU.open = c.usuarios.length > 0;
+    const sumU = el('summary', '');
+    const pintaU = () => { sumU.textContent = 'Cocina' + (c.usuarios.length ? ` · ${c.usuarios.length} de ${paEstado.usuarios.length}` : ''); };
+    pintaU(); detU.append(sumU);
     const filaU = el('div', 'lote-lista');
     if (!paEstado.usuarios.length) filaU.append(el('p', 'ayuda', 'Aún no hay usuarios de cocina. Créalos en Usuarios.'));
     for (const u of paEstado.usuarios) {
       const x = document.createElement('input'); x.type = 'checkbox'; x.checked = c.usuarios.includes(u.id);
-      x.addEventListener('change', () => { poner(c.usuarios, u.id, x.checked); sumU.textContent = c.usuarios.length ? `Quién la atiende (${c.usuarios.length})` : 'Quién la atiende'; });
+      x.addEventListener('change', () => { poner(c.usuarios, u.id, x.checked); pintaU(); });
       const l = el('label', 'lote-op'); l.append(x, el('span', '', u.nombre)); filaU.append(l);
     }
-    gu.append(filaU); cuerpo.append(gu);
+    detU.append(filaU); gu.append(detU); cuerpo.append(gu);
 
     const abierto = paAbiertas.has(c._k);
     cuerpo.hidden = !abierto;
