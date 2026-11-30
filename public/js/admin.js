@@ -2101,6 +2101,21 @@ let crLista = [];        // carriles que se están editando
 const crAbiertos = new Set();   // ids de carriles expandidos (por defecto todos compactos)
 const COLORES_CR = [['verde', '🟢 Verde'], ['naranja', '🟠 Naranja'], ['azul', '🔵 Azul'], ['morado', '🟣 Morado'], ['rojo', '🔴 Rojo'], ['gris', '⚪ Gris']];
 const TIPOS_CR = [['aqui', '🍽 Comer aquí'], ['llevar', '🥡 Llevar ahora'], ['recoger', '🛍 Recoger']];
+/** «Seleccionar todo» de una lista jerárquica: marca o desmarca todas las `cajas` (las deshabilitadas no se tocan) y refleja su estado. */
+function selTodoJerarquico(contenedor, cajas) {
+  const x = document.createElement('input'); x.type = 'checkbox';
+  const l = el('label', 'lote-op sel-todo'); l.append(x, el('span', '', 'Seleccionar todo'));
+  const libres = () => cajas.filter((c) => !c.disabled);
+  const sincronizar = () => { const a = libres(); x.checked = a.length > 0 && a.every((c) => c.checked); x.indeterminate = !x.checked && a.some((c) => c.checked); };
+  x.addEventListener('change', () => {
+    const v = x.checked;
+    for (const c of libres()) if (c.checked !== v) { c.checked = v; c.dispatchEvent(new Event('change', { bubbles: true })); }
+    sincronizar();
+  });
+  contenedor.addEventListener('change', (ev) => { if (ev.target !== x) sincronizar(); });
+  sincronizar();
+  return l;
+}
 const RAZON_OFF = 'Deshabilitado por el administrador (se activa en Ajustes de pedidos)';
 /** Todos los tipos; el tercer valor es true si el administrador lo tiene apagado (se muestra deshabilitado). */
 const tiposConEstado = (habilitados) => TIPOS_CR.map(([v, tx]) => [v, tx, Array.isArray(habilitados) && !habilitados.includes(v)]);
@@ -2200,6 +2215,7 @@ function crPintar() {
     const porCat = new Map();
     for (const pr of (crEstado.productos || [])) { if (!porCat.has(pr.categoria)) porCat.set(pr.categoria, []); porCat.get(pr.categoria).push(pr); }
     if (!porCat.size) gp.append(el('p', 'ayuda', 'Aún no hay platillos.'));
+    const prodBoxes = [];
     for (const [cat, lista] of porCat) {
       const det = el('details', 'cr-platillos');
       det.open = lista.some((pr) => c.productos.includes(pr.id));
@@ -2208,13 +2224,14 @@ function crPintar() {
       det.append(sum);
       const fila = el('div', 'lote-lista');
       for (const pr of lista) {
-        const x = document.createElement('input'); x.type = 'checkbox'; x.checked = c.productos.includes(pr.id); x.disabled = hereda;
+        const x = document.createElement('input'); x.type = 'checkbox'; x.checked = c.productos.includes(pr.id); x.disabled = hereda; prodBoxes.push(x);
         x.addEventListener('change', () => { poner(c.productos, pr.id, x.checked); const k = lista.filter((q) => c.productos.includes(q.id)).length; sum.textContent = `${cat}${k ? ` (${k})` : ''}`; });
         const l = el('label', 'lote-op'); l.append(x, el('span', '', pr.nombre));
         fila.append(l);
       }
       det.append(fila); gp.append(det);
     }
+    if (prodBoxes.length > 1) gp.insertBefore(selTodoJerarquico(gp, prodBoxes), gp.children[1] || null);
     t.append(gp);
     // Compactar / expandir: cada carril se pliega a su encabezado (con un resumen de su regla)
     const cuerpo = el('div', 'cr-cuerpo');
@@ -3459,6 +3476,7 @@ function paPintar() {
     const ofrecidos = tiposE.filter((t) => !t[2]);
     opT('Todos', c.tipos.length === 0, () => { c.tipos.length = 0; paPintar(); });
     for (const [v, tx, off] of tiposE) opT(tx, c.tipos.includes(v), (si) => { poner(c.tipos, v, si); if (c.tipos.length >= ofrecidos.length) c.tipos.length = 0; paPintar(); }, off);
+    filaT.dataset.sinSeltodo = '1';   // «Todos» ya hace de «Seleccionar todo»
     gt.append(filaT); cuerpo.append(gt);
 
     // Qué prepara: cada categoría con su casilla (toda la categoría) y, al expandirla, sus platillos.
@@ -3469,11 +3487,12 @@ function paPintar() {
     for (const k of paEstado.categorias) porCat.set(k, []);
     for (const pr of paEstado.productos) { if (!porCat.has(pr.categoria)) porCat.set(pr.categoria, []); porCat.get(pr.categoria).push(pr); }
     if (!porCat.size) gp.append(el('p', 'ayuda', 'Aún no hay categorías ni platillos.'));
+    const catBoxes = [];
     for (const [cat, lista] of porCat) {
       const det = el('details', 'cr-platillos');
       det.open = lista.some((pr) => c.productos.includes(pr.id));
       const sum = el('summary', '');
-      const xc = document.createElement('input'); xc.type = 'checkbox'; xc.checked = c.categorias.includes(cat); xc.setAttribute('aria-label', 'Toda la categoría ' + cat);
+      const xc = document.createElement('input'); xc.type = 'checkbox'; xc.checked = c.categorias.includes(cat); catBoxes.push(xc); xc.dataset.nombre = cat; xc.setAttribute('aria-label', 'Toda la categoría ' + cat);
       const cuenta = el('span', 'ayuda');
       const pintaCuenta = () => { const k = lista.filter((q) => c.productos.includes(q.id)).length; cuenta.textContent = xc.checked ? ' · toda' : (k ? ` · ${k} de ${lista.length}` : ''); };
       sum.append(xc, el('span', '', ' ' + cat), cuenta);
@@ -3497,6 +3516,7 @@ function paPintar() {
       if (!lista.length) fila.append(el('p', 'ayuda', 'Sin platillos.'));
       det.append(fila); gp.append(det);
     }
+    if (catBoxes.length > 1) gp.insertBefore(selTodoJerarquico(gp, catBoxes), gp.children[1] || null);
     cuerpo.append(gp);
 
     // Quién la atiende: grupo desplegable (solo personal de cocina)
