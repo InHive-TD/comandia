@@ -517,11 +517,18 @@ function pintarTerminales() {
     const b = el('button', 'btn', '💳 ' + t.nombre);
     b.type = 'button';
     b.setAttribute('aria-pressed', String(cobro.terminal === t.id));
-    b.addEventListener('click', () => { cobro.terminal = t.id; pintarTerminales(); });
+    b.addEventListener('click', () => { cobro.terminal = t.id; pintarTerminales(); pintarOpciones(); });
     c.append(b);
   }
 }
 
+/** Si hay que capturar los últimos dígitos: solo con tarjeta y en terminales manuales (las conectadas devuelven su folio). Devuelve 'no' | 'opcional' | 'obligatorio'. */
+function refPedida() {
+  const modo = (turnoInfo && turnoInfo.cfg && turnoInfo.cfg.ref_tarjeta) || 'no';
+  if (cobro.metodo !== 'tarjeta' || modo === 'no') return 'no';
+  const t = ((turnoInfo && turnoInfo.terminales) || []).find((x) => x.id === cobro.terminal);
+  return t && t.tipo !== 'manual' ? 'no' : modo;
+}
 function pintarOpciones() {
   const m = $('cb-metodos');
   m.replaceChildren();
@@ -534,9 +541,9 @@ function pintarOpciones() {
   }
   $('cb-efectivo').hidden = cobro.metodo !== 'efectivo';
   pintarTerminales();
-  const modoRef = (turnoInfo && turnoInfo.cfg && turnoInfo.cfg.ref_tarjeta) || 'no';
-  $('cb-ref-grupo').hidden = !(cobro.metodo === 'tarjeta' && modoRef !== 'no');
-  $('cb-ref').required = cobro.metodo === 'tarjeta' && modoRef === 'obligatorio';
+  const pideRef = refPedida();
+  $('cb-ref-grupo').hidden = !pideRef;
+  $('cb-ref').required = pideRef === 'obligatorio';
 }
 
 function recalcular() {
@@ -575,8 +582,8 @@ $('form-cobro').addEventListener('submit', async (ev) => {
       if (!cobro.terminal) { $('cb-error').textContent = 'Elige la terminal con la que se cobró.'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }
       carga.terminal_id = cobro.terminal;
     }
-    const modoRef = (turnoInfo && turnoInfo.cfg && turnoInfo.cfg.ref_tarjeta) || 'no';
-    if (cobro.metodo === 'tarjeta' && modoRef !== 'no') {
+    const modoRef = refPedida();
+    if (modoRef !== 'no') {
       const r = $('cb-ref').value.trim();
       if (r === '' && modoRef === 'obligatorio') { $('cb-error').textContent = 'Captura los últimos dígitos de la transacción (los que muestra la terminal).'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }
       if (r !== '' && !/^\d{4,6}$/.test(r)) { $('cb-error').textContent = 'Los últimos dígitos son de 4 a 6 números.'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }

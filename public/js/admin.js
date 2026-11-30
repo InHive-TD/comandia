@@ -3318,6 +3318,14 @@ async function cjAccion(cuerpo) {
   catch (err) { $('cj-error').textContent = err.message; }
 }
 /** Terminales de tarjeta por sucursal: nombre, proveedor (opcional) y a quién se asignan (libre, una caja o una persona). Los cambios se aplican al momento. */
+/** Tipo de terminal: manual (Bluetooth/celular, se capturan los dígitos) o conectada (por internet, próximamente). */
+function cjSelTipo(actual) {
+  const s = el('select'); s.title = 'Tipo de terminal';
+  const m = el('option', '', '📱 Manual (Bluetooth / celular)'); m.value = 'manual';
+  const c = el('option', '', '🌐 Conectada (próximamente)'); c.value = 'conectada'; c.disabled = true; c.title = 'Se podrá conectar una terminal por internet para enviarle el cobro directamente.';
+  s.append(m, c); s.value = actual === 'conectada' ? 'conectada' : 'manual';
+  return s;
+}
 function cjPintarTerminales() {
   const cont = $('cj-terminales-lista');
   cont.replaceChildren(el('p', 'ayuda', 'Las terminales son por sucursal. La asignación solo preselecciona la terminal al cobrar (salvo que actives «solo ve sus terminales»). Los cambios se aplican al momento.'));
@@ -3342,19 +3350,21 @@ function cjPintarTerminales() {
       const nom = el('input'); nom.type = 'text'; nom.maxLength = 40; nom.value = t.nombre; nom.title = 'Nombre';
       const prov = el('input'); prov.type = 'text'; prov.maxLength = 30; prov.value = t.proveedor; prov.placeholder = 'Proveedor (opcional)';
       const asig = el('select'); opcionesAsignar(asig, t.caja_id ? 'c:' + t.caja_id : t.usuario_id ? 'u:' + t.usuario_id : '');
+      const tipo = cjSelTipo(t.tipo);
       const act = el('label', 'cj-term-act'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = t.activa; act.append(ck, el('span', '', 'Activa'));
-      const guardar = () => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, ...cuerpo(asig) });
-      for (const x of [nom, prov, asig, ck]) x.addEventListener('change', guardar);
-      fila.append(nom, prov, asig, act);
+      const guardar = () => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, tipo: tipo.value, ...cuerpo(asig) });
+      for (const x of [nom, prov, tipo, asig, ck]) x.addEventListener('change', guardar);
+      fila.append(nom, prov, tipo, asig, act);
       bloque.append(fila);
     }
     const nueva = el('div', 'cj-term nueva');
     const nom = el('input'); nom.type = 'text'; nom.maxLength = 40; nom.placeholder = `Terminal ${s.terminales.length + 1}`;
     const prov = el('input'); prov.type = 'text'; prov.maxLength = 30; prov.placeholder = 'Proveedor (opcional)';
     const asig = el('select'); opcionesAsignar(asig, '');
+    const tipoN = cjSelTipo('manual');
     const bag = el('button', 'btn chico principal', '+ Agregar terminal'); bag.type = 'button';
-    bag.addEventListener('click', () => cjAccion({ accion: 'terminal_crear', sucursal_id: s.id, nombre: nom.value.trim() || nom.placeholder, proveedor: prov.value.trim(), ...cuerpo(asig) }));
-    nueva.append(nom, prov, asig, bag);
+    bag.addEventListener('click', () => cjAccion({ accion: 'terminal_crear', sucursal_id: s.id, nombre: nom.value.trim() || nom.placeholder, proveedor: prov.value.trim(), tipo: tipoN.value, ...cuerpo(asig) }));
+    nueva.append(nom, prov, tipoN, asig, bag);
     bloque.append(nueva);
     cont.append(bloque);
   }

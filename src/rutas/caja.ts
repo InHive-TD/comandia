@@ -245,6 +245,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
             }
             // Terminal de tarjeta (si el negocio las registra): se elige entre las que esta persona puede usar
             let terminalId: number | null = null;
+            let terminalTipo = 'manual';
             if (cfgCaja.terminales && metodo === 'tarjeta') {
               const vis = await terminalesVisibles(t, cfgCaja, usuario, miTurno);
               if (vis.length > 0) {
@@ -254,11 +255,12 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
                   terminalId = pedida;
                 } else if (vis.length === 1) terminalId = vis[0]!.id;
                 else throw fallo('Elige la terminal con la que se cobró.');
+                terminalTipo = vis.find((x) => x.id === terminalId)?.tipo ?? 'manual';
               }
             }
             // Últimos dígitos de la transacción con tarjeta (si el negocio los pide)
             let refTarjeta: string | null = null;
-            if (metodo === 'tarjeta' && cfgCaja.ref_tarjeta !== 'no') {
+            if (metodo === 'tarjeta' && cfgCaja.ref_tarjeta !== 'no' && terminalTipo === 'manual') {   // las terminales conectadas ya devuelven su propio folio
               const r = String(datos['ref_tarjeta'] ?? '').trim();
               if (r === '') { if (cfgCaja.ref_tarjeta === 'obligatorio') throw fallo('Captura los últimos dígitos de la transacción (los que muestra la terminal).'); }
               else if (!/^\d{4,6}$/.test(r)) throw fallo('Los últimos dígitos son de 4 a 6 números.');

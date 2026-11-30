@@ -1008,7 +1008,7 @@ fieldset.extras-campo { position: relative; }
 .cj-caja.apagada span { color: #8a7a6b; font-weight: 400; }
 .cj-nueva { display: flex; gap: 8px; margin-top: 6px; }
 .cj-nueva input { flex: 1; min-width: 0; }
-.cj-term { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(7rem, 1fr) minmax(8rem, 1fr) auto; gap: 6px; align-items: center; padding: 3px 0; }
+.cj-term { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(7rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1fr) auto; gap: 6px; align-items: center; padding: 3px 0; }
 .cj-term.apagada input[type=text] { color: #8a7a6b; }
 .cj-term-act { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cj-term.nueva { margin-top: 6px; }

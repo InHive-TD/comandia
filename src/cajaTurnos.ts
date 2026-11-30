@@ -71,12 +71,12 @@ export async function sumasTurno(c: Cx, turnoId: number, fondo: number) {
   return { por_metodo: por, entradas, salidas, esperado: redondear(fondo + efectivo.monto + efectivo.propina + entradas - salidas) };
 }
 
-export interface TerminalVisible { id: number; nombre: string; proveedor: string | null; sugerida: boolean }
+export interface TerminalVisible { id: number; nombre: string; proveedor: string | null; tipo: string; sugerida: boolean }
 
 /** Terminales que esta persona puede usar ahora (activas, de la sucursal; con «propia», solo las suyas y las libres) y cuál se sugiere. */
 export async function terminalesVisibles(c: Cx, cfg: CajaCfg, u: Quien, turno: Fila | null): Promise<TerminalVisible[]> {
   if (!cfg.terminales) return [];
-  const todas = await c.filas('SELECT id, nombre, proveedor, caja_id, usuario_id FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid]);
+  const todas = await c.filas('SELECT id, nombre, proveedor, tipo, caja_id, usuario_id FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid]);
   const miCaja = turno && turno['caja_id'] !== null && turno['caja_id'] !== undefined ? Number(turno['caja_id']) : null;
   const libre = (t: Fila) => t['caja_id'] === null && t['usuario_id'] === null;
   const mia = (t: Fila) => (miCaja !== null && Number(t['caja_id']) === miCaja) || (t['usuario_id'] !== null && Number(t['usuario_id']) === u.id);
@@ -89,7 +89,7 @@ export async function terminalesVisibles(c: Cx, cfg: CajaCfg, u: Quien, turno: F
     const ult = (await c.filas('SELECT terminal_id FROM pagos WHERE negocio_id = ? AND creado_por = ? AND terminal_id IS NOT NULL ORDER BY id DESC LIMIT 1', [c.nid, u.id]))[0];
     if (ult && vis.some((t) => Number(t['id']) === Number(ult['terminal_id']))) sug = Number(ult['terminal_id']);
   }
-  return vis.map((t) => ({ id: Number(t['id']), nombre: String(t['nombre']), proveedor: t['proveedor'] === null ? null : String(t['proveedor']), sugerida: Number(t['id']) === sug }));
+  return vis.map((t) => ({ id: Number(t['id']), nombre: String(t['nombre']), proveedor: t['proveedor'] === null ? null : String(t['proveedor']), tipo: String(t['tipo']), sugerida: Number(t['id']) === sug }));
 }
 
 /** Tarjeta cobrada por terminal en un turno (para conciliar con cada aparato). */
