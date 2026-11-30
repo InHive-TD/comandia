@@ -127,12 +127,10 @@ function pintarTipo() {
   const bloque = $('tipo-bloque');
   // «Recoger» es de todo el pedido: con 2 o más platos desaparece (para recoger se hace otro pedido)
   const variosPlatos = platosEnUso().length > 1 && modalidad !== 'recoger';
-  const hay = pintarTipoAgrupado(bloque, modDePlato(platoActual), (m) => (destino ? (m !== 'recoger' && modalidadesOk.includes(m)) : modalidadesOk.includes(m) && !(m === 'recoger' && variosPlatos)));
+  const hay = pintarTipoAgrupado(bloque, modDePlato(platoActual),
+    (m) => (destino ? m !== 'recoger' : !(m === 'recoger' && variosPlatos)),
+    (m) => (!modalidadesOk.includes(m) ? RAZON_TIPO_APAGADO : (m === 'recoger' && hayMezcla() ? 'No se puede recoger si unos platos son para comer aquí y otros para llevar' : '')));
   bloque.hidden = destino ? !mixtoPosible() || !hay : !hay;
-  for (const b of bloque.querySelectorAll('[data-mod="recoger"]')) {
-    b.disabled = hayMezcla();
-    b.title = b.disabled ? 'No se puede recoger si unos platos son para comer aquí y otros para llevar' : '';
-  }
   const varios = platosEnUso().length > 1;
   $('tipo-plato').hidden = !varios;
   $('tipo-plato').textContent = `Tipo del plato ${platoActual} (elige el plato en «Plato:» más abajo)`;

@@ -293,8 +293,10 @@ const MODALIDADES = {
 const infoMod = (m) => MODALIDADES[m] || MODALIDADES.aqui;
 
 /** Tipo de pedido agrupado: fila 1 «Aquí | Para llevar»; fila 2 «Llevar ahora | Recoger» (solo con «Para llevar» y si hay 2 o más).
- *  `visible(m)` dice si un tipo se ofrece. Devuelve true si el bloque tiene algo que elegir. */
-function pintarTipoAgrupado(bloque, tipo, visible) {
+ *  `visible(m)`: si el tipo se muestra. `razon(m)`: texto si está deshabilitado ('' = se puede usar); un tipo apagado por el
+ *  administrador sigue apareciendo, deshabilitado y con ese texto al pasar el cursor. Devuelve true si el bloque tiene algo que mostrar. */
+const RAZON_TIPO_APAGADO = 'Deshabilitado por el administrador';
+function pintarTipoAgrupado(bloque, tipo, visible, razon) {
   const [fTop, fSub] = bloque.querySelectorAll('.modalidad');
   const bAqui = fTop.querySelector('[data-mod="aqui"]');
   const bGrupo = fTop.querySelector('[data-grupo]');
@@ -302,13 +304,16 @@ function pintarTipoAgrupado(bloque, tipo, visible) {
   const subVis = subs.filter((b) => visible(b.dataset.mod));
   const aqui = visible('aqui');
   const grupo = subVis.length > 0;
+  const marca = (b, m, texto) => { const r = texto === undefined ? razon(m) : texto; b.disabled = !!r; b.title = r || ''; };
   bAqui.hidden = !aqui; bGrupo.hidden = !grupo;
+  marca(bAqui, 'aqui');
+  marca(bGrupo, null, subVis.every((b) => razon(b.dataset.mod)) ? (subVis.map((b) => razon(b.dataset.mod))[0] || '') : '');
   bAqui.setAttribute('aria-pressed', String(tipo === 'aqui'));
   bGrupo.setAttribute('aria-pressed', String(tipo !== 'aqui'));
   const topN = (aqui ? 1 : 0) + (grupo ? 1 : 0);
   fTop.hidden = topN < 2;
   fTop.style.gridTemplateColumns = `repeat(${Math.max(1, topN)}, minmax(0, 1fr))`;
-  for (const b of subs) { b.hidden = !subVis.includes(b); b.setAttribute('aria-pressed', String(b.dataset.mod === tipo)); }
+  for (const b of subs) { b.hidden = !subVis.includes(b); marca(b, b.dataset.mod); b.setAttribute('aria-pressed', String(b.dataset.mod === tipo)); }
   fSub.hidden = !(subVis.length > 1 && (tipo !== 'aqui' || !aqui));
   fSub.style.gridTemplateColumns = `repeat(${Math.max(1, subVis.length)}, minmax(0, 1fr))`;
   return !fTop.hidden || !fSub.hidden;

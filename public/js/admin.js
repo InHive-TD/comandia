@@ -1103,6 +1103,7 @@ function casillasSucursalesExtra(sucursales, selPrincipal, marcadas) {
   const caja = el('div', 'us-extra');
   caja.append(el('span', 'ayuda', 'También trabaja en (podrá cambiar de sucursal desde la pantalla):'));
   const fila = el('div', 'lote-lista');
+  fila.dataset.desplegable = 'También trabaja en'; fila.dataset.vacio = 'Solo su sucursal';
   const casillas = [];
   for (const s of sucursales) {
     const f = el('label', 'lote-op');
@@ -2100,7 +2101,9 @@ let crLista = [];        // carriles que se están editando
 const crAbiertos = new Set();   // ids de carriles expandidos (por defecto todos compactos)
 const COLORES_CR = [['verde', '🟢 Verde'], ['naranja', '🟠 Naranja'], ['azul', '🔵 Azul'], ['morado', '🟣 Morado'], ['rojo', '🔴 Rojo'], ['gris', '⚪ Gris']];
 const TIPOS_CR = [['aqui', '🍽 Comer aquí'], ['llevar', '🥡 Llevar ahora'], ['recoger', '🛍 Recoger']];
-const tiposOfrecidos = (habilitados) => TIPOS_CR.filter((t) => !Array.isArray(habilitados) || habilitados.includes(t[0]));
+const RAZON_OFF = 'Deshabilitado por el administrador (se activa en Ajustes de pedidos)';
+/** Todos los tipos; el tercer valor es true si el administrador lo tiene apagado (se muestra deshabilitado). */
+const tiposConEstado = (habilitados) => TIPOS_CR.map(([v, tx]) => [v, tx, Array.isArray(habilitados) && !habilitados.includes(v)]);
 const copiaCarriles = (l) => l.map((c) => ({ ...c, tipos: [...c.tipos], estaciones: [...c.estaciones], categorias: [...c.categorias], productos: [...(c.productos || [])] }));
 
 function crAmbito() { const v = $('cr-ambito').value; return v === 'general' ? { ambito: 'general' } : { ambito: 'sucursal', sucursal_id: Number(v) }; }
@@ -2136,7 +2139,7 @@ function crPintar() {
   const caja = $('cr-lista');
   caja.replaceChildren();
   crLista.forEach((c, n) => {
-    const t = el('article', 'cr-carril' + (hereda ? ' solo-lectura' : ''));
+    const t = el('article', 'cr-carril' + (hereda ? ' solo-lectura' : '')); t.dataset.k = 'cr' + c.id;
     const cab = el('div', 'cr-cab');
     const nombre = document.createElement('input');
     nombre.type = 'text'; nombre.maxLength = 40; nombre.value = c.nombre; nombre.placeholder = 'Ej. 🦐 Mariscos'; nombre.setAttribute('aria-label', 'Nombre del carril'); nombre.disabled = hereda;
@@ -2173,24 +2176,26 @@ function crPintar() {
     t.append(cab);
     const grupo = (titulo, opciones, marcados, alCambiar, vacio) => {
       const g = el('fieldset', 'cr-grupo');
+      g.dataset.vacio = 'Todos';
       g.append(el('legend', '', titulo));
       if (!opciones.length) { g.append(el('p', 'ayuda', vacio)); t.append(g); return; }
       const fila = el('div', 'lote-lista');
-      for (const [v, tx] of opciones) {
-        const x = document.createElement('input'); x.type = 'checkbox'; x.checked = marcados.includes(v); x.disabled = hereda;
+      for (const [v, tx, off] of opciones) {
+        const x = document.createElement('input'); x.type = 'checkbox'; x.checked = marcados.includes(v); x.disabled = hereda || !!off; x.dataset.nombre = String(tx).replace(/^[^\p{L}\p{N}]+/u, '');
         x.addEventListener('change', () => alCambiar(v, x.checked));
-        const l = el('label', 'lote-op'); l.append(x, el('span', '', tx));
+        const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); if (off) l.title = RAZON_OFF;
         fila.append(l);
       }
       g.append(fila); t.append(g);
     };
     const poner = (lista, v, si) => { const i = lista.indexOf(v); if (si && i < 0) lista.push(v); if (!si && i >= 0) lista.splice(i, 1); };
-    grupo('Tipo de pedido', tiposOfrecidos(crEstado && crEstado.tipos_habilitados), c.tipos, (v, si) => poner(c.tipos, v, si), '');
+    grupo('Tipo de pedido', tiposConEstado(crEstado && crEstado.tipos_habilitados), c.tipos, (v, si) => poner(c.tipos, v, si), '');
     grupo('Estación (parrilla) de los platillos', crEstado.estaciones.map((e) => [e.id, e.nombre]), c.estaciones, (v, si) => poner(c.estaciones, v, si), 'Aún no hay estaciones. Créalas en Ajustes · Cocina.');
     grupo('Categoría de los platillos', crEstado.categorias.map((k) => [k, k]), c.categorias, (v, si) => poner(c.categorias, v, si), 'Aún no hay categorías.');
     // Platillos en específico (además de categorías enteras): agrupados por categoría y colapsados
     if (!c.productos) c.productos = [];
     const gp = el('fieldset', 'cr-grupo');
+    gp.dataset.vacio = 'Ninguno';
     gp.append(el('legend', '', 'Platillos en específico'));
     const porCat = new Map();
     for (const pr of (crEstado.productos || [])) { if (!porCat.has(pr.categoria)) porCat.set(pr.categoria, []); porCat.get(pr.categoria).push(pr); }
@@ -3406,7 +3411,7 @@ function paPintar() {
   caja.replaceChildren();
   if (!paLista.length) caja.append(el('p', 'vacio ayuda', 'Aún no hay parrillas. Agrega la primera con «＋ Agregar parrilla».'));
   paLista.forEach((c, n) => {
-    const t = el('article', 'cr-carril');
+    const t = el('article', 'cr-carril'); t.dataset.k = c._k;
     const cab = el('div', 'cr-cab');
     const nombre = document.createElement('input');
     nombre.type = 'text'; nombre.maxLength = 40; nombre.value = c.nombre; nombre.placeholder = 'Ej. Parrilla 1'; nombre.setAttribute('aria-label', 'Nombre de la parrilla');
@@ -3442,21 +3447,23 @@ function paPintar() {
     const cuerpo = el('div', 'cr-cuerpo');
     // Tipo de pedido: «Todos» por defecto; al marcar uno en particular se quita «Todos».
     const gt = el('fieldset', 'cr-grupo');
+    gt.dataset.vacio = 'Todos';
     gt.append(el('legend', '', 'Tipo de pedido'));
     const filaT = el('div', 'lote-lista');
-    const opT = (v, tx, marcado, alCambiar) => {
-      const x = document.createElement('input'); x.type = 'checkbox'; x.checked = marcado;
+    const opT = (tx, marcado, alCambiar, off) => {
+      const x = document.createElement('input'); x.type = 'checkbox'; x.checked = marcado; x.disabled = !!off; x.dataset.nombre = tx.replace(/^[^\p{L}\p{N}]+/u, '');
       x.addEventListener('change', () => alCambiar(x.checked));
-      const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); filaT.append(l);
+      const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); if (off) l.title = RAZON_OFF; filaT.append(l);
     };
-    opT('todos', 'Todos', c.tipos.length === 0, () => { c.tipos.length = 0; paPintar(); });
-    const ofrecidos = tiposOfrecidos(paEstado.tipos_habilitados);
-    for (const [v, tx] of ofrecidos) opT(v, tx, c.tipos.includes(v), (si) => { poner(c.tipos, v, si); if (c.tipos.length >= ofrecidos.length) c.tipos.length = 0; paPintar(); });
-    filaT.dataset.sinSeltodo = '1';   // aquí «Todos» ya es la opción por defecto
+    const tiposE = tiposConEstado(paEstado.tipos_habilitados);
+    const ofrecidos = tiposE.filter((t) => !t[2]);
+    opT('Todos', c.tipos.length === 0, () => { c.tipos.length = 0; paPintar(); });
+    for (const [v, tx, off] of tiposE) opT(tx, c.tipos.includes(v), (si) => { poner(c.tipos, v, si); if (c.tipos.length >= ofrecidos.length) c.tipos.length = 0; paPintar(); }, off);
     gt.append(filaT); cuerpo.append(gt);
 
     // Qué prepara: cada categoría con su casilla (toda la categoría) y, al expandirla, sus platillos.
     const gp = el('fieldset', 'cr-grupo');
+    gp.dataset.vacio = 'Todo';
     gp.append(el('legend', '', 'Qué prepara'));
     const porCat = new Map();
     for (const k of paEstado.categorias) porCat.set(k, []);
@@ -3492,22 +3499,18 @@ function paPintar() {
     }
     cuerpo.append(gp);
 
-    // Quién la atiende: mismo estilo que «Qué prepara» (grupo con título y, dentro, el desplegable «Cocina» con sus usuarios).
+    // Quién la atiende: grupo desplegable (solo personal de cocina)
     const gu = el('fieldset', 'cr-grupo');
+    gu.dataset.vacio = 'Nadie';
     gu.append(el('legend', '', 'Quién la atiende'));
-    const detU = el('details', 'cr-platillos');
-    detU.open = c.usuarios.length > 0;
-    const sumU = el('summary', '');
-    const pintaU = () => { sumU.textContent = 'Cocina' + (c.usuarios.length ? ` · ${c.usuarios.length} de ${paEstado.usuarios.length}` : ''); };
-    pintaU(); detU.append(sumU);
     const filaU = el('div', 'lote-lista');
     if (!paEstado.usuarios.length) filaU.append(el('p', 'ayuda', 'Aún no hay usuarios de cocina. Créalos en Usuarios.'));
     for (const u of paEstado.usuarios) {
-      const x = document.createElement('input'); x.type = 'checkbox'; x.checked = c.usuarios.includes(u.id);
-      x.addEventListener('change', () => { poner(c.usuarios, u.id, x.checked); pintaU(); });
+      const x = document.createElement('input'); x.type = 'checkbox'; x.checked = c.usuarios.includes(u.id); x.dataset.nombre = u.nombre;
+      x.addEventListener('change', () => poner(c.usuarios, u.id, x.checked));
       const l = el('label', 'lote-op'); l.append(x, el('span', '', u.nombre)); filaU.append(l);
     }
-    detU.append(filaU); gu.append(detU); cuerpo.append(gu);
+    gu.append(filaU); cuerpo.append(gu);
 
     const abierto = paAbiertas.has(c._k);
     cuerpo.hidden = !abierto;
@@ -3602,4 +3605,70 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
   let pendiente = false;
   new MutationObserver(() => { if (pendiente) return; pendiente = true; requestAnimationFrame(() => { pendiente = false; procesar(); }); }).observe(document.body, { childList: true, subtree: true });
   procesar();
+})();
+
+
+/* ------------------------------------------------------------------ */
+/*  Regla general: toda sección con casillas para elegir es un desplegable */
+/*  (compacto, con un resumen de lo elegido en el encabezado)           */
+/* ------------------------------------------------------------------ */
+(function () {
+  const abiertos = new Set();   // secciones que el usuario dejó abiertas (se recuerdan aunque la lista se repinte)
+  const nombreDe = (cb) => {
+    if (cb.dataset.nombre) return cb.dataset.nombre;
+    const l = cb.closest('label');
+    if (l) return l.textContent.trim();
+    const sm = cb.closest('summary');
+    return sm ? (sm.querySelector('span') || sm).textContent.trim() : '';
+  };
+  function resumenDe(cuerpo, vacio) {
+    const todas = [...cuerpo.querySelectorAll('input[type="checkbox"]')].filter((c) => !c.closest('.sel-todo'));
+    const marcadas = todas.filter((c) => c.checked).filter((c) => {
+      const d = c.closest('details.cr-platillos');   // si la categoría completa está marcada, sus platillos no se cuentan aparte
+      const cat = d && d.querySelector(':scope > summary > input[type="checkbox"]');
+      return !(cat && cat !== c && cat.checked);
+    });
+    if (!marcadas.length) return vacio;
+    const nombres = marcadas.map(nombreDe).filter(Boolean);
+    return nombres.length <= 3 ? nombres.join(', ') : `${nombres.length} seleccionados`;
+  }
+  function convertir(origen) {
+    const esFs = origen.tagName === 'FIELDSET';
+    const leg = esFs ? origen.querySelector(':scope > legend') : null;
+    const titulo = (leg ? leg.textContent : origen.dataset.desplegable || '').trim();
+    const art = origen.closest('[data-k]');
+    const clave = (art ? art.dataset.k : origen.id || '') + '|' + titulo;
+    const vacio = origen.dataset.vacio || 'Ninguno';
+    const d = document.createElement('details');
+    d.className = 'desplegable'; d.dataset.d = '1';
+    const sm = document.createElement('summary');
+    const t = el('span', 'desp-titulo', titulo);
+    const r = el('span', 'desp-resumen ayuda', '');
+    sm.append(t, r);
+    let cuerpo;
+    if (esFs) {
+      cuerpo = el('div', 'desp-cuerpo');
+      for (const h of [...origen.children]) if (h !== leg) cuerpo.append(h);
+      origen.replaceWith(d);
+    } else {
+      cuerpo = origen; delete cuerpo.dataset.desplegable;
+      origen.replaceWith(d);
+    }
+    cuerpo.dataset.d = '1';
+    d.append(sm, cuerpo);
+    d.open = abiertos.has(clave);
+    d.addEventListener('toggle', () => { if (d.open) abiertos.add(clave); else abiertos.delete(clave); });
+    const act = () => { r.textContent = resumenDe(cuerpo, vacio); };
+    d.addEventListener('change', act); d._act = act;
+    new MutationObserver(act).observe(cuerpo, { childList: true, subtree: true });
+    act();
+  }
+  function procesar() {
+    document.querySelectorAll('fieldset.cr-grupo:not([data-d]), [data-desplegable]:not([data-d])').forEach(convertir);
+  }
+  let pendiente = false;
+  new MutationObserver(() => { if (pendiente) return; pendiente = true; requestAnimationFrame(() => { pendiente = false; procesar(); }); }).observe(document.body, { childList: true, subtree: true });
+  procesar();
+  // Casillas marcadas desde el código (al cargar o cambiar de empresa/sucursal) no avisan: se refresca el resumen cada poco
+  setInterval(() => { document.querySelectorAll('details.desplegable').forEach((d) => { if (d._act && d.offsetParent !== null) d._act(); }); }, 700);
 })();

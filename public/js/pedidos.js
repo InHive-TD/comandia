@@ -443,7 +443,7 @@ function vozFalta() {
 function vozPintarDatos() {
   const nuevo = !ordenDestino;
   $('voz-mod').hidden = !nuevo;
-  for (const b of $('voz-mod').querySelectorAll('button')) { b.hidden = !tiposOk.includes(b.dataset.mod); b.setAttribute('aria-pressed', String(b.dataset.mod === vozMod)); }
+  for (const b of $('voz-mod').querySelectorAll('button')) { const off = !tiposOk.includes(b.dataset.mod); b.disabled = off; b.title = off ? RAZON_TIPO_APAGADO : ''; b.setAttribute('aria-pressed', String(b.dataset.mod === vozMod)); }
   $('voz-mesa-fila').hidden = !(nuevo && vozMod === 'aqui' && mesas.length);
   $('voz-nombre-fila').hidden = !nuevo;
   $('voz-cuando').hidden = !nuevo;
@@ -982,12 +982,10 @@ function elegirTipo(m) {
 function pintarTipo() {
   const bloque = $('tipo-bloque');
   const variosPlatos = platosEnUso().length > 1 && modalidad !== 'recoger';   // con 2+ platos «Recoger» desaparece
-  const hay = pintarTipoAgrupado(bloque, modDePlato(platoActual), (m) => tiposOk.includes(m) && !(m === 'recoger' && (!!ordenDestino || variosPlatos)));
+  const hay = pintarTipoAgrupado(bloque, modDePlato(platoActual),
+    (m) => !(m === 'recoger' && (!!ordenDestino || variosPlatos)),
+    (m) => (!tiposOk.includes(m) ? RAZON_TIPO_APAGADO : (m === 'recoger' && hayMezcla() ? 'No se puede recoger si unos platos son para comer aquí y otros para llevar' : '')));
   bloque.hidden = (!!ordenDestino && !mixtoPosible()) || !hay;
-  for (const b of bloque.querySelectorAll('[data-mod="recoger"]')) {
-    b.disabled = hayMezcla();
-    b.title = b.disabled ? 'No se puede recoger si unos platos son para comer aquí y otros para llevar' : '';
-  }
   $('tipo-plato').hidden = platosEnUso().length < 2;
   $('tipo-plato').textContent = `Tipo del plato ${platoActual} (elige el plato en «Plato:» más abajo)`;
 }
@@ -1307,7 +1305,7 @@ function pintarEditar() {
   $('ed-mesa-fila').hidden = !mesas.length;
   const sm = mesas.find((m) => m.nombre === o.mesa && (o.mesa_zona ? (zonasPed.find((z) => z.id === m.zona_id) || {}).nombre === o.mesa_zona : true));
   $('ed-mesa').value = sm ? String(sm.id) : '';
-  document.querySelectorAll('#ed-modalidad .mod-btn').forEach((b) => { b.hidden = !tiposOk.includes(b.dataset.mod) && b.dataset.mod !== o.modalidad; b.setAttribute('aria-pressed', String(b.dataset.mod === o.modalidad)); });
+  document.querySelectorAll('#ed-modalidad .mod-btn').forEach((b) => { const off = !tiposOk.includes(b.dataset.mod); b.disabled = off; b.title = off ? RAZON_TIPO_APAGADO : ''; b.setAttribute('aria-pressed', String(b.dataset.mod === o.modalidad)); });
   $('ed-total').textContent = `Total ${dinero.format(o.total)} · ${ETIQUETA_ESTADO[o.estado]}` + (o.para ? ` · 🕒 para las ${hora12(o.para)}` : '');
   const caja = $('ed-platos');
   caja.replaceChildren();

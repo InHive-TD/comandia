@@ -976,3 +976,14 @@ fieldset.extras-campo { position: relative; }
 .cr-cab .cr-flecha { flex: none; min-width: 34px; padding: 4px 8px; }
 
 .lote-op.sel-todo { border-style: dashed; background: var(--color-fondo, #f6f6f6); }
+
+.desplegable { border: 1px solid var(--color-borde, #d9cbbd); border-radius: 10px; background: var(--color-tarjeta, #fff); }
+.desplegable > summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; padding: 8px 12px; min-height: 40px; list-style: none; }
+.desplegable > summary::-webkit-details-marker { display: none; }
+.desplegable > summary::before { content: "▸"; font-size: .8rem; flex: none; }
+.desplegable[open] > summary::before { content: "▾"; }
+.desp-titulo { font-weight: 700; font-size: .92rem; flex: none; }
+.desp-resumen { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desplegable[open] > summary .desp-resumen { display: none; }
+.desplegable > .desp-cuerpo, .desplegable > .lote-lista { padding: 0 12px 10px; }
+.lote-op:has(input:disabled) { opacity: .55; cursor: not-allowed; }
