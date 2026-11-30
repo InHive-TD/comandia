@@ -4,6 +4,7 @@
  *   GET  /admin/caja → { defecto, puede_general, general, efectivo_general, sucursales: [{id, nombre, propio, efectivo, cajas}] }
  *   POST { accion: 'caja_cfg', destinos: ['general'|<sucursal_id>…], cfg }   misma configuración a cada destino marcado
  *        { accion: 'caja_cfg_quitar', destinos }                             quita los valores propios
+ *        (con todas: true y 'general' en destinos, también se quitan los valores propios de cada sucursal)
  *        { accion: 'caja_crear', sucursal_id, nombre } · { accion: 'caja_renombrar', id, nombre } · { accion: 'caja_activa', id, activa }
  * El dueño cambia la empresa y cualquier sucursal; el gerente solo la suya.
  */
@@ -65,6 +66,8 @@ export async function rutasAdminCaja(app: FastifyInstance): Promise<void> {
           if (accion === 'caja_cfg') await c.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, clave, JSON.stringify(cfg)]);
           else await c.ejecutar('DELETE FROM ajustes WHERE negocio_id = ? AND clave = ?', [c.nid, clave]);
         }
+        // «Todas las sucursales» = toda la empresa: se quitan los valores propios de las sucursales para que todas (y las nuevas) usen el general
+        if (datos['todas'] === true && destinos.includes('general')) await c.ejecutar("DELETE FROM ajustes WHERE negocio_id = ? AND clave LIKE 'caja\\_cfg@%'", [c.nid]);
         return { ok: true, caja: await estado(c, alcance) };
       }
 

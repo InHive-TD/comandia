@@ -3259,11 +3259,17 @@ function cjVista() {
   $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
   if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
 }
+/** Con todas las sucursales marcadas (y siendo el dueño) se guarda para toda la empresa; con algunas, solo para esas. */
+const cjTodas = () => datosCaja.puede_general && cjSeleccion().length === datosCaja.sucursales.length;
+const cjDestinos = () => (cjTodas() ? ['general'] : cjSeleccion());
 function cjMostrarDelPrimero() {
   const d = datosCaja;
   const primero = cjSeleccion()[0];
   const suc = d.sucursales.find((x) => String(x.id) === primero);
-  cjPonerValores(primero === 'general' ? d.efectivo_general : suc ? suc.efectivo : d.defecto);
+  cjPonerValores(cjTodas() ? d.efectivo_general : suc ? suc.efectivo : d.defecto);
+  const propias = cjTodas() ? d.sucursales.filter((x) => x.propio).length : 0;
+  $('cj-nota').hidden = propias === 0;
+  $('cj-nota').textContent = propias ? `${propias === 1 ? 'Una sucursal tiene' : propias + ' sucursales tienen'} valores propios. Al guardar con todo seleccionado, todas quedan igual.` : '';
   cjVista(); cjBase = cjSnap(); cjResumen();
 }
 function cjResumen() {
@@ -3312,17 +3318,16 @@ function cjPoblar() {
   const previas = cjSeleccion();
   const cont = $('cj-ambitos');
   cont.replaceChildren();
-  const opciones = [];
-  if (d.puede_general) opciones.push(['general', 'Toda la empresa (valor por defecto)']);
-  for (const s of d.sucursales) opciones.push([String(s.id), s.nombre]);
+  const opciones = d.sucursales.map((s) => [String(s.id), s.nombre]);
   const cajas = opciones.map(([v, tx]) => {
     const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.d = v;
     const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); return [x, l];
   });
   if (cajas.length > 1) cont.append(selTodoJerarquico(cont, cajas.map(([x]) => x)));
   for (const [, l] of cajas) cont.append(l);
+  // Por defecto todas las sucursales marcadas (= configuración de toda la empresa); se conserva lo que ya estaba marcado
   const quedan = previas.filter((v) => opciones.some(([o]) => o === v));
-  const marcar = quedan.length ? quedan : [opciones[0][0]];
+  const marcar = quedan.length ? quedan : opciones.map(([o]) => o);
   for (const [x] of cajas) x.checked = marcar.includes(x.dataset.d);
   cjMostrarDelPrimero(); cjPintarCajas(); cjCajasResumen();
 }
@@ -3330,7 +3335,7 @@ async function cargarCaja() { datosCaja = (await pedir(API + 'admin/caja.php')).
 async function guardarCaja() {
   $('cj-error').textContent = '';
   try {
-    await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg', destinos: cjSeleccion(), cfg: cjLeer() });
+    await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg', destinos: cjDestinos(), cfg: cjLeer(), todas: cjTodas() });
     avisar('Ajustes de caja guardados');
     await cargarCaja();
     return true;
@@ -3348,7 +3353,7 @@ $('cj-fabrica').addEventListener('click', () => { cjPonerValores(datosCaja.defec
 $('cj-quitar').addEventListener('click', async () => {
   $('cj-error').textContent = '';
   try {
-    await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg_quitar', destinos: cjSeleccion() });
+    await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg_quitar', destinos: cjDestinos(), todas: cjTodas() });
     avisar('Listo: se quitaron los valores propios (se usan los de la empresa o los de fábrica)');
     await cargarCaja();
   } catch (err) { $('cj-error').textContent = err.message; }
