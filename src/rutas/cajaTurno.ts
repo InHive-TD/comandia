@@ -12,7 +12,7 @@
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol, type Usuario } from '../auth.js';
 import { cajaDe, type CajaCfg } from '../cajaCfg.js';
-import { abrirTurno, dinero, sumasTurno, turnoAbierto } from '../cajaTurnos.js';
+import { abrirTurno, dinero, sumasTurno, tarjetaPorTerminal, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
 import { fallo } from '../errores.js';
 import { contexto, enTransaccion, redondear, type Cx } from '../ordenes.js';
 
@@ -32,7 +32,7 @@ async function detalle(c: Cx, cfg: CajaCfg, u: Usuario, t: Fila) {
   return {
     id, tipo: String(t['tipo']), estado: String(t['estado']), caja: nom?.['caja'] ?? null, usuario: nom?.['nombre'] ?? '', usuario_id: Number(t['usuario_id']),
     abierto_en: String(t['abierto_en']).slice(0, 16).replace('T', ' '), cerrado_en: t['cerrado_en'] ? String(t['cerrado_en']).slice(0, 16).replace('T', ' ') : null,
-    fondo, por_metodo: s.por_metodo, entradas: s.entradas, salidas: s.salidas, movimientos: movs,
+    fondo, por_metodo: s.por_metodo, tarjeta_por_terminal: await tarjetaPorTerminal(c, id), entradas: s.entradas, salidas: s.salidas, movimientos: movs,
     esperado: revelar ? (cerrado ? Number(t['esperado']) : s.esperado) : null,
     contado: cerrado ? Number(t['contado']) : null, diferencia: cerrado ? Number(t['diferencia']) : null, nota: t['nota'] ?? null,
   };
@@ -50,9 +50,10 @@ export async function rutasCajaTurno(app: FastifyInstance): Promise<void> {
       if (!puedeCobrar) throw fallo('Tu usuario no cobra en este negocio.', 403);
 
       if (req.method === 'GET') {
-        const pub = { turnos: cfg.turnos, modo: cfg.modo, ciego: cfg.ciego, pedir_fondo: cfg.pedir_fondo };
-        if (!cfg.turnos) return { ok: true, cfg: pub, puede_cobrar: true, mio: null, cajas: [], abiertos: [], cerrados: [] };
-        const mioFila = await turnoAbierto(c, cfg, u);
+        const pub = { turnos: cfg.turnos, modo: cfg.modo, ciego: cfg.ciego, pedir_fondo: cfg.pedir_fondo, terminales: cfg.terminales };
+        const mioFila = cfg.turnos ? await turnoAbierto(c, cfg, u) : null;
+        const terminales = await terminalesVisibles(c, cfg, u, mioFila);   // para elegir con cuál se cobra con tarjeta
+        if (!cfg.turnos) return { ok: true, cfg: pub, puede_cobrar: true, mio: null, cajas: [], abiertos: [], cerrados: [], terminales };
         const cajas = cfg.modo === 'cajas'
           ? (await c.filas("SELECT cc.id, cc.nombre, (SELECT us.nombre FROM caja_turnos ct JOIN usuarios us ON us.id = ct.usuario_id WHERE ct.caja_id = cc.id AND ct.estado = 'abierto' LIMIT 1) AS ocupada FROM caja_cajas cc WHERE cc.negocio_id = ? AND cc.sucursal_id = ? AND cc.activa = 1 ORDER BY cc.orden, cc.id", [c.nid, c.sid]))
               .map((f) => ({ id: Number(f['id']), nombre: String(f['nombre']), ocupada_por: f['ocupada'] ?? null }))
@@ -63,7 +64,7 @@ export async function rutasCajaTurno(app: FastifyInstance): Promise<void> {
         const cerrados = await Promise.all((await c.filas(
           `SELECT * FROM caja_turnos WHERE negocio_id = ? AND sucursal_id = ? AND estado = 'cerrado'${supervisa(u) ? '' : ' AND usuario_id = ?'} ORDER BY id DESC LIMIT 15`,
           supervisa(u) ? [c.nid, c.sid] : [c.nid, c.sid, u.id])).map((t) => detalle(c, cfg, u, t)));
-        return { ok: true, cfg: pub, puede_cobrar: true, mio: mioFila ? await detalle(c, cfg, u, mioFila) : null, cajas, abiertos, cerrados };
+        return { ok: true, cfg: pub, puede_cobrar: true, mio: mioFila ? await detalle(c, cfg, u, mioFila) : null, cajas, abiertos, cerrados, terminales };
       }
 
       exigirMetodo(req, 'POST');

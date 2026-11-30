@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611292255">
+  <link rel="stylesheet" href="../css/admin.css?v=202611292330">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -524,6 +524,12 @@
           <div id="cj-cajas" class="desp-cuerpo"></div>
         </details>
       </div>
+      <label class="switch"><input id="cj-terminales" type="checkbox"><span class="slider"></span><span>💳 Registrar la terminal en cada cobro con tarjeta <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta se elige con qué terminal. Así sabes desde qué terminal y quién hizo cada cobro, y el corte muestra la tarjeta por terminal para conciliar con cada aparato.">i</span></span></label>
+      <label id="cj-propia-fila" class="switch" hidden><input id="cj-propia" type="checkbox"><span class="slider"></span><span>Cada persona o caja solo ve sus terminales <span class="tip" tabindex="0" data-tip="Apagado, la terminal asignada solo viene preseleccionada y cualquiera puede elegir otra. Encendido, quien tiene una terminal asignada la usa; las terminales sin asignar (libres) las ven todos.">i</span></span></label>
+      <details id="cj-term-desp" class="desplegable" hidden>
+        <summary><span class="desp-titulo">💳 Terminales</span><span id="cj-term-resumen" class="desp-resumen ayuda"></span></summary>
+        <div id="cj-terminales-lista" class="desp-cuerpo"></div>
+      </details>
       <p id="cj-nota" class="ayuda" hidden></p>
       <div class="ex-botones">
         <button id="cj-fabrica" class="btn" type="button">↺ Valores de fábrica</button>
@@ -1055,7 +1061,7 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611292335"></script>
+  <script src="../js/admin.js?v=202611292330"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

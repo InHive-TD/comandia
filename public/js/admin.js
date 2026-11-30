@@ -3245,12 +3245,13 @@ const dlgCaja = $('dlg-caja');
 let datosCaja = null, cjBase = null;
 const cjCajasEl = () => [...document.querySelectorAll('#cj-ambitos input[data-d]')];
 const cjSeleccion = () => cjCajasEl().filter((x) => x.checked).map((x) => x.dataset.d);
-const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked });
+const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked });
 const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer() });
 const cjSucio = () => cjBase !== null && cjSnap() !== cjBase;
 function cjPonerValores(cfg) {
   $('cj-turnos').checked = !!cfg.turnos; $('cj-modo').value = cfg.modo; $('cj-ciego').checked = !!cfg.ciego;
   $('cj-fondo').checked = !!cfg.pedir_fondo; $('cj-mesero').checked = !!cfg.mesero_cobra;
+  $('cj-terminales').checked = !!cfg.terminales; $('cj-propia').checked = !!cfg.terminal_propia;
 }
 function cjVista() {
   const on = $('cj-turnos').checked;
@@ -3258,6 +3259,8 @@ function cjVista() {
   $('cj-cajas-desp').hidden = !on || $('cj-modo').value !== 'cajas';
   $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
   if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
+  $('cj-propia-fila').hidden = !$('cj-terminales').checked;
+  $('cj-term-desp').hidden = !$('cj-terminales').checked;
 }
 /** Con todas las sucursales marcadas (y siendo el dueño) se guarda para toda la empresa; con algunas, solo para esas. */
 const cjTodas = () => datosCaja.puede_general && cjSeleccion().length === datosCaja.sucursales.length;
@@ -3310,8 +3313,51 @@ function cjPintarCajas() {
 }
 async function cjAccion(cuerpo) {
   $('cj-error').textContent = '';
-  try { const r = await enviarJson(API + 'admin/caja.php', cuerpo); datosCaja = r.caja; cjPintarCajas(); cjCajasResumen(); avisar('Listo'); }
+  try { const r = await enviarJson(API + 'admin/caja.php', cuerpo); datosCaja = r.caja; cjPintarCajas(); cjCajasResumen(); cjPintarTerminales(); avisar('Listo'); }
   catch (err) { $('cj-error').textContent = err.message; }
+}
+/** Terminales de tarjeta por sucursal: nombre, proveedor (opcional) y a quién se asignan (libre, una caja o una persona). Los cambios se aplican al momento. */
+function cjPintarTerminales() {
+  const cont = $('cj-terminales-lista');
+  cont.replaceChildren(el('p', 'ayuda', 'Las terminales son por sucursal. La asignación solo preselecciona la terminal al cobrar (salvo que actives «solo ve sus terminales»). Los cambios se aplican al momento.'));
+  let total = 0;
+  for (const s of datosCaja.sucursales) {
+    const bloque = el('div', 'cj-suc');
+    bloque.append(el('h4', '', s.nombre));
+    const opcionesAsignar = (sel, actual) => {
+      const o0 = el('option', '', 'Libre (cualquiera)'); o0.value = ''; sel.append(o0);
+      const gc = el('optgroup'); gc.label = 'Una caja';
+      for (const c of s.cajas.filter((x) => x.activa)) { const o = el('option', '', c.nombre); o.value = 'c:' + c.id; gc.append(o); }
+      if (gc.children.length) sel.append(gc);
+      const gu = el('optgroup'); gu.label = 'Una persona';
+      for (const u of datosCaja.cobradores) { const o = el('option', '', u.nombre); o.value = 'u:' + u.id; gu.append(o); }
+      sel.append(gu);
+      sel.value = actual;
+    };
+    const cuerpo = (sel) => (sel.value.startsWith('c:') ? { caja_id: Number(sel.value.slice(2)) } : sel.value.startsWith('u:') ? { usuario_id: Number(sel.value.slice(2)) } : {});
+    for (const t of s.terminales) {
+      total += t.activa ? 1 : 0;
+      const fila = el('div', 'cj-term' + (t.activa ? '' : ' apagada'));
+      const nom = el('input'); nom.type = 'text'; nom.maxLength = 40; nom.value = t.nombre; nom.title = 'Nombre';
+      const prov = el('input'); prov.type = 'text'; prov.maxLength = 30; prov.value = t.proveedor; prov.placeholder = 'Proveedor (opcional)';
+      const asig = el('select'); opcionesAsignar(asig, t.caja_id ? 'c:' + t.caja_id : t.usuario_id ? 'u:' + t.usuario_id : '');
+      const act = el('label', 'cj-term-act'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = t.activa; act.append(ck, el('span', '', 'Activa'));
+      const guardar = () => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, ...cuerpo(asig) });
+      for (const x of [nom, prov, asig, ck]) x.addEventListener('change', guardar);
+      fila.append(nom, prov, asig, act);
+      bloque.append(fila);
+    }
+    const nueva = el('div', 'cj-term nueva');
+    const nom = el('input'); nom.type = 'text'; nom.maxLength = 40; nom.placeholder = `Terminal ${s.terminales.length + 1}`;
+    const prov = el('input'); prov.type = 'text'; prov.maxLength = 30; prov.placeholder = 'Proveedor (opcional)';
+    const asig = el('select'); opcionesAsignar(asig, '');
+    const bag = el('button', 'btn chico principal', '+ Agregar terminal'); bag.type = 'button';
+    bag.addEventListener('click', () => cjAccion({ accion: 'terminal_crear', sucursal_id: s.id, nombre: nom.value.trim() || nom.placeholder, proveedor: prov.value.trim(), ...cuerpo(asig) }));
+    nueva.append(nom, prov, asig, bag);
+    bloque.append(nueva);
+    cont.append(bloque);
+  }
+  $('cj-term-resumen').textContent = total ? `${total} ${total === 1 ? 'terminal' : 'terminales'}` : 'Sin terminales todavía';
 }
 function cjPoblar() {
   const d = datosCaja;
@@ -3329,7 +3375,7 @@ function cjPoblar() {
   const quedan = previas.filter((v) => opciones.some(([o]) => o === v));
   const marcar = quedan.length ? quedan : opciones.map(([o]) => o);
   for (const [x] of cajas) x.checked = marcar.includes(x.dataset.d);
-  cjMostrarDelPrimero(); cjPintarCajas(); cjCajasResumen();
+  cjMostrarDelPrimero(); cjPintarCajas(); cjCajasResumen(); cjPintarTerminales();
 }
 async function cargarCaja() { datosCaja = (await pedir(API + 'admin/caja.php')).caja; cjPoblar(); }
 async function guardarCaja() {
@@ -3348,7 +3394,7 @@ $('cj-ambitos').addEventListener('change', (ev) => {
   const sin = (j) => { const o = JSON.parse(j); return JSON.stringify(o.c); };
   if (sin(cjSnap()) === sin(cjBase)) cjMostrarDelPrimero(); else acActualizar();
 });
-for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
+for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
 $('cj-fabrica').addEventListener('click', () => { cjPonerValores(datosCaja.defecto); cjVista(); acActualizar(); });
 $('cj-quitar').addEventListener('click', async () => {
   $('cj-error').textContent = '';

@@ -12,7 +12,7 @@
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
 import { cajaDe } from '../cajaCfg.js';
-import { abrirTurno, turnoAbierto } from '../cajaTurnos.js';
+import { abrirTurno, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import { actualizarPagado, contexto, enTransaccion, montoPagado, redondear, textoTurno } from '../ordenes.js';
 
@@ -50,6 +50,7 @@ interface Pago {
   anulado: boolean;
   hora: string;
   cobro: unknown;
+  terminal: string | null;   // terminal de tarjeta con la que se cobró
   partes: { nombre: string; unidades: number }[];   // qué platillos cubrió (si se cobró por plato o por platillo)
 }
 
@@ -82,8 +83,8 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
           const ids = ordenes.map((o) => Number(o['id']));
           const marcas = ids.map(() => '?').join(',');
           const pagos = await c.filas(
-            `SELECT p.id, p.orden_id, p.monto, p.propina, p.comision, p.metodo, p.anulado, DATE_FORMAT(p.creado_en, '%H:%i') AS hora, u.nombre AS cobro
-               FROM pagos p LEFT JOIN usuarios u ON u.id = p.creado_por
+            `SELECT p.id, p.orden_id, p.monto, p.propina, p.comision, p.metodo, p.anulado, DATE_FORMAT(p.creado_en, '%H:%i') AS hora, u.nombre AS cobro, ct.nombre AS terminal
+               FROM pagos p LEFT JOIN usuarios u ON u.id = p.creado_por LEFT JOIN caja_terminales ct ON ct.id = p.terminal_id
               WHERE p.negocio_id = ? AND p.orden_id IN (${marcas}) ORDER BY p.id`,
             [c.nid, ...ids],
           );
@@ -91,7 +92,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
             const k = Number(p['orden_id']);
             pagosPorOrden.set(k, [
               ...(pagosPorOrden.get(k) ?? []),
-              { id: Number(p['id']), monto: Number(p['monto']), propina: Number(p['propina']), comision: Number(p['comision']), metodo: String(p['metodo']), anulado: Boolean(Number(p['anulado'])), hora: String(p['hora']), cobro: p['cobro'], partes: [] },
+              { id: Number(p['id']), monto: Number(p['monto']), propina: Number(p['propina']), comision: Number(p['comision']), metodo: String(p['metodo']), anulado: Boolean(Number(p['anulado'])), hora: String(p['hora']), cobro: p['cobro'], terminal: p['terminal'] === null || p['terminal'] === undefined ? null : String(p['terminal']), partes: [] },
             ]);
           }
           // Renglones con su precio y cuántas piezas ya se pagaron (para cobrar por plato o por platillo)
@@ -128,6 +129,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
 
         const porMetodo: Record<string, { monto: number; propina: number; comision: number; n: number }> = {};
         for (const m of METODOS) porMetodo[m] = { monto: 0, propina: 0, comision: 0, n: 0 };
+        const porTerminal = new Map<string, { terminal: string; n: number; monto: number; propina: number }>();
         const resumen = { cobrado: 0, propinas: 0, por_cobrar: 0, n_por_cobrar: 0, entregadas_sin_pagar: 0, por_metodo: porMetodo };
 
         const salida = ordenes.map((o) => {
@@ -144,6 +146,12 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
           for (const p of vigentes) {
             resumen.cobrado += p.monto;
             resumen.propinas += p.propina;
+            if (p.metodo === 'tarjeta') {
+              const nom = p.terminal ?? 'Sin terminal';
+              const x = porTerminal.get(nom) ?? { terminal: nom, n: 0, monto: 0, propina: 0 };
+              x.n++; x.monto = redondear(x.monto + p.monto); x.propina = redondear(x.propina + p.propina);
+              porTerminal.set(nom, x);
+            }
             const pm = porMetodo[p.metodo];
             if (pm) {
               pm.monto += p.monto;
@@ -168,7 +176,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
         resumen.cobrado = redondear(resumen.cobrado);
         resumen.propinas = redondear(resumen.propinas);
         resumen.por_cobrar = redondear(resumen.por_cobrar);
-        return { ok: true, fecha, ordenes: salida, resumen };
+        return { ok: true, fecha, ordenes: salida, resumen: { ...resumen, por_terminal: [...porTerminal.values()] } };
       }
 
       // ------------------------------------------------------------ POST
@@ -223,6 +231,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
             const comision = metodo === 'tarjeta' ? comisionTarjeta(monto) : 0;
             // Turnos de caja (si el negocio los usa): el cobro queda ligado al turno de quien cobra. Solo el efectivo exige tenerlo abierto.
             let turnoId: number | null = null;
+            let miTurno: Record<string, unknown> | null = null;
             if (cfgCaja.turnos) {
               let tr = await turnoAbierto(t, cfgCaja, usuario);
               if (!tr && !cfgCaja.pedir_fondo && cfgCaja.modo !== 'cajas') {
@@ -231,10 +240,24 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
               }
               if (!tr && metodo === 'efectivo') throw new ErrorHttp(409, 'turno_requerido', 'Abre tu turno de caja para cobrar en efectivo.');
               turnoId = tr ? Number(tr['id']) : null;
+              miTurno = tr;
+            }
+            // Terminal de tarjeta (si el negocio las registra): se elige entre las que esta persona puede usar
+            let terminalId: number | null = null;
+            if (cfgCaja.terminales && metodo === 'tarjeta') {
+              const vis = await terminalesVisibles(t, cfgCaja, usuario, miTurno);
+              if (vis.length > 0) {
+                const pedida = Number(datos['terminal_id'] ?? 0) || 0;
+                if (pedida > 0) {
+                  if (!vis.some((x) => x.id === pedida)) throw fallo('Esa terminal no está disponible para ti.');
+                  terminalId = pedida;
+                } else if (vis.length === 1) terminalId = vis[0]!.id;
+                else throw fallo('Elige la terminal con la que se cobró.');
+              }
             }
             const ins = await t.ejecutar(
-              'INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por, turno_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-              [t.nid, Number(o['sucursal_id']), ordenId, monto.toFixed(2), propina.toFixed(2), comision.toFixed(2), metodo, usuario.id, turnoId],
+              'INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por, turno_id, terminal_id, caja_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              [t.nid, Number(o['sucursal_id']), ordenId, monto.toFixed(2), propina.toFixed(2), comision.toFixed(2), metodo, usuario.id, turnoId, terminalId, miTurno && miTurno['caja_id'] !== null ? Number(miTurno['caja_id']) : null],
             );
             for (const pt of partes) await t.ejecutar('INSERT INTO pago_items (pago_id, item_id, unidades, monto) VALUES (?, ?, ?, ?)', [ins.insertId, pt.item_id, pt.unidades, pt.monto.toFixed(2)]);
             const pagado = await actualizarPagado(t, ordenId);

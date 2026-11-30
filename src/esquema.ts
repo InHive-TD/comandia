@@ -76,6 +76,8 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('pagos', 'turno_id', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_por', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_motivo', 'VARCHAR(120) NULL');
+  await asegurarColumna('pagos', 'terminal_id', 'INT UNSIGNED NULL');   // terminal de tarjeta con la que se cobró
+  await asegurarColumna('pagos', 'caja_id', 'INT UNSIGNED NULL');   // caja con nombre en la que se cobró (copia del turno, para reportes)
   // Platillos con opción obligatoria (ej. el burrito: hay que elegir de qué). grupo_obligatorio: NULL = cualquier opción; con nombre = una de esa sección.
   await asegurarColumna('productos', 'opciones_obligatorias', 'TINYINT(1) NOT NULL DEFAULT 0');
   await asegurarColumna('productos', 'grupo_obligatorio', 'VARCHAR(40) NULL');
@@ -286,6 +288,19 @@ async function actualizarV2(): Promise<void> {
     activa TINYINT(1) NOT NULL DEFAULT 1,
     orden INT NOT NULL DEFAULT 0,
     UNIQUE KEY uq_caja_nombre (negocio_id, sucursal_id, nombre)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Terminales de cobro con tarjeta: por sucursal; opcionalmente asignadas a una caja o a una persona (solo preseleccionan, salvo que se restrinja)
+  await ejecutar(`CREATE TABLE IF NOT EXISTS caja_terminales (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(40) NOT NULL,
+    proveedor VARCHAR(30) NULL,
+    caja_id INT UNSIGNED NULL,
+    usuario_id INT UNSIGNED NULL,
+    activa TINYINT(1) NOT NULL DEFAULT 1,
+    orden INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_terminal_nombre (negocio_id, sucursal_id, nombre)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS caja_turnos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

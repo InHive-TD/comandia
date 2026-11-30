@@ -19,12 +19,16 @@ export interface CajaCfg {
   pedir_fondo: boolean;
   /** Quienes levantan pedidos (mesero) también pueden cobrar. */
   mesero_cobra: boolean;
+  /** Registrar con qué terminal de tarjeta se cobró cada pago con tarjeta. */
+  terminales: boolean;
+  /** Cada persona o caja solo ve las terminales que tiene asignadas (más las libres). */
+  terminal_propia: boolean;
 }
 
-export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false };
+export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false };
 
 const MODOS: readonly string[] = ['compartida', 'personal', 'cajas'];
-const BOOLS = ['turnos', 'ciego', 'pedir_fondo', 'mesero_cobra'] as const;
+const BOOLS = ['turnos', 'ciego', 'pedir_fondo', 'mesero_cobra', 'terminales', 'terminal_propia'] as const;
 
 /** Limpia lo guardado: solo campos conocidos; lo demás se ignora. */
 export function limpiarCaja(v: unknown): Partial<CajaCfg> {

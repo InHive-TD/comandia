@@ -6,6 +6,7 @@
  *        { accion: 'caja_cfg_quitar', destinos }                             quita los valores propios
  *        (con todas: true y 'general' en destinos, también se quitan los valores propios de cada sucursal)
  *        { accion: 'caja_crear', sucursal_id, nombre } · { accion: 'caja_renombrar', id, nombre } · { accion: 'caja_activa', id, activa }
+ *        { accion: 'terminal_crear', sucursal_id, nombre, proveedor?, caja_id?, usuario_id? } · { accion: 'terminal_editar', id, nombre, proveedor?, caja_id?, usuario_id?, activa }
  * El dueño cambia la empresa y cualquier sucursal; el gerente solo la suya.
  */
 import type { FastifyInstance } from 'fastify';
@@ -19,9 +20,12 @@ async function estado(c: ReturnType<typeof contexto>, alcance: number | null) {
   const niv = await nivelesCaja(c.nid);
   const sucs = await c.filas(`SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1${alcance !== null ? ' AND id = ?' : ''} ORDER BY orden, id`, alcance !== null ? [c.nid, alcance] : [c.nid]);
   const cajas = await c.filas('SELECT id, sucursal_id, nombre, activa FROM caja_cajas WHERE negocio_id = ? ORDER BY orden, id', [c.nid]);
+  const terms = await c.filas('SELECT id, sucursal_id, nombre, proveedor, caja_id, usuario_id, activa FROM caja_terminales WHERE negocio_id = ? ORDER BY orden, id', [c.nid]);
+  const cobradores = (await c.filas("SELECT id, nombre, rol, sucursal_id FROM usuarios WHERE negocio_id = ? AND activo = 1 AND rol IN ('caja','mesero','gerente','admin') ORDER BY nombre", [c.nid])).map((u) => ({ id: Number(u['id']), nombre: String(u['nombre']), rol: String(u['rol']) }));
   const abiertos = await c.filas("SELECT sucursal_id, COUNT(*) AS n FROM caja_turnos WHERE negocio_id = ? AND estado = 'abierto' GROUP BY sucursal_id", [c.nid]);
   return {
     defecto: CAJA_DEFECTO,
+    cobradores,
     puede_general: alcance === null,
     general: niv.general,
     efectivo_general: efectivaCaja({ general: niv.general, sucursales: new Map() }, 0),
@@ -30,6 +34,7 @@ async function estado(c: ReturnType<typeof contexto>, alcance: number | null) {
       return {
         id, nombre: String(s['nombre']), propio: niv.sucursales.get(id) ?? null, efectivo: efectivaCaja(niv, id),
         cajas: cajas.filter((x) => Number(x['sucursal_id']) === id).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), activa: Boolean(Number(x['activa'])) })),
+        terminales: terms.filter((x) => Number(x['sucursal_id']) === id).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), proveedor: x['proveedor'] === null ? '' : String(x['proveedor']), caja_id: x['caja_id'] === null ? null : Number(x['caja_id']), usuario_id: x['usuario_id'] === null ? null : Number(x['usuario_id']), activa: Boolean(Number(x['activa'])) })),
         turnos_abiertos: Number(abiertos.find((a) => Number(a['sucursal_id']) === id)?.['n'] ?? 0),
       };
     }),
@@ -95,6 +100,35 @@ export async function rutasAdminCaja(app: FastifyInstance): Promise<void> {
           const activa = datos['activa'] === true;
           if (!activa && (await c.filas("SELECT id FROM caja_turnos WHERE caja_id = ? AND estado = 'abierto'", [f['id']])).length > 0) throw fallo('Esa caja tiene un turno abierto: ciérralo antes de desactivarla.');
           await c.ejecutar('UPDATE caja_cajas SET activa = ? WHERE id = ?', [activa ? 1 : 0, f['id']]);
+        }
+        return { ok: true, caja: await estado(c, alcance) };
+      }
+
+      if (accion === 'terminal_crear' || accion === 'terminal_editar') {
+        const crear = accion === 'terminal_crear';
+        let sid: number;
+        let id = 0;
+        if (crear) sid = entero(datos['sucursal_id']);
+        else {
+          const f = (await c.filas('SELECT id, sucursal_id FROM caja_terminales WHERE id = ? AND negocio_id = ?', [entero(datos['id']), c.nid]))[0];
+          if (!f) throw new ErrorHttp(404, 'validacion', 'Esa terminal no existe.');
+          sid = Number(f['sucursal_id']); id = Number(f['id']);
+        }
+        await sucOk(sid);
+        const nombre = String(datos['nombre'] ?? '').trim().slice(0, 40);
+        if (nombre === '') throw fallo('Escribe el nombre de la terminal (por ejemplo: Terminal 1).');
+        if ((await c.filas('SELECT id FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND nombre = ? AND id <> ?', [c.nid, sid, nombre, id])).length > 0) throw fallo('Ya hay una terminal con ese nombre en esa sucursal.');
+        const proveedor = String(datos['proveedor'] ?? '').trim().slice(0, 30) || null;
+        const cajaId = Number(datos['caja_id'] ?? 0) || null;
+        const usuarioId = Number(datos['usuario_id'] ?? 0) || null;
+        if (cajaId !== null && (await c.filas('SELECT id FROM caja_cajas WHERE id = ? AND negocio_id = ? AND sucursal_id = ?', [cajaId, c.nid, sid])).length === 0) throw fallo('Esa caja no es de esta sucursal.');
+        if (usuarioId !== null && (await c.filas('SELECT id FROM usuarios WHERE id = ? AND negocio_id = ?', [usuarioId, c.nid])).length === 0) throw fallo('Ese usuario no existe.');
+        if (cajaId !== null && usuarioId !== null) throw fallo('Asígnala a una caja o a una persona, no a las dos.');
+        if (crear) {
+          const n = Number((await c.filas('SELECT COUNT(*) AS n FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ?', [c.nid, sid]))[0]?.['n'] ?? 0);
+          await c.ejecutar('INSERT INTO caja_terminales (negocio_id, sucursal_id, nombre, proveedor, caja_id, usuario_id, orden) VALUES (?, ?, ?, ?, ?, ?, ?)', [c.nid, sid, nombre, proveedor, cajaId, usuarioId, n]);
+        } else {
+          await c.ejecutar('UPDATE caja_terminales SET nombre = ?, proveedor = ?, caja_id = ?, usuario_id = ?, activa = ? WHERE id = ?', [nombre, proveedor, cajaId, usuarioId, datos['activa'] === false ? 0 : 1, id]);
         }
         return { ok: true, caja: await estado(c, alcance) };
       }

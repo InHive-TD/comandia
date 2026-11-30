@@ -257,7 +257,7 @@ function enlaceReabrir(o) {
 
 function filaPago(p) {
   const f = el('div', 'pago-fila' + (p.anulado ? ' anulado' : ''));
-  f.append(el('span', '', `${p.hora} · ${NOMBRE_METODO[p.metodo]} ${dinero.format(p.monto)}` + (p.propina > 0 ? ` + propina ${dinero.format(p.propina)}` : '') + (p.comision > 0 ? ` + comisión ${dinero.format(p.comision)}` : '') + (p.cobro ? ` · ${p.cobro}` : '')));
+  f.append(el('span', '', `${p.hora} · ${NOMBRE_METODO[p.metodo]} ${dinero.format(p.monto)}` + (p.propina > 0 ? ` + propina ${dinero.format(p.propina)}` : '') + (p.comision > 0 ? ` + comisión ${dinero.format(p.comision)}` : '') + (p.terminal ? ` · 💳 ${p.terminal}` : '') + (p.cobro ? ` · ${p.cobro}` : '')));
   if (p.partes && p.partes.length) f.append(el('small', 'pago-partes', 'Pagó: ' + p.partes.map((x) => `${x.unidades}× ${x.nombre}`).join(' · ')));
   if (!p.anulado) {
     const b = el('button', 'btn peligro', anularPendiente === p.id ? '¿Seguro? Anular' : 'Anular');
@@ -347,6 +347,20 @@ function pintarCorte() {
   if (r.por_cobrar > 0) c1.append(el('p', 'cobro-aviso', `Aún por cobrar: ${dinero.format(r.por_cobrar)} (${r.n_por_cobrar} pedidos).`));
   caja.append(c1);
 
+  if (r.por_terminal && r.por_terminal.length && turnoInfo && turnoInfo.cfg.terminales) {
+    const ct = el('section', 'corte ancho-total');
+    ct.append(el('h3', '', 'Tarjeta por terminal'));
+    const tt = el('table');
+    const th = el('thead'), fh = el('tr');
+    for (const [txt, n] of [['Terminal', 0], ['Cobros', 1], ['Ventas', 1], ['Propinas', 1]]) fh.append(el('th', n ? 'n' : '', txt));
+    th.append(fh);
+    const tb = el('tbody');
+    for (const x of r.por_terminal) { const f = el('tr'); f.append(el('td', '', x.terminal), el('td', 'n', String(x.n)), el('td', 'n', dinero.format(x.monto)), el('td', 'n', dinero.format(x.propina))); tb.append(f); }
+    tt.append(th, tb);
+    ct.append(tt, el('p', 'ayuda', 'Compara cada total con el reporte de su terminal. «Sin terminal» son cobros hechos antes de activar esta función.'));
+    caja.append(ct);
+  }
+
   const conPropina = datos.ordenes.filter((o) => o.propina > 0);
   const c2 = el('section', 'corte ancho-total');
   c2.append(el('h3', '', `Propinas por pedido (${conPropina.length})`));
@@ -412,6 +426,7 @@ function abrirCobro(o) {
   $('cb-recibido').value = '';
   $('cb-error').textContent = '';
   $('cb-confirmar').disabled = false;
+  cobro.terminal = null;
   pintarOpciones();
   recalcular();
   $('dlg-cobro').showModal();
@@ -485,6 +500,27 @@ function pintarDivision() {
 }
 $('cb-parte').addEventListener('toggle', () => { if (cobro) { if (!$('cb-parte').open) { cobro.sel = new Map(); $('cb-monto').value = ''; } pintarDivision(); recalcular(); } });
 
+/** Terminal de tarjeta: si el negocio las registra y hay más de una disponible, se elige con cuál se cobró (viene marcada la sugerida). */
+function pintarTerminales() {
+  const lista = (turnoInfo && turnoInfo.terminales) || [];
+  if (cobro.terminal === null || cobro.terminal === undefined) {
+    const s = lista.find((x) => x.sugerida) || (lista.length === 1 ? lista[0] : null);
+    cobro.terminal = s ? s.id : null;
+  }
+  const ver = cobro.metodo === 'tarjeta' && lista.length > 1;
+  $('cb-terminal-grupo').hidden = !ver;
+  const c = $('cb-terminales');
+  c.replaceChildren();
+  if (!ver) return;
+  for (const t of lista) {
+    const b = el('button', 'btn', '💳 ' + t.nombre);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(cobro.terminal === t.id));
+    b.addEventListener('click', () => { cobro.terminal = t.id; pintarTerminales(); });
+    c.append(b);
+  }
+}
+
 function pintarOpciones() {
   const m = $('cb-metodos');
   m.replaceChildren();
@@ -496,6 +532,7 @@ function pintarOpciones() {
     m.append(b);
   }
   $('cb-efectivo').hidden = cobro.metodo !== 'efectivo';
+  pintarTerminales();
 }
 
 function recalcular() {
@@ -529,6 +566,11 @@ $('form-cobro').addEventListener('submit', async (ev) => {
   $('cb-error').textContent = '';
   try {
     const carga = { accion: 'cobrar', orden_id: cobro.orden.id, metodo: cobro.metodo, propina: propinaActual() };
+    const terms = (turnoInfo && turnoInfo.terminales) || [];
+    if (cobro.metodo === 'tarjeta' && terms.length > 0) {
+      if (!cobro.terminal) { $('cb-error').textContent = 'Elige la terminal con la que se cobró.'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }
+      carga.terminal_id = cobro.terminal;
+    }
     if (dividiendo() && cobro.modo !== 'monto') {
       if (!haySeleccion()) { $('cb-error').textContent = 'Elige qué platos o platillos paga ahora.'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }
       carga.items = [...cobro.sel].filter(([, n]) => n > 0).map(([item_id, unidades]) => ({ item_id, unidades }));
@@ -673,6 +715,7 @@ function filaTurno(t, { cerrar = false } = {}) {
   const tit = `${t.caja ? t.caja + ' · ' : ''}${t.usuario}`;
   const info = el('div', 'turno-lista-info');
   info.append(el('strong', '', tit), el('small', '', `${t.abierto_en}${t.cerrado_en ? ' → ' + t.cerrado_en.slice(11) : ''} · fondo ${dinero.format(t.fondo)}`), el('small', '', resumenTurno(t)));
+  if (turnoInfo && turnoInfo.cfg.terminales && t.tarjeta_por_terminal && t.tarjeta_por_terminal.length) info.append(el('small', '', '💳 ' + t.tarjeta_por_terminal.map((x) => `${x.terminal} ${dinero.format(x.monto)}`).join(' · ')));
   f.append(info);
   if (t.estado === 'cerrado') {
     const d = t.diferencia;
