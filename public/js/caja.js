@@ -545,13 +545,27 @@ function pintarTerminales() {
   const c = $('cb-terminales');
   c.replaceChildren();
   if (!ver) return;
-  for (const t of lista) {
-    const b = el('button', 'btn', (t.tipo === 'conectada' ? '🌐 ' : '💳 ') + t.nombre);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(cobro.terminal === t.id));
-    b.addEventListener('click', () => { cobro.terminal = t.id; pintarTerminales(); pintarOpciones(); });
-    c.append(b);
+  // Dos grupos: conectadas (Mercado Pago, se envía el cobro) y manuales (Bluetooth/celular). Solo aparece el botón de un grupo si tiene terminales.
+  const grupos = [['conectada', '🌐 Conectadas'], ['manual', '📱 Manuales']].map(([tipo, txt]) => [tipo, txt, lista.filter((x) => (x.tipo === 'conectada' ? 'conectada' : 'manual') === tipo)]).filter((g) => g[2].length > 0);
+  const actual = lista.find((x) => x.id === cobro.terminal);
+  const tipoActual = actual ? (actual.tipo === 'conectada' ? 'conectada' : 'manual') : grupos[0][0];
+  const elegir = (id) => { cobro.terminal = id; pintarTerminales(); pintarOpciones(); };
+  if (grupos.length > 1) {
+    const fila = el('div', 'cb-opciones cb-tipos');
+    for (const [tipo, txt, ts] of grupos) {
+      const b = el('button', 'btn', `${txt} (${ts.length})`); b.type = 'button';
+      b.setAttribute('aria-pressed', String(tipo === tipoActual));
+      b.addEventListener('click', () => { if (tipo !== tipoActual) elegir((ts.find((x) => x.sugerida) || ts[0]).id); });
+      fila.append(b);
+    }
+    c.append(fila);
   }
+  const ts = grupos.find((g) => g[0] === tipoActual)[2];
+  const sel = el('select', 'cb-sel-terminal'); sel.setAttribute('aria-label', 'Terminal');
+  for (const t of ts) { const o = el('option', '', t.nombre + (t.sugerida ? ' · por defecto' : '')); o.value = String(t.id); sel.append(o); }
+  sel.value = String(cobro.terminal);
+  sel.addEventListener('change', () => elegir(Number(sel.value)));
+  c.append(sel);
 }
 
 /** Si hay que capturar los últimos dígitos: solo con tarjeta y en terminales manuales (las conectadas devuelven su folio). Devuelve 'no' | 'opcional' | 'obligatorio'. */

@@ -3375,9 +3375,16 @@ function cjCampo(texto, control, clase) {
   l.append(el('span', '', texto), control);
   return l;
 }
+/** Casilla «Por defecto» con su ⓘ: la terminal que viene elegida al cobrar con tarjeta. */
+function cjDefecto(casilla) {
+  const l = el('label', 'cj-defecto'); const tip = el('span', 'tip', 'i'); tip.tabIndex = 0;
+  tip.dataset.tip = 'Al cobrar con tarjeta, esta terminal viene seleccionada de entrada (quien cobra puede cambiarla en ese momento). Solo una terminal por defecto en cada sucursal.';
+  l.append(casilla, el('span', '', 'Terminal por defecto'), tip);
+  return l;
+}
 function cjPintarTerminales() {
   const cont = $('cj-terminales-lista');
-  cont.replaceChildren(el('p', 'ayuda', 'Cada sucursal tiene sus terminales. La ★ marca la que viene elegida al cobrar con tarjeta (solo una). Los cambios en una terminal se guardan al momento.'));
+  cont.replaceChildren(el('p', 'ayuda', 'Cada sucursal tiene sus terminales. La casilla «Terminal por defecto» marca la que viene elegida al cobrar con tarjeta (solo una). Los cambios en una terminal se guardan al momento.'));
   let total = 0;
   for (const s of datosCaja.sucursales) {
     const bloque = el('div', 'cj-suc');
@@ -3408,27 +3415,23 @@ function cjPintarTerminales() {
       if (esNueva) {
         cabeza.append(el('span', 'cj-term-tit', '＋ Nueva terminal'), cjCampo('Nombre', nom, 'cj-grande'));
         const pd = el('input'); pd.type = 'checkbox'; pd.checked = s.terminales.length === 0;
-        const pdl = el('label', 'cj-term-act'); pdl.append(pd, el('span', '', '★ Por defecto'));
-        const detalle = el('div', 'cj-term-det'); detalle.append(cjCampo('Tipo', tipo), cjCampo('Se usa en', asig), cjCampo('Proveedor', prov), mpc);
+        const detalle = el('div', 'cj-term-det'); detalle.append(cjCampo('Tipo', tipo), cjCampo('Se usa en', asig), cjCampo('Proveedor', prov), mpc, cjDefecto(pd));
         tipo.addEventListener('change', aTexto);
         const bag = el('button', 'btn chico principal', 'Agregar terminal'); bag.type = 'button';
         bag.addEventListener('click', () => cjAccion({ accion: 'terminal_crear', sucursal_id: s.id, nombre: nom.value.trim() || nom.placeholder, proveedor: prov.value.trim(), tipo: tipo.value, predeterminada: pd.checked, mp_terminal_id: mpin.value.trim(), ...cuerpo(asig) }, err));
-        const pie = el('div', 'cj-term-pie'); pie.append(pdl, bag);
+        const pie = el('div', 'cj-term-pie'); pie.append(bag);
         fila.append(cabeza, detalle, pie, err);
         return fila;
       }
       total += t.activa ? 1 : 0;
-      const estrella = el('button', 'cj-estrella' + (t.predeterminada ? ' on' : ''), t.predeterminada ? '★' : '☆'); estrella.type = 'button';
-      estrella.title = t.predeterminada ? 'Terminal por defecto: viene elegida al cobrar con tarjeta. Toca para quitarla.' : 'Poner como terminal por defecto';
-      estrella.setAttribute('aria-pressed', t.predeterminada ? 'true' : 'false');
+      const pd = el('input'); pd.type = 'checkbox'; pd.checked = !!t.predeterminada;
       const act = el('label', 'switch cj-term-sw'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = t.activa;
       act.append(ck, el('span', 'slider'), el('span', '', 'Activa'));
-      const guardar = (predet) => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, predeterminada: predet, tipo: tipo.value, mp_terminal_id: mpin.value.trim(), ...cuerpo(asig) }, err);
-      estrella.addEventListener('click', () => guardar(!t.predeterminada));
-      tipo.addEventListener('change', () => { aTexto(); if (tipo.value === 'conectada' && !mpin.value.trim()) { mpin.focus(); return; } guardar(!!t.predeterminada); });
-      for (const x of [nom, prov, asig, ck, mpin]) x.addEventListener('change', () => guardar(!!t.predeterminada));
-      cabeza.append(estrella, cjCampo('Nombre', nom, 'cj-grande'), act);
-      const detalle = el('div', 'cj-term-det'); detalle.append(cjCampo('Tipo', tipo), cjCampo('Se usa en', asig), cjCampo('Proveedor', prov), mpc);
+      const guardar = () => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, predeterminada: pd.checked, tipo: tipo.value, mp_terminal_id: mpin.value.trim(), ...cuerpo(asig) }, err);
+      tipo.addEventListener('change', () => { aTexto(); if (tipo.value === 'conectada' && !mpin.value.trim()) { mpin.focus(); return; } guardar(); });
+      for (const x of [nom, prov, asig, ck, mpin, pd]) x.addEventListener('change', guardar);
+      cabeza.append(cjCampo('Nombre', nom, 'cj-grande'), act);
+      const detalle = el('div', 'cj-term-det'); detalle.append(cjCampo('Tipo', tipo), cjCampo('Se usa en', asig), cjCampo('Proveedor', prov), mpc, cjDefecto(pd));
       fila.append(cabeza, detalle, err);
       return fila;
     };

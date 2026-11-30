@@ -1042,3 +1042,8 @@ fieldset.extras-campo { position: relative; }
 .cj-term-error:empty { display: none; }
 .cj-ref-fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
 .cj-ref-fila input, .cj-ref-fila select { flex: 1 1 14rem; max-width: 22rem; }
+.cj-defecto { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.cj-defecto input { width: 20px; height: 20px; }
+#cj-terminales-lista .cj-defecto { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; gap: 8px; width: auto; justify-self: start; }
+#cj-terminales-lista .cj-defecto input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; }
+#cj-terminales-lista .cj-defecto .tip { flex: 0 0 auto; }

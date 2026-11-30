@@ -131,3 +131,6 @@
 .mp-estado.espera::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 8px; border: 3px solid var(--color-borde); border-top-color: var(--color-vino); border-radius: 50%; animation: mp-giro 0.9s linear infinite; vertical-align: -2px; }
 @keyframes mp-giro { to { transform: rotate(360deg); } }
 .mp-botones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: .6rem; }
+#cb-terminales { display: grid; gap: 8px; }
+.cb-tipos .btn { min-height: 48px; }
+.cb-sel-terminal { width: 100%; min-height: 52px; font-size: 1.05rem; font-weight: 700; }
