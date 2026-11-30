@@ -524,3 +524,13 @@ body.barra-auto main.contenedor { padding-top: 8px; min-height: 100vh; }
 .vista-op{display:flex;align-items:center;gap:.6rem;padding:.7rem .2rem;font-size:1.05rem}
 .vista-op input{width:1.3rem;height:1.3rem}
 #btn-vista[data-vista="1"]{background:var(--acento,#e8590c);color:#fff}
+
+.vistas { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-self: center; }
+.desp { position: relative; }
+.desp > .btn { min-height: 40px; padding: 4px 14px; white-space: nowrap; }
+.desp > .btn[data-vista="1"] { background: var(--color-principal, #0f6e56); color: #fff; }
+.desp-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 220px; background: #fff; border: 1px solid var(--color-borde, #d9cbbd); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 6px; display: grid; gap: 2px; }
+.desp-menu[hidden] { display: none; }
+.desp-op { text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; min-height: 44px; }
+.desp-op:hover { background: var(--color-fondo, #f2f6f3); }
+.desp-op.marcada { color: var(--color-principal, #0f6e56); }

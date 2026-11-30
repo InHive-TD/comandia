@@ -892,50 +892,43 @@ iniciar();
 
 /* ------------------------------------------------------------------ */
 /*  Vista: general o una/varias parrillas (según la administración)    */
+/*  Dos desplegables en la fila «Pedidos en cocina», pegados a la derecha */
 /* ------------------------------------------------------------------ */
-function textoVista(p) {
+function nombresVista(p) {
   const n = vistaParrillas.map((id) => (p.lista.find((x) => x.id === id) || {}).nombre).filter(Boolean);
   return n.length ? n.join(' + ') : 'General';
 }
 function ajustarVista(p) {
-  const boton = $('btn-vista');
-  if (!boton) return;
-  if (!p || !p.activo || !p.lista.length) { boton.hidden = true; if (vistaParrillas.length) { vistaParrillas = []; guardar('cocina_vista', ''); } return; }
+  const caja = $('vistas');
+  if (!caja) return;
+  if (!p || !p.activo || !p.lista.length) { caja.hidden = true; if (vistaParrillas.length) { vistaParrillas = []; guardar('cocina_vista', ''); } return; }
   // Si una parrilla elegida ya no existe o ya no se ofrece, se quita.
   const validas = vistaParrillas.filter((id) => p.lista.some((x) => x.id === id));
   if (validas.length !== vistaParrillas.length) { vistaParrillas = validas; guardar('cocina_vista', validas.join(',')); firma = ''; }
-  boton.hidden = false;
-  boton.textContent = '🔥 ' + textoVista(p);
-  boton.dataset.vista = vistaParrillas.length ? '1' : '';
+  caja.hidden = false;
+  $('btn-vista').textContent = nombresVista(p) + ' ▾';
+  $('btn-vista').dataset.vista = vistaParrillas.length ? '1' : '';
+  // «Pedido completo / Solo mis platillos» solo tiene sentido dentro de una parrilla (o si el usuario tiene las suyas)
+  const verSolo = vistaParrillas.length > 0 || p.restringido;
+  $('desp-solo').hidden = !verSolo;
+  $('btn-solo').textContent = (soloMios ? 'Solo mis platillos' : 'Pedido completo') + ' ▾';
 }
-function abrirVista() {
-  const p = datos && datos.parrillas;
-  if (!p) return;
-  const lista = $('vista-lista');
-  lista.replaceChildren();
-  const fila = (texto, marcado, alCambiar, tipo) => {
-    const l = el('label', 'vista-op');
-    const c = el('input'); c.type = tipo; c.name = 'vista-op'; c.checked = marcado;
-    c.addEventListener('change', () => alCambiar(c.checked));
-    l.append(c, el('span', '', texto));
-    lista.append(l);
-  };
-  fila('General (todos los pedidos)', vistaParrillas.length === 0, () => { aplicarVista([]); $('dlg-vista').close(); }, 'radio');
-  for (const x of p.lista) {
-    fila(x.nombre, vistaParrillas.includes(x.id), (on) => {
-      const nuevas = on ? [...vistaParrillas, x.id] : vistaParrillas.filter((id) => id !== x.id);
-      aplicarVista(nuevas);
-      abrirVista();
-    }, 'checkbox');
-  }
-  const sep = el('p', 'ayuda', 'En esta vista mostrar:'); lista.append(sep);
-  for (const [v, tx] of [[false, 'Pedido completo (lo mío resaltado)'], [true, 'Solo mis platillos']]) {
-    const l = el('label', 'vista-op');
-    const c = el('input'); c.type = 'radio'; c.name = 'vista-solo'; c.checked = soloMios === v;
-    c.addEventListener('change', () => { soloMios = v; guardar('cocina_solo', v ? '1' : ''); firma = ''; cargar(true); });
-    l.append(c, el('span', '', tx)); lista.append(l);
-  }
-  if (!$('dlg-vista').open) $('dlg-vista').showModal();
+function cerrarMenus() {
+  for (const m of document.querySelectorAll('.desp-menu')) m.hidden = true;
+  for (const b of document.querySelectorAll('.desp > button')) b.setAttribute('aria-expanded', 'false');
+}
+function abrirMenu(boton, menu, llenar) {
+  const abierto = !menu.hidden;
+  cerrarMenus();
+  if (abierto) return;
+  menu.replaceChildren(); llenar(menu);
+  menu.hidden = false; boton.setAttribute('aria-expanded', 'true');
+}
+function opcionMenu(menu, texto, marcada, alElegir) {
+  const b = el('button', 'desp-op' + (marcada ? ' marcada' : ''), (marcada ? '✓ ' : '') + texto);
+  b.type = 'button'; b.setAttribute('role', 'menuitem');
+  b.addEventListener('click', alElegir);
+  menu.append(b);
 }
 function aplicarVista(ids) {
   vistaParrillas = ids;
@@ -943,8 +936,28 @@ function aplicarVista(ids) {
   firma = '';
   cargar(true);
 }
-$('btn-vista').addEventListener('click', abrirVista);
-$('vista-cerrar').addEventListener('click', () => $('dlg-vista').close());
+$('btn-vista').addEventListener('click', () => {
+  const p = datos && datos.parrillas;
+  if (!p) return;
+  abrirMenu($('btn-vista'), $('menu-vista'), (menu) => {
+    opcionMenu(menu, 'General (todos los pedidos)', vistaParrillas.length === 0, () => { cerrarMenus(); aplicarVista([]); });
+    for (const x of p.lista) {
+      opcionMenu(menu, x.nombre, vistaParrillas.includes(x.id), () => {
+        // se pueden juntar varias parrillas: vuelve a abrir el menú para sumar otra
+        aplicarVista(vistaParrillas.includes(x.id) ? vistaParrillas.filter((id) => id !== x.id) : [...vistaParrillas, x.id]);
+        cerrarMenus();
+      });
+    }
+  });
+});
+$('btn-solo').addEventListener('click', () => {
+  abrirMenu($('btn-solo'), $('menu-solo'), (menu) => {
+    for (const [v, tx] of [[false, 'Pedido completo (lo mío resaltado)'], [true, 'Solo mis platillos']]) {
+      opcionMenu(menu, tx, soloMios === v, () => { soloMios = v; guardar('cocina_solo', v ? '1' : ''); firma = ''; cerrarMenus(); cargar(true); });
+    }
+  });
+});
+document.addEventListener('click', (ev) => { if (!ev.target.closest('.desp')) cerrarMenus(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarMenus(); });
 vistaParrillas = (leer('cocina_vista') || '').split(',').map(Number).filter((n) => n > 0);
-
 soloMios = leer('cocina_solo') === '1';
