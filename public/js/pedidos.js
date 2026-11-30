@@ -26,11 +26,12 @@ function nuevoToken() {
 /* ------------------------------------------------------------------ */
 
 const hashInicial = location.hash;   // antes de que mostrar() lo reescriba
+let cajaEnPedidos = true;   // el administrador puede quitar el botón «Caja» de esta pantalla (Ajustes de pedidos)
 function mostrar(vista) {
   if (vista !== 'vista-seguimiento') detenerSeguimiento();
   for (const id of ['vista-login', 'vista-aviso', 'vista-pedido', 'vista-seguimiento']) $(id).hidden = id !== vista;
   $('btn-salir').hidden = vista === 'vista-login';
-  $('btn-caja').hidden = vista === 'vista-login' || vista === 'vista-aviso';
+  $('btn-caja').hidden = vista === 'vista-login' || vista === 'vista-aviso' || !cajaEnPedidos;
   const sesion = vista === 'vista-pedido' || vista === 'vista-seguimiento';
   $('btn-tomar').hidden = !sesion;
   $('btn-seguimiento').hidden = !sesion;
@@ -204,6 +205,8 @@ async function cargarMenu() {
     menu = r.menu;
     // El dueño puede apagar el buscador por código rápido: se oculta toda la sección (campo, botón y mensajes)
     $('form-codigo').hidden = r.codigo_rapido === false;
+    cajaEnPedidos = r.caja_en_pedidos !== false;
+    if (cajaEnPedidos === false) $('btn-caja').hidden = true;
     pedirPorMesa = r.pedir_por_mesa === true;
     tiposOk = Array.isArray(r.tipos_pedido) && r.tipos_pedido.length ? r.tipos_pedido : ['aqui', 'llevar', 'recoger'];
     envioDom = Number(r.envio) || 0; envioGratisDesde = Number(r.envio_gratis) || 0;

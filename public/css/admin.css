@@ -1014,5 +1014,12 @@ fieldset.extras-campo { position: relative; }
 .cj-term.nueva { margin-top: 6px; }
 @media (max-width: 640px) { .cj-term { grid-template-columns: 1fr 1fr; } }
 
+#mp-campos label { display: block; margin: .4rem 0; font-weight: 600; }
+#mp-campos input { width: 100%; font-weight: 400; }
+.cj-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin: .5rem 0; }
+.cj-mpid { grid-column: 1 / -1; }
+#mp-lista div { font-family: monospace; font-size: .85rem; padding: 1px 0; word-break: break-all; }
+#mp-recientes h4 { margin: .8rem 0 .3rem; }
+#mp-recientes tr.alerta { background: #fde8e8; }
 .cj-ref-fila { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0; font-weight: 600; }
 .cj-ref-fila select { width: auto; font-weight: 400; }

@@ -76,6 +76,8 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('pagos', 'turno_id', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_por', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_motivo', 'VARCHAR(120) NULL');
+  await asegurarColumna('caja_terminales', 'mp_terminal_id', 'VARCHAR(80) NULL');   // id de la terminal en Mercado Pago (terminales conectadas)
+  await asegurarColumna('pagos', 'mp_order_id', 'VARCHAR(40) NULL');
   await asegurarColumna('caja_terminales', 'tipo', "VARCHAR(12) NOT NULL DEFAULT 'manual'");   // manual (Bluetooth/celular: se capturan los dígitos) · conectada (por API, próximamente)
   await asegurarColumna('pagos', 'ref_tarjeta', 'VARCHAR(8) NULL');   // últimos dígitos de la transacción con tarjeta (los captura quien cobra)
   await asegurarColumna('pagos', 'terminal_id', 'INT UNSIGNED NULL');   // terminal de tarjeta con la que se cobró
@@ -303,6 +305,28 @@ async function actualizarV2(): Promise<void> {
     activa TINYINT(1) NOT NULL DEFAULT 1,
     orden INT NOT NULL DEFAULT 0,
     UNIQUE KEY uq_terminal_nombre (negocio_id, sucursal_id, nombre)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Cobros enviados a una terminal conectada (Mercado Pago): uno por intento; al aprobarse se registra el pago con las mismas reglas de siempre
+  await ejecutar(`CREATE TABLE IF NOT EXISTS caja_mp_cobros (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    orden_id INT UNSIGNED NOT NULL,
+    terminal_id INT UNSIGNED NOT NULL,
+    usuario_id INT UNSIGNED NOT NULL,
+    idem VARCHAR(40) NOT NULL,
+    mp_order_id VARCHAR(40) NULL,
+    modo VARCHAR(12) NOT NULL,
+    estado VARCHAR(16) NOT NULL DEFAULT 'creado',
+    total DECIMAL(10,2) NOT NULL,
+    carga TEXT NOT NULL,
+    pago_id INT UNSIGNED NULL,
+    detalle VARCHAR(240) NULL,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_mp_idem (idem),
+    KEY ix_mp_orden (negocio_id, mp_order_id),
+    KEY ix_mp_estado (negocio_id, sucursal_id, estado)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS caja_turnos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

@@ -152,6 +152,24 @@ async function estadoCodigoRapido(nid: number, alcance: number | null) {
   return { general, puede_general: alcance === null, sucursales: sucs.map((s) => ({ id: Number(s['id']), nombre: s['nombre'], activo: !apagadas.has(Number(s['id'])) })) };
 }
 
+/** ¿Se ofrece el botón «Caja» en la pantalla de Pedidos? Igual que el código rápido: necesita el interruptor general Y el de la sucursal (ambos por defecto sí). */
+export async function cajaEnPedidosGeneral(nid: number): Promise<boolean> {
+  const r = await filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'caja_en_pedidos'", [nid]);
+  return r.length === 0 || r[0]!['valor'] !== '0';
+}
+export async function cajaEnPedidosEn(nid: number, sid: number): Promise<boolean> {
+  if (!(await cajaEnPedidosGeneral(nid))) return false;
+  const r = await filas('SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = ?', [nid, `caja_en_pedidos@${sid}`]);
+  return r.length === 0 || r[0]!['valor'] !== '0';
+}
+async function estadoCajaEnPedidos(nid: number, alcance: number | null) {
+  const sucs = await filas(`SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1${alcance !== null ? ` AND id = ${Math.trunc(alcance)}` : ''} ORDER BY orden, id`, [nid]);
+  const general = await cajaEnPedidosGeneral(nid);
+  const propios = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND clave LIKE 'caja\\_en\\_pedidos@%'", [nid]);
+  const apagadas = new Set(propios.filter((f) => f['valor'] === '0').map((f) => Number(String(f['clave']).split('@')[1])));
+  return { general, puede_general: alcance === null, sucursales: sucs.map((s) => ({ id: Number(s['id']), nombre: s['nombre'], activo: !apagadas.has(Number(s['id'])) })) };
+}
+
 /** Prioridad y tiempos: lo propio de la empresa y de cada sucursal, y lo que realmente se usa en cada una. */
 async function estadoPrioridad(nid: number, alcance: number | null) {
   const niv = await nivelesPrioridad(nid);
@@ -192,13 +210,13 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
         ).map((f) => ({ id: Number(f['id']), nombre: f['nombre'], categoria_id: Number(f['categoria_id']), categoria: f['categoria'], prioridades: niveles.get(Number(f['id'])) ?? {} }));
         const general = alcance === null;
         return { ok: true, estaciones, productos, modalidad: await bonosModalidad(c, general), min_preparacion: await minutosPreparacion(c, general), lote: await categoriasLote(c, general), lote_productos: await productosLote(c, general), general,
-          codigo_rapido: await estadoCodigoRapido(c.nid, alcance), cocina_horizontal: await estadoCocinaHorizontal(c.nid, alcance), pedir_por_mesa: await estadoPedirPorMesa(c.nid, alcance), carriles: await estadoCarriles(c.nid, alcance), prioridad_tiempos: await estadoPrioridad(c.nid, alcance) };
+          codigo_rapido: await estadoCodigoRapido(c.nid, alcance), caja_en_pedidos: await estadoCajaEnPedidos(c.nid, alcance), cocina_horizontal: await estadoCocinaHorizontal(c.nid, alcance), pedir_por_mesa: await estadoPedirPorMesa(c.nid, alcance), carriles: await estadoCarriles(c.nid, alcance), prioridad_tiempos: await estadoPrioridad(c.nid, alcance) };
       }
 
       exigirMetodo(req, 'POST');
       const datos = cuerpoJson(req);
       const accion = String(datos['accion'] ?? '');
-      if (alcance !== null && !['lote', 'modalidad', 'codigo_rapido', 'cocina_horizontal', 'pedir_por_mesa', 'carril_activo', 'carriles', 'prioridad_tiempos', 'prioridad_quitar'].includes(accion)) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto.');
+      if (alcance !== null && !['lote', 'modalidad', 'codigo_rapido', 'caja_en_pedidos', 'cocina_horizontal', 'pedir_por_mesa', 'carril_activo', 'carriles', 'prioridad_tiempos', 'prioridad_quitar'].includes(accion)) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto.');
       const guardar = (clave: string, valor: string) =>
         c.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, clave, valor]);
 
@@ -217,6 +235,21 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
           await guardar(`codigo_rapido@${sid}`, activo ? '1' : '0');
         }
         return { ok: true, codigo_rapido: await estadoCodigoRapido(c.nid, alcance) };
+      }
+
+      // Botón «Caja» en la pantalla de Pedidos (por defecto encendido): general (solo el dueño) y por sucursal.
+      if (accion === 'caja_en_pedidos') {
+        const activo = noVacio(datos['activo']);
+        if (datos['ambito'] === 'general') {
+          if (alcance !== null) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto para toda la empresa.');
+          await guardar('caja_en_pedidos', activo ? '1' : '0');
+        } else {
+          const sid = alcance ?? entero(datos['sucursal_id']);
+          if ((await c.filas('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [sid, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
+          if (activo && alcance !== null && !(await cajaEnPedidosGeneral(c.nid))) throw new ErrorHttp(403, 'validacion', 'El dueño apagó la caja en Pedidos para toda la empresa. Pídele que la active para poder activarla aquí.');
+          await guardar(`caja_en_pedidos@${sid}`, activo ? '1' : '0');
+        }
+        return { ok: true, caja_en_pedidos: await estadoCajaEnPedidos(c.nid, alcance) };
       }
 
       // Encender / apagar un carril en UNA sucursal: el dueño en cualquiera y el gerente en la suya. No cambia la definición del carril.

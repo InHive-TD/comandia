@@ -2088,6 +2088,36 @@ const dlgTomaPedidos = $('dlg-toma-pedidos');
 
 let tpOrig = null; let tpEstado = new Map(); let tpSucursales = [];
 let tmOrig = null; let tmEstado = new Map();
+let cpOrig = null; let cpEstado = new Map(); let cpSucursales = [];
+
+/** Botón «Caja» en Pedidos: interruptor general y una casilla por sucursal (mismo esquema que el código rápido). */
+function pintarCajaEnPedidos(cp) {
+  cpOrig = { general: cp.general, puede_general: cp.puede_general, sucursales: cp.sucursales.map((s) => ({ id: s.id, activo: s.activo })) };
+  cpEstado = new Map(cp.sucursales.map((s) => [s.id, s.activo]));
+  cpSucursales = cp.sucursales;
+  $('cp-general-fila').hidden = !cp.puede_general;
+  $('cp-general').checked = cp.general;
+  $('cp-nota').hidden = cp.general || cp.puede_general;
+  cpPintarLista();
+}
+function cpPintarLista() {
+  const lista = $('cp-lista');
+  lista.replaceChildren();
+  for (const s of cpSucursales) {
+    const x = el('input'); x.type = 'checkbox'; x.checked = $('cp-general').checked && cpEstado.get(s.id); x.disabled = !$('cp-general').checked;
+    x.title = x.disabled ? 'Apagado para toda la empresa' : '';
+    x.addEventListener('change', () => { cpEstado.set(s.id, x.checked); acActualizar(); });
+    const fila = el('label', 'lote-op'); fila.append(x, el('span', '', s.nombre));
+    lista.append(fila);
+  }
+}
+function cpCambios() {
+  if (!cpOrig) return [];
+  const g = $('cp-general').checked; const c = [];
+  if (cpOrig.puede_general && g !== cpOrig.general) c.push({ ambito: 'general', activo: g });
+  if (g) for (const s of cpOrig.sucursales) if (cpEstado.get(s.id) !== s.activo) c.push({ ambito: 'sucursal', sucursal_id: s.id, activo: cpEstado.get(s.id) });
+  return c;
+}
 
 /** Dibuja el interruptor general y una casilla por sucursal con el estado que manda el servidor. */
 function pintarCodigoRapido(cr) {
@@ -2139,30 +2169,32 @@ function tmCambios() {
 }
 /** Guarda lo pendiente de Ajustes de pedidos (pedir por mesa y código rápido). Devuelve true si salió bien. */
 async function guardarTomaPedidos() {
-  $('tp-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = '';
+  $('tp-error').textContent = ''; $('cp-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = '';
   try {
     if (ctSucio()) await guardarTiposPedido();
     for (const c of tmCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'pedir_por_mesa', ...c });
     for (const c of tpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'codigo_rapido', ...c });
+    for (const c of cpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'caja_en_pedidos', ...c });
     avisar('Ajustes de pedidos guardados');
     await cargarCfgCliente();
     const ap = await pedir(API + 'admin/prioridades.php');
-    pintarCodigoRapido(ap.codigo_rapido); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar();
+    pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar();
     return true;
   } catch (err) {
     $('tp-error').textContent = err.message;
     try { await cargarCfgCliente(); } catch { /* se queda como estaba */ }
-    try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar(); } catch { /* se queda como estaba */ }
+    try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar(); } catch { /* se queda como estaba */ }
     return false;
   }
 }
 $('tm-general').addEventListener('change', acActualizar);
 $('tp-general').addEventListener('change', () => { tpPintarLista(); acActualizar(); });
-PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || tmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
+$('cp-general').addEventListener('change', () => { cpPintarLista(); acActualizar(); });
+PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || cpCambios().length > 0 || tmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
 
 $('btn-toma-pedidos').addEventListener('click', async () => {
   $('tp-error').textContent = '';
-  try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarPedirPorMesa(ap.pedir_por_mesa); await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }
+  try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }
   abrirPagina(dlgTomaPedidos, 'btn-toma-pedidos');
 });
 $('tp-cerrar').addEventListener('click', () => dlgTomaPedidos.close());
@@ -3246,7 +3278,9 @@ let datosCaja = null, cjBase = null;
 const cjCajasEl = () => [...document.querySelectorAll('#cj-ambitos input[data-d]')];
 const cjSeleccion = () => cjCajasEl().filter((x) => x.checked).map((x) => x.dataset.d);
 const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value });
-const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer() });
+let datosMp = null, mpHalladas = [];
+const mpLeer = () => (datosMp ? { modo: $('mp-modo').value, token: $('mp-token').value.trim(), secreto: $('mp-secreto').value.trim() } : null);
+const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer(), m: mpLeer() });
 const cjSucio = () => cjBase !== null && cjSnap() !== cjBase;
 function cjPonerValores(cfg) {
   $('cj-turnos').checked = !!cfg.turnos; $('cj-modo').value = cfg.modo; $('cj-ciego').checked = !!cfg.ciego;
@@ -3318,13 +3352,20 @@ async function cjAccion(cuerpo) {
   catch (err) { $('cj-error').textContent = err.message; }
 }
 /** Terminales de tarjeta por sucursal: nombre, proveedor (opcional) y a quién se asignan (libre, una caja o una persona). Los cambios se aplican al momento. */
-/** Tipo de terminal: manual (Bluetooth/celular, se capturan los dígitos) o conectada (por internet, próximamente). */
+/** Tipo de terminal: manual (Bluetooth/celular, se capturan los dígitos) o conectada (Mercado Pago, se envía el cobro por internet). */
 function cjSelTipo(actual) {
   const s = el('select'); s.title = 'Tipo de terminal';
   const m = el('option', '', '📱 Manual (Bluetooth / celular)'); m.value = 'manual';
-  const c = el('option', '', '🌐 Conectada (próximamente)'); c.value = 'conectada'; c.disabled = true; c.title = 'Se podrá conectar una terminal por internet para enviarle el cobro directamente.';
+  const c = el('option', '', '🌐 Conectada (Mercado Pago)'); c.value = 'conectada';
+  const activo = datosMp && datosMp.modo !== 'apagado';
+  if (!activo && actual !== 'conectada') { c.disabled = true; c.title = 'Activa primero Mercado Pago (más abajo en esta página), guarda y vuelve aquí.'; }
   s.append(m, c); s.value = actual === 'conectada' ? 'conectada' : 'manual';
   return s;
+}
+/** Identificador de la terminal en Mercado Pago (solo para las conectadas); las halladas con «Buscar mis terminales» salen como sugerencias. */
+function cjInputMp(valor) {
+  const i = el('input'); i.type = 'text'; i.maxLength = 80; i.value = valor || ''; i.placeholder = 'Identificador en Mercado Pago (ej. NEWLAND_N950__…)'; i.setAttribute('list', 'mp-ids'); i.className = 'cj-mpid'; i.autocomplete = 'off';
+  return i;
 }
 function cjPintarTerminales() {
   const cont = $('cj-terminales-lista');
@@ -3351,10 +3392,12 @@ function cjPintarTerminales() {
       const prov = el('input'); prov.type = 'text'; prov.maxLength = 30; prov.value = t.proveedor; prov.placeholder = 'Proveedor (opcional)';
       const asig = el('select'); opcionesAsignar(asig, t.caja_id ? 'c:' + t.caja_id : t.usuario_id ? 'u:' + t.usuario_id : '');
       const tipo = cjSelTipo(t.tipo);
+      const mpin = cjInputMp(t.mp_terminal_id); mpin.hidden = tipo.value !== 'conectada';
       const act = el('label', 'cj-term-act'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = t.activa; act.append(ck, el('span', '', 'Activa'));
-      const guardar = () => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, tipo: tipo.value, ...cuerpo(asig) });
-      for (const x of [nom, prov, tipo, asig, ck]) x.addEventListener('change', guardar);
-      fila.append(nom, prov, tipo, asig, act);
+      const guardar = () => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, tipo: tipo.value, mp_terminal_id: mpin.value.trim(), ...cuerpo(asig) });
+      tipo.addEventListener('change', () => { mpin.hidden = tipo.value !== 'conectada'; if (tipo.value === 'conectada' && !mpin.value.trim()) { mpin.focus(); return; } guardar(); });
+      for (const x of [nom, prov, asig, ck, mpin]) x.addEventListener('change', guardar);
+      fila.append(nom, prov, tipo, asig, act, mpin);
       bloque.append(fila);
     }
     const nueva = el('div', 'cj-term nueva');
@@ -3362,9 +3405,11 @@ function cjPintarTerminales() {
     const prov = el('input'); prov.type = 'text'; prov.maxLength = 30; prov.placeholder = 'Proveedor (opcional)';
     const asig = el('select'); opcionesAsignar(asig, '');
     const tipoN = cjSelTipo('manual');
+    const mpN = cjInputMp(''); mpN.hidden = true;
+    tipoN.addEventListener('change', () => { mpN.hidden = tipoN.value !== 'conectada'; });
     const bag = el('button', 'btn chico principal', '+ Agregar terminal'); bag.type = 'button';
-    bag.addEventListener('click', () => cjAccion({ accion: 'terminal_crear', sucursal_id: s.id, nombre: nom.value.trim() || nom.placeholder, proveedor: prov.value.trim(), tipo: tipoN.value, ...cuerpo(asig) }));
-    nueva.append(nom, prov, tipoN, asig, bag);
+    bag.addEventListener('click', () => cjAccion({ accion: 'terminal_crear', sucursal_id: s.id, nombre: nom.value.trim() || nom.placeholder, proveedor: prov.value.trim(), tipo: tipoN.value, mp_terminal_id: mpN.value.trim(), ...cuerpo(asig) }));
+    nueva.append(nom, prov, tipoN, asig, bag, mpN);
     bloque.append(nueva);
     cont.append(bloque);
   }
@@ -3388,10 +3433,49 @@ function cjPoblar() {
   for (const [x] of cajas) x.checked = marcar.includes(x.dataset.d);
   cjMostrarDelPrimero(); cjPintarCajas(); cjCajasResumen(); cjPintarTerminales();
 }
-async function cargarCaja() { datosCaja = (await pedir(API + 'admin/caja.php')).caja; cjPoblar(); }
+const MP_ESTADOS = { creado: 'enviando', en_terminal: 'en la terminal', cancelando: 'cancelando', pagado: 'pagado ✓', rechazado: 'rechazado', cancelado: 'cancelado', expirado: 'expirado', sin_registrar: '⚠ cobrado en la terminal, sin anotar' };
+function mpPintar() {
+  const d = datosMp;
+  $('mp-desp').hidden = !d;
+  if (!d) return;
+  $('mp-modo').value = d.modo; $('mp-token').value = ''; $('mp-secreto').value = '';
+  $('mp-webhook').value = d.webhook;
+  const editar = d.puede_editar;
+  $('mp-modo').disabled = !editar; $('mp-campos').hidden = !editar;
+  $('mp-token-estado').textContent = d.tiene_token ? `Token guardado (termina en …${d.token_fin}). Para cambiarlo, pega otro.` : 'Todavía no hay token guardado.';
+  $('mp-quitar').hidden = !d.tiene_token;
+  $('mp-token').placeholder = d.tiene_token ? 'Token guardado: pega otro solo si quieres cambiarlo' : 'Pega aquí el Access Token (empieza con APP_USR- o TEST-)';
+  $('mp-secreto').placeholder = d.tiene_secreto ? 'Clave guardada: pega otra solo si quieres cambiarla' : 'Clave secreta del webhook';
+  const nombres = { apagado: 'Apagado', simulacion: 'Simulación', prueba: 'Prueba', produccion: 'Producción' };
+  $('mp-resumen').textContent = nombres[d.modo] + (d.tiene_token ? ' · token guardado' : '');
+  const r = $('mp-recientes'); r.replaceChildren();
+  if (d.recientes.length) {
+    r.append(el('h4', '', 'Últimos cobros por terminal conectada'));
+    const tb = el('table', 'tabla-inv'); const th = el('thead'); const trh = el('tr');
+    for (const x of ['Cuándo', 'Pedido', 'Terminal', 'Quién', 'Total', 'Estado']) trh.append(el('th', '', x));
+    th.append(trh); tb.append(th); const body = el('tbody');
+    for (const x of d.recientes) {
+      const f = el('tr'); f.append(el('td', '', x.cuando), el('td', '', '#' + x.orden_id), el('td', '', x.terminal), el('td', '', x.quien), el('td', 'n', dinero.format(x.total)), el('td', '', MP_ESTADOS[x.estado] || x.estado));
+      if (x.detalle) f.title = x.detalle;
+      if (x.estado === 'sin_registrar') f.className = 'alerta';
+      body.append(f);
+    }
+    tb.append(body); r.append(tb);
+  }
+}
+async function mpCargar() {
+  try { datosMp = (await pedir(API + 'admin/caja-mp.php')).mp; } catch { datosMp = null; }
+  if (!document.getElementById('mp-ids')) { const dl = document.createElement('datalist'); dl.id = 'mp-ids'; document.body.append(dl); }
+  mpPintar();
+}
+async function cargarCaja() { datosCaja = (await pedir(API + 'admin/caja.php')).caja; await mpCargar(); cjPoblar(); }
 async function guardarCaja() {
   $('cj-error').textContent = '';
   try {
+    const m = mpLeer(), m0 = cjBase ? JSON.parse(cjBase).m : null;
+    if (m && datosMp.puede_editar && JSON.stringify(m) !== JSON.stringify(m0)) {
+      await enviarJson(API + 'admin/caja-mp.php', { accion: 'guardar', modo: m.modo, token: m.token, secreto: m.secreto });
+    }
     await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg', destinos: cjDestinos(), cfg: cjLeer(), todas: cjTodas() });
     avisar('Ajustes de caja guardados');
     await cargarCaja();
@@ -4028,3 +4112,32 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
   // Casillas marcadas desde el código (al cargar o cambiar de empresa/sucursal) no avisan: se refresca el resumen cada poco
   setInterval(() => { document.querySelectorAll('details.desplegable').forEach((d) => { if (d._act && d.offsetParent !== null) d._act(); }); }, 700);
 })();
+
+// Mercado Pago: probar la conexión, buscar terminales y quitar el token (el modo y el token se guardan con el «Guardar» de arriba)
+for (const id of ['mp-modo', 'mp-token', 'mp-secreto']) $(id).addEventListener('input', () => acActualizar());
+$('mp-probar').addEventListener('click', async () => {
+  $('cj-error').textContent = '';
+  if (cjSucio()) { avisar('Guarda primero los cambios (botón Guardar de arriba) y luego prueba la conexión.', true); return; }
+  try { avisar((await enviarJson(API + 'admin/caja-mp.php', { accion: 'probar' })).mensaje); } catch (err) { $('cj-error').textContent = err.message; }
+});
+$('mp-buscar').addEventListener('click', async () => {
+  $('cj-error').textContent = '';
+  if (cjSucio()) { avisar('Guarda primero los cambios (botón Guardar de arriba) y luego busca tus terminales.', true); return; }
+  try {
+    mpHalladas = (await enviarJson(API + 'admin/caja-mp.php', { accion: 'terminales' })).terminales;
+    const lista = $('mp-lista'); lista.replaceChildren();
+    const dl = $('mp-ids'); dl.replaceChildren();
+    if (!mpHalladas.length) { lista.append('Mercado Pago no devolvió terminales. Revisa que la terminal esté vinculada a tu cuenta y en modo Punto de Venta (PDV).'); return; }
+    lista.append(el('strong', '', 'Terminales de tu cuenta (cópialas o elígelas en el campo «Identificador» de cada terminal conectada):'));
+    for (const t of mpHalladas) {
+      const o = document.createElement('option'); o.value = t.id; dl.append(o);
+      const p = el('div', '', `${t.id} · ${t.modo === 'PDV' ? 'modo PDV ✓' : 'modo ' + (t.modo || '¿?') + ' (no sirve para cobrar desde Comandia: cámbiala a PDV)'}`);
+      lista.append(p);
+    }
+    cjPintarTerminales();
+  } catch (err) { $('cj-error').textContent = err.message; }
+});
+$('mp-quitar').addEventListener('click', async () => {
+  if (!(await confirmar('¿Quitar el token de Mercado Pago? Las terminales conectadas dejarán de cobrar hasta que pegues uno nuevo.'))) return;
+  try { await enviarJson(API + 'admin/caja-mp.php', { accion: 'guardar', modo: 'apagado', quitar_token: true }); avisar('Token quitado'); await cargarCaja(); } catch (err) { $('cj-error').textContent = err.message; }
+});

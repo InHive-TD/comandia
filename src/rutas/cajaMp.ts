@@ -1,0 +1,113 @@
+/**
+ * Terminales conectadas de Mercado Pago.
+ *
+ *   GET  /caja-mp[?id=N]        → el cobro N (se consulta a Mercado Pago si sigue pendiente) o, sin id, los pendientes de esta persona
+ *   POST /caja-mp { accion: 'iniciar', ...(datos de un cobro con tarjeta + terminal_id) } · { accion: 'cancelar'|'simular', id, resultado? }
+ *
+ *   GET  /admin/caja-mp         → estado de la conexión (sin el token), URL del webhook y últimos cobros
+ *   POST /admin/caja-mp { accion: 'guardar', modo, token?, secreto?, quitar_token? }   (solo el dueño)
+ *        /admin/caja-mp { accion: 'probar' } · { accion: 'terminales' }                (lista las terminales de la cuenta)
+ *
+ *   POST /mp-webhook            → aviso de Mercado Pago (público; se verifica la firma si hay clave secreta y siempre se consulta el estado real)
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../auth.js';
+import { cajaDe } from '../cajaCfg.js';
+import { avisoMp, cancelarCobroMp, consultarCobroMp, iniciarCobroMp, pendientesDe, recientesMp, simularCobroMp } from '../cobrosMp.js';
+import { ErrorHttp, fallo } from '../errores.js';
+import { estadoPublicoMp, firmaValida, guardarMp, leerMp, listarTerminalesMp, MODOS_MP, probarMp, type ModoMp } from '../mercadoPago.js';
+import { contexto } from '../ordenes.js';
+
+function urlWebhook(req: FastifyRequest): string {
+  const proto = String(req.headers['x-forwarded-proto'] ?? 'https').split(',')[0]!.trim();
+  const host = String(req.headers['x-forwarded-host'] ?? req.headers['host'] ?? '').split(',')[0]!.trim();
+  return `${proto}://${host}/${req.negocio.slug}/api/mp-webhook.php`;
+}
+
+export async function rutasCajaMp(app: FastifyInstance): Promise<void> {
+  // ---------------------------------------------------------------- caja
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/caja-mp',
+    handler: async (req) => {
+      const u = await requerirRol(req, 'caja', 'admin', 'gerente', 'mesero');
+      const c = contexto(req);
+      const cfg = await cajaDe(c.nid, c.sid);
+      if (u.rol === 'mesero' && !cfg.mesero_cobra) throw new ErrorHttp(403, 'sin_permiso', 'No tienes permiso para hacer esto.');
+      if (req.method === 'GET') {
+        const id = Number((req.query as Record<string, unknown>)['id'] ?? 0) || 0;
+        if (id > 0) return { ok: true, cobro: await consultarCobroMp(c.nid, id) };
+        return { ok: true, pendientes: await pendientesDe(c.nid, c.sid, u.id) };
+      }
+      exigirMetodo(req, 'POST');
+      const datos = cuerpoJson(req);
+      const id = Number(datos['id'] ?? 0) || 0;
+      switch (String(datos['accion'] ?? '')) {
+        case 'iniciar': return { ok: true, cobro: await iniciarCobroMp(c, u, cfg, datos) };
+        case 'cancelar': return { ok: true, cobro: await cancelarCobroMp(c.nid, id) };
+        case 'simular': {
+          const r = String(datos['resultado'] ?? '');
+          if (r !== 'aprobado' && r !== 'rechazado') throw fallo('Elige el resultado a simular.');
+          return { ok: true, cobro: await simularCobroMp(c.nid, id, r) };
+        }
+        default: throw fallo('Acción desconocida.');
+      }
+    },
+  });
+
+  // ---------------------------------------------------------------- administración
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/admin/caja-mp',
+    handler: async (req) => {
+      const u = await requerirGestion(req);
+      const c = contexto(req);
+      const estado = async () => ({ ok: true, mp: { ...(await estadoPublicoMp(c.nid)), webhook: urlWebhook(req), puede_editar: u.rol === 'admin', recientes: await recientesMp(c.nid) } });
+      if (req.method === 'GET') return estado();
+      exigirMetodo(req, 'POST');
+      const datos = cuerpoJson(req);
+      switch (String(datos['accion'] ?? '')) {
+        case 'guardar': {
+          if (u.rol !== 'admin') throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede cambiar la conexión con Mercado Pago.');
+          const modo = String(datos['modo'] ?? '');
+          if (!MODOS_MP.includes(modo)) throw fallo('Elige el modo de Mercado Pago.');
+          await guardarMp(c.nid, { modo: modo as ModoMp, token: typeof datos['token'] === 'string' ? datos['token'] : undefined, secreto: typeof datos['secreto'] === 'string' ? datos['secreto'] : undefined, quitar_token: datos['quitar_token'] === true });
+          return estado();
+        }
+        case 'probar': {
+          const cfg = await leerMp(c.nid);
+          if (cfg.modo === 'apagado') throw fallo('Mercado Pago está apagado: elige un modo y guarda primero.');
+          const n = await probarMp(cfg);
+          return { ok: true, mensaje: cfg.modo === 'simulacion' ? 'Modo simulación: no se llama a Mercado Pago.' : `Conexión correcta: ${n} ${n === 1 ? 'terminal encontrada' : 'terminales encontradas'}.` };
+        }
+        case 'terminales': {
+          const cfg = await leerMp(c.nid);
+          if (cfg.modo === 'apagado') throw fallo('Mercado Pago está apagado: elige un modo y guarda primero.');
+          return { ok: true, terminales: await listarTerminalesMp(cfg) };
+        }
+        default: throw fallo('Acción desconocida.');
+      }
+    },
+  });
+
+  // ---------------------------------------------------------------- aviso de Mercado Pago (público)
+  app.post('/mp-webhook', async (req) => {
+    try {
+      const cuerpo = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const q = req.query as Record<string, unknown>;
+      const dataId = String((cuerpo['data'] as Record<string, unknown> | undefined)?.['id'] ?? q['data.id'] ?? q['id'] ?? '');
+      if (dataId === '') return { ok: true };
+      const cfg = await leerMp(req.negocio.id);
+      if (cfg.modo === 'apagado' || cfg.modo === 'simulacion') return { ok: true };
+      if (cfg.secreto) {
+        const firma = String(req.headers['x-signature'] ?? ''), rid = String(req.headers['x-request-id'] ?? '');
+        if (!firmaValida(cfg.secreto, firma, rid, dataId)) throw new ErrorHttp(401, 'firma', 'Firma no válida.');
+      }
+      await avisoMp(req.negocio.id, dataId);
+    } catch (e) {
+      if (e instanceof ErrorHttp && e.codigo === 'firma') throw e;
+      // Cualquier otro problema: se responde bien para que Mercado Pago no reintente sin parar; la caja también consulta por su cuenta
+    }
+    return { ok: true };
+  });
+}

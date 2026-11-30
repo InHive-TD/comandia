@@ -67,6 +67,7 @@ async function entrar(usuario) {
   $('fecha').value = fecha;
   mostrar('vista-caja');
   await cargar();
+  retomarMp();
   if (temporizador) temporizador.detener();
   temporizador = suscribirCambios(() => { if (!$('dlg-cobro').open) cargar(); }, { respaldoMs: 5000, url: API + 'eventos' });
 }
@@ -514,7 +515,7 @@ function pintarTerminales() {
   c.replaceChildren();
   if (!ver) return;
   for (const t of lista) {
-    const b = el('button', 'btn', '💳 ' + t.nombre);
+    const b = el('button', 'btn', (t.tipo === 'conectada' ? '🌐 ' : '💳 ') + t.nombre);
     b.type = 'button';
     b.setAttribute('aria-pressed', String(cobro.terminal === t.id));
     b.addEventListener('click', () => { cobro.terminal = t.id; pintarTerminales(); pintarOpciones(); });
@@ -529,6 +530,12 @@ function refPedida() {
   const t = ((turnoInfo && turnoInfo.terminales) || []).find((x) => x.id === cobro.terminal);
   return t && t.tipo !== 'manual' ? 'no' : modo;
 }
+/** ¿La terminal elegida es una terminal conectada (el cobro se envía a la terminal)? */
+function terminalConectada() {
+  if (!cobro || cobro.metodo !== 'tarjeta') return false;
+  const t = ((turnoInfo && turnoInfo.terminales) || []).find((x) => x.id === cobro.terminal);
+  return !!t && t.tipo === 'conectada';
+}
 function pintarOpciones() {
   const m = $('cb-metodos');
   m.replaceChildren();
@@ -542,7 +549,7 @@ function pintarOpciones() {
   $('cb-efectivo').hidden = cobro.metodo !== 'efectivo';
   pintarTerminales();
   const pideRef = refPedida();
-  $('cb-ref-grupo').hidden = !pideRef;
+  $('cb-ref-grupo').hidden = pideRef === 'no';
   $('cb-ref').required = pideRef === 'obligatorio';
 }
 
@@ -552,7 +559,7 @@ function recalcular() {
   $('cb-comision-monto').textContent = '+' + dinero.format(comision);
   const total = montoActual() + propinaActual() + comision;
   $('cb-total').textContent = dinero.format(total);
-  $('cb-confirmar').textContent = `Cobrar ${dinero.format(total)}`;
+  $('cb-confirmar').textContent = terminalConectada() ? `Enviar ${dinero.format(total)} a la terminal` : `Cobrar ${dinero.format(total)}`;
   const rec = parseFloat($('cb-recibido').value);
   const cambio = $('cb-cambio');
   if (cobro.metodo === 'efectivo' && Number.isFinite(rec) && rec > 0) {
@@ -593,6 +600,14 @@ $('form-cobro').addEventListener('submit', async (ev) => {
       if (!haySeleccion()) { $('cb-error').textContent = 'Elige qué platos o platillos paga ahora.'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }
       carga.items = [...cobro.sel].filter(([, n]) => n > 0).map(([item_id, unidades]) => ({ item_id, unidades }));
     } else if (dividiendo() && $('cb-monto').value !== '') carga.monto = montoActual();
+    if (terminalConectada()) {
+      carga.accion = 'iniciar';
+      const rm = await enviarJson(API + 'caja-mp.php', carga);
+      $('dlg-cobro').close();
+      cobro.enviando = false;
+      esperarMp(rm.cobro);
+      return;
+    }
     const r = await enviarJson(API + 'caja.php', carga);
     $('dlg-cobro').close();
     avisar(r.pagado ? 'Pedido pagado ✓' : `Pago registrado. Faltan ${dinero.format(r.saldo)}.`);
@@ -806,3 +821,52 @@ function pintarTurno() {
 }
 
 iniciar();
+
+// ------------------------------------------------------------------ Cobro en una terminal conectada (Mercado Pago)
+let mpActual = null, mpTimer = null;
+const mpFinal = { pagado: ['Pago aprobado ✓', 'ok'], rechazado: ['El pago fue rechazado en la terminal.', 'mal'], cancelado: ['El cobro se canceló.', 'mal'], expirado: ['Se acabó el tiempo sin que se pagara.', 'mal'], sin_registrar: ['⚠ Se cobró en la terminal pero no se pudo anotar en Comandia.', 'mal'] };
+
+function pintarMp(c) {
+  mpActual = c;
+  $('mp-monto').textContent = dinero.format(c.total);
+  $('mp-titulo').textContent = `Cobro en ${c.terminal || 'la terminal'} · pedido #${c.orden_id}`;
+  const est = $('mp-estado');
+  const fin = mpFinal[c.estado];
+  est.className = 'mp-estado ' + (fin ? fin[1] : 'espera');
+  est.textContent = fin ? fin[0] : c.estado === 'cancelando' ? 'Cancelando…' : c.estado === 'creado' ? 'Enviando el cobro a la terminal…' : 'Esperando el pago en la terminal…';
+  $('mp-nota').textContent = (c.detalle || '') + (c.estado === 'sin_registrar' ? ' Anota el pago a mano en el pedido para que cuadre la caja y avisa al administrador.' : '');
+  $('mp-sim-ok').hidden = $('mp-sim-no').hidden = !c.puede_simular;
+  $('mp-cancelar').hidden = !c.pendiente;
+  $('mp-cerrar').hidden = c.pendiente;
+}
+function esperarMp(c) {
+  pintarMp(c);
+  if (!$('dlg-mp').open) $('dlg-mp').showModal();
+  clearTimeout(mpTimer);
+  if (c.pendiente) mpTimer = setTimeout(sondearMp, 2000);
+}
+async function sondearMp() {
+  if (!mpActual || !$('dlg-mp').open) return;
+  try {
+    const r = await pedir(API + 'caja-mp.php?id=' + mpActual.id);
+    esperarMp(r.cobro);
+    if (!r.cobro.pendiente) await cargar();
+  } catch { mpTimer = setTimeout(sondearMp, 3000); }   // un corte de red momentáneo no cancela el cobro: se sigue consultando
+}
+async function accionMp(cuerpo) {
+  try { const r = await enviarJson(API + 'caja-mp.php', { id: mpActual.id, ...cuerpo }); esperarMp(r.cobro); if (!r.cobro.pendiente) await cargar(); }
+  catch (err) { $('mp-nota').textContent = err.message; }
+}
+$('mp-cancelar').addEventListener('click', () => accionMp({ accion: 'cancelar' }));
+$('mp-sim-ok').addEventListener('click', () => accionMp({ accion: 'simular', resultado: 'aprobado' }));
+$('mp-sim-no').addEventListener('click', () => accionMp({ accion: 'simular', resultado: 'rechazado' }));
+$('mp-cerrar').addEventListener('click', () => { clearTimeout(mpTimer); $('dlg-mp').close(); mpActual = null; });
+$('dlg-mp').addEventListener('cancel', (ev) => { if (mpActual && mpActual.pendiente) ev.preventDefault(); });   // no se cierra con Esc mientras el cobro está pendiente
+/** Al abrir la pantalla: si esta persona dejó un cobro pendiente (o uno cobrado sin anotar), se retoma. */
+async function retomarMp() {
+  try {
+    const r = await pedir(API + 'caja-mp.php');
+    const c = (r.pendientes || [])[0];
+    if (c) esperarMp(c);
+  } catch { /* sin terminales conectadas */ }
+}

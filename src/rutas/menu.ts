@@ -14,7 +14,7 @@ import { exigirMetodo, fijarSucursalAuto, requerirRol } from '../auth.js';
 import { CARTA_AGOTADO, CARTA_PRECIO, cartaUnir, cartaVisible, extraVisible } from '../carta.js';
 import { filas } from '../db.js';
 import { configClienteDe } from '../clienteConfig.js';
-import { codigoRapidoEn, pedirPorMesaEn } from './admin/prioridades.js';
+import { cajaEnPedidosEn, codigoRapidoEn, pedirPorMesaEn } from './admin/prioridades.js';
 
 export async function rutasMenu(app: FastifyInstance): Promise<void> {
   app.get('/productos', async (req) => {
@@ -93,7 +93,7 @@ export async function rutasMenu(app: FastifyInstance): Promise<void> {
       menu.set(cid, grupo);
     }
     // Interruptor del dueño: ¿se muestra el código rápido en Tomar pedidos? (por defecto sí)
-    return { ok: true, menu: [...menu.values()], codigo_rapido: await codigoRapidoEn(nid, suc), pedir_por_mesa: await pedirPorMesaEn(nid, suc), tipos_pedido: (await configClienteDe(nid, suc)).modalidades, envio: (await configClienteDe(nid, suc)).envio, envio_gratis: (await configClienteDe(nid, suc)).envioGratis };
+    return { ok: true, menu: [...menu.values()], codigo_rapido: await codigoRapidoEn(nid, suc), caja_en_pedidos: await cajaEnPedidosEn(nid, suc), pedir_por_mesa: await pedirPorMesaEn(nid, suc), tipos_pedido: (await configClienteDe(nid, suc)).modalidades, envio: (await configClienteDe(nid, suc)).envio, envio_gratis: (await configClienteDe(nid, suc)).envioGratis };
   });
 
   app.get('/mesas', async (req) => {

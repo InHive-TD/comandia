@@ -10,11 +10,11 @@
  * La propina se guarda aparte de la venta. Con tarjeta se suma una comisión al cliente ($3 + 3.7 % del monto).
  */
 import type { FastifyInstance } from 'fastify';
-import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
-import { cajaDe } from '../cajaCfg.js';
+import { cuerpoJson, exigirMetodo, requerirRol, type Usuario } from '../auth.js';
+import { cajaDe, type CajaCfg } from '../cajaCfg.js';
 import { abrirTurno, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
 import { ErrorHttp, fallo } from '../errores.js';
-import { actualizarPagado, contexto, enTransaccion, montoPagado, redondear, textoTurno } from '../ordenes.js';
+import { actualizarPagado, contexto, enTransaccion, montoPagado, redondear, textoTurno, type Cx } from '../ordenes.js';
 
 const METODOS = ['efectivo', 'tarjeta', 'transferencia'] as const;
 const COMISION_TARJETA_FIJA = 3.0; // pesos
@@ -53,6 +53,112 @@ interface Pago {
   terminal: string | null;   // terminal de tarjeta con la que se cobró
   ref: string | null;        // últimos dígitos de la transacción con tarjeta
   partes: { nombre: string; unidades: number }[];   // qué platillos cubrió (si se cobró por plato o por platillo)
+}
+
+/** Resultado de un cobro de prueba (ver `soloCalcular`): nada se guarda. */
+export class CobroCalculado extends Error {
+  constructor(public readonly monto: number, public readonly propina: number, public readonly comision: number, public readonly metodo: string, public readonly terminalId: number | null) { super('cobro calculado'); }
+}
+export interface OpcionesCobro {
+  /** Valida todo y calcula lo que se cobraría, sin guardar: lanza CobroCalculado (así «iniciar» un cobro por terminal conectada usa las mismas reglas). */
+  soloCalcular?: boolean;
+  /** Pago confirmado por una terminal conectada: id de la orden de Mercado Pago y últimos dígitos (si los trae). */
+  mp?: { orderId: string; ref: string | null };
+}
+
+/** Registra un cobro (efectivo, tarjeta o transferencia) con todas las reglas de turno, terminal y cuenta dividida. */
+export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, datos: Record<string, unknown>, op: OpcionesCobro = {}) {
+    const ordenId = Number(datos['orden_id'] ?? 0) || 0;
+    const metodo = String(datos['metodo'] ?? '');
+    if (!(METODOS as readonly string[]).includes(metodo)) throw fallo('Elige cómo pagó: efectivo, tarjeta o transferencia.');
+    const propina = dineroValido(datos['propina'] ?? 0, 'propina', 100000);
+
+    return enTransaccion(c, async (t) => {
+      const o = (await t.filas('SELECT estado, total, sucursal_id FROM ordenes WHERE id = ? AND negocio_id = ? FOR UPDATE', [ordenId, t.nid]))[0];
+      if (!o) throw fallo('Ese pedido ya no existe.', 404);
+      if (o['estado'] === 'cancelada') throw fallo('Ese pedido está cancelado: no se puede cobrar.', 409);
+      const saldo = redondear(Number(o['total']) - (await montoPagado(t, ordenId)));
+      if (saldo <= 0.004) throw fallo('Ese pedido ya está pagado. Recarga la pantalla.', 409);
+      // Cuenta dividida por plato o por platillo: se cobran las piezas elegidas. Sin "items": todo lo que falta, o "monto" (una parte).
+      const partes: { item_id: number; unidades: number; monto: number }[] = [];
+      let montoItems: number | null = null;
+      if (Array.isArray(datos['items']) && datos['items'].length > 0) {
+        const renglones = await t.filas('SELECT id, cantidad, precio_unitario, extras_precio FROM orden_items WHERE orden_id = ? FOR UPDATE', [ordenId]);
+        const ya = new Map<number, number>();
+        for (const x of await t.filas('SELECT pi.item_id, SUM(pi.unidades) AS u FROM pago_items pi JOIN pagos p ON p.id = pi.pago_id WHERE p.orden_id = ? AND p.anulado = 0 GROUP BY pi.item_id', [ordenId])) ya.set(Number(x['item_id']), Number(x['u']));
+        const pedido = new Map<number, number>();
+        for (const it of datos['items'] as unknown[]) {
+          const o = it as Record<string, unknown>;
+          const iid = Math.trunc(Number(o?.['item_id'])), u = Math.trunc(Number(o?.['unidades']));
+          if (!Number.isFinite(iid) || !Number.isFinite(u) || u < 1) throw fallo('La selección de platillos no es válida.');
+          pedido.set(iid, (pedido.get(iid) ?? 0) + u);
+        }
+        let suma = 0;
+        for (const [iid, u] of pedido) {
+          const r = renglones.find((x) => Number(x['id']) === iid);
+          if (!r) throw fallo('Uno de los platillos ya no está en el pedido. Recarga la pantalla.', 409);
+          const quedan = Number(r['cantidad']) - (ya.get(iid) ?? 0);
+          if (u > quedan) throw fallo('Uno de los platillos ya se había cobrado. Recarga la pantalla.', 409);
+          const m = redondear(u * (Number(r['precio_unitario']) + Number(r['extras_precio'])));
+          suma += m;
+          partes.push({ item_id: iid, unidades: u, monto: m });
+        }
+        // Si con esto queda todo cobrado, se cobra el saldo exacto (cualquier diferencia de centavos se absorbe aquí)
+        const todo = renglones.every((r) => Number(r['cantidad']) - (ya.get(Number(r['id'])) ?? 0) - (pedido.get(Number(r['id'])) ?? 0) <= 0);
+        montoItems = todo ? saldo : Math.min(redondear(suma), saldo);
+      }
+      const monto = montoItems !== null ? montoItems : datos['monto'] !== undefined && datos['monto'] !== null && datos['monto'] !== '' ? dineroValido(datos['monto'], 'monto', 100000) : saldo;
+      if (monto <= 0 || monto > saldo + 0.004) {
+        throw fallo(`El monto debe ser mayor a cero y no pasar de lo que falta por pagar (${saldo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`);
+      }
+      const comision = metodo === 'tarjeta' ? comisionTarjeta(monto) : 0;
+      // Turnos de caja (si el negocio los usa): el cobro queda ligado al turno de quien cobra. Solo el efectivo exige tenerlo abierto.
+      let turnoId: number | null = null;
+      let miTurno: Record<string, unknown> | null = null;
+      if (cfgCaja.turnos) {
+        let tr = await turnoAbierto(t, cfgCaja, usuario);
+        if (!tr && !cfgCaja.pedir_fondo && cfgCaja.modo !== 'cajas') {
+          await abrirTurno(t, cfgCaja, usuario, 0, null);   // caja compartida / personal sin fondo: se abre sola con el primer cobro
+          tr = await turnoAbierto(t, cfgCaja, usuario);
+        }
+        if (!tr && metodo === 'efectivo') throw new ErrorHttp(409, 'turno_requerido', 'Abre tu turno de caja para cobrar en efectivo.');
+        turnoId = tr ? Number(tr['id']) : null;
+        miTurno = tr;
+      }
+      // Terminal de tarjeta (si el negocio las registra): se elige entre las que esta persona puede usar
+      let terminalId: number | null = null;
+      let terminalTipo = 'manual';
+      if (cfgCaja.terminales && metodo === 'tarjeta') {
+        const vis = await terminalesVisibles(t, cfgCaja, usuario, miTurno);
+        if (vis.length > 0) {
+          const pedida = Number(datos['terminal_id'] ?? 0) || 0;
+          if (pedida > 0) {
+            if (!vis.some((x) => x.id === pedida)) throw fallo('Esa terminal no está disponible para ti.');
+            terminalId = pedida;
+          } else if (vis.length === 1) terminalId = vis[0]!.id;
+          else throw fallo('Elige la terminal con la que se cobró.');
+          terminalTipo = vis.find((x) => x.id === terminalId)?.tipo ?? 'manual';
+        }
+      }
+      if (terminalTipo === 'conectada' && !op.mp) throw fallo('Esa terminal es conectada: el cobro se envía a la terminal desde la pantalla de cobro.');
+      if (op.soloCalcular) throw new CobroCalculado(monto, propina, comision, metodo, terminalId);
+      // Últimos dígitos de la transacción con tarjeta (si el negocio los pide)
+      let refTarjeta: string | null = null;
+      if (metodo === 'tarjeta' && cfgCaja.ref_tarjeta !== 'no' && terminalTipo === 'manual') {   // las terminales conectadas ya devuelven su propio folio
+        const r = String(datos['ref_tarjeta'] ?? '').trim();
+        if (r === '') { if (cfgCaja.ref_tarjeta === 'obligatorio') throw fallo('Captura los últimos dígitos de la transacción (los que muestra la terminal).'); }
+        else if (!/^\d{4,6}$/.test(r)) throw fallo('Los últimos dígitos son de 4 a 6 números.');
+        else refTarjeta = r;
+      }
+      if (op.mp) refTarjeta = op.mp.ref;
+      const ins = await t.ejecutar(
+        'INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por, turno_id, terminal_id, caja_id, ref_tarjeta, mp_order_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [t.nid, Number(o['sucursal_id']), ordenId, monto.toFixed(2), propina.toFixed(2), comision.toFixed(2), metodo, usuario.id, turnoId, terminalId, miTurno && miTurno['caja_id'] !== null ? Number(miTurno['caja_id']) : null, refTarjeta, op.mp ? op.mp.orderId : null],
+      );
+      for (const pt of partes) await t.ejecutar('INSERT INTO pago_items (pago_id, item_id, unidades, monto) VALUES (?, ?, ?, ?)', [ins.insertId, pt.item_id, pt.unidades, pt.monto.toFixed(2)]);
+      const pagado = await actualizarPagado(t, ordenId);
+      return { ok: true, pagado, saldo: redondear(saldo - monto), comision };
+    });
 }
 
 export async function rutasCaja(app: FastifyInstance): Promise<void> {
@@ -185,96 +291,8 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
       const datos = cuerpoJson(req);
 
       switch (String(datos['accion'] ?? '')) {
-        case 'cobrar': {
-          const ordenId = Number(datos['orden_id'] ?? 0) || 0;
-          const metodo = String(datos['metodo'] ?? '');
-          if (!(METODOS as readonly string[]).includes(metodo)) throw fallo('Elige cómo pagó: efectivo, tarjeta o transferencia.');
-          const propina = dineroValido(datos['propina'] ?? 0, 'propina', 100000);
-
-          return enTransaccion(c, async (t) => {
-            const o = (await t.filas('SELECT estado, total, sucursal_id FROM ordenes WHERE id = ? AND negocio_id = ? FOR UPDATE', [ordenId, t.nid]))[0];
-            if (!o) throw fallo('Ese pedido ya no existe.', 404);
-            if (o['estado'] === 'cancelada') throw fallo('Ese pedido está cancelado: no se puede cobrar.', 409);
-            const saldo = redondear(Number(o['total']) - (await montoPagado(t, ordenId)));
-            if (saldo <= 0.004) throw fallo('Ese pedido ya está pagado. Recarga la pantalla.', 409);
-            // Cuenta dividida por plato o por platillo: se cobran las piezas elegidas. Sin "items": todo lo que falta, o "monto" (una parte).
-            const partes: { item_id: number; unidades: number; monto: number }[] = [];
-            let montoItems: number | null = null;
-            if (Array.isArray(datos['items']) && datos['items'].length > 0) {
-              const renglones = await t.filas('SELECT id, cantidad, precio_unitario, extras_precio FROM orden_items WHERE orden_id = ? FOR UPDATE', [ordenId]);
-              const ya = new Map<number, number>();
-              for (const x of await t.filas('SELECT pi.item_id, SUM(pi.unidades) AS u FROM pago_items pi JOIN pagos p ON p.id = pi.pago_id WHERE p.orden_id = ? AND p.anulado = 0 GROUP BY pi.item_id', [ordenId])) ya.set(Number(x['item_id']), Number(x['u']));
-              const pedido = new Map<number, number>();
-              for (const it of datos['items'] as unknown[]) {
-                const o = it as Record<string, unknown>;
-                const iid = Math.trunc(Number(o?.['item_id'])), u = Math.trunc(Number(o?.['unidades']));
-                if (!Number.isFinite(iid) || !Number.isFinite(u) || u < 1) throw fallo('La selección de platillos no es válida.');
-                pedido.set(iid, (pedido.get(iid) ?? 0) + u);
-              }
-              let suma = 0;
-              for (const [iid, u] of pedido) {
-                const r = renglones.find((x) => Number(x['id']) === iid);
-                if (!r) throw fallo('Uno de los platillos ya no está en el pedido. Recarga la pantalla.', 409);
-                const quedan = Number(r['cantidad']) - (ya.get(iid) ?? 0);
-                if (u > quedan) throw fallo('Uno de los platillos ya se había cobrado. Recarga la pantalla.', 409);
-                const m = redondear(u * (Number(r['precio_unitario']) + Number(r['extras_precio'])));
-                suma += m;
-                partes.push({ item_id: iid, unidades: u, monto: m });
-              }
-              // Si con esto queda todo cobrado, se cobra el saldo exacto (cualquier diferencia de centavos se absorbe aquí)
-              const todo = renglones.every((r) => Number(r['cantidad']) - (ya.get(Number(r['id'])) ?? 0) - (pedido.get(Number(r['id'])) ?? 0) <= 0);
-              montoItems = todo ? saldo : Math.min(redondear(suma), saldo);
-            }
-            const monto = montoItems !== null ? montoItems : datos['monto'] !== undefined && datos['monto'] !== null && datos['monto'] !== '' ? dineroValido(datos['monto'], 'monto', 100000) : saldo;
-            if (monto <= 0 || monto > saldo + 0.004) {
-              throw fallo(`El monto debe ser mayor a cero y no pasar de lo que falta por pagar (${saldo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`);
-            }
-            const comision = metodo === 'tarjeta' ? comisionTarjeta(monto) : 0;
-            // Turnos de caja (si el negocio los usa): el cobro queda ligado al turno de quien cobra. Solo el efectivo exige tenerlo abierto.
-            let turnoId: number | null = null;
-            let miTurno: Record<string, unknown> | null = null;
-            if (cfgCaja.turnos) {
-              let tr = await turnoAbierto(t, cfgCaja, usuario);
-              if (!tr && !cfgCaja.pedir_fondo && cfgCaja.modo !== 'cajas') {
-                await abrirTurno(t, cfgCaja, usuario, 0, null);   // caja compartida / personal sin fondo: se abre sola con el primer cobro
-                tr = await turnoAbierto(t, cfgCaja, usuario);
-              }
-              if (!tr && metodo === 'efectivo') throw new ErrorHttp(409, 'turno_requerido', 'Abre tu turno de caja para cobrar en efectivo.');
-              turnoId = tr ? Number(tr['id']) : null;
-              miTurno = tr;
-            }
-            // Terminal de tarjeta (si el negocio las registra): se elige entre las que esta persona puede usar
-            let terminalId: number | null = null;
-            let terminalTipo = 'manual';
-            if (cfgCaja.terminales && metodo === 'tarjeta') {
-              const vis = await terminalesVisibles(t, cfgCaja, usuario, miTurno);
-              if (vis.length > 0) {
-                const pedida = Number(datos['terminal_id'] ?? 0) || 0;
-                if (pedida > 0) {
-                  if (!vis.some((x) => x.id === pedida)) throw fallo('Esa terminal no está disponible para ti.');
-                  terminalId = pedida;
-                } else if (vis.length === 1) terminalId = vis[0]!.id;
-                else throw fallo('Elige la terminal con la que se cobró.');
-                terminalTipo = vis.find((x) => x.id === terminalId)?.tipo ?? 'manual';
-              }
-            }
-            // Últimos dígitos de la transacción con tarjeta (si el negocio los pide)
-            let refTarjeta: string | null = null;
-            if (metodo === 'tarjeta' && cfgCaja.ref_tarjeta !== 'no' && terminalTipo === 'manual') {   // las terminales conectadas ya devuelven su propio folio
-              const r = String(datos['ref_tarjeta'] ?? '').trim();
-              if (r === '') { if (cfgCaja.ref_tarjeta === 'obligatorio') throw fallo('Captura los últimos dígitos de la transacción (los que muestra la terminal).'); }
-              else if (!/^\d{4,6}$/.test(r)) throw fallo('Los últimos dígitos son de 4 a 6 números.');
-              else refTarjeta = r;
-            }
-            const ins = await t.ejecutar(
-              'INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por, turno_id, terminal_id, caja_id, ref_tarjeta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-              [t.nid, Number(o['sucursal_id']), ordenId, monto.toFixed(2), propina.toFixed(2), comision.toFixed(2), metodo, usuario.id, turnoId, terminalId, miTurno && miTurno['caja_id'] !== null ? Number(miTurno['caja_id']) : null, refTarjeta],
-            );
-            for (const pt of partes) await t.ejecutar('INSERT INTO pago_items (pago_id, item_id, unidades, monto) VALUES (?, ?, ?, ?)', [ins.insertId, pt.item_id, pt.unidades, pt.monto.toFixed(2)]);
-            const pagado = await actualizarPagado(t, ordenId);
-            return { ok: true, pagado, saldo: redondear(saldo - monto), comision };
-          });
-        }
+        case 'cobrar':
+          return registrarCobro(c, usuario, cfgCaja, datos);
 
         case 'anular': {
           const pagoId = Number(datos['pago_id'] ?? 0) || 0;

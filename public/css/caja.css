@@ -118,3 +118,13 @@
 .turno-dif.alerta { color: #8c1c12; }
 #dlg-turno .tiles { margin: 8px 0; }
 .tip-turno::after { bottom: auto; top: calc(100% + 8px); white-space: pre-line; max-width: min(320px, 80vw); }
+
+#dlg-mp { width: min(460px, 96vw); }
+.mp-espera { text-align: center; }
+.mp-monto { font-size: 2.4rem; font-weight: 700; color: var(--color-vino); margin: .2rem 0; font-variant-numeric: tabular-nums; }
+.mp-estado { font-size: 1.15rem; font-weight: 600; min-height: 2.6rem; }
+.mp-estado.ok { color: var(--color-ok); }
+.mp-estado.mal { color: #b3261e; }
+.mp-estado.espera::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 8px; border: 3px solid var(--color-borde); border-top-color: var(--color-vino); border-radius: 50%; animation: mp-giro 0.9s linear infinite; vertical-align: -2px; }
+@keyframes mp-giro { to { transform: rotate(360deg); } }
+.mp-botones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: .6rem; }
