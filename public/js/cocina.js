@@ -94,7 +94,7 @@ function etiquetaSonido() {
   b.classList.toggle('apagado', silenciado || !activo);
   // Con la barra escondida, un avisito flotante si el sonido no está listo
   const f = $('sonido-flotante');
-  if (f) f.hidden = !(document.body.classList.contains('barra-auto') && (silenciado || !activo));
+  if (f) f.hidden = true;   // sin avisito flotante: el botón de la campana ya está arriba
 }
 const alternarSonido = () => {
   desbloquearAudio();
