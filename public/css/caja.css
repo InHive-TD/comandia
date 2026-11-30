@@ -117,3 +117,4 @@
 .turno-dif.ok { color: #1e5a28; }
 .turno-dif.alerta { color: #8c1c12; }
 #dlg-turno .tiles { margin: 8px 0; }
+.tip-turno::after { bottom: auto; top: calc(100% + 8px); white-space: pre-line; max-width: min(320px, 80vw); }

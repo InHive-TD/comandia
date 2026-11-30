@@ -684,6 +684,24 @@ function filaTurno(t, { cerrar = false } = {}) {
   return f;
 }
 
+function ayudaIcono() {
+  const i = el('span', 'tip tip-turno', 'i');
+  i.tabIndex = 0;
+  i.dataset.tip = ayudaTurno();
+  return i;
+}
+
+/** Ayuda breve de la barra de turno (ⓘ): cambia según haya o no turno abierto y según el modo de caja. */
+function ayudaTurno() {
+  const cf = turnoInfo.cfg, t = turnoInfo.mio;
+  if (!t) {
+    if (cf.modo === 'cajas') return 'Para empezar pulsa «Abrir turno», elige tu caja y escribe el fondo: el efectivo con el que empiezas (por ejemplo, el cambio).';
+    if (cf.pedir_fondo) return 'Para empezar pulsa «Abrir turno» y escribe el fondo: el efectivo con el que empiezas (por ejemplo, el cambio).';
+    return 'Tu turno se abre solo con tu primer cobro en efectivo.\nSi quieres anotar un fondo (el cambio con el que empiezas), pulsa «Abrir turno» antes de cobrar.';
+  }
+  return '1. Cobra con normalidad.\n2. Con «Movimiento» anota el efectivo que entra o sale del cajón (hielo, proveedor, retiro a caja fuerte) y su motivo.\n3. Al terminar pulsa «Cerrar turno», cuenta el efectivo del cajón y escribe el total: el sistema te dice si cuadra.\n' + (t.tipo === 'personal' ? 'Lo que cuentes se entrega a la caja principal. ' : '') + 'Tarjeta y transferencia no se cuentan.';
+}
+
 function pintarTurno() {
   const b = $('barra-turno');
   if (!turnoInfo || !turnoInfo.cfg.turnos) { b.hidden = true; return; }
@@ -692,13 +710,13 @@ function pintarTurno() {
   const t = turnoInfo.mio;
   const fila = el('div', 'turno-fila');
   if (t) {
-    fila.append(el('strong', '', `🟢 Mi turno${t.caja ? ' · ' + t.caja : ''}`), el('span', 'ayuda', `desde ${t.abierto_en.slice(11)} · fondo ${dinero.format(t.fondo)}`));
+    fila.append(el('strong', '', `🟢 Mi turno${t.caja ? ' · ' + t.caja : ''}`), ayudaIcono(), el('span', 'ayuda', `desde ${t.abierto_en.slice(11)} · fondo ${dinero.format(t.fondo)}`));
     fila.append(t.esperado !== null ? el('span', 'turno-esperado', 'Efectivo esperado ' + dinero.format(t.esperado)) : el('span', 'ayuda', 'Conteo ciego: se muestra al cerrar'));
     const bm = el('button', 'btn chico', '💸 Movimiento'); bm.type = 'button'; bm.addEventListener('click', () => movimientoUI(null));
     const bc = el('button', 'btn chico peligro', 'Cerrar turno'); bc.type = 'button'; bc.addEventListener('click', () => cerrarTurnoUI(t));
     fila.append(bm, bc);
   } else {
-    fila.append(el('strong', '', '⚪ Sin turno abierto'));
+    fila.append(el('strong', '', '⚪ Sin turno abierto'), ayudaIcono());
     if (!turnoInfo.cfg.pedir_fondo && turnoInfo.cfg.modo !== 'cajas') fila.append(el('span', 'ayuda', 'Se abre solo con tu primer cobro'));
     const ba = el('button', 'btn chico principal', 'Abrir turno'); ba.type = 'button'; ba.addEventListener('click', () => abrirTurnoUI());
     fila.append(ba);
