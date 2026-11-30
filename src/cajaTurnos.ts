@@ -42,7 +42,10 @@ export async function abrirTurno(c: Cx, cfg: CajaCfg, u: Quien, fondo: number, c
   let caja: number | null = null;
   if (cfg.modo === 'cajas') {
     const f = (await c.filas('SELECT id, nombre FROM caja_cajas WHERE id = ? AND negocio_id = ? AND sucursal_id = ? AND activa = 1', [cajaId ?? 0, c.nid, c.sid]))[0];
-    if (!f) throw fallo('Elige una caja.');
+    if (!f) {
+      const hay = (await c.filas('SELECT id FROM caja_cajas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 LIMIT 1', [c.nid, c.sid])).length > 0;
+      throw fallo(hay ? 'Elige una caja.' : 'Esta sucursal todavía no tiene cajas. El administrador debe crearlas en Ajustes de caja → Cajas con nombre.');
+    }
     if ((await c.filas("SELECT id FROM caja_turnos WHERE caja_id = ? AND estado = 'abierto'", [f['id']])).length > 0) throw fallo(`${String(f['nombre'])} ya tiene un turno abierto.`, 409);
     tipo = 'caja';
     caja = Number(f['id']);

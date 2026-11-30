@@ -606,18 +606,20 @@ function abrirTurnoUI(despues) {
     }
     const libre = [...sel.options].find((o) => !o.disabled);
     if (libre) sel.value = libre.value;
-    if (turnoInfo.cajas.length === 0) nodos.push(el('p', 'ayuda', 'El administrador todavía no creó cajas (Ajustes de caja).'));
+    if (turnoInfo.cajas.length === 0) nodos.push(el('p', 'ayuda', 'Todavía no hay cajas en esta sucursal. El administrador debe crearlas en Ajustes de caja → Cajas con nombre (o cambiar a caja compartida).'));
     else { const f = el('label', '', '¿En qué caja vas a cobrar?'); f.append(sel); nodos.push(f); }
   } else if (cf.modo === 'personal' && turnoInfo.mio === null) {
     nodos.push(el('p', 'ayuda', 'Si levantas pedidos y cobras, esta es tu caja personal: al cerrar entregas lo que tengas a la caja principal.'));
   }
-  nodos.push(fondo.fila);
+  const sinCajas = cf.modo === 'cajas' && turnoInfo.cajas.length === 0;
+  if (!sinCajas) nodos.push(fondo.fila);
   dialogoTurno('Abrir turno', nodos, 'Abrir turno', async () => {
     await enviarJson(API + 'caja-turno.php', { accion: 'abrir', fondo: fondo.input.value === '' ? 0 : Number(fondo.input.value), caja_id: sel ? Number(sel.value) : undefined });
     avisar('Turno abierto ✓');
     await cargarTurno();
     if (despues) despues();
   });
+  if (sinCajas) $('tn-ok').disabled = true;   // sin cajas creadas no se puede abrir: antes hay que crearlas en Ajustes de caja
 }
 
 function movimientoUI(turno) {
