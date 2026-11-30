@@ -633,6 +633,8 @@ function comanda(o, carril = '') {
     const faltan = o.avance.filter((a) => a.listos < a.total).map((a) => `${a.nombre} (${a.listos}/${a.total})`);
     c.append(el('div', 'com-parte-lista', '✓ Tu parte está lista' + (faltan.length ? ' · falta: ' + faltan.join(', ') : '')));
   }
+  if (todosListos) c.classList.add('todo-listo');
+  else if (miParteLista) c.classList.add('parte-lista');
   if (completo) {
     c.classList.add('completo');
     const t = el('button', 'com-toggle', verTodos ? '▾ Ocultar' : `▸ Ver ${o.items.length} ${o.items.length === 1 ? 'platillo listo' : 'platillos listos'}`);

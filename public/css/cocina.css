@@ -548,3 +548,12 @@ body.barra-auto main.contenedor { padding-top: 8px; min-height: 100vh; }
 /* Parrillas: tu parte lista mientras otra parrilla sigue */
 .com-parte-lista { margin: .3rem .5rem; padding: .3rem .5rem; font-size: .85rem; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #86efac; border-radius: 8px; }
 .comanda.completo .com-parte-lista { margin-top: .2rem; }
+
+/* Pedido terminado: una franja verde cubre el encabezado (nombre, #turno y, por detrás, el tiempo) para verlo de un vistazo.
+   Las cintas de arriba (prioridad, agendado, «Modificado») no se tocan: siguen encima y la franja empieza debajo de ellas. */
+.comanda.todo-listo .com-cab,
+.comanda.parte-lista .com-cab { margin: 0 0 6px; padding-bottom: 9px; border-bottom: 2px solid #2f8f4e; }
+.comanda.todo-listo .com-cab { background: #bfe8cb; }
+.comanda.parte-lista .com-cab { background: #e1f4e6; }
+.comanda.todo-listo .com-cliente, .comanda.todo-listo .com-turno { color: #14502a; }
+.comanda.todo-listo .com-espera, .comanda.parte-lista .com-espera { box-shadow: 0 0 0 2px #fff; }   /* el tiempo conserva su color (verde/amarillo/rojo) y se separa de la franja */
