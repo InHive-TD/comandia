@@ -14,6 +14,7 @@ let estacionId = null;          // 0 = vista general
 let estaciones = [];
 let datos = null;               // última respuesta de cocina.php
 let soloMios = false;           // true = «solo mis platillos»; por defecto, pedido completo
+let ordenVista = 'sistema';   // 'sistema' (prioridad y tiempos) | 'llegada' (solo por hora de llegada)
 let vistaParrillas = [];        // ids de las parrillas elegidas en «Vista» ([] = vista general)
 let recibidoEn = 0;             // performance.now() de esa respuesta
 let firma = '';
@@ -245,6 +246,7 @@ async function cargar(forzar = false) {
   try {
     const r = await pedir(API + `cocina.php?estacion=${estacionId}` + (vistaParrillas.length ? `&parrillas=${vistaParrillas.join(',')}` : '') + (soloMios ? '&solo=1' : ''));
     datos = r;
+    fijarUmbralesRestante(r.prioridad);
     ajustarVista(r.parrillas);
     $('tablero').classList.toggle('horizontal', !!r.horizontal);   // ajuste del administrador: una fila con scroll lateral
     recibidoEn = performance.now();
@@ -384,11 +386,14 @@ function pintar() {
   for (const o of datos.ordenes) if (o.urgente || o.prioritario) urgPegados.add(o.id);
   const sigueUrg = (o) => !o.prioritario && !o.urgente && completoO(o) && urgPegados.has(o.id);
   guardar('cocina_urg_pegados', JSON.stringify([...urgPegados].filter((id) => datos.ordenes.some((o) => o.id === id))));
-  const prio = datos.ordenes.filter((o) => o.prioritario);
-  const urg = datos.ordenes.filter((o) => o.urgente && !o.prioritario).concat(datos.ordenes.filter(sigueUrg));
+  // «Orden de llegada»: sin sección de prioridad; cada carril por hora de entrada (los urgentes siguen marcados en rojo)
+  const llegada = ordenVista === 'llegada';
+  const prio = llegada ? [] : datos.ordenes.filter((o) => o.prioritario);
+  const urg = llegada ? [] : datos.ordenes.filter((o) => o.urgente && !o.prioritario).concat(datos.ordenes.filter(sigueUrg));
   if (urg.length || prio.length) {
     const carril = el('section', 'carril urgentes');
-    carril.append(el('h3', 'carril-titulo', `⏰ POR ENTREGAR · menos de 5 min · atrasados · prioridad (${urg.length + prio.length})`));
+    const pm = (datos.prioridad && datos.prioridad.urgente_min) || 5;
+    carril.append(el('h3', 'carril-titulo', `⏰ POR ENTREGAR · menos de ${pm} min · atrasados · prioridad (${urg.length + prio.length})`));
     const cuerpo = el('div', 'carril-cuerpo');
     for (const o of prio) cuerpo.append(comanda(o, 'urgentes'));
     for (const o of urg) cuerpo.append(comanda(o, 'urgentes'));
@@ -405,7 +410,7 @@ function pintar() {
   const cumple = (o, c) => (!c.tipos.length || c.tipos.includes(o.modalidad))
     && (!c.estaciones.length || o.items.some((i) => c.estaciones.includes(i.estacion_id)))
     && ((!c.categorias.length && !(c.productos || []).length) || o.items.some((i) => c.categorias.includes(i.categoria) || (c.productos || []).includes(i.producto_id)));   // categoría O platillo suelto
-  const sueltos = datos.ordenes.filter((o) => !o.prioritario && !o.urgente && !sigueUrg(o));
+  const sueltos = llegada ? [...datos.ordenes].sort((a, b) => a.orden_ts - b.orden_ts || a.id - b.id) : datos.ordenes.filter((o) => !o.prioritario && !o.urgente && !sigueUrg(o));
   const porCarril = new Map(cfg.map((c) => [c.id, []]));
   const otros = [];
   for (const o of sueltos) {
@@ -929,7 +934,9 @@ function nombresVista(p) {
 function ajustarVista(p) {
   const caja = $('vistas');
   if (!caja) return;
-  if (!p || !p.activo || !p.lista.length) { caja.hidden = true; if (vistaParrillas.length) { vistaParrillas = []; guardar('cocina_vista', ''); } return; }
+  $('btn-orden').textContent = (ordenVista === 'llegada' ? 'Orden: Llegada' : 'Orden: Sistema') + ' ▾';
+  if (!p || !p.activo || !p.lista.length) { $('desp-vista').hidden = true; $('desp-solo').hidden = true; if (vistaParrillas.length) { vistaParrillas = []; guardar('cocina_vista', ''); } return; }
+  $('desp-vista').hidden = false;
   // Si una parrilla elegida ya no existe o ya no se ofrece, se quita.
   const validas = vistaParrillas.filter((id) => p.lista.some((x) => x.id === id));
   if (validas.length !== vistaParrillas.length) { vistaParrillas = validas; guardar('cocina_vista', validas.join(',')); firma = ''; }
@@ -938,7 +945,6 @@ function ajustarVista(p) {
     vistaParrillas = p.lista.map((x) => x.id); guardar('cocina_vista', vistaParrillas.join(',')); firma = '';
     setTimeout(() => cargar(true), 0);
   }
-  caja.hidden = false;
   $('btn-vista').textContent = nombresVista(p) + ' ▾';
   $('btn-vista').dataset.vista = vistaParrillas.length ? '1' : '';
   // «Pedido completo / Solo mis platillos» solo tiene sentido dentro de una parrilla (o si el usuario tiene las suyas)
@@ -983,6 +989,13 @@ $('btn-vista').addEventListener('click', () => {
     }
   });
 });
+$('btn-orden').addEventListener('click', () => {
+  abrirMenu($('btn-orden'), $('menu-orden'), (menu) => {
+    for (const [v, tx] of [['sistema', 'Orden del sistema (prioridad y tiempos)'], ['llegada', 'Orden de llegada']]) {
+      opcionMenu(menu, tx, ordenVista === v, () => { ordenVista = v; guardar('cocina_orden', v); firma = ''; cerrarMenus(); $('btn-orden').textContent = (v === 'llegada' ? 'Orden: Llegada' : 'Orden: Sistema') + ' ▾'; pintar(); avanzarReloj(); });
+    }
+  });
+});
 $('btn-solo').addEventListener('click', () => {
   abrirMenu($('btn-solo'), $('menu-solo'), (menu) => {
     for (const [v, tx] of [[false, 'Pedido completo (lo mío resaltado)'], [true, 'Solo mis platillos']]) {
@@ -994,3 +1007,4 @@ document.addEventListener('click', (ev) => { if (!ev.target.closest('.desp')) ce
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarMenus(); });
 vistaParrillas = (leer('cocina_vista') || '').split(',').map(Number).filter((n) => n > 0);
 soloMios = leer('cocina_solo') === '1';
+ordenVista = leer('cocina_orden') === 'llegada' ? 'llegada' : 'sistema';

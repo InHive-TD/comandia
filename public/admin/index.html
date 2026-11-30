@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611291958">
+  <link rel="stylesheet" href="../css/admin.css?v=202611292150">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -801,6 +801,35 @@
       <label>📅 Pedidos agendados: pasan a la comanda de cocina (min) antes de la hora
         <input id="pm-prep" type="number" min="0" max="120" step="1" inputmode="numeric">
       </label>
+      <details id="pt-desp" class="desplegable pt-desp">
+        <summary><span class="desp-titulo">⏱ Prioridad y tiempos</span><span id="pt-resumen" class="desp-resumen ayuda"></span></summary>
+        <div class="desp-cuerpo">
+          <div id="pt-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
+          <label class="switch"><input id="pt-urgentes" type="checkbox"><span class="slider"></span><span>Sección de prioridad («Por entregar») <span class="tip" tabindex="0" data-tip="Apagada, los pedidos nunca saltan a la sección de arriba: solo se ordenan en sus carriles. Los pedidos reabiertos siguen con su prioridad.">i</span></span></label>
+          <div class="pt-rejilla">
+            <label>Pasa a prioridad cuando faltan (min) <span class="tip" tabindex="0" data-tip="Cuando a un pedido le faltan estos minutos o menos (o ya va atrasado) sube a la sección de arriba.">i</span>
+              <input id="pt-urgente-min" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
+            <label>Color amarillo («ya casi») cuando faltan (min)
+              <input id="pt-amarillo-min" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
+            <label>Color naranja («¡entregar!») cuando faltan (min) <span class="tip" tabindex="0" data-tip="Antes del amarillo el tiempo se ve verde. Cuando ya está atrasado se ve rojo.">i</span>
+              <input id="pt-naranja-min" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
+          </div>
+          <p class="ayuda"><strong>Tiempo estimado por lugar en la fila (min)</strong> <span class="tip" tabindex="0" data-tip="Es lo que tarda un pedido según cuántos hay delante. También es lo que se le promete al cliente, así que cámbialo con cuidado.">i</span></p>
+          <div class="pt-rejilla pt-tiempos">
+            <label>1.º<input id="pt-t1" type="number" min="1" max="120" step="1" inputmode="numeric"></label>
+            <label>2.º<input id="pt-t2" type="number" min="1" max="120" step="1" inputmode="numeric"></label>
+            <label>3.º<input id="pt-t3" type="number" min="1" max="120" step="1" inputmode="numeric"></label>
+            <label>4.º<input id="pt-t4" type="number" min="1" max="120" step="1" inputmode="numeric"></label>
+            <label>+ por lugar extra<input id="pt-paso" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
+            <label>+ por pedido atrasado <span class="tip" tabindex="0" data-tip="Minutos que se suman al estimado de un pedido nuevo por cada pedido de adelante que ya va atrasado.">i</span><input id="pt-retraso" type="number" min="0" max="30" step="1" inputmode="numeric"></label>
+          </div>
+          <p id="pt-nota" class="ayuda" hidden></p>
+          <div class="ex-botones">
+            <button id="pt-fabrica" class="btn" type="button">↺ Valores de fábrica</button>
+            <button id="pt-quitar" class="btn peligro" type="button">Quitar los propios de lo marcado</button>
+          </div>
+        </div>
+      </details>
       <fieldset class="lote-caja">
         <legend>↔️ Distribución de las comandas</legend>
         <p class="ayuda">Elige cómo se acomodan las comandas en Cocina: <strong>apiladas</strong> hacia abajo, o en <strong>una sola fila</strong> con scroll de izquierda a derecha (los pedidos siguen ordenados por prioridad y llegada).</p>
@@ -996,13 +1025,13 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202611292015"></script>
+  <script src="../js/comun.js?v=202611292150"></script>
   <script src="../js/selectorMesa.js?v=1795557467"></script>
   <script src="../js/tablero.js?v=202611292015"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611292100"></script>
+  <script src="../js/admin.js?v=202611292150"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

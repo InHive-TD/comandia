@@ -16,6 +16,7 @@
  * Límites por dirección IP para evitar abuso (se guardan solo con un hash, nunca la IP).
  */
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
+import { prioridadDe } from '../prioridadCfg.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { cuerpoJson, exigirMetodo, fijarSucursalAuto, fijarSucursalPublica } from '../auth.js';
@@ -85,7 +86,7 @@ async function vistaOrden(base: Cx, o: Fila): Promise<Record<string, unknown>> {
   const unidades = items.reduce((s, i) => s + Number(i['cantidad']), 0);
   let estimado: number | null = null;
   if (enFila) {
-    estimado = minutosEstimados(delante + 1, unidades);
+    estimado = minutosEstimados(delante + 1, unidades, await prioridadDe(c.nid, c.sid));
     const q = (await colaActiva(c)).find((x) => x.id === Number(o['id']));
     if (q) estimado = Math.max(1, Math.ceil(q.restante / 60)); // lo que falta, descontando el cronómetro
   }

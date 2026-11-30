@@ -15,6 +15,7 @@ import { tiposActivosEmpresa } from '../../clienteConfig.js';
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { fallo, ErrorHttp } from '../../errores.js';
+import { PRIORIDAD_DEFECTO, efectivaPrioridad, nivelesPrioridad, validarPrioridad } from '../../prioridadCfg.js';
 import { bonosModalidad, categoriasLote, contexto, enTransaccion, minutosPreparacion, productosLote } from '../../ordenes.js';
 import { enteros, entero, noVacio } from '../../util.js';
 import { filas } from '../../db.js';
@@ -151,6 +152,19 @@ async function estadoCodigoRapido(nid: number, alcance: number | null) {
   return { general, puede_general: alcance === null, sucursales: sucs.map((s) => ({ id: Number(s['id']), nombre: s['nombre'], activo: !apagadas.has(Number(s['id'])) })) };
 }
 
+/** Prioridad y tiempos: lo propio de la empresa y de cada sucursal, y lo que realmente se usa en cada una. */
+async function estadoPrioridad(nid: number, alcance: number | null) {
+  const niv = await nivelesPrioridad(nid);
+  const sucs = await filas(`SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1${alcance !== null ? ` AND id = ${Math.trunc(alcance)}` : ''} ORDER BY orden, id`, [nid]);
+  return {
+    defecto: PRIORIDAD_DEFECTO,
+    puede_general: alcance === null,
+    general: niv.general,                      // null = sin valores propios (se usan los de fábrica)
+    efectivo_general: efectivaPrioridad({ general: niv.general, sucursales: new Map() }, 0),
+    sucursales: sucs.map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']), propio: niv.sucursales.get(Number(s['id'])) ?? null, efectivo: efectivaPrioridad(niv, Number(s['id'])) })),
+  };
+}
+
 export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
   app.route({
     method: ['GET', 'POST'],
@@ -178,13 +192,13 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
         ).map((f) => ({ id: Number(f['id']), nombre: f['nombre'], categoria_id: Number(f['categoria_id']), categoria: f['categoria'], prioridades: niveles.get(Number(f['id'])) ?? {} }));
         const general = alcance === null;
         return { ok: true, estaciones, productos, modalidad: await bonosModalidad(c, general), min_preparacion: await minutosPreparacion(c, general), lote: await categoriasLote(c, general), lote_productos: await productosLote(c, general), general,
-          codigo_rapido: await estadoCodigoRapido(c.nid, alcance), cocina_horizontal: await estadoCocinaHorizontal(c.nid, alcance), pedir_por_mesa: await estadoPedirPorMesa(c.nid, alcance), carriles: await estadoCarriles(c.nid, alcance) };
+          codigo_rapido: await estadoCodigoRapido(c.nid, alcance), cocina_horizontal: await estadoCocinaHorizontal(c.nid, alcance), pedir_por_mesa: await estadoPedirPorMesa(c.nid, alcance), carriles: await estadoCarriles(c.nid, alcance), prioridad_tiempos: await estadoPrioridad(c.nid, alcance) };
       }
 
       exigirMetodo(req, 'POST');
       const datos = cuerpoJson(req);
       const accion = String(datos['accion'] ?? '');
-      if (alcance !== null && !['lote', 'modalidad', 'codigo_rapido', 'cocina_horizontal', 'pedir_por_mesa', 'carril_activo', 'carriles'].includes(accion)) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto.');
+      if (alcance !== null && !['lote', 'modalidad', 'codigo_rapido', 'cocina_horizontal', 'pedir_por_mesa', 'carril_activo', 'carriles', 'prioridad_tiempos', 'prioridad_quitar'].includes(accion)) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto.');
       const guardar = (clave: string, valor: string) =>
         c.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, clave, valor]);
 
@@ -296,6 +310,27 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
         }
         return { ok: true };
       }
+      // Prioridad y tiempos: se guarda la misma configuración en cada destino marcado (empresa y/o sucursales)
+      if (accion === 'prioridad_tiempos' || accion === 'prioridad_quitar') {
+        const destinos = (Array.isArray(datos['destinos']) ? datos['destinos'] : []).map(String);
+        if (destinos.length === 0) throw fallo('Elige para quién es (empresa o sucursales).');
+        const sucsOk = new Set((await c.filas('SELECT id FROM sucursales WHERE negocio_id = ?', [c.nid])).map((f) => String(f['id'])));
+        let cfg = PRIORIDAD_DEFECTO;
+        if (accion === 'prioridad_tiempos') { try { cfg = validarPrioridad(datos['cfg']); } catch (e) { throw fallo((e as Error).message); } }
+        for (const d of destinos) {
+          if (d === 'general') {
+            if (alcance !== null) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto para toda la empresa.');
+            if (accion === 'prioridad_tiempos') await guardar('cocina_prioridad', JSON.stringify(cfg));
+            else await c.ejecutar("DELETE FROM ajustes WHERE negocio_id = ? AND clave = 'cocina_prioridad'", [c.nid]);
+          } else {
+            if (!sucsOk.has(d) || (alcance !== null && String(alcance) !== d)) throw new ErrorHttp(403, 'validacion', 'No puedes cambiar esa sucursal.');
+            if (accion === 'prioridad_tiempos') await guardar(`cocina_prioridad@${d}`, JSON.stringify(cfg));
+            else await c.ejecutar('DELETE FROM ajustes WHERE negocio_id = ? AND clave = ?', [c.nid, `cocina_prioridad@${d}`]);
+          }
+        }
+        return { ok: true, prioridad_tiempos: await estadoPrioridad(c.nid, alcance) };
+      }
+
       if (accion === 'modalidad') {
         for (const [k, clave] of [['aqui', 'bono_aqui'], ['llevar', 'bono_llevar']] as const) {
           const v = entero(datos[k]);

@@ -11,6 +11,7 @@
  * Así lo urgente pasa adelante, pero nada se queda esperando para siempre.
  */
 import { configClienteDe } from '../clienteConfig.js';
+import { prioridadDe } from '../prioridadCfg.js';
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
 import { fallo } from '../errores.js';
@@ -190,13 +191,14 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
         });
 
         // Tiempo que FALTA para cada pedido: el primero descuenta su estimado con el cronómetro; los demás, lo que falta al de adelante + su incremento.
+        const pc = await prioridadDe(c.nid, c.sid);
         const cola = new Map((await colaActiva(c)).map((x) => [x.id, x]));
         for (const a of activas) {
           const q1 = cola.get(a.id);
           a['pos'] = q1?.pos ?? 0;
           a['restante'] = q1?.restante ?? null;
           a['estimado'] = q1 ? Math.max(0, Math.ceil(q1.restante / 60)) : null;
-          a['urgente'] = q1 !== undefined && q1.restante <= 300; // faltan 5 min o menos / atrasado: sube arriba
+          a['urgente'] = pc.urgentes && q1 !== undefined && q1.restante <= pc.urgente_min * 60; // faltan N min o menos / atrasado: sube arriba (N y el interruptor son configurables)
         }
         // Lo urgente va hasta arriba (el más atrasado primero); el resto conserva el orden de trabajo.
         activas.sort((x, y) => {
@@ -226,6 +228,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           lote: (await categoriasLote(c)).filter((k) => k.activa).map((k) => k.nombre),
           lote_productos: await productosLote(c),   // platillos sueltos que también van al lote
           bonos: BONO_MINUTOS, bonos_modalidad: bonoModalidad,
+          prioridad: { urgentes: pc.urgentes, urgente_min: pc.urgente_min, amarillo_min: pc.amarillo_min, naranja_min: pc.naranja_min },   // sección de prioridad y colores del tiempo que falta
           horizontal: await cocinaHorizontalEn(c.nid, c.sid),   // comandas en una fila con scroll lateral
           tipos_pedido: (await configClienteDe(c.nid, c.sid)).modalidades,   // tipos de pedido que esta sucursal ofrece (el carril de un tipo apagado se oculta)
           carriles: await carrilesEn(c.nid, c.sid),            // carriles configurables (por defecto: Comer aquí / Para llevar)

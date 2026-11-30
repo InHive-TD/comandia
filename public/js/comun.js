@@ -103,9 +103,16 @@ function enviarJson(ruta, objeto) {
  * datos() → {} (ahora), { para_en_min: 30 } o { para_hora: "19:30" }; el servidor calcula la hora real.
  */
 /* Tiempo que FALTA para un pedido (segundos): texto y color. Compartido por Cocina y Preparando. */
+let UMBRAL_AMARILLO = 300, UMBRAL_NARANJA = 120;   // segundos; los configura el administrador (Ajustes de cocina → Prioridad y tiempos)
+/** Aplica los minutos de los colores que manda el servidor ({ amarillo_min, naranja_min }). */
+function fijarUmbralesRestante(p) {
+  if (!p) return;
+  if (Number(p.amarillo_min) > 0) UMBRAL_AMARILLO = Number(p.amarillo_min) * 60;
+  if (Number(p.naranja_min) >= 0) UMBRAL_NARANJA = Math.min(UMBRAL_AMARILLO, Number(p.naranja_min) * 60);
+}
 function infoRestante(seg) {
-  if (seg > 300) return { clase: 'rest-ok', min: `${Math.ceil(seg / 60)} min`, lbl: 'faltan' };
-  if (seg > 120) return { clase: 'rest-pronto', min: `${Math.ceil(seg / 60)} min`, lbl: 'ya casi' };
+  if (seg > UMBRAL_AMARILLO) return { clase: 'rest-ok', min: `${Math.ceil(seg / 60)} min`, lbl: 'faltan' };
+  if (seg > UMBRAL_NARANJA) return { clase: 'rest-pronto', min: `${Math.ceil(seg / 60)} min`, lbl: 'ya casi' };
   if (seg > 0) return { clase: 'rest-ya', min: `${Math.max(1, Math.ceil(seg / 60))} min`, lbl: '¡entregar!' };
   return { clase: 'rest-tarde', min: `−${Math.max(1, Math.ceil(-seg / 60))} min`, lbl: 'atrasado' };
 }

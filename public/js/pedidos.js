@@ -1503,6 +1503,7 @@ async function cargarSeguimiento() {
   try {
     const r = await pedir(API + 'cocina.php?estacion=0');
     segDatos = r; segRecibido = performance.now();
+    fijarUmbralesRestante(r.prioridad);
     // aviso cuando un pedido pasa a "lista"
     for (const o of r.listas) {
       if (segEstados.get(o.id) && segEstados.get(o.id) !== 'lista') avisar(`¡Pedido #${o.turno.slice(-3)} de ${o.cliente} está listo!`);

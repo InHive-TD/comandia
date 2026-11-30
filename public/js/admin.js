@@ -1751,6 +1751,7 @@ async function cargarAjustes() {
   datosPrio = await pedir(API + 'admin/prioridades.php');
   pintarCocinaHorizontal(datosPrio.cocina_horizontal);
   $('pm-prep').value = datosPrio.min_preparacion;
+  ptPoblar();
   pintarLote();
   acActualizar();
 }
@@ -1980,7 +1981,76 @@ function protegerSelector(sel, sucio, guardar, repintar) {
   });
 }
 
-const cocinaSucio = () => !!datosPrio && ((Number($('pm-prep').value) || 0) !== datosPrio.min_preparacion || chCambios().length > 0 || loteSnap() !== loteOrig);
+const cocinaSucio = () => !!datosPrio && ((Number($('pm-prep').value) || 0) !== datosPrio.min_preparacion || chCambios().length > 0 || loteSnap() !== loteOrig || ptSucio());
+
+/* ---- Prioridad y tiempos: por empresa y por sucursal (misma configuración a lo que se marque) ---- */
+const PT_CAMPOS = [['urgente_min', 'pt-urgente-min'], ['amarillo_min', 'pt-amarillo-min'], ['naranja_min', 'pt-naranja-min'], ['t1', 'pt-t1'], ['t2', 'pt-t2'], ['t3', 'pt-t3'], ['t4', 'pt-t4'], ['paso', 'pt-paso'], ['retraso', 'pt-retraso']];
+let ptBase = null;
+const ptCajas = () => [...document.querySelectorAll('#pt-ambitos input[data-d]')];
+const ptSeleccion = () => ptCajas().filter((x) => x.checked).map((x) => x.dataset.d);
+function ptLeer() {
+  const cfg = { urgentes: $('pt-urgentes').checked };
+  for (const [k, id] of PT_CAMPOS) cfg[k] = $(id).value === '' ? NaN : Number($(id).value);
+  return cfg;
+}
+const ptSnap = () => JSON.stringify({ s: ptSeleccion(), c: ptLeer() });
+const ptSucio = () => ptBase !== null && ptSnap() !== ptBase;
+function ptPonerValores(cfg) {
+  $('pt-urgentes').checked = cfg.urgentes !== false;
+  for (const [k, id] of PT_CAMPOS) $(id).value = cfg[k];
+}
+/** Los valores que se ven son los del primer destino marcado (empresa primero). */
+function ptMostrarDelPrimero() {
+  const pt = datosPrio.prioridad_tiempos;
+  const primero = ptSeleccion()[0];
+  const suc = pt.sucursales.find((x) => String(x.id) === primero);
+  ptPonerValores(primero === 'general' ? pt.efectivo_general : suc ? suc.efectivo : pt.defecto);
+  const propio = primero === 'general' ? pt.general : suc && suc.propio;
+  $('pt-nota').hidden = !(suc && !propio);
+  $('pt-nota').textContent = suc && !propio ? 'Esta sucursal usa los valores de la empresa. Al guardar, tendrá los suyos.' : '';
+  ptBase = ptSnap(); ptResumen();
+}
+function ptResumen() {
+  const c = ptLeer();
+  $('pt-resumen').textContent = `${c.urgentes ? `Prioridad a ${c.urgente_min} min` : 'Sin sección de prioridad'} · colores ${c.amarillo_min}/${c.naranja_min} min · lugares ${c.t1}-${c.t2}-${c.t3}-${c.t4} min`;
+}
+function ptPoblar() {
+  const pt = datosPrio.prioridad_tiempos;
+  const previas = ptSeleccion();
+  const cont = $('pt-ambitos');
+  cont.replaceChildren();
+  const opciones = [];
+  if (pt.puede_general) opciones.push(['general', 'Toda la empresa (valor por defecto)']);
+  for (const s of pt.sucursales) opciones.push([String(s.id), s.nombre]);
+  const cajas = opciones.map(([v, tx]) => {
+    const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.d = v;
+    const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); return [x, l];
+  });
+  if (cajas.length > 1) cont.append(selTodoJerarquico(cont, cajas.map(([x]) => x)));
+  for (const [, l] of cajas) cont.append(l);
+  const quedan = previas.filter((v) => opciones.some(([o]) => o === v));
+  const marcar = quedan.length ? quedan : [opciones[0][0]];
+  for (const [x] of cajas) x.checked = marcar.includes(x.dataset.d);
+  ptMostrarDelPrimero();
+}
+$('pt-ambitos').addEventListener('change', (ev) => {
+  if (ev.target.dataset.d === undefined) return;
+  if (ptSeleccion().length === 0) { ev.target.checked = true; avisar('Deja al menos un destino seleccionado.', true); return; }
+  const campos = (({ s, ...r }) => JSON.stringify(r))(JSON.parse(ptSnap()));
+  const base = (({ s, ...r }) => JSON.stringify(r))(JSON.parse(ptBase));
+  if (campos === base) ptMostrarDelPrimero(); else acActualizar();   // con valores escritos, se aplicarán a todo lo marcado
+});
+for (const id of ['pt-urgentes', ...PT_CAMPOS.map(([, i]) => i)]) $(id).addEventListener('input', () => { ptResumen(); acActualizar(); });
+$('pt-urgentes').addEventListener('change', () => { ptResumen(); acActualizar(); });
+$('pt-fabrica').addEventListener('click', () => { ptPonerValores(datosPrio.prioridad_tiempos.defecto); ptResumen(); acActualizar(); });
+$('pt-quitar').addEventListener('click', async () => {
+  $('pr-error').textContent = '';
+  try {
+    await enviarJson(API + 'admin/prioridades.php', { accion: 'prioridad_quitar', destinos: ptSeleccion() });
+    avisar('Listo: se quitaron los valores propios (se usan los de la empresa o los de fábrica)');
+    await cargarAjustes();
+  } catch (err) { $('pr-error').textContent = err.message; }
+});
 
 /** Guarda todo lo pendiente de Ajustes de cocina (minutos de agenda, distribución y preparar en lote). Devuelve true si salió bien. */
 async function guardarCocina() {
@@ -1992,6 +2062,10 @@ async function guardarCocina() {
       // Los platillos de una categoría completa ya van incluidos: solo se guardan los sueltos de las demás
       const completas = new Set(datosPrio.productos.filter((p) => loteCats.has(p.categoria_id)).map((p) => p.id));
       await enviarJson(API + 'admin/prioridades.php', { accion: 'lote', categorias: [...loteCats], productos: [...loteProds].filter((id) => !completas.has(id)) });
+    }
+    if (ptSucio()) {
+      const cfg = ptLeer();
+      await enviarJson(API + 'admin/prioridades.php', { accion: 'prioridad_tiempos', destinos: ptSeleccion(), cfg });
     }
     avisar('Ajustes de cocina guardados');
     await cargarAjustes();

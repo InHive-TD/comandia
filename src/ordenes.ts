@@ -17,6 +17,7 @@ import { ErrorHttp, fallo } from './errores.js';
 import { CARTA_AGOTADO, CARTA_PRECIO, cartaUnir, cartaVisible, extraVisible } from './carta.js';
 import { entero, esDuplicado, largo, noVacio } from './util.js';
 import { configClienteDe, costoEnvioDe } from './clienteConfig.js';
+import { PRIORIDAD_DEFECTO, prioridadDe, type PrioridadCfg } from './prioridadCfg.js';
 
 // ------------------------------------------------------------------ contexto
 
@@ -74,12 +75,12 @@ export function leerModalidad(v: unknown): Modalidad {
  *   1.º: 7 a 10 min según su tamaño · 2.º: 12 · 3.º: 15 · 4.º: 20 · y de ahí +5 por cada pedido más.
  * `posicion` cuenta al propio pedido (1 = nadie delante).
  */
-export function minutosEstimados(posicion: number, unidades: number): number {
+export function minutosEstimados(posicion: number, unidades: number, cfg: PrioridadCfg = PRIORIDAD_DEFECTO): number {
   const pos = Math.max(1, posicion);
-  if (pos === 1) return 7 + Math.max(0, Math.min(3, Math.trunc((Math.max(1, unidades) - 1) / 3))); // 1-3 piezas: 7 · 4-6: 8 · 7-9: 9 · 10+: 10
-  if (pos === 2) return 12;
-  if (pos === 3) return 15;
-  return 20 + 5 * (pos - 4);
+  if (pos === 1) return cfg.t1 + Math.max(0, Math.min(3, Math.trunc((Math.max(1, unidades) - 1) / 3))); // 1-3 piezas: base · 4-6: +1 · 7-9: +2 · 10+: +3
+  if (pos === 2) return cfg.t2;
+  if (pos === 3) return cfg.t3;
+  return cfg.t4 + cfg.paso * (pos - 4);
 }
 
 /** Minutos que se suman al estimado de un pedido nuevo por cada pedido de adelante que ya va retrasado. */
@@ -113,6 +114,7 @@ function compararListas(a: number[], b: number[]): number {
  */
 export async function colaActiva(c: Cx): Promise<ItemCola[]> {
   const prep = await minutosPreparacion(c);
+  const pc = await prioridadDe(c.nid, c.sid);
   const filasCola = await c.filas(
     `SELECT id, modalidad, prioritario, estimado_min,
             TIMESTAMPDIFF(SECOND, LEAST(COALESCE(activada_en, creado_en), COALESCE(hora_prometida - INTERVAL ${prep} MINUTE, creado_en)), NOW()) AS espera,
@@ -140,7 +142,7 @@ export async function colaActiva(c: Cx): Promise<ItemCola[]> {
     const prio = n(f['prioritario']) === 1;
     let restante: number;
     if (i === 0) {
-      const total = f['estimado_min'] !== null ? n(f['estimado_min']) : minutosEstimados(1, unidades);
+      const total = f['estimado_min'] !== null ? n(f['estimado_min']) : minutosEstimados(1, unidades, pc);
       transCabeza = prio ? n(f['desde_edicion']) : n(f['espera']);
       restante = total * 60 - transCabeza;
     } else {
@@ -150,10 +152,10 @@ export async function colaActiva(c: Cx): Promise<ItemCola[]> {
       restante =
         f['estimado_min'] !== null && !prio
           ? n(f['estimado_min']) * 60 - n(f['espera'])
-          : minutosEstimados(i + 1, unidades) * 60 - (prio ? n(f['desde_edicion']) : n(f['espera']));
+          : minutosEstimados(i + 1, unidades, pc) * 60 - (prio ? n(f['desde_edicion']) : n(f['espera']));
       if (anterior > 0 && restante > 300) {
         // el que ya casi vence o venció no se empuja hacia atrás
-        restante = Math.max(restante, anterior + 180, minutosEstimados(i + 1, unidades) * 60 - transCabeza);
+        restante = Math.max(restante, anterior + 180, minutosEstimados(i + 1, unidades, pc) * 60 - transCabeza);
       }
     }
     cola.push({ id: n(f['id']), modalidad: String(f['modalidad']), prioritario: prio, unidades, restante, pos: i + 1, transCabeza });
@@ -172,6 +174,7 @@ export interface EstimadoCola {
 /** Estimado (min) para un pedido nuevo según lo que le falta a los que van delante (sin activar agendados). */
 export async function estimarCola(c: Cx, modalidad: string, unidades: number, detalle = false): Promise<EstimadoCola> {
   const cola = await colaActiva(c);
+  const pc = await prioridadDe(c.nid, c.sid);
   let delante = 0;
   let retrasados = 0; // de los que van delante, cuántos ya vencieron su tiempo
   let ultimo: number | null = null;
@@ -205,11 +208,11 @@ export async function estimarCola(c: Cx, modalidad: string, unidades: number, de
   }
   let estimado =
     ultimo === null
-      ? minutosEstimados(1, unidades)
-      : Math.ceil(Math.max(minutosEstimados(delante + 1, unidades) * 60 - (cola[0]?.transCabeza ?? 0), Math.max(ultimo, 0) + 180) / 60);
+      ? minutosEstimados(1, unidades, pc)
+      : Math.ceil(Math.max(minutosEstimados(delante + 1, unidades, pc) * 60 - (cola[0]?.transCabeza ?? 0), Math.max(ultimo, 0) + 180) / 60);
   // Con retrasos la cocina va más lenta que la tabla: se parte del tiempo de un pedido solo (ej. 7 min) y cada pedido
-  // de adelante que ya venció suma MIN_POR_RETRASO (2 retrasados → 7 + 4 = 11).
-  if (retrasados > 0) estimado = Math.max(estimado, minutosEstimados(1, unidades)) + retrasados * MIN_POR_RETRASO;
+  // de adelante que ya venció suma MIN_POR_RETRASO (con los tiempos de fábrica, 2 retrasados → 7 + 4 = 11).
+  if (retrasados > 0) estimado = Math.max(estimado, minutosEstimados(1, unidades, pc)) + retrasados * pc.retraso;
   const r: EstimadoCola = { delante, estimado, retrasados };
   if (detalle) r.detalle = lista;
   return r;
@@ -238,6 +241,7 @@ export async function activarAgendados(c: Cx): Promise<void> {
   );
   if (ag.length === 0) return;
   const prep = await minutosPreparacion(c);
+  const pc = await prioridadDe(c.nid, c.sid);
   const fila = await una(
     c,
     `SELECT COUNT(*) AS n FROM ordenes WHERE negocio_id = ${c.nid} AND sucursal_id = ${c.sid} AND estado IN ('nueva','preparando')
@@ -245,7 +249,7 @@ export async function activarAgendados(c: Cx): Promise<void> {
   );
   let enFila = n(fila?.['n']);
   for (const a of ag) {
-    const lead = Math.max(prep, minutosEstimados(enFila + 1, n(a['unidades'])));
+    const lead = Math.max(prep, minutosEstimados(enFila + 1, n(a['unidades']), pc));
     if (n(a['faltan']) <= lead * 60) {
       const est = await estimarCola(c, String(a['modalidad']), n(a['unidades']));
       await c.ejecutar(
