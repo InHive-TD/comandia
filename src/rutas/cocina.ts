@@ -114,9 +114,9 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
         }
 
         // Parrillas (si el dueño las encendió): a qué parrilla va cada renglón y cuáles ve / puede tocar quien pide la pantalla.
-        const parrillasOn = await parrillasActivas(c.nid);
+        const parrillasOn = await parrillasActivas(c.nid, c.sid);
         const listaParrillas = parrillasOn ? await parrillasDe(c.nid) : [];
-        const permitidas = parrillasOn ? await parrillasPermitidas(c.nid, yo.id, yo.rol) : null;   // null = sin restricción
+        const permitidas = parrillasOn ? await parrillasPermitidas(c.nid, yo.id, yo.rol, c.sid) : null;   // null = sin restricción
         const ofrecidas = permitidas === null ? listaParrillas : listaParrillas.filter((p) => permitidas.includes(p.id));
         const pedidas = String(q['parrillas'] ?? '').split(',').map((v) => Number(v)).filter((v) => ofrecidas.some((p) => p.id === v));
         const seleccion = parrillasOn ? [...new Set(pedidas)] : [];
@@ -250,7 +250,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
             if (!f) throw fallo('Ese renglón ya no existe.', 404);
             if (!ESTADOS_ACTIVOS.includes(String(f['orden_estado']))) throw fallo('Ese pedido ya no está en cocina.', 409);
             // Con parrillas encendidas, un cocinero con parrillas asignadas solo cambia los platillos de las suyas.
-            const permitidas = await parrillasPermitidas(t.nid, yo.id, yo.rol);
+            const permitidas = await parrillasPermitidas(t.nid, yo.id, yo.rol, c.sid);
             if (permitidas !== null) {
               const pid = parrillaDeRenglon(await parrillasDe(t.nid), f['categoria'], f['producto_id'] === null ? null : Number(f['producto_id']), String(f['modalidad']));
               if (pid === null || !permitidas.includes(pid)) throw fallo('Ese platillo no es de tu parrilla.', 403);
@@ -270,9 +270,9 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
             if (!o) throw fallo('Ese pedido ya no existe.', 404);
             if (!ESTADOS_ACTIVOS.includes(String(o['estado']))) throw fallo('Ese pedido ya no está en cocina.', 409);
             let marcados = 0;
-            if (await parrillasActivas(t.nid)) {
+            if (await parrillasActivas(t.nid, c.sid)) {
               // Con parrillas: se marcan los renglones de las parrillas elegidas (y solo las que este usuario puede tocar).
-              const permitidas = await parrillasPermitidas(t.nid, yo.id, yo.rol);
+              const permitidas = await parrillasPermitidas(t.nid, yo.id, yo.rol, c.sid);
               const todas = await parrillasDe(t.nid);
               const pedidas = Array.isArray(datos['parrillas']) ? (datos['parrillas'] as unknown[]).map(Number) : [];
               const objetivo = new Set(pedidas.filter((id) => todas.some((p) => p.id === id) && (permitidas === null || permitidas.includes(id))));

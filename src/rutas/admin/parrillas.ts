@@ -41,10 +41,23 @@ function leerReglas(valor: unknown): Record<string, ReglasParrilla> {
   } catch { return {}; }
 }
 
-/** ¿Están encendidas las parrillas en esta empresa? (por defecto no) */
-export async function parrillasActivas(nid: number): Promise<boolean> {
+/** Sucursales donde se usan las parrillas: null = todas (por defecto). */
+export async function sucursalesConParrillas(nid: number): Promise<number[] | null> {
+  const r = await filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'parrillas_sucursales'", [nid]);
+  if (!r[0]) return null;
+  try {
+    const v = JSON.parse(String(r[0]['valor'])) as unknown;
+    return Array.isArray(v) ? v.map(Number).filter((x) => Number.isFinite(x)) : null;
+  } catch { return null; }
+}
+
+/** ¿Están encendidas las parrillas? Con `sid`, también debe estar encendida para esa sucursal (por defecto: todas). */
+export async function parrillasActivas(nid: number, sid?: number): Promise<boolean> {
   const r = await filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'parrillas_activo'", [nid]);
-  return r[0]?.['valor'] === '1';
+  if (r[0]?.['valor'] !== '1') return false;
+  if (sid === undefined) return true;
+  const suc = await sucursalesConParrillas(nid);
+  return suc === null || suc.includes(sid);
 }
 
 /** Parrillas con sus reglas, en su orden. */
@@ -58,15 +71,17 @@ export async function parrillasDe(nid: number): Promise<Array<{ id: number; nomb
 }
 
 async function estado(nid: number) {
-  const [activo, parrillas, categorias, productos, usuarios] = await Promise.all([
+  const [activo, parrillas, categorias, productos, usuarios, sucursales, sucActivas] = await Promise.all([
     parrillasActivas(nid),
     parrillasDe(nid),
     filas('SELECT nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, id', [nid]),
     filas('SELECT p.id, p.nombre, c.nombre AS categoria FROM productos p JOIN categorias c ON c.id = p.categoria_id WHERE p.negocio_id = ? ORDER BY c.orden, c.id, p.nombre', [nid]),
     filas("SELECT id, nombre, usuario, rol FROM usuarios WHERE negocio_id = ? AND activo = 1 AND rol = 'taquero' ORDER BY nombre", [nid]),
+    filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1 ORDER BY orden, id', [nid]),
+    sucursalesConParrillas(nid),
   ]);
   return {
-    ok: true, activo, parrillas, tipos_habilitados: await tiposActivosEmpresa(nid),
+    ok: true, activo, sucursales: sucursales.map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']) })), sucursales_activas: sucActivas, parrillas, tipos_habilitados: await tiposActivosEmpresa(nid),
     categorias: categorias.map((k) => String(k['nombre'])),
     productos: productos.map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria: String(p['categoria']) })),
     usuarios: usuarios.map((u) => ({ id: Number(u['id']), nombre: String(u['nombre']), usuario: String(u['usuario']), rol: String(u['rol']) })),
@@ -124,6 +139,14 @@ export async function rutasParrillas(app: FastifyInstance): Promise<void> {
           tx.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [nid, clave, valor]);
         await guardar('parrillas_reglas', JSON.stringify(reglas));
         await guardar('parrillas_activo', noVacio(d['activo']) ? '1' : '0');
+        // Sucursales donde se usan: si van todas, se borra el ajuste (también cuentan las que se creen después)
+        if (Array.isArray(d['sucursales'])) {
+          const todas = (await tx.filas('SELECT id FROM sucursales WHERE negocio_id = ? AND activa = 1', [nid])).map((f) => Number(f['id']));
+          const pedidas = [...new Set(enteros(d['sucursales']).filter((x) => todas.includes(x)))];
+          if (pedidas.length === 0) throw fallo('Elige al menos una sucursal para las parrillas.');
+          if (pedidas.length === todas.length) await tx.ejecutar("DELETE FROM ajustes WHERE negocio_id = ? AND clave = 'parrillas_sucursales'", [nid]);
+          else await guardar('parrillas_sucursales', JSON.stringify(pedidas));
+        }
       });
       return estado(nid);
     },
@@ -148,9 +171,9 @@ export function parrillaDeRenglon(parrillas: Array<{ id: number } & ReglasParril
 }
 
 /** Parrillas que puede tocar un usuario: null = sin restricción (administrador, gerente, parrillas apagadas o sin parrillas asignadas). */
-export async function parrillasPermitidas(nid: number, usuarioId: number, rol: string): Promise<number[] | null> {
+export async function parrillasPermitidas(nid: number, usuarioId: number, rol: string, sid?: number): Promise<number[] | null> {
   if (rol === 'admin' || rol === 'gerente') return null;
-  if (!(await parrillasActivas(nid))) return null;
+  if (!(await parrillasActivas(nid, sid))) return null;
   const mias = (await parrillasDe(nid)).filter((p) => p.usuarios.includes(usuarioId)).map((p) => p.id);
   return mias.length ? mias : null;
 }

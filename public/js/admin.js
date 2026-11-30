@@ -3482,7 +3482,8 @@ let paEstado = null;           // lo que manda el servidor
 let paLista = [];              // parrillas que se están editando
 let paBase = null;
 const paAbiertas = new Set();  // parrillas expandidas (por defecto todas compactas)
-const paSnap = () => JSON.stringify({ a: $('pa-activo').checked, l: paLista });
+const paSucSel = () => [...document.querySelectorAll('#pa-sucs input[data-sid]')].filter((x) => x.checked).map((x) => Number(x.dataset.sid));
+const paSnap = () => JSON.stringify({ a: $('pa-activo').checked, l: paLista, s: paSucSel() });
 const paSucio = () => !!paEstado && paBase !== null && paSnap() !== paBase;
 
 function paPintar() {
@@ -3620,10 +3621,31 @@ function paCargar(r) {
   paEstado = r;
   $('pa-activo').checked = r.activo;
   paLista = r.parrillas.map((x) => ({ id: x.id, _k: 'p' + x.id, nombre: x.nombre, ver: x.ver || 'completo', color: x.color, tipos: [...x.tipos], categorias: [...x.categorias], productos: [...x.productos], usuarios: [...x.usuarios] }));
+  paPintarSucursales();
   paPintar();
   paBase = paSnap();
   acActualizar();
 }
+/** Desplegable «Sucursales donde se usan las parrillas» (con «Seleccionar todo»); solo si la empresa tiene 2 o más. */
+function paPintarSucursales() {
+  const cont = $('pa-sucs');
+  const sucs = paEstado.sucursales || [];
+  cont.hidden = sucs.length < 2 || !$('pa-activo').checked;
+  cont.replaceChildren();
+  if (sucs.length < 2) return;
+  const activas = paEstado.sucursales_activas;
+  const cajas = sucs.map((s) => {
+    const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.sid = String(s.id);
+    x.checked = activas === null || activas.includes(s.id);
+    const l = el('label', 'lote-op'); l.append(x, el('span', '', s.nombre)); return [x, l];
+  });
+  cont.append(selTodoJerarquico(cont, cajas.map(([x]) => x)));
+  for (const [, l] of cajas) cont.append(l);
+}
+$('pa-sucs').addEventListener('change', (ev) => {
+  if (ev.target.dataset.sid !== undefined && paSucSel().length === 0) { ev.target.checked = true; avisar('Deja al menos una sucursal.', true); }
+  acActualizar();
+});
 
 $('btn-parrillas').addEventListener('click', async () => {
   $('pa-error').textContent = '';
@@ -3639,7 +3661,7 @@ $('pa-agregar').addEventListener('click', () => {
   paAbiertas.add(k);   // una parrilla nueva se abre para llenarla
   paPintar();
 });
-$('pa-activo').addEventListener('change', () => acActualizar());
+$('pa-activo').addEventListener('change', () => { $('pa-sucs').hidden = !$('pa-activo').checked || (paEstado.sucursales || []).length < 2; acActualizar(); });
 $('pa-lista').addEventListener('input', () => setTimeout(acActualizar, 0));
 $('pa-lista').addEventListener('change', () => setTimeout(acActualizar, 0));
 
@@ -3647,7 +3669,7 @@ $('pa-lista').addEventListener('change', () => setTimeout(acActualizar, 0));
 async function guardarParrillas() {
   $('pa-error').textContent = '';
   try {
-    const r = await enviarJson(API + 'admin/parrillas.php', { accion: 'guardar', activo: $('pa-activo').checked, parrillas: paLista.map(({ _k, ...x }) => x) });
+    const r = await enviarJson(API + 'admin/parrillas.php', { accion: 'guardar', activo: $('pa-activo').checked, sucursales: (paEstado.sucursales || []).length < 2 ? undefined : paSucSel(), parrillas: paLista.map(({ _k, ...x }) => x) });
     paCargar(r);
     avisar('Parrillas guardadas');
     return true;
