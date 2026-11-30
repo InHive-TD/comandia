@@ -71,6 +71,16 @@ async function menuParaVoz(nid: number, suc: number): Promise<Map<number, Produc
   return mapa;
 }
 
+/** «Categoría: opción(id), opción(id) · Otra categoría: …» — así la IA ve a qué categoría de modificadores pertenece cada opción. */
+function opcionesPorCategoria(p: ProductoVoz): string {
+  const porGrupo = new Map<string, string[]>();
+  for (const [id, n] of p.extras) {
+    const g = p.grupos.get(id) ?? 'Otras';
+    porGrupo.set(g, [...(porGrupo.get(g) ?? []), `${n}(${id})`]);
+  }
+  return [...porGrupo].map(([g, l]) => `${g}: ${l.join(', ')}`).join(' · ');
+}
+
 async function openRouter(llave: string, ruta: string, cuerpo: unknown): Promise<Record<string, any>> {
   let r: Response;
   try {
@@ -185,14 +195,16 @@ export async function rutasVoz(app: FastifyInstance): Promise<void> {
     const horaAhora = String(ahoraBD?.['h'] ?? '12:00');
     let respuesta: Record<string, any> = {};
     if (texto !== '') {
-      const catalogo = [...menu.values()].map((p) => `${p.id}|${p.categoria}|${p.nombre}${p.obligatorias ? '|requiere opción' : ''}${p.extras.size ? '|opciones: ' + [...p.extras].map(([id, n]) => `${id}=${p.grupos.get(id) ? p.grupos.get(id) + ': ' : ''}${n}`).join(', ') : ''}`).join('\n');
+      const catalogo = [...menu.values()].map((p) => `${p.id}|${p.categoria}|${p.nombre}${p.obligatorias ? '|requiere opción' : ''}${p.extras.size ? '|opciones: ' + opcionesPorCategoria(p) : ''}`).join('\n');
+      const categoriasMod = [...new Set([...menu.values()].flatMap((p) => [...p.grupos.values()]).filter((g): g is string => !!g))];
       const sistema = [
         'Eres el asistente de toma de pedidos de un restaurante. Recibes lo que dijo el mesero y el menú disponible (id|categoría|nombre|opciones).',
-        'Responde SOLO un JSON con esta forma exacta: {"lineas":[{"producto_id":0,"cantidad":1,"mods":[{"tipo":"sin","texto":"queso","extra_id":0}],"notas":"","plato":1,"llevar":false}],"dudas":[{"texto":"lo que dijo","cantidad":1,"opciones":[0],"plato":1,"llevar":false}],"no_encontrados":[{"texto":"lo que dijo","cantidad":1,"plato":1,"llevar":false}],"cambios":[{"ref":1,"accion":"quitar","cantidad":1,"mods":[]}],"mesa_id":null,"nombre":null,"modalidad":null,"notas_pedido":null,"para_hora":null,"en_minutos":null}.',
+        'Responde SOLO un JSON con esta forma exacta: {"lineas":[{"producto_id":0,"cantidad":1,"mods":[{"grupo":"sin","tipo":"sin","texto":"queso","extra_id":0}],"notas":"","plato":1,"llevar":false}],"dudas":[{"texto":"lo que dijo","cantidad":1,"opciones":[0],"plato":1,"llevar":false}],"no_encontrados":[{"texto":"lo que dijo","cantidad":1,"plato":1,"llevar":false}],"cambios":[{"ref":1,"accion":"quitar","cantidad":1,"mods":[]}],"mesa_id":null,"nombre":null,"modalidad":null,"direccion":null,"referencias":null,"telefono":null,"notas_pedido":null,"para_hora":null,"en_minutos":null}.',
         'Eres tolerante con la transcripción: puede traer errores, marcas mal escritas, plurales, diminutivos o muletillas («este», «eh», «agrégame», «ponme», «me das», «añade», «también»). Entiende la intención y empata con el menú por significado, no solo por letras (ej. «taco de alambre» = «Alambre» si es lo más parecido, «coca» = «Coca-Cola»). Cada cosa que pide el mesero es un renglón, aunque la diga al final o después de «y también…».',
-        'Datos del pedido (solo si el mesero los dice; si no, null): "mesa_id" = id de la lista MESAS; "nombre" = nombre del cliente («a nombre de Juan», «es para María»); "modalidad" = "aqui" (comer aquí), "llevar" (para llevar) o "recoger" (pasa a recoger); "notas_pedido" = indicaciones de TODO el pedido (ej. «todo sin picante», «cuenta separada»).',
+        'Datos del pedido (solo si el mesero los dice; si no, null): "mesa_id" = id de la lista MESAS; "nombre" = nombre del cliente («a nombre de Juan», «es para María»); "modalidad" = "aqui" (comer aquí), "llevar" (para llevar), "recoger" (pasa a recoger) o "domicilio" («a domicilio», «para envío», «que lo lleven a…»); si es a domicilio también "direccion" (calle, número y colonia, tal cual la dijo), "referencias" (ej. «portón negro, entre X y Y») y "telefono" (solo dígitos, 10); "notas_pedido" = indicaciones de TODO el pedido (ej. «todo sin picante», «cuenta separada»).',
         'Platos: cada plato o persona es un número (plato 1, plato 2…). Si hay PEDIDO ACTUAL, los números que diga el mesero son los de ese pedido («plato 2» = el plato 2); un plato que aún no existe es nuevo y usa EXACTAMENTE el número que dijo (aunque se salte alguno). «Otro plato», «un plato más», «para la niña…» o «el siguiente» = el SIGUIENTE PLATO NUEVO que viene abajo. Platillos sin número dicho van en el plato 1. "llevar": true solo en los renglones de los platos que dicen que son para llevar; si TODO el pedido es para llevar usa modalidad "llevar".',
-        'MODIFICADORES: todo «sin X», «con X», «extra X», «más X», «con doble X», «quítale X», «ponle X», «aparte» o elección dicha para un platillo va en "mods" de ESE renglón, UNO por cada cosa: {"tipo":"sin"|"con"|"extra"|"elegir","texto":"lo dicho tal cual, solo el ingrediente (ej. queso)","extra_id":id de la opción del menú si estás seguro o 0}. «sin cebolla ni cilantro» son DOS mods «sin». «con todo» = un mod «con» texto «todo». «de pastor» / «de harina» cuando el platillo ofrece esa opción es "elegir". Si el mesero dice un modificador justo después de un platillo, es de ese platillo; si dice «el segundo sin…», es del segundo.',
+        `CATEGORÍAS DE MODIFICADORES de este negocio: ${categoriasMod.join(', ') || '(ninguna)'}. El mesero dicta en este orden: «plato N», luego el platillo (con su cantidad), luego la CATEGORÍA del modificador y enseguida el modificador o los modificadores de esa categoría. Ejemplo: «plato 1, dos tacos de pastor, sin, cebolla y cilantro, con, piña, aparte, salsa roja; plato 2, un alambre, con todo». La palabra de categoría (sin, con, aparte, todo…) aplica a TODOS los modificadores que le siguen hasta que diga otra categoría, otro platillo o «plato N». En cada mod pon "grupo" = la categoría dicha (escrita como aparece en la lista de categorías o en las opciones del platillo) y "texto" = solo el modificador. Si dice una categoría sin modificador concreto («con todo»), pon "grupo":"con" o "todo" según la categoría que exista y "texto":"todo".`,
+        'MODIFICADORES: todo «sin X», «con X», «extra X», «más X», «con doble X», «quítale X», «ponle X», «aparte» o elección dicha para un platillo va en "mods" de ESE renglón, UNO por cada cosa: {"grupo":"categoría dicha","tipo":"sin"|"con"|"extra"|"elegir","texto":"lo dicho tal cual, solo el ingrediente (ej. queso)","extra_id":id de la opción del menú si estás seguro o 0}. «sin cebolla ni cilantro» son DOS mods «sin». «con todo» = un mod «con» texto «todo». «de pastor» / «de harina» cuando el platillo ofrece esa opción es "elegir". Si el mesero dice un modificador justo después de un platillo, es de ese platillo; si dice «el segundo sin…», es del segundo.',
         '"notas" es SOLO para indicaciones que no son una opción del menú (ej. «bien cocido», «cortado en cuatro», «para regalo»). Nunca pongas «sin X» o «con X» en "notas" si X puede ser una opción: va en "mods" (el sistema lo empata con las opciones reales del platillo).',
         'Reglas de menú: usa SOLO ids del menú. Si lo dicho puede ser varios platillos del menú, ponlo en "dudas" con hasta 4 ids posibles (no adivines entre opciones realmente distintas). Si no existe nada parecido a lo que pidió (ej. una bebida o marca que no está en el menú), ponlo en "no_encontrados" con su cantidad: nunca lo omitas ni lo cambies por otra cosa. Cantidades en número (dos = 2, un par = 2, media docena = 6).',
         'PEDIDO PARA MÁS TARDE: si dicen para qué hora lo quieren («para las 3 de la tarde», «a las 7:30», «que esté listo en una hora», «para dentro de 40 minutos»), pon "para_hora" en formato 24 h "HH:MM" (hoy) o "en_minutos" (número) si lo dicen relativo; usa la HORA ACTUAL que viene abajo para decidir AM/PM (si dicen «a las 3» elige la próxima 3 que viene). Si no mencionan hora, ambos null.',
@@ -217,7 +229,8 @@ export async function rutasVoz(app: FastifyInstance): Promise<void> {
       tipo: (['sin', 'con', 'extra', 'elegir'].includes(String(m?.['tipo'])) ? String(m['tipo']) : 'con') as ModVoz['tipo'],
       texto: String(m?.['texto'] ?? '').trim().slice(0, 60),
       extra_id: entero(m?.['extra_id']) || undefined,
-    })).filter((m) => m.texto !== '').slice(0, 12);
+      grupo: typeof m?.['grupo'] === 'string' && m['grupo'].trim() !== '' ? m['grupo'].trim().slice(0, 40) : undefined,
+    })).filter((m) => m.texto !== '' || m.grupo !== undefined).slice(0, 12);
     /** Resuelve los modificadores de un platillo: opciones reales + lo que no se pudo (va a notas). */
     const aplicarMods = (p: ProductoVoz, mods: ModVoz[], notasIA: string) => {
       const dn = modsDeNotas(notasIA);
@@ -309,7 +322,7 @@ export async function rutasVoz(app: FastifyInstance): Promise<void> {
     const noEncontrados: string[] = [];
 
     const mesaId = entero(respuesta['mesa_id']);
-    const modalidadPedida = ['aqui', 'llevar', 'recoger'].includes(String(respuesta['modalidad'])) ? String(respuesta['modalidad']) : null;
+    const modalidadPedida = ['aqui', 'llevar', 'recoger', 'domicilio'].includes(String(respuesta['modalidad'])) ? String(respuesta['modalidad']) : null;
     const nombre = typeof respuesta['nombre'] === 'string' ? respuesta['nombre'].trim().slice(0, 80) : '';
     const notasPedido = typeof respuesta['notas_pedido'] === 'string' ? respuesta['notas_pedido'].trim().slice(0, 255) : '';
     // Hora para más tarde (solo hoy, hasta 12 h adelante): se valida igual que lo hace el servidor al crear el pedido
@@ -326,7 +339,12 @@ export async function rutasVoz(app: FastifyInstance): Promise<void> {
       else if (destino - ahoraMin > 720) avisoHora = 'Solo se puede agendar hasta 12 horas adelante.';
       else paraHora = `${String(Math.floor(destino / 60)).padStart(2, '0')}:${String(destino % 60).padStart(2, '0')}`;
     }
-    const pedido = { para_hora: paraHora, aviso_hora: avisoHora, mesa_id: mesasOk.has(mesaId) ? mesaId : null, mesa: mesasOk.get(mesaId) ?? null, nombre: nombre || null, modalidad: modalidadPedida, notas: notasPedido || null };
+    let telDom = String(respuesta['telefono'] ?? '').replace(/\D+/g, '');
+    if (telDom.length === 12 && telDom.startsWith('52')) telDom = telDom.slice(2);
+    const dom = modalidadPedida === 'domicilio'
+      ? { direccion: typeof respuesta['direccion'] === 'string' ? respuesta['direccion'].trim().slice(0, 255) || null : null, referencias: typeof respuesta['referencias'] === 'string' ? respuesta['referencias'].trim().slice(0, 255) || null : null, telefono: /^\d{10}$/.test(telDom) ? telDom : null }
+      : { direccion: null, referencias: null, telefono: null };
+    const pedido = { ...dom, para_hora: paraHora, aviso_hora: avisoHora, mesa_id: mesasOk.has(mesaId) ? mesaId : null, mesa: mesasOk.get(mesaId) ?? null, nombre: nombre || null, modalidad: modalidadPedida, notas: notasPedido || null };
 
     // 4) Contar el consumo del día (aunque no haya salido nada útil: igual se gastó)
     await ejecutar(

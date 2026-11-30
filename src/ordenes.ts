@@ -16,6 +16,7 @@ import { type Fila, type Tx, ejecutar, filas, transaccion } from './db.js';
 import { ErrorHttp, fallo } from './errores.js';
 import { CARTA_AGOTADO, CARTA_PRECIO, cartaUnir, cartaVisible, extraVisible } from './carta.js';
 import { entero, esDuplicado, largo, noVacio } from './util.js';
+import { configClienteDe, costoEnvioDe } from './clienteConfig.js';
 
 // ------------------------------------------------------------------ contexto
 
@@ -780,9 +781,13 @@ export async function cerrarOrden(c: Cx, ordenId: number): Promise<void> {
 
 /** Recalcula el total del pedido a partir de sus renglones. */
 export async function recalcularTotal(c: Cx, ordenId: number): Promise<number> {
-  const r = await una(c, 'SELECT COALESCE(SUM(cantidad * (precio_unitario + extras_precio)), 0) AS t, (SELECT costo_envio FROM ordenes WHERE id = ? AND negocio_id = ?) AS envio FROM orden_items WHERE orden_id = ?', [ordenId, c.nid, ordenId]);
-  const total = Number(r?.['t'] ?? 0) + Number(r?.['envio'] ?? 0);   // el envío a domicilio se queda en el total
-  await c.ejecutar('UPDATE ordenes SET total = ? WHERE id = ? AND negocio_id = ?', [total.toFixed(2), ordenId, c.nid]);
+  const r = await una(c, 'SELECT COALESCE(SUM(cantidad * (precio_unitario + extras_precio)), 0) AS t FROM orden_items WHERE orden_id = ?', [ordenId]);
+  const subtotal = Number(r?.['t'] ?? 0);
+  // El envío a domicilio se queda en el total; si el subtotal cruza el monto de envío gratis, se recalcula
+  const o = await una(c, 'SELECT modalidad, sucursal_id FROM ordenes WHERE id = ? AND negocio_id = ?', [ordenId, c.nid]);
+  const envio = o && o['modalidad'] === 'domicilio' ? costoEnvioDe(await configClienteDe(c.nid, Number(o['sucursal_id'])), subtotal) : 0;
+  const total = subtotal + envio;
+  await c.ejecutar('UPDATE ordenes SET total = ?, costo_envio = ? WHERE id = ? AND negocio_id = ?', [total.toFixed(2), envio.toFixed(2), ordenId, c.nid]);
   await actualizarPagado(c, ordenId);
   return total;
 }

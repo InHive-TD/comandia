@@ -5,8 +5,8 @@ const Tablero = (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const DIAS_LARGO = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-  const NOMBRES = { aqui: 'Comer aquí', llevar: 'Para llevar', recoger: 'Recoger', qr: 'QR del cliente', mostrador: 'Mostrador', pickup: 'Recoger (pickup)', efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', anticipado: 'Antes de tiempo', a_tiempo: 'A tiempo', atrasado: 'Atrasado', nueva: 'Nueva', preparando: 'Preparando', lista: 'Lista', entregada: 'Entregada', cancelada: 'Cancelada' };
-  const COLOR = { aqui: 1, llevar: 2, recoger: 3, qr: 3, mostrador: 1, pickup: 2, efectivo: 6, tarjeta: 1, transferencia: 7 };
+  const NOMBRES = { aqui: 'Comer aquí', llevar: 'Llevar', recoger: 'Recoger', domicilio: 'A domicilio', qr: 'QR del cliente', mostrador: 'Mostrador', pickup: 'Recoger (pickup)', efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', anticipado: 'Antes de tiempo', a_tiempo: 'A tiempo', atrasado: 'Atrasado', nueva: 'Nueva', preparando: 'Preparando', lista: 'Lista', entregada: 'Entregada', cancelada: 'Cancelada' };
+  const COLOR = { aqui: 1, llevar: 2, recoger: 3, domicilio: 4, qr: 3, mostrador: 1, pickup: 2, efectivo: 6, tarjeta: 1, transferencia: 7 };
   const ESTADO_COLOR = { anticipado: 'var(--ok)', a_tiempo: 'var(--ok-2)', atrasado: 'var(--mal)' };
   const nom = (k) => NOMBRES[k] || k;
   const n0 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });

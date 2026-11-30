@@ -158,6 +158,10 @@ function chipsPedido(o) {
   if (o.mesa) c.append(el('span', 'chip-mesa', '🪑 ' + etiquetaMesa(o)));
   if (o.telefono) c.append(el('span', 'estado-chip', '📞 ' + o.telefono));
   if (o.origen === 'qr') c.append(el('span', 'estado-chip', '📱 QR'));
+  if (o.modalidad === 'domicilio') {
+    if (o.direccion) c.append(el('span', 'estado-chip', '📍 ' + o.direccion + (o.referencias ? ' · ' + o.referencias : '')));
+    if (o.costo_envio > 0) c.append(el('span', 'estado-chip', '🛵 Envío ' + dinero.format(o.costo_envio)));
+  }
   return c;
 }
 

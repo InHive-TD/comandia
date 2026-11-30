@@ -4,7 +4,7 @@
  *  - sugerir: cuando algo no está en el menú, los platillos más parecidos («jugo boing» → bebidas/jugos parecidos).
  */
 export interface ExtraVoz { id: number; nombre: string; grupo: string | null }
-export interface ModVoz { tipo: 'sin' | 'con' | 'extra' | 'elegir'; texto: string; extra_id?: number }
+export interface ModVoz { tipo: 'sin' | 'con' | 'extra' | 'elegir'; texto: string; extra_id?: number; /** Categoría de modificadores dicha («sin», «con», «aparte», «todo»…) */ grupo?: string }
 
 const PARO = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'unos', 'unas', 'y', 'e', 'con', 'sin', 'extra', 'mas', 'ni', 'para', 'al', 'a', 'en', 'por', 'lo', 'le', 'ponle', 'quitale', 'quita', 'quitar', 'nada', 'bien', 'poco', 'pero', 'solo', 'puro', 'pura']);
 
@@ -46,10 +46,17 @@ const esNegativa = (e: ExtraVoz): boolean => NEGATIVA.test(norm(e.nombre)) || (e
 
 /** Busca en las opciones del platillo la que corresponde a «sin queso» / «con piña» / «extra salsa». null si no hay una clara. */
 function resolverUno(extras: ExtraVoz[], m: ModVoz): ExtraVoz | null {
+  // Si dijo la categoría («sin», «con», «aparte», «todo»…) y existe una categoría así en el platillo, solo se busca dentro de ella
+  let candidatas = extras, porGrupo = false;
+  if (m.grupo && m.grupo.trim() !== '') {
+    const dicho = tokens(m.grupo);
+    const delGrupo = extras.filter((e) => e.grupo && tokens(e.grupo).some((t) => dicho.some((d) => igual(t, d))));
+    if (delGrupo.length > 0) { candidatas = delGrupo; porGrupo = true; }
+  }
   const q = claves(m.texto);
-  if (q.length === 0) return null;
+  if (q.length === 0) return porGrupo && candidatas.length === 1 ? candidatas[0]! : null;   // «todo» sin nada más: solo si la categoría tiene una opción
   let mejor: ExtraVoz | null = null, mejorPts = -Infinity, empate = false;
-  for (const e of extras) {
+  for (const e of candidatas) {
     const nombre = claves(e.nombre), grupo = claves(e.grupo ?? '');
     let pts = 0, enNombre = 0, todas = true;
     for (const t of q) {
@@ -59,10 +66,12 @@ function resolverUno(extras: ExtraVoz[], m: ModVoz): ExtraVoz | null {
     }
     if (!todas || enNombre === 0) continue;
     pts += enNombre / Math.max(1, nombre.length);           // prefiere el nombre más cercano
-    const neg = esNegativa(e);
-    if (m.tipo === 'sin') pts += neg ? 4 : -2;
-    else if (m.tipo === 'extra') pts += (neg ? -4 : 0) + (norm(e.nombre).includes('extra') ? 2 : 0);
-    else pts += neg ? -4 : 0;
+    if (!porGrupo) {                                        // sin categoría dicha, la polaridad ayuda a decidir (sin / con / extra)
+      const neg = esNegativa(e);
+      if (m.tipo === 'sin') pts += neg ? 4 : -2;
+      else if (m.tipo === 'extra') pts += (neg ? -4 : 0) + (norm(e.nombre).includes('extra') ? 2 : 0);
+      else pts += neg ? -4 : 0;
+    }
     if (pts > mejorPts + 1e-9) { mejor = e; mejorPts = pts; empate = false; }
     else if (Math.abs(pts - mejorPts) <= 1e-9) empate = true;
   }
@@ -76,14 +85,14 @@ export function resolverMods(extras: ExtraVoz[], mods: ModVoz[]): { ids: number[
     let e = resolverUno(extras, m);
     if (!e && m.extra_id) {     // la sugerencia de la IA solo vale si coincide la polaridad (no convertir «sin queso» en «con queso»)
       const g = extras.find((x) => x.id === m.extra_id);
-      if (g && (m.tipo === 'sin') === esNegativa(g)) e = g;
+      if (g && (m.grupo || (m.tipo === 'sin') === esNegativa(g))) e = g;
     }
     if (e) { if (!ids.includes(e.id)) ids.push(e.id); } else sinResolver.push(m);
   }
   return { ids, sinResolver };
 }
 
-export const textoMod = (m: ModVoz): string => (m.tipo === 'sin' ? 'sin ' : m.tipo === 'extra' ? 'extra ' : m.tipo === 'con' ? 'con ' : '') + m.texto.trim();
+export const textoMod = (m: ModVoz): string => m.grupo && m.grupo.trim() !== '' ? `${m.grupo.trim().toLowerCase()} ${m.texto.trim()}`.trim() : (m.tipo === 'sin' ? 'sin ' : m.tipo === 'extra' ? 'extra ' : m.tipo === 'con' ? 'con ' : '') + m.texto.trim();
 
 /** Red de seguridad: si la IA dejó «sin cebolla, con piña» escrito en las notas, se convierte en modificadores. */
 export function modsDeNotas(notas: string): { mods: ModVoz[]; resto: string } {

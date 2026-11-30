@@ -1524,7 +1524,7 @@ $('form-nueva-sucursal').addEventListener('submit', async (ev) => {
 
 const dlgReportes = $('dlg-reportes');
 const NOMBRE_METODO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
-const NOMBRE_MODALIDAD = { aqui: 'Comer aquí', llevar: 'Para llevar', recoger: 'Recoger' };
+const NOMBRE_MODALIDAD = { aqui: 'Comer aquí', llevar: 'Llevar', recoger: 'Recoger', domicilio: 'A domicilio' };
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function fijarRango(r) {

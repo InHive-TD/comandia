@@ -16,7 +16,7 @@ import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
 import { fallo } from '../errores.js';
 import {
   ESTADOS_ACTIVOS, actualizarEstadoOrden, activarAgendados, bonosModalidad, calcularHoraPrometida, cambiarCantidad, cancelarOrden, categoriasLote, cerrarOrden, productosLote,
-  colaActiva, contexto, enTransaccion, hacerPrioritaria, leerMesa, leerModalidad, minutosPreparacion, quitarRenglon, reabrirEntregada, registrarEntrega, textoTurno,
+  colaActiva, contexto, enTransaccion, hacerPrioritaria, leerMesa, leerModalidad, minutosPreparacion, quitarRenglon, reabrirEntregada, recalcularTotal, registrarEntrega, textoTurno,
 } from '../ordenes.js';
 import { entero } from '../util.js';
 import { carrilesEn, cocinaHorizontalEn } from './admin/prioridades.js';
@@ -325,8 +325,24 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
 
         case 'modalidad': {
           const mod = leerModalidad(datos['modalidad']);
-          if (!(await configClienteDe(c.nid, c.sid)).modalidades.includes(mod)) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');
-          await c.ejecutar("UPDATE ordenes SET modalidad = ? WHERE id = ? AND negocio_id = ? AND estado IN ('nueva','preparando','lista')", [mod, entero(datos['orden_id']), c.nid]);
+          const oid = entero(datos['orden_id']);
+          const ya = (await c.filas("SELECT modalidad, telefono FROM ordenes WHERE id = ? AND negocio_id = ? AND estado IN ('nueva','preparando','lista')", [oid, c.nid]))[0];
+          if (!ya) throw fallo('Ese pedido ya no se puede editar.');
+          // Seguir en el mismo tipo solo se permite para corregir los datos de un pedido a domicilio
+          if (!(await configClienteDe(c.nid, c.sid)).modalidades.includes(mod) && ya['modalidad'] !== mod) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');
+          let direccion: string | null = null, referencias: string | null = null, telefono: unknown = ya['telefono'];
+          if (mod === 'domicilio') {
+            direccion = String(datos['direccion'] ?? '').trim();
+            referencias = String(datos['referencias'] ?? '').trim() || null;
+            if (direccion.length < 5) throw fallo('Escribe la dirección de entrega (calle, número y colonia).');
+            if (direccion.length > 255 || (referencias !== null && referencias.length > 255)) throw fallo('La dirección y las referencias no pueden pasar de 255 caracteres.');
+            let dig = String(datos['telefono'] ?? telefono ?? '').replace(/\D+/g, '');
+            if (dig.length === 12 && dig.startsWith('52')) dig = dig.slice(2);
+            if (!/^\d{10}$/.test(dig)) throw fallo('Para un pedido a domicilio escribe el teléfono del cliente (10 dígitos).');
+            telefono = dig;
+          }
+          await c.ejecutar("UPDATE ordenes SET modalidad = ?, direccion = ?, referencias = ?, telefono = ? WHERE id = ? AND negocio_id = ? AND estado IN ('nueva','preparando','lista')", [mod, direccion, referencias, telefono, oid, c.nid]);
+          await recalcularTotal(c, oid);   // suma o quita el envío (y respeta el envío gratis)
           return { ok: true, modalidad: mod };
         }
 
