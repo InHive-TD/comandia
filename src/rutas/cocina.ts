@@ -121,7 +121,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
         const pedidas = String(q['parrillas'] ?? '').split(',').map((v) => Number(v)).filter((v) => ofrecidas.some((p) => p.id === v));
         const seleccion = parrillasOn ? [...new Set(pedidas)] : [];
         // «Solo mis platillos» lo elige quien está en la cocina (por defecto, pedido completo).
-        const soloMios = q['solo'] === '1' && (seleccion.length > 0 || permitidas !== null);
+        const soloMios = q['solo'] === '1' && seleccion.length > 0;   // «solo mis platillos» únicamente dentro de una parrilla
         const nombreParrilla = new Map(listaParrillas.map((p) => [p.id, p.nombre]));
         const bonoModalidad = await bonosModalidad(c);
         type FilaCocina = Record<string, unknown> & { id: number; prioritario: boolean; modalidad: string; prio_ts: number; orden_ts: number; faltan: number | null; items: ItemCocina[] };
@@ -138,10 +138,9 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
             if (parrillasOn) {
               it.parrilla_id = parrillaDeRenglon(listaParrillas, it.categoria, it.producto_id, String(o['modalidad']));
               if (it.parrilla_id !== null) it.parrilla = nombreParrilla.get(it.parrilla_id) ?? '';
-              const suya = it.parrilla_id !== null && (permitidas === null || permitidas.includes(it.parrilla_id));
               const enVista = seleccion.length === 0 ? true : it.parrilla_id !== null && seleccion.includes(it.parrilla_id);
               // Vista general: sin restricción todo es suyo; con restricción, solo lo de sus parrillas. En una vista de parrilla: lo de esa(s) parrilla(s).
-              it.mio = seleccion.length === 0 ? (permitidas === null || suya) : enVista;
+              it.mio = seleccion.length === 0 ? true : enVista;   // la restricción vale solo con una parrilla elegida; en la vista general se toca todo
             } else {
               it.mio = estacionId === 0 || it.estacion_id === null || it.estacion_id === estacionId;
             }
@@ -250,10 +249,12 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
             if (!f) throw fallo('Ese renglón ya no existe.', 404);
             if (!ESTADOS_ACTIVOS.includes(String(f['orden_estado']))) throw fallo('Ese pedido ya no está en cocina.', 409);
             // Con parrillas encendidas, un cocinero con parrillas asignadas solo cambia los platillos de las suyas.
+            // La restricción vale solo cuando la pantalla está en una parrilla (vista general: se puede cambiar cualquier platillo).
             const permitidas = await parrillasPermitidas(t.nid, yo.id, yo.rol, c.sid);
-            if (permitidas !== null) {
+            const vista = (Array.isArray(datos['parrillas']) ? (datos['parrillas'] as unknown[]).map(Number) : []).filter((id) => permitidas === null || permitidas.includes(id));
+            if (vista.length > 0) {
               const pid = parrillaDeRenglon(await parrillasDe(t.nid), f['categoria'], f['producto_id'] === null ? null : Number(f['producto_id']), String(f['modalidad']));
-              if (pid === null || !permitidas.includes(pid)) throw fallo('Ese platillo no es de tu parrilla.', 403);
+              if (pid === null || !vista.includes(pid)) throw fallo('Ese platillo no es de la parrilla que estás viendo.', 403);
             }
             // Si la otra tablet ya lo cambió (desde ≠ estado actual), no se pisa: se avisa.
             const r = await t.ejecutar(`UPDATE orden_items SET estado = ? WHERE id = ?${desde !== null ? ' AND estado = ?' : ''}`, desde !== null ? [estado, itemId, desde] : [estado, itemId]);
@@ -280,7 +281,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
               const ids = rens.filter((x) => {
                 const pid = parrillaDeRenglon(todas, x['categoria'], x['producto_id'] === null ? null : Number(x['producto_id']), String(x['modalidad']));
                 if (objetivo.size > 0) return pid !== null && objetivo.has(pid);
-                return permitidas === null || (pid !== null && permitidas.includes(pid));
+                return true;   // vista general: todo el pedido
               }).map((x) => Number(x['id']));
               if (ids.length) marcados = (await t.ejecutar(`UPDATE orden_items SET estado = 'listo' WHERE id IN (${ids.map(() => '?').join(',')})`, ids)).changedRows;
             } else {

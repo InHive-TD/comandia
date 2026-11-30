@@ -546,7 +546,7 @@ async function cambiarVarios(lineas, nuevo) {
   lineas.forEach(({ i }) => { i.estado = nuevo; });
   firma = ''; pintar(); avanzarReloj();
   try {
-    await Promise.all(lineas.map(({ i }, n) => enviarJson(API + 'cocina.php', { accion: 'item', item_id: i.id, estado: nuevo, desde: antes[n] })));
+    await Promise.all(lineas.map(({ i }, n) => enviarJson(API + 'cocina.php', { accion: 'item', item_id: i.id, estado: nuevo, desde: antes[n], parrillas: vistaParrillas })));
     avisar(`${lineas.length} ${lineas.length === 1 ? 'pedido' : 'pedidos'} → ${ETIQUETA[nuevo].toLowerCase()}`);
   } catch (err) { avisar(err.message); }
   cargar();
@@ -793,7 +793,7 @@ async function cambiarItem(o, i, nuevo, esDeshacer = false) {
   i.estado = nuevo;                       // se ve de inmediato; el servidor confirma
   firma = ''; pintar(); avanzarReloj();
   try {
-    const r = await enviarJson(API + 'cocina.php', { accion: 'item', item_id: i.id, estado: nuevo, desde: antes });
+    const r = await enviarJson(API + 'cocina.php', { accion: 'item', item_id: i.id, estado: nuevo, desde: antes, parrillas: vistaParrillas });
     if (!r.cambio) avisar('Otra tablet ya lo había cambiado');
     else if (!esDeshacer) avisar(`${textoItem(i)} → ${ETIQUETA[nuevo].toLowerCase()}`, () => cambiarItem(o, i, antes, true));
   } catch (err) {
@@ -886,7 +886,7 @@ function pintarPedido() {
 async function cambiarDesdeDialogo(o, i, nuevo) {
   $('dp-error').textContent = '';
   try {
-    await enviarJson(API + 'cocina.php', { accion: 'item', item_id: i.id, estado: nuevo });
+    await enviarJson(API + 'cocina.php', { accion: 'item', item_id: i.id, estado: nuevo, parrillas: vistaParrillas });
   } catch (err) { $('dp-error').textContent = err.message; }
   await cargar(true);
   pintarPedido();
@@ -942,7 +942,7 @@ function ajustarVista(p) {
   $('btn-vista').textContent = nombresVista(p) + ' ▾';
   $('btn-vista').dataset.vista = vistaParrillas.length ? '1' : '';
   // «Pedido completo / Solo mis platillos» solo tiene sentido dentro de una parrilla (o si el usuario tiene las suyas)
-  const verSolo = vistaParrillas.length > 0 || p.restringido;
+  const verSolo = vistaParrillas.length > 0;   // las restricciones valen solo dentro de una parrilla; en la vista general se puede tocar todo
   $('desp-solo').hidden = !verSolo;
   $('btn-solo').textContent = (soloMios ? 'Solo mis platillos' : 'Pedido completo') + ' ▾';
 }
