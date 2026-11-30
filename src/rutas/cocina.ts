@@ -221,7 +221,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           horizontal: await cocinaHorizontalEn(c.nid, c.sid),   // comandas en una fila con scroll lateral
           tipos_pedido: (await configClienteDe(c.nid, c.sid)).modalidades,   // tipos de pedido que esta sucursal ofrece (el carril de un tipo apagado se oculta)
           carriles: await carrilesEn(c.nid, c.sid),            // carriles configurables (por defecto: Comer aquí / Para llevar)
-          parrillas: { activo: parrillasOn, lista: ofrecidas.map((p) => ({ id: p.id, nombre: p.nombre, color: p.color, ver: p.ver })), seleccion, restringido: permitidas !== null },
+          parrillas: { activo: parrillasOn, lista: ofrecidas.map((p) => ({ id: p.id, nombre: p.nombre, color: p.color, ver: p.ver, tipos: p.tipos })), seleccion, restringido: permitidas !== null },
         };
       }
 

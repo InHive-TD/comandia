@@ -426,6 +426,15 @@ function pintar() {
       if (c && c.tipos.length && !c.tipos.some((t) => ofrecidos.includes(t)) && carriles[k].lista.length === 0) carriles.splice(k, 1);
     }
   }
+  // En la vista de una parrilla solo quedan los carriles de los tipos de pedido que esa parrilla atiende (la vista se reestructura)
+  const lp = datos.parrillas && datos.parrillas.activo ? datos.parrillas.lista.filter((x) => vistaParrillas.includes(x.id)) : [];
+  if (lp.length && !lp.some((x) => !x.tipos.length)) {
+    const tiposVista = new Set(lp.flatMap((x) => x.tipos));
+    for (let k = carriles.length - 1; k >= 0; k--) {
+      const c = cfg.find((x) => x.id === carriles[k].clase);
+      if (c && c.tipos.length && !c.tipos.some((t) => tiposVista.has(t))) carriles.splice(k, 1);
+    }
+  }
   if (otros.length) carriles.push({ clase: 'otros', titulo: '📋 Otros', lista: otros, color: 'gris', vacio: '', tipoLogos: 'urgentes' });
   caja.style.setProperty('--cols', String(Math.max(2, Math.min(4, carriles.length))));
   for (const { clase, titulo, lista, vacio, color, tipoLogos } of carriles) {
