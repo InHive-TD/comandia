@@ -11,6 +11,7 @@
  * Los ajustes de cocina (lote / modalidad / prep) se guardan con la clave general de la empresa (dueño) o con la clave
  * "clave@<sucursal>" (gerente: sus propios ajustes). Las prioridades por producto son SOLO del dueño.
  */
+import { tiposActivosEmpresa } from '../../clienteConfig.js';
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { fallo, ErrorHttp } from '../../errores.js';
@@ -129,7 +130,7 @@ async function estadoCarriles(nid: number, alcance: number | null) {
   const categorias = (await filas('SELECT nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, id', [nid])).map((k) => String(k['nombre']));
   const productos = (await filas('SELECT p.id, p.nombre, c.nombre AS categoria FROM productos p JOIN categorias c ON c.id = p.categoria_id WHERE p.negocio_id = ? ORDER BY c.orden, c.id, p.nombre', [nid]))
     .map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria: String(p['categoria']) }));
-  return { puede_editar: true, puede_general: alcance === null, general: general ?? CARRILES_DEFECTO, general_propio: general !== null, defecto: CARRILES_DEFECTO, sucursales, estaciones, categorias, productos };
+  return { puede_editar: true, tipos_habilitados: await tiposActivosEmpresa(nid), puede_general: alcance === null, general: general ?? CARRILES_DEFECTO, general_propio: general !== null, defecto: CARRILES_DEFECTO, sucursales, estaciones, categorias, productos };
 }
 
 /** Estado para el panel: interruptor general de Cocina horizontal y el efectivo de cada sucursal (el gerente solo ve la suya). */

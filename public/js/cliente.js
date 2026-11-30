@@ -125,25 +125,27 @@ function elegirTipo(m) {
 }
 function pintarTipo() {
   const bloque = $('tipo-bloque');
-  const botones = [...bloque.querySelectorAll('.mod-btn')];
-  const ver = destino ? mixtoPosible() : modalidadesOk.length > 1;
-  bloque.hidden = !ver;
   // «Recoger» es de todo el pedido: con 2 o más platos desaparece (para recoger se hace otro pedido)
   const variosPlatos = platosEnUso().length > 1 && modalidad !== 'recoger';
-  const visibles = botones.filter((b) => (destino ? b.dataset.mod !== 'recoger' : modalidadesOk.includes(b.dataset.mod) && !(b.dataset.mod === 'recoger' && variosPlatos)));
-  for (const b of botones) {
-    b.hidden = !visibles.includes(b);
-    b.setAttribute('aria-pressed', String(b.dataset.mod === modDePlato(platoActual)));
-    b.disabled = b.dataset.mod === 'recoger' && hayMezcla();
+  const hay = pintarTipoAgrupado(bloque, modDePlato(platoActual), (m) => (destino ? (m !== 'recoger' && modalidadesOk.includes(m)) : modalidadesOk.includes(m) && !(m === 'recoger' && variosPlatos)));
+  bloque.hidden = destino ? !mixtoPosible() || !hay : !hay;
+  for (const b of bloque.querySelectorAll('[data-mod="recoger"]')) {
+    b.disabled = hayMezcla();
     b.title = b.disabled ? 'No se puede recoger si unos platos son para comer aquí y otros para llevar' : '';
   }
-  bloque.querySelector('.modalidad').style.gridTemplateColumns = `repeat(${Math.max(1, visibles.length)}, minmax(0, 1fr))`;
   const varios = platosEnUso().length > 1;
   $('tipo-plato').hidden = !varios;
   $('tipo-plato').textContent = `Tipo del plato ${platoActual} (elige el plato en «Plato:» más abajo)`;
 }
 bloqueTipoListo();
-function bloqueTipoListo() { document.querySelectorAll('#tipo-bloque .mod-btn').forEach((b) => b.addEventListener('click', () => elegirTipo(b.dataset.mod))); }
+function bloqueTipoListo() {
+  document.querySelectorAll('#tipo-bloque .mod-btn').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.mod) { elegirTipo(b.dataset.mod); return; }
+    // «Para llevar» (grupo): si ya está en uno de sus tipos no cambia; si no, entra por «Llevar ahora» (o «Recoger» si es lo único)
+    if (modDePlato(platoActual) !== 'aqui') return;
+    elegirTipo(modalidadesOk.includes('llevar') ? 'llevar' : 'recoger');
+  }));
+}
 let platoActual = 1;
 let enviando = false;
 let temporizador = null;

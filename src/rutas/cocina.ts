@@ -10,6 +10,7 @@
  * para ese producto en esa parrilla (Normal 0 · Alta +10 · Urgente +20) + el bono de la modalidad del pedido.
  * Así lo urgente pasa adelante, pero nada se queda esperando para siempre.
  */
+import { configClienteDe } from '../clienteConfig.js';
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
 import { fallo } from '../errores.js';
@@ -218,6 +219,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           lote_productos: await productosLote(c),   // platillos sueltos que también van al lote
           bonos: BONO_MINUTOS, bonos_modalidad: bonoModalidad,
           horizontal: await cocinaHorizontalEn(c.nid, c.sid),   // comandas en una fila con scroll lateral
+          tipos_pedido: (await configClienteDe(c.nid, c.sid)).modalidades,   // tipos de pedido que esta sucursal ofrece (el carril de un tipo apagado se oculta)
           carriles: await carrilesEn(c.nid, c.sid),            // carriles configurables (por defecto: Comer aquí / Para llevar)
           parrillas: { activo: parrillasOn, lista: ofrecidas.map((p) => ({ id: p.id, nombre: p.nombre, color: p.color, ver: p.ver })), seleccion, restringido: permitidas !== null },
         };
@@ -322,6 +324,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
 
         case 'modalidad': {
           const mod = leerModalidad(datos['modalidad']);
+          if (!(await configClienteDe(c.nid, c.sid)).modalidades.includes(mod)) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');
           await c.ejecutar("UPDATE ordenes SET modalidad = ? WHERE id = ? AND negocio_id = ? AND estado IN ('nueva','preparando','lista')", [mod, entero(datos['orden_id']), c.nid]);
           return { ok: true, modalidad: mod };
         }

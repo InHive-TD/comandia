@@ -12,6 +12,7 @@
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../../auth.js';
 import { filas, transaccion } from '../../db.js';
+import { tiposActivosEmpresa } from '../../clienteConfig.js';
 import { fallo } from '../../errores.js';
 import { enteros, largo, noVacio } from '../../util.js';
 
@@ -65,7 +66,7 @@ async function estado(nid: number) {
     filas("SELECT id, nombre, usuario, rol FROM usuarios WHERE negocio_id = ? AND activo = 1 AND rol = 'taquero' ORDER BY nombre", [nid]),
   ]);
   return {
-    ok: true, activo, parrillas,
+    ok: true, activo, parrillas, tipos_habilitados: await tiposActivosEmpresa(nid),
     categorias: categorias.map((k) => String(k['nombre'])),
     productos: productos.map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria: String(p['categoria']) })),
     usuarios: usuarios.map((u) => ({ id: Number(u['id']), nombre: String(u['nombre']), usuario: String(u['usuario']), rol: String(u['rol']) })),

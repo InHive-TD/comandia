@@ -500,3 +500,6 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
   #dlg-opciones .dialogo { padding: 12px; }
   #dlg-opciones .dlg-barra.en-dialogo { margin: -12px -12px 4px; padding: 8px 10px; }
 }
+.modalidad[hidden] { display: none; }
+.modalidad.mod-sub { margin-top: 6px; }
+.modalidad.mod-sub .mod-btn { min-height: 40px; font-size: .92rem; font-weight: 600; border-radius: 20px; }

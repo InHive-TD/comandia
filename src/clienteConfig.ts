@@ -92,3 +92,13 @@ export function configEfectiva(a: AjustesCliente, sucursalId: number): ConfigCli
 export async function configClienteDe(negocioId: number, sucursalId: number): Promise<ConfigCliente> {
   return configEfectiva(await cargarAjustesCliente(negocioId), sucursalId);
 }
+
+/** Tipos de pedido que algún local de la empresa tiene encendidos (para ofrecer solo esos al armar reglas de cocina). */
+export async function tiposActivosEmpresa(negocioId: number): Promise<string[]> {
+  const a = await cargarAjustesCliente(negocioId);
+  const sucs = await filas('SELECT id FROM sucursales WHERE negocio_id = ?', [negocioId]);
+  const uni = new Set<string>();
+  for (const s of sucs) for (const m of configEfectiva(a, Number(s['id'])).modalidades) uni.add(m);
+  if (sucs.length === 0) for (const m of configEfectiva(a, 0).modalidades) uni.add(m);
+  return TIPOS_PEDIDO.filter((t) => uni.has(t));
+}

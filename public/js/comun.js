@@ -292,6 +292,28 @@ const MODALIDADES = {
 };
 const infoMod = (m) => MODALIDADES[m] || MODALIDADES.aqui;
 
+/** Tipo de pedido agrupado: fila 1 «Aquí | Para llevar»; fila 2 «Llevar ahora | Recoger» (solo con «Para llevar» y si hay 2 o más).
+ *  `visible(m)` dice si un tipo se ofrece. Devuelve true si el bloque tiene algo que elegir. */
+function pintarTipoAgrupado(bloque, tipo, visible) {
+  const [fTop, fSub] = bloque.querySelectorAll('.modalidad');
+  const bAqui = fTop.querySelector('[data-mod="aqui"]');
+  const bGrupo = fTop.querySelector('[data-grupo]');
+  const subs = [...fSub.querySelectorAll('[data-mod]')];
+  const subVis = subs.filter((b) => visible(b.dataset.mod));
+  const aqui = visible('aqui');
+  const grupo = subVis.length > 0;
+  bAqui.hidden = !aqui; bGrupo.hidden = !grupo;
+  bAqui.setAttribute('aria-pressed', String(tipo === 'aqui'));
+  bGrupo.setAttribute('aria-pressed', String(tipo !== 'aqui'));
+  const topN = (aqui ? 1 : 0) + (grupo ? 1 : 0);
+  fTop.hidden = topN < 2;
+  fTop.style.gridTemplateColumns = `repeat(${Math.max(1, topN)}, minmax(0, 1fr))`;
+  for (const b of subs) { b.hidden = !subVis.includes(b); b.setAttribute('aria-pressed', String(b.dataset.mod === tipo)); }
+  fSub.hidden = !(subVis.length > 1 && (tipo !== 'aqui' || !aqui));
+  fSub.style.gridTemplateColumns = `repeat(${Math.max(1, subVis.length)}, minmax(0, 1fr))`;
+  return !fTop.hidden || !fSub.hidden;
+}
+
 /** Limita las carnes que se pueden marcar (p.max_carnes) y avisa cuántas caben. */
 function limitarCarnes(caja, p, extras) {
   const max = p.max_carnes;

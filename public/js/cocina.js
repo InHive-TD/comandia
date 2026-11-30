@@ -418,6 +418,14 @@ function pintar() {
     // Para los logos de la comanda: un carril solo de "aquí" o solo de "llevar/recoger" ya lo dice en su título
     tipoLogos: c.tipos.length && c.tipos.every((t) => t === 'aqui') ? 'aqui' : c.tipos.length && c.tipos.every((t) => t !== 'aqui') ? 'llevar' : 'urgentes',
   }));
+  // Un tipo de pedido que la sucursal apagó oculta su carril (si aún tiene pedidos de antes, se queda hasta vaciarse)
+  const ofrecidos = Array.isArray(datos.tipos_pedido) ? datos.tipos_pedido : null;
+  if (ofrecidos) {
+    for (let k = carriles.length - 1; k >= 0; k--) {
+      const c = cfg.find((x) => x.id === carriles[k].clase);
+      if (c && c.tipos.length && !c.tipos.some((t) => ofrecidos.includes(t)) && carriles[k].lista.length === 0) carriles.splice(k, 1);
+    }
+  }
   if (otros.length) carriles.push({ clase: 'otros', titulo: '📋 Otros', lista: otros, color: 'gris', vacio: '', tipoLogos: 'urgentes' });
   caja.style.setProperty('--cols', String(Math.max(2, Math.min(4, carriles.length))));
   for (const { clase, titulo, lista, vacio, color, tipoLogos } of carriles) {

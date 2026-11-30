@@ -205,6 +205,8 @@ async function cargarMenu() {
     // El dueño puede apagar el buscador por código rápido: se oculta toda la sección (campo, botón y mensajes)
     $('form-codigo').hidden = r.codigo_rapido === false;
     pedirPorMesa = r.pedir_por_mesa === true;
+    tiposOk = Array.isArray(r.tipos_pedido) && r.tipos_pedido.length ? r.tipos_pedido : ['aqui', 'llevar', 'recoger'];
+    ajustarTiposOk();
     actualizarMesa();
     if (r.codigo_rapido === false) $('codigo-msg').textContent = '';
     porId = new Map();
@@ -241,7 +243,7 @@ let vozGrabador = null, vozPartes = [], vozTimer = null, vozInicio = 0, vozProce
 let vozPropuesta = { lineas: [], dudas: [], pedido: {} };
 let vozMod = 'aqui';
 let vozPendientesOpciones = [];
-const NOMBRE_MOD = { aqui: 'Comer aquí', llevar: 'Para llevar', recoger: 'Recoger' };
+const NOMBRE_MOD = { aqui: 'Comer aquí', llevar: 'Llevar ahora', recoger: 'Recoger' };
 const MIC_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>';
 
 /** Muestra el botón del micrófono solo si la voz está activada para esta empresa y hay micrófono disponible. */
@@ -441,7 +443,7 @@ function vozFalta() {
 function vozPintarDatos() {
   const nuevo = !ordenDestino;
   $('voz-mod').hidden = !nuevo;
-  for (const b of $('voz-mod').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.mod === vozMod));
+  for (const b of $('voz-mod').querySelectorAll('button')) { b.hidden = !tiposOk.includes(b.dataset.mod); b.setAttribute('aria-pressed', String(b.dataset.mod === vozMod)); }
   $('voz-mesa-fila').hidden = !(nuevo && vozMod === 'aqui' && mesas.length);
   $('voz-nombre-fila').hidden = !nuevo;
   $('voz-cuando').hidden = !nuevo;
@@ -914,6 +916,8 @@ const precioLinea = (l) => (l.producto.precio + l.extras.reduce((s, x) => s + x.
 const totalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
 
 let modalidad = 'aqui';
+let tiposOk = ['aqui', 'llevar', 'recoger'];   // tipos de pedido que esta sucursal ofrece (los activa el administrador)
+const tipoInicial = () => (tiposOk.includes('aqui') ? 'aqui' : tiposOk[0] || 'aqui');
 const cuando = montarCuando($('cuando'));
 const actualizarEspera = montarEspera($('espera-previa'), API + 'cliente/espera.php', () => ({
   modalidad,
@@ -931,7 +935,12 @@ function fijarModalidad(m) {
   if (typeof actualizarEspera === 'function') actualizarEspera();
   try { pintarPlatos(); } catch { /* aún no inicia la pantalla */ }
 }
-document.querySelectorAll('#tipo-bloque .mod-btn').forEach((b) => b.addEventListener('click', () => elegirTipo(b.dataset.mod)));
+document.querySelectorAll('#tipo-bloque .mod-btn').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.mod) { elegirTipo(b.dataset.mod); return; }
+  // «Para llevar» (grupo): si ya está en uno de sus tipos no cambia; si no, entra por «Llevar ahora» (o «Recoger» si es lo único)
+  if (modDePlato(platoActual) !== 'aqui') return;
+  elegirTipo(tiposOk.includes('llevar') ? 'llevar' : 'recoger');
+}));
 
 let platoActual = 1;
 let pagoPrevisto = null;           // efectivo | tarjeta | transferencia | null (sin definir)
@@ -971,15 +980,14 @@ function elegirTipo(m) {
   pintarCarrito();
 }
 function pintarTipo() {
-  const botones = [...document.querySelectorAll('#tipo-bloque .mod-btn')];
-  $('tipo-bloque').hidden = !!ordenDestino && !mixtoPosible();
-  for (const b of botones) {
-    b.hidden = b.dataset.mod === 'recoger' && (!!ordenDestino || (platosEnUso().length > 1 && modalidad !== 'recoger'));  // con 2+ platos «Recoger» desaparece
-    b.setAttribute('aria-pressed', String(b.dataset.mod === modDePlato(platoActual)));
-    b.disabled = b.dataset.mod === 'recoger' && hayMezcla();
+  const bloque = $('tipo-bloque');
+  const variosPlatos = platosEnUso().length > 1 && modalidad !== 'recoger';   // con 2+ platos «Recoger» desaparece
+  const hay = pintarTipoAgrupado(bloque, modDePlato(platoActual), (m) => tiposOk.includes(m) && !(m === 'recoger' && (!!ordenDestino || variosPlatos)));
+  bloque.hidden = (!!ordenDestino && !mixtoPosible()) || !hay;
+  for (const b of bloque.querySelectorAll('[data-mod="recoger"]')) {
+    b.disabled = hayMezcla();
     b.title = b.disabled ? 'No se puede recoger si unos platos son para comer aquí y otros para llevar' : '';
   }
-  document.querySelector('#tipo-bloque .modalidad').style.gridTemplateColumns = `repeat(${botones.filter((b) => !b.hidden).length || 1}, minmax(0, 1fr))`;
   $('tipo-plato').hidden = platosEnUso().length < 2;
   $('tipo-plato').textContent = `Tipo del plato ${platoActual} (elige el plato en «Plato:» más abajo)`;
 }
@@ -1150,7 +1158,7 @@ $('destino-quitar').addEventListener('click', () => { fijarDestino(null); avisar
 
 function vaciarTodo() {
   fijarDestino(null);
-  fijarModalidad('aqui');
+  fijarModalidad(tipoInicial());
   $('telefono').value = '';
   $('mesa').value = '';
   cuando.fijar(null);
@@ -1299,7 +1307,7 @@ function pintarEditar() {
   $('ed-mesa-fila').hidden = !mesas.length;
   const sm = mesas.find((m) => m.nombre === o.mesa && (o.mesa_zona ? (zonasPed.find((z) => z.id === m.zona_id) || {}).nombre === o.mesa_zona : true));
   $('ed-mesa').value = sm ? String(sm.id) : '';
-  document.querySelectorAll('#ed-modalidad .mod-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mod === o.modalidad)));
+  document.querySelectorAll('#ed-modalidad .mod-btn').forEach((b) => { b.hidden = !tiposOk.includes(b.dataset.mod) && b.dataset.mod !== o.modalidad; b.setAttribute('aria-pressed', String(b.dataset.mod === o.modalidad)); });
   $('ed-total').textContent = `Total ${dinero.format(o.total)} · ${ETIQUETA_ESTADO[o.estado]}` + (o.para ? ` · 🕒 para las ${hora12(o.para)}` : '');
   const caja = $('ed-platos');
   caja.replaceChildren();
@@ -1589,3 +1597,9 @@ iniciar();
 
 
 
+
+/** Si el tipo en uso ya no se ofrece (el administrador lo apagó), pasa al primero que sí. */
+function ajustarTiposOk() {
+  if (!tiposOk.includes(modalidad)) { platosLlevar.clear(); fijarModalidad(tipoInicial()); }
+  try { pintarTipo(); } catch { /* aún no inicia la pantalla */ }
+}

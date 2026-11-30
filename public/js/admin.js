@@ -1932,11 +1932,10 @@ async function cargarClientePedidos() {
 
 /** Envía al servidor todos los cambios pendientes (tipos de pedido y pestañas) y vuelve a leer el estado real. Devuelve true si todo se guardó. */
 async function guardarClientePedidos() {
-  $('cp-error').textContent = ''; $('ct-error').textContent = '';
+  $('cp-error').textContent = '';
   $('ac-guardar').disabled = true;
   let ok = true;
   try {
-    if (ctSucio()) await guardarTiposPedido();
     for (const cambio of cpCambios()) await enviarJson(API + 'admin/cliente-pedidos.php', cambio);
     avisar('Configuración guardada');
   } catch (err) { ok = false; $('cp-error').textContent = err.message; }
@@ -2065,27 +2064,30 @@ function tmCambios() {
 }
 /** Guarda lo pendiente de Ajustes de pedidos (pedir por mesa y código rápido). Devuelve true si salió bien. */
 async function guardarTomaPedidos() {
-  $('tp-error').textContent = ''; $('tm-error').textContent = '';
+  $('tp-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = '';
   try {
+    if (ctSucio()) await guardarTiposPedido();
     for (const c of tmCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'pedir_por_mesa', ...c });
     for (const c of tpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'codigo_rapido', ...c });
     avisar('Ajustes de pedidos guardados');
+    await cargarCfgCliente();
     const ap = await pedir(API + 'admin/prioridades.php');
     pintarCodigoRapido(ap.codigo_rapido); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar();
     return true;
   } catch (err) {
     $('tp-error').textContent = err.message;
+    try { await cargarCfgCliente(); } catch { /* se queda como estaba */ }
     try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar(); } catch { /* se queda como estaba */ }
     return false;
   }
 }
 $('tm-general').addEventListener('change', acActualizar);
 $('tp-general').addEventListener('change', () => { tpPintarLista(); acActualizar(); });
-PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || tmCambios().length > 0, guardar: guardarTomaPedidos };
+PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || tmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
 
 $('btn-toma-pedidos').addEventListener('click', async () => {
   $('tp-error').textContent = '';
-  try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarPedirPorMesa(ap.pedir_por_mesa); } catch (err) { avisar(err.message, true); return; }
+  try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarPedirPorMesa(ap.pedir_por_mesa); await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }
   abrirPagina(dlgTomaPedidos, 'btn-toma-pedidos');
 });
 $('tp-cerrar').addEventListener('click', () => dlgTomaPedidos.close());
@@ -2097,7 +2099,8 @@ let crEstado = null;     // lo que manda el servidor (carriles de la empresa y d
 let crLista = [];        // carriles que se están editando
 const crAbiertos = new Set();   // ids de carriles expandidos (por defecto todos compactos)
 const COLORES_CR = [['verde', '🟢 Verde'], ['naranja', '🟠 Naranja'], ['azul', '🔵 Azul'], ['morado', '🟣 Morado'], ['rojo', '🔴 Rojo'], ['gris', '⚪ Gris']];
-const TIPOS_CR = [['aqui', '🍽 Comer aquí'], ['llevar', '🥡 Para llevar'], ['recoger', '🛍 Recoger']];
+const TIPOS_CR = [['aqui', '🍽 Comer aquí'], ['llevar', '🥡 Llevar ahora'], ['recoger', '🛍 Recoger']];
+const tiposOfrecidos = (habilitados) => TIPOS_CR.filter((t) => !Array.isArray(habilitados) || habilitados.includes(t[0]));
 const copiaCarriles = (l) => l.map((c) => ({ ...c, tipos: [...c.tipos], estaciones: [...c.estaciones], categorias: [...c.categorias], productos: [...(c.productos || [])] }));
 
 function crAmbito() { const v = $('cr-ambito').value; return v === 'general' ? { ambito: 'general' } : { ambito: 'sucursal', sucursal_id: Number(v) }; }
@@ -2182,7 +2185,7 @@ function crPintar() {
       g.append(fila); t.append(g);
     };
     const poner = (lista, v, si) => { const i = lista.indexOf(v); if (si && i < 0) lista.push(v); if (!si && i >= 0) lista.splice(i, 1); };
-    grupo('Tipo de pedido', TIPOS_CR, c.tipos, (v, si) => poner(c.tipos, v, si), '');
+    grupo('Tipo de pedido', tiposOfrecidos(crEstado && crEstado.tipos_habilitados), c.tipos, (v, si) => poner(c.tipos, v, si), '');
     grupo('Estación (parrilla) de los platillos', crEstado.estaciones.map((e) => [e.id, e.nombre]), c.estaciones, (v, si) => poner(c.estaciones, v, si), 'Aún no hay estaciones. Créalas en Ajustes · Cocina.');
     grupo('Categoría de los platillos', crEstado.categorias.map((k) => [k, k]), c.categorias, (v, si) => poner(c.categorias, v, si), 'Aún no hay categorías.');
     // Platillos en específico (además de categorías enteras): agrupados por categoría y colapsados
@@ -2292,7 +2295,7 @@ $('btn-pedidos-qr').addEventListener('click', async () => {
   try { await cargarClientePedidos(); await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }
   abrirPagina(dlgPedidosQr, 'btn-pedidos-qr');
 });
-PAG['dlg-pedidos-qr'] = { sucio: () => !!cpOriginal && (cpCambios().length > 0 || ctSucio()), guardar: () => guardarClientePedidos() };
+PAG['dlg-pedidos-qr'] = { sucio: () => !!cpOriginal && cpCambios().length > 0, guardar: () => guardarClientePedidos() };
 
 /* Tipos de pedido, plato por plato y datos de pago: por empresa (dueño) y por sucursal (dueño o gerente) */
 let cfgCliente = null;   // lo que manda el servidor: { puede_general, general, sucursales: [{ id, nombre, propio, efectivo }] }
@@ -2328,7 +2331,7 @@ function ctPintar() {
   ctBase = ctSnap(); ctAmbitoPrevio = v;
   acActualizar();
 }
-protegerSelector($('ct-ambito'), ctSucio, () => guardarClientePedidos(), ctPintar);
+protegerSelector($('ct-ambito'), ctSucio, () => guardarTomaPedidos(), ctPintar);
 for (const id of ['ct-mods', 'ct-mixto', 'ct-mesa']) $(id).addEventListener('change', acActualizar);
 $('ct-mods').addEventListener('change', (ev) => {
   const marcados = [...document.querySelectorAll('#ct-mods input')].filter((x) => x.checked);
@@ -3447,7 +3450,8 @@ function paPintar() {
       const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); filaT.append(l);
     };
     opT('todos', 'Todos', c.tipos.length === 0, () => { c.tipos.length = 0; paPintar(); });
-    for (const [v, tx] of TIPOS_CR) opT(v, tx, c.tipos.includes(v), (si) => { poner(c.tipos, v, si); if (c.tipos.length >= TIPOS_CR.length) c.tipos.length = 0; paPintar(); });
+    const ofrecidos = tiposOfrecidos(paEstado.tipos_habilitados);
+    for (const [v, tx] of ofrecidos) opT(v, tx, c.tipos.includes(v), (si) => { poner(c.tipos, v, si); if (c.tipos.length >= ofrecidos.length) c.tipos.length = 0; paPintar(); });
     filaT.dataset.sinSeltodo = '1';   // aquí «Todos» ya es la opción por defecto
     gt.append(filaT); cuerpo.append(gt);
 
