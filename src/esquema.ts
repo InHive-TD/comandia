@@ -76,6 +76,7 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('pagos', 'turno_id', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_por', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_motivo', 'VARCHAR(120) NULL');
+  await asegurarColumna('pagos', 'ref_tarjeta', 'VARCHAR(8) NULL');   // últimos dígitos de la transacción con tarjeta (los captura quien cobra)
   await asegurarColumna('pagos', 'terminal_id', 'INT UNSIGNED NULL');   // terminal de tarjeta con la que se cobró
   await asegurarColumna('pagos', 'caja_id', 'INT UNSIGNED NULL');   // caja con nombre en la que se cobró (copia del turno, para reportes)
   // Platillos con opción obligatoria (ej. el burrito: hay que elegir de qué). grupo_obligatorio: NULL = cualquier opción; con nombre = una de esa sección.

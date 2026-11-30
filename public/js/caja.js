@@ -257,7 +257,7 @@ function enlaceReabrir(o) {
 
 function filaPago(p) {
   const f = el('div', 'pago-fila' + (p.anulado ? ' anulado' : ''));
-  f.append(el('span', '', `${p.hora} · ${NOMBRE_METODO[p.metodo]} ${dinero.format(p.monto)}` + (p.propina > 0 ? ` + propina ${dinero.format(p.propina)}` : '') + (p.comision > 0 ? ` + comisión ${dinero.format(p.comision)}` : '') + (p.terminal ? ` · 💳 ${p.terminal}` : '') + (p.cobro ? ` · ${p.cobro}` : '')));
+  f.append(el('span', '', `${p.hora} · ${NOMBRE_METODO[p.metodo]} ${dinero.format(p.monto)}` + (p.propina > 0 ? ` + propina ${dinero.format(p.propina)}` : '') + (p.comision > 0 ? ` + comisión ${dinero.format(p.comision)}` : '') + (p.terminal ? ` · 💳 ${p.terminal}` : '') + (p.ref ? ` · folio …${p.ref}` : '') + (p.cobro ? ` · ${p.cobro}` : '')));
   if (p.partes && p.partes.length) f.append(el('small', 'pago-partes', 'Pagó: ' + p.partes.map((x) => `${x.unidades}× ${x.nombre}`).join(' · ')));
   if (!p.anulado) {
     const b = el('button', 'btn peligro', anularPendiente === p.id ? '¿Seguro? Anular' : 'Anular');
@@ -427,6 +427,7 @@ function abrirCobro(o) {
   $('cb-error').textContent = '';
   $('cb-confirmar').disabled = false;
   cobro.terminal = null;
+  $('cb-ref').value = '';
   pintarOpciones();
   recalcular();
   $('dlg-cobro').showModal();
@@ -533,6 +534,9 @@ function pintarOpciones() {
   }
   $('cb-efectivo').hidden = cobro.metodo !== 'efectivo';
   pintarTerminales();
+  const modoRef = (turnoInfo && turnoInfo.cfg && turnoInfo.cfg.ref_tarjeta) || 'no';
+  $('cb-ref-grupo').hidden = !(cobro.metodo === 'tarjeta' && modoRef !== 'no');
+  $('cb-ref').required = cobro.metodo === 'tarjeta' && modoRef === 'obligatorio';
 }
 
 function recalcular() {
@@ -570,6 +574,13 @@ $('form-cobro').addEventListener('submit', async (ev) => {
     if (cobro.metodo === 'tarjeta' && terms.length > 0) {
       if (!cobro.terminal) { $('cb-error').textContent = 'Elige la terminal con la que se cobró.'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }
       carga.terminal_id = cobro.terminal;
+    }
+    const modoRef = (turnoInfo && turnoInfo.cfg && turnoInfo.cfg.ref_tarjeta) || 'no';
+    if (cobro.metodo === 'tarjeta' && modoRef !== 'no') {
+      const r = $('cb-ref').value.trim();
+      if (r === '' && modoRef === 'obligatorio') { $('cb-error').textContent = 'Captura los últimos dígitos de la transacción (los que muestra la terminal).'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }
+      if (r !== '' && !/^\d{4,6}$/.test(r)) { $('cb-error').textContent = 'Los últimos dígitos son de 4 a 6 números.'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }
+      if (r !== '') carga.ref_tarjeta = r;
     }
     if (dividiendo() && cobro.modo !== 'monto') {
       if (!haySeleccion()) { $('cb-error').textContent = 'Elige qué platos o platillos paga ahora.'; $('cb-confirmar').disabled = false; cobro.enviando = false; return; }

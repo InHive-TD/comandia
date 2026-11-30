@@ -51,6 +51,7 @@ interface Pago {
   hora: string;
   cobro: unknown;
   terminal: string | null;   // terminal de tarjeta con la que se cobró
+  ref: string | null;        // últimos dígitos de la transacción con tarjeta
   partes: { nombre: string; unidades: number }[];   // qué platillos cubrió (si se cobró por plato o por platillo)
 }
 
@@ -83,7 +84,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
           const ids = ordenes.map((o) => Number(o['id']));
           const marcas = ids.map(() => '?').join(',');
           const pagos = await c.filas(
-            `SELECT p.id, p.orden_id, p.monto, p.propina, p.comision, p.metodo, p.anulado, DATE_FORMAT(p.creado_en, '%H:%i') AS hora, u.nombre AS cobro, ct.nombre AS terminal
+            `SELECT p.id, p.orden_id, p.monto, p.propina, p.comision, p.metodo, p.anulado, p.ref_tarjeta, DATE_FORMAT(p.creado_en, '%H:%i') AS hora, u.nombre AS cobro, ct.nombre AS terminal
                FROM pagos p LEFT JOIN usuarios u ON u.id = p.creado_por LEFT JOIN caja_terminales ct ON ct.id = p.terminal_id
               WHERE p.negocio_id = ? AND p.orden_id IN (${marcas}) ORDER BY p.id`,
             [c.nid, ...ids],
@@ -92,7 +93,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
             const k = Number(p['orden_id']);
             pagosPorOrden.set(k, [
               ...(pagosPorOrden.get(k) ?? []),
-              { id: Number(p['id']), monto: Number(p['monto']), propina: Number(p['propina']), comision: Number(p['comision']), metodo: String(p['metodo']), anulado: Boolean(Number(p['anulado'])), hora: String(p['hora']), cobro: p['cobro'], terminal: p['terminal'] === null || p['terminal'] === undefined ? null : String(p['terminal']), partes: [] },
+              { id: Number(p['id']), monto: Number(p['monto']), propina: Number(p['propina']), comision: Number(p['comision']), metodo: String(p['metodo']), anulado: Boolean(Number(p['anulado'])), hora: String(p['hora']), cobro: p['cobro'], terminal: p['terminal'] === null || p['terminal'] === undefined ? null : String(p['terminal']), ref: p['ref_tarjeta'] === null || p['ref_tarjeta'] === undefined ? null : String(p['ref_tarjeta']), partes: [] },
             ]);
           }
           // Renglones con su precio y cuántas piezas ya se pagaron (para cobrar por plato o por platillo)
@@ -255,9 +256,17 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
                 else throw fallo('Elige la terminal con la que se cobró.');
               }
             }
+            // Últimos dígitos de la transacción con tarjeta (si el negocio los pide)
+            let refTarjeta: string | null = null;
+            if (metodo === 'tarjeta' && cfgCaja.ref_tarjeta !== 'no') {
+              const r = String(datos['ref_tarjeta'] ?? '').trim();
+              if (r === '') { if (cfgCaja.ref_tarjeta === 'obligatorio') throw fallo('Captura los últimos dígitos de la transacción (los que muestra la terminal).'); }
+              else if (!/^\d{4,6}$/.test(r)) throw fallo('Los últimos dígitos son de 4 a 6 números.');
+              else refTarjeta = r;
+            }
             const ins = await t.ejecutar(
-              'INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por, turno_id, terminal_id, caja_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-              [t.nid, Number(o['sucursal_id']), ordenId, monto.toFixed(2), propina.toFixed(2), comision.toFixed(2), metodo, usuario.id, turnoId, terminalId, miTurno && miTurno['caja_id'] !== null ? Number(miTurno['caja_id']) : null],
+              'INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por, turno_id, terminal_id, caja_id, ref_tarjeta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              [t.nid, Number(o['sucursal_id']), ordenId, monto.toFixed(2), propina.toFixed(2), comision.toFixed(2), metodo, usuario.id, turnoId, terminalId, miTurno && miTurno['caja_id'] !== null ? Number(miTurno['caja_id']) : null, refTarjeta],
             );
             for (const pt of partes) await t.ejecutar('INSERT INTO pago_items (pago_id, item_id, unidades, monto) VALUES (?, ?, ?, ?)', [ins.insertId, pt.item_id, pt.unidades, pt.monto.toFixed(2)]);
             const pagado = await actualizarPagado(t, ordenId);

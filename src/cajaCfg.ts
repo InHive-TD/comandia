@@ -7,6 +7,8 @@
 import { filas } from './db.js';
 
 export type ModoCaja = 'compartida' | 'personal' | 'cajas';
+export type RefTarjeta = 'no' | 'opcional' | 'obligatorio';
+const REFS: readonly string[] = ['no', 'opcional', 'obligatorio'];
 
 export interface CajaCfg {
   /** Usar turnos y corte de caja. */
@@ -23,9 +25,11 @@ export interface CajaCfg {
   terminales: boolean;
   /** Cada persona o caja solo ve las terminales que tiene asignadas (más las libres). */
   terminal_propia: boolean;
+  /** Al cobrar con tarjeta, capturar los últimos dígitos de la transacción (para conciliar con el aparato): no · opcional · obligatorio. */
+  ref_tarjeta: RefTarjeta;
 }
 
-export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false };
+export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no' };
 
 const MODOS: readonly string[] = ['compartida', 'personal', 'cajas'];
 const BOOLS = ['turnos', 'ciego', 'pedir_fondo', 'mesero_cobra', 'terminales', 'terminal_propia'] as const;
@@ -37,6 +41,7 @@ export function limpiarCaja(v: unknown): Partial<CajaCfg> {
   const o = v as Record<string, unknown>;
   for (const k of BOOLS) if (typeof o[k] === 'boolean') r[k] = o[k] as boolean;
   if (typeof o['modo'] === 'string' && MODOS.includes(o['modo'])) r.modo = o['modo'] as ModoCaja;
+  if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) r.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
   return r;
 }
 
@@ -46,6 +51,7 @@ export function validarCaja(v: unknown): CajaCfg {
   if (!MODOS.includes(String(o['modo']))) throw new Error('Elige cómo se maneja el dinero: caja compartida, caja personal o cajas con nombre.');
   const cfg: CajaCfg = { ...CAJA_DEFECTO, modo: o['modo'] as ModoCaja };
   for (const k of BOOLS) cfg[k] = o[k] === true;
+  if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) cfg.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
   return cfg;
 }
 

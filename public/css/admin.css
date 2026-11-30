@@ -1013,3 +1013,6 @@ fieldset.extras-campo { position: relative; }
 .cj-term-act { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cj-term.nueva { margin-top: 6px; }
 @media (max-width: 640px) { .cj-term { grid-template-columns: 1fr 1fr; } }
+
+.cj-ref-fila { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0; font-weight: 600; }
+.cj-ref-fila select { width: auto; font-weight: 400; }
