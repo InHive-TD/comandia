@@ -76,6 +76,7 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('pagos', 'turno_id', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_por', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_motivo', 'VARCHAR(120) NULL');
+  await asegurarColumna('caja_terminales', 'predeterminada', 'TINYINT(1) NOT NULL DEFAULT 0');   // la que viene elegida al cobrar (una por sucursal)
   await asegurarColumna('caja_terminales', 'mp_terminal_id', 'VARCHAR(80) NULL');   // id de la terminal en Mercado Pago (terminales conectadas)
   await asegurarColumna('pagos', 'mp_order_id', 'VARCHAR(40) NULL');
   await asegurarColumna('caja_terminales', 'tipo', "VARCHAR(12) NOT NULL DEFAULT 'manual'");   // manual (Bluetooth/celular: se capturan los dígitos) · conectada (por API, próximamente)

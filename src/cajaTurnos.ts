@@ -76,14 +76,16 @@ export interface TerminalVisible { id: number; nombre: string; proveedor: string
 /** Terminales que esta persona puede usar ahora (activas, de la sucursal; con «propia», solo las suyas y las libres) y cuál se sugiere. */
 export async function terminalesVisibles(c: Cx, cfg: CajaCfg, u: Quien, turno: Fila | null): Promise<TerminalVisible[]> {
   if (!cfg.terminales) return [];
-  const todas = await c.filas('SELECT id, nombre, proveedor, tipo, caja_id, usuario_id FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid]);
+  const todas = await c.filas('SELECT id, nombre, proveedor, tipo, predeterminada, caja_id, usuario_id FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid]);
   const miCaja = turno && turno['caja_id'] !== null && turno['caja_id'] !== undefined ? Number(turno['caja_id']) : null;
   const libre = (t: Fila) => t['caja_id'] === null && t['usuario_id'] === null;
   const mia = (t: Fila) => (miCaja !== null && Number(t['caja_id']) === miCaja) || (t['usuario_id'] !== null && Number(t['usuario_id']) === u.id);
   const vis = todas.filter((t) => !cfg.terminal_propia || libre(t) || mia(t));
   let sug: number | null = null;
   const dePrimera = vis.find((t) => miCaja !== null && Number(t['caja_id']) === miCaja) ?? vis.find((t) => t['usuario_id'] !== null && Number(t['usuario_id']) === u.id);
-  if (dePrimera) sug = Number(dePrimera['id']);
+  const pred = vis.find((t) => Number(t['predeterminada']) === 1);
+  if (dePrimera) sug = Number(dePrimera['id']);   // la asignada a mi caja o a mi persona manda
+  else if (pred) sug = Number(pred['id']);        // si no, la predeterminada de la sucursal
   else if (vis.length === 1) sug = Number(vis[0]!['id']);
   else if (vis.length > 1) {
     const ult = (await c.filas('SELECT terminal_id FROM pagos WHERE negocio_id = ? AND creado_por = ? AND terminal_id IS NOT NULL ORDER BY id DESC LIMIT 1', [c.nid, u.id]))[0];

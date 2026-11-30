@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611301704">
+  <link rel="stylesheet" href="../css/admin.css?v=202611301810">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -526,6 +526,10 @@
       </div>
       <label class="switch"><input id="cj-terminales" type="checkbox"><span class="slider"></span><span>💳 Registrar la terminal en cada cobro con tarjeta <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta se elige con qué terminal. Así sabes desde qué terminal y quién hizo cada cobro, y el corte muestra la tarjeta por terminal para conciliar con cada aparato.">i</span></span></label>
       <label id="cj-propia-fila" class="switch" hidden><input id="cj-propia" type="checkbox"><span class="slider"></span><span>Cada persona o caja solo ve sus terminales <span class="tip" tabindex="0" data-tip="Apagado, la terminal asignada solo viene preseleccionada y cualquiera puede elegir otra. Encendido, quien tiene una terminal asignada la usa; las terminales sin asignar (libres) las ven todos.">i</span></span></label>
+      <label class="switch"><input id="cj-propina" type="checkbox"><span class="slider"></span><span>💰 Ofrecer propina al cobrar <span class="tip" tabindex="0" data-tip="Apagado, el cobro no muestra propina. Encendido, quien cobra elige un porcentaje rápido, «Otra» (en % o en pesos) o ninguna.">i</span></span></label>
+      <label id="cj-pct-fila" class="cj-ref-fila">Porcentajes rápidos <span class="tip" tabindex="0" data-tip="Los botones que aparecen al cobrar, separados por comas (hasta 4). Ej. 5, 10, 15.">i</span>
+        <input id="cj-pct" type="text" maxlength="20" placeholder="5, 10, 15" autocomplete="off">
+      </label>
       <label class="cj-ref-fila">💳 Últimos dígitos de la transacción con tarjeta <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta, quien cobra captura los últimos dígitos del folio o autorización que muestra el aparato (útil con terminales Bluetooth o sin conexión al sistema). Quedan en el pago y sirven para conciliar con el comprobante.">i</span>
         <select id="cj-ref"><option value="no">No pedir</option><option value="opcional">Pedir (opcional)</option><option value="obligatorio">Pedir (obligatorio)</option></select>
       </label>
@@ -972,13 +976,13 @@
       <p id="tp-error" class="msg-error" role="alert"></p>
       <h3 class="cp-sub">💵 Cobrar desde Pedidos</h3>
       <p class="ayuda">Muestra el botón «Caja» en la pantalla de Pedidos para pasar a cobrar. Quién puede cobrar sigue dependiendo del rol de cada usuario (los que levantan pedidos necesitan el permiso de Ajustes de caja). Encendido por defecto.</p>
-      <label id="cp-general-fila" class="lote-op" hidden>
-        <input id="cp-general" type="checkbox">
+      <label id="ce-general-fila" class="lote-op" hidden>
+        <input id="ce-general" type="checkbox">
         <span><strong>Toda la empresa</strong> (si lo apagas aquí, ninguna sucursal lo usa)</span>
       </label>
-      <div id="cp-lista" class="lote-lista"></div>
-      <p id="cp-nota" class="ayuda" hidden>El dueño apagó la caja en Pedidos para toda la empresa. Solo él puede volver a activarla.</p>
-      <p id="cp-error" class="msg-error" role="alert"></p>
+      <div id="ce-lista" class="lote-lista"></div>
+      <p id="ce-nota" class="ayuda" hidden>El dueño apagó la caja en Pedidos para toda la empresa. Solo él puede volver a activarla.</p>
+      <p id="ce-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo">
         <button id="tp-cerrar" class="btn" type="button">Cerrar</button>
       </div>
@@ -1100,7 +1104,7 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611301707"></script>
+  <script src="../js/admin.js?v=202611301810"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

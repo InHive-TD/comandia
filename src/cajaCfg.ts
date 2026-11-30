@@ -27,12 +27,23 @@ export interface CajaCfg {
   terminal_propia: boolean;
   /** Al cobrar con tarjeta, capturar los últimos dígitos de la transacción (para conciliar con el aparato): no · opcional · obligatorio. */
   ref_tarjeta: RefTarjeta;
+  /** Ofrecer la propina al cobrar. */
+  propina: boolean;
+  /** Porcentajes rápidos de propina que se muestran al cobrar (hasta 4). */
+  propina_pct: number[];
 }
 
-export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no' };
+export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no', propina: true, propina_pct: [5, 10, 15] };
 
 const MODOS: readonly string[] = ['compartida', 'personal', 'cajas'];
 const BOOLS = ['turnos', 'ciego', 'pedir_fondo', 'mesero_cobra', 'terminales', 'terminal_propia'] as const;
+
+/** Porcentajes de propina: enteros 1–100, sin repetir, máximo 4, de menor a mayor; null si no es una lista válida. */
+export function limpiarPct(v: unknown): number[] | null {
+  if (!Array.isArray(v)) return null;
+  const r = [...new Set(v.map((x) => Math.round(Number(x))).filter((x) => Number.isFinite(x) && x >= 1 && x <= 100))].sort((a, b) => a - b).slice(0, 4);
+  return r;
+}
 
 /** Limpia lo guardado: solo campos conocidos; lo demás se ignora. */
 export function limpiarCaja(v: unknown): Partial<CajaCfg> {
@@ -42,6 +53,8 @@ export function limpiarCaja(v: unknown): Partial<CajaCfg> {
   for (const k of BOOLS) if (typeof o[k] === 'boolean') r[k] = o[k] as boolean;
   if (typeof o['modo'] === 'string' && MODOS.includes(o['modo'])) r.modo = o['modo'] as ModoCaja;
   if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) r.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
+  if (typeof o['propina'] === 'boolean') r.propina = o['propina'];
+  const pc = limpiarPct(o['propina_pct']); if (pc) r.propina_pct = pc;
   return r;
 }
 
@@ -52,6 +65,8 @@ export function validarCaja(v: unknown): CajaCfg {
   const cfg: CajaCfg = { ...CAJA_DEFECTO, modo: o['modo'] as ModoCaja };
   for (const k of BOOLS) cfg[k] = o[k] === true;
   if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) cfg.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
+  if (typeof o['propina'] === 'boolean') cfg.propina = o['propina'];
+  const pc = limpiarPct(o['propina_pct']); if (pc) cfg.propina_pct = pc;
   return cfg;
 }
 

@@ -65,6 +65,9 @@
 .cb-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .cb-opciones .btn { flex: 1 1 90px; min-height: 56px; font-weight: 700; }
 .cb-opciones .btn[aria-pressed="true"] { background: var(--color-vino); color: #fff; border-color: var(--color-vino); }
+.cb-prop-otra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cb-prop-otra input { flex: 1 1 100px; min-height: 44px; }
+.cb-mini .btn { min-height: 44px; flex: 0 1 auto; }
 .cb-parte summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .cb-efectivo { display: grid; gap: 6px; }
 .cb-cambio { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }

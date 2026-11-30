@@ -50,7 +50,7 @@ export async function rutasCajaTurno(app: FastifyInstance): Promise<void> {
       if (!puedeCobrar) throw fallo('Tu usuario no cobra en este negocio.', 403);
 
       if (req.method === 'GET') {
-        const pub = { turnos: cfg.turnos, modo: cfg.modo, ciego: cfg.ciego, pedir_fondo: cfg.pedir_fondo, terminales: cfg.terminales, ref_tarjeta: cfg.ref_tarjeta };
+        const pub = { turnos: cfg.turnos, modo: cfg.modo, ciego: cfg.ciego, pedir_fondo: cfg.pedir_fondo, terminales: cfg.terminales, ref_tarjeta: cfg.ref_tarjeta, propina: cfg.propina, propina_pct: cfg.propina_pct };
         const mioFila = cfg.turnos ? await turnoAbierto(c, cfg, u) : null;
         const terminales = await terminalesVisibles(c, cfg, u, mioFila);   // para elegir con cuál se cobra con tarjeta
         if (!cfg.turnos) return { ok: true, cfg: pub, puede_cobrar: true, mio: null, cajas: [], abiertos: [], cerrados: [], terminales };

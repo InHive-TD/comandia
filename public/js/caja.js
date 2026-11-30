@@ -8,7 +8,7 @@ const API = '../api/';
 const $ = (id) => document.getElementById(id);
 const METODOS = [['efectivo', '💵 Efectivo'], ['tarjeta', '💳 Tarjeta'], ['transferencia', '📲 Transferencia']];
 const NOMBRE_METODO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
-const ESTADO_TXT = { nueva: 'En cola', preparando: 'En preparación', lista: 'Lista', entregada: 'Entregada', cancelada: 'Cancelada' };
+const ESTADO_TXT = { nueva: 'En cola', preparando: 'En preparación', lista: 'Lista para entregar', entregada: 'Entregada', cancelada: 'Cancelada' };
 const ORDEN_ESTADO = { entregada: 0, lista: 1, preparando: 2, nueva: 3 };
 
 let datos = null;
@@ -409,21 +409,52 @@ function montoActual() {
   const v = parseFloat($('cb-monto').value);
   return dividiendo() && Number.isFinite(v) && v > 0 ? Math.min(redondear(v), saldo) : saldo;
 }
+const propinaOn = () => !(turnoInfo && turnoInfo.cfg && turnoInfo.cfg.propina === false);
+function propinaPcts() {
+  const l = turnoInfo && turnoInfo.cfg && turnoInfo.cfg.propina_pct;
+  return Array.isArray(l) && l.length ? l : [5, 10, 15];
+}
+/** Propina en pesos según lo elegido: un porcentaje rápido, o «Otra» en % o en pesos. Se calcula sobre lo que se paga ahora (sin la comisión de tarjeta). */
 function propinaActual() {
+  if (!propinaOn()) return 0;
+  const p = cobro.prop;
+  if (typeof p.sel === 'number') return redondear(montoActual() * p.sel / 100);
+  if (p.sel !== 'otra') return 0;
   const v = parseFloat($('cb-propina').value);
-  return Number.isFinite(v) && v > 0 ? redondear(v) : 0;
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  return p.tipo === 'pct' ? redondear(montoActual() * v / 100) : redondear(v);
+}
+function pintarPropina() {
+  $('cb-propina-grupo').hidden = !propinaOn();
+  if (!propinaOn()) return;
+  const p = cobro.prop, base = montoActual();
+  const chips = $('cb-prop-chips'); chips.replaceChildren();
+  const boton = (txt, activo, alClic) => { const b = el('button', 'btn', txt); b.type = 'button'; b.setAttribute('aria-pressed', activo ? 'true' : 'false'); b.addEventListener('click', alClic); chips.append(b); };
+  const elegir = (sel) => { p.sel = sel; if (sel !== 'otra') $('cb-propina').value = ''; recalcular(); if (sel === 'otra') $('cb-propina').focus(); };
+  boton('Sin propina', p.sel === 'no', () => elegir('no'));
+  for (const n of propinaPcts()) boton(`${n}% · ${dinero.format(redondear(base * n / 100))}`, p.sel === n, () => elegir(n));
+  boton('Otra', p.sel === 'otra', () => elegir('otra'));
+  $('cb-prop-otra').hidden = p.sel !== 'otra';
+  const tipo = $('cb-prop-tipo'); tipo.replaceChildren();
+  for (const [v, tx] of [['pesos', '$ Pesos'], ['pct', '% Porcentaje']]) {
+    const b = el('button', 'btn', tx); b.type = 'button'; b.setAttribute('aria-pressed', p.tipo === v ? 'true' : 'false');
+    b.addEventListener('click', () => { p.tipo = v; recalcular(); });
+    tipo.append(b);
+  }
+  $('cb-propina').placeholder = p.tipo === 'pct' ? 'Ej. 12' : 'Ej. 20';
 }
 
 function abrirCobro(o) {
   cobro = { orden: o, metodo: ['efectivo', 'tarjeta', 'transferencia'].includes(o.pago_previsto) ? o.pago_previsto : 'efectivo', enviando: false, modo: (o.items || []).some((i) => i.id) ? 'plato' : 'monto', sel: new Map() };
   $('cb-titulo').textContent = `${o.cliente} · #${o.turno.slice(-3)}`;
-  $('cb-sub').textContent = (o.pagado > 0 ? `Ya pagó ${dinero.format(o.pagado)} de ${dinero.format(o.total)}.` : ESTADO_TXT[o.estado]) + (o.pago_previsto ? ` · Dijo que pagaría con ${NOMBRE_METODO[o.pago_previsto] || o.pago_previsto}.` : '');
+  $('cb-sub').textContent = (o.pagado > 0 ? `Ya pagó ${dinero.format(o.pagado)} de ${dinero.format(o.total)}.` : 'Pedido ' + (ESTADO_TXT[o.estado] || o.estado).toLowerCase()) + (o.pago_previsto ? ` · Dijo que pagaría con ${NOMBRE_METODO[o.pago_previsto] || o.pago_previsto}.` : '');
   $('cb-saldo').textContent = dinero.format(o.saldo);
   $('cb-monto').value = '';
   $('cb-monto').max = String(o.saldo);
   $('cb-parte').open = false;
   pintarDivision();
   $('cb-propina').value = '';
+  cobro.prop = { sel: 'no', tipo: 'pesos' };
   $('cb-recibido').value = '';
   $('cb-error').textContent = '';
   $('cb-confirmar').disabled = false;
@@ -557,6 +588,7 @@ function pintarOpciones() {
 }
 
 function recalcular() {
+  pintarPropina();
   const comision = cobro.metodo === 'tarjeta' ? comisionTarjeta(montoActual()) : 0;
   $('cb-comision').hidden = cobro.metodo !== 'tarjeta';
   $('cb-comision-monto').textContent = '+' + dinero.format(comision);

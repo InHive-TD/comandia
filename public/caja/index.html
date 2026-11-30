@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/admin.css?v=202611292150">
   <link rel="stylesheet" href="../css/menu-barra.css?v=1795557467">
-  <link rel="stylesheet" href="../css/caja.css?v=202611301704">
+  <link rel="stylesheet" href="../css/caja.css?v=202611301800">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
   <link rel="stylesheet" href="../api/tema.php">
@@ -113,7 +113,7 @@
       </fieldset>
 
       <fieldset id="cb-terminal-grupo" class="cb-grupo" hidden>
-        <legend>¿En qué terminal?</legend>
+        <legend>Seleccionar terminal</legend>
         <div id="cb-terminales" class="cb-opciones"></div>
       </fieldset>
 
@@ -124,11 +124,13 @@
         </label>
       </fieldset>
 
-      <fieldset class="cb-grupo">
+      <fieldset id="cb-propina-grupo" class="cb-grupo">
         <legend>Propina</legend>
-        <label>Propina que el cliente decidió dejar (déjalo en 0 si no dejó)
-          <input id="cb-propina" type="number" inputmode="decimal" min="0" step="1" placeholder="0">
-        </label>
+        <div id="cb-prop-chips" class="cb-opciones"></div>
+        <div id="cb-prop-otra" class="cb-prop-otra" hidden>
+          <div id="cb-prop-tipo" class="cb-opciones cb-mini" role="group" aria-label="Tipo de propina"></div>
+          <input id="cb-propina" type="number" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="Propina">
+        </div>
       </fieldset>
 
       <details id="cb-parte" class="cb-parte">
@@ -179,6 +181,6 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/eventos.js?v=1795557467"></script>
-  <script src="../js/caja.js?v=202611301732"></script>
+  <script src="../js/caja.js?v=202611301800"></script>
 </body>
 </html>

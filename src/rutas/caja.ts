@@ -72,6 +72,7 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
     const metodo = String(datos['metodo'] ?? '');
     if (!(METODOS as readonly string[]).includes(metodo)) throw fallo('Elige cómo pagó: efectivo, tarjeta o transferencia.');
     const propina = dineroValido(datos['propina'] ?? 0, 'propina', 100000);
+    if (!cfgCaja.propina && propina > 0) throw fallo('Las propinas están desactivadas en esta sucursal.');
 
     return enTransaccion(c, async (t) => {
       const o = (await t.filas('SELECT estado, total, sucursal_id FROM ordenes WHERE id = ? AND negocio_id = ? FOR UPDATE', [ordenId, t.nid]))[0];

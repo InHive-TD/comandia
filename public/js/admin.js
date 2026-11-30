@@ -2088,34 +2088,34 @@ const dlgTomaPedidos = $('dlg-toma-pedidos');
 
 let tpOrig = null; let tpEstado = new Map(); let tpSucursales = [];
 let tmOrig = null; let tmEstado = new Map();
-let cpOrig = null; let cpEstado = new Map(); let cpSucursales = [];
+let ceOrig = null; let ceEstado = new Map(); let ceSucursales = [];
 
 /** Botón «Caja» en Pedidos: interruptor general y una casilla por sucursal (mismo esquema que el código rápido). */
 function pintarCajaEnPedidos(cp) {
-  cpOrig = { general: cp.general, puede_general: cp.puede_general, sucursales: cp.sucursales.map((s) => ({ id: s.id, activo: s.activo })) };
-  cpEstado = new Map(cp.sucursales.map((s) => [s.id, s.activo]));
-  cpSucursales = cp.sucursales;
-  $('cp-general-fila').hidden = !cp.puede_general;
-  $('cp-general').checked = cp.general;
-  $('cp-nota').hidden = cp.general || cp.puede_general;
-  cpPintarLista();
+  ceOrig = { general: cp.general, puede_general: cp.puede_general, sucursales: cp.sucursales.map((s) => ({ id: s.id, activo: s.activo })) };
+  ceEstado = new Map(cp.sucursales.map((s) => [s.id, s.activo]));
+  ceSucursales = cp.sucursales;
+  $('ce-general-fila').hidden = !cp.puede_general;
+  $('ce-general').checked = cp.general;
+  $('ce-nota').hidden = cp.general || cp.puede_general;
+  cePintarLista();
 }
-function cpPintarLista() {
-  const lista = $('cp-lista');
+function cePintarLista() {
+  const lista = $('ce-lista');
   lista.replaceChildren();
-  for (const s of cpSucursales) {
-    const x = el('input'); x.type = 'checkbox'; x.checked = $('cp-general').checked && cpEstado.get(s.id); x.disabled = !$('cp-general').checked;
+  for (const s of ceSucursales) {
+    const x = el('input'); x.type = 'checkbox'; x.checked = $('ce-general').checked && ceEstado.get(s.id); x.disabled = !$('ce-general').checked;
     x.title = x.disabled ? 'Apagado para toda la empresa' : '';
-    x.addEventListener('change', () => { cpEstado.set(s.id, x.checked); acActualizar(); });
+    x.addEventListener('change', () => { ceEstado.set(s.id, x.checked); acActualizar(); });
     const fila = el('label', 'lote-op'); fila.append(x, el('span', '', s.nombre));
     lista.append(fila);
   }
 }
-function cpCambios() {
-  if (!cpOrig) return [];
-  const g = $('cp-general').checked; const c = [];
-  if (cpOrig.puede_general && g !== cpOrig.general) c.push({ ambito: 'general', activo: g });
-  if (g) for (const s of cpOrig.sucursales) if (cpEstado.get(s.id) !== s.activo) c.push({ ambito: 'sucursal', sucursal_id: s.id, activo: cpEstado.get(s.id) });
+function ceCambios() {
+  if (!ceOrig) return [];
+  const g = $('ce-general').checked; const c = [];
+  if (ceOrig.puede_general && g !== ceOrig.general) c.push({ ambito: 'general', activo: g });
+  if (g) for (const s of ceOrig.sucursales) if (ceEstado.get(s.id) !== s.activo) c.push({ ambito: 'sucursal', sucursal_id: s.id, activo: ceEstado.get(s.id) });
   return c;
 }
 
@@ -2169,12 +2169,12 @@ function tmCambios() {
 }
 /** Guarda lo pendiente de Ajustes de pedidos (pedir por mesa y código rápido). Devuelve true si salió bien. */
 async function guardarTomaPedidos() {
-  $('tp-error').textContent = ''; $('cp-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = '';
+  $('tp-error').textContent = ''; $('ce-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = '';
   try {
     if (ctSucio()) await guardarTiposPedido();
     for (const c of tmCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'pedir_por_mesa', ...c });
     for (const c of tpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'codigo_rapido', ...c });
-    for (const c of cpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'caja_en_pedidos', ...c });
+    for (const c of ceCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'caja_en_pedidos', ...c });
     avisar('Ajustes de pedidos guardados');
     await cargarCfgCliente();
     const ap = await pedir(API + 'admin/prioridades.php');
@@ -2189,8 +2189,8 @@ async function guardarTomaPedidos() {
 }
 $('tm-general').addEventListener('change', acActualizar);
 $('tp-general').addEventListener('change', () => { tpPintarLista(); acActualizar(); });
-$('cp-general').addEventListener('change', () => { cpPintarLista(); acActualizar(); });
-PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || cpCambios().length > 0 || tmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
+$('ce-general').addEventListener('change', () => { cePintarLista(); acActualizar(); });
+PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || ceCambios().length > 0 || tmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
 
 $('btn-toma-pedidos').addEventListener('click', async () => {
   $('tp-error').textContent = '';
@@ -3277,7 +3277,7 @@ const dlgCaja = $('dlg-caja');
 let datosCaja = null, cjBase = null;
 const cjCajasEl = () => [...document.querySelectorAll('#cj-ambitos input[data-d]')];
 const cjSeleccion = () => cjCajasEl().filter((x) => x.checked).map((x) => x.dataset.d);
-const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value });
+const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100) });
 let datosMp = null, mpHalladas = [];
 const mpLeer = () => (datosMp ? { modo: $('mp-modo').value, token: $('mp-token').value.trim(), secreto: $('mp-secreto').value.trim() } : null);
 const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer(), m: mpLeer() });
@@ -3287,6 +3287,7 @@ function cjPonerValores(cfg) {
   $('cj-fondo').checked = !!cfg.pedir_fondo; $('cj-mesero').checked = !!cfg.mesero_cobra;
   $('cj-terminales').checked = !!cfg.terminales; $('cj-propia').checked = !!cfg.terminal_propia;
   $('cj-ref').value = cfg.ref_tarjeta || 'no';
+  $('cj-propina').checked = cfg.propina !== false; $('cj-pct').value = (cfg.propina_pct || [5, 10, 15]).join(', ');
 }
 function cjVista() {
   const on = $('cj-turnos').checked;
@@ -3294,6 +3295,7 @@ function cjVista() {
   $('cj-cajas-desp').hidden = !on || $('cj-modo').value !== 'cajas';
   $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
   if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
+  $('cj-pct-fila').hidden = !$('cj-propina').checked;
   $('cj-propia-fila').hidden = !$('cj-terminales').checked;
   $('cj-term-desp').hidden = !$('cj-terminales').checked;
 }
@@ -3394,10 +3396,11 @@ function cjPintarTerminales() {
       const tipo = cjSelTipo(t.tipo);
       const mpin = cjInputMp(t.mp_terminal_id); mpin.hidden = tipo.value !== 'conectada';
       const act = el('label', 'cj-term-act'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = t.activa; act.append(ck, el('span', '', 'Activa'));
-      const guardar = () => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, tipo: tipo.value, mp_terminal_id: mpin.value.trim(), ...cuerpo(asig) });
+      const pdl = el('label', 'cj-term-act'); const pd = el('input'); pd.type = 'checkbox'; pd.checked = !!t.predeterminada; pdl.append(pd, el('span', '', 'Por defecto')); pdl.title = 'Viene elegida al cobrar con tarjeta. Solo una por sucursal.';
+      const guardar = () => cjAccion({ accion: 'terminal_editar', id: t.id, nombre: nom.value.trim(), proveedor: prov.value.trim(), activa: ck.checked, predeterminada: pd.checked, tipo: tipo.value, mp_terminal_id: mpin.value.trim(), ...cuerpo(asig) });
       tipo.addEventListener('change', () => { mpin.hidden = tipo.value !== 'conectada'; if (tipo.value === 'conectada' && !mpin.value.trim()) { mpin.focus(); return; } guardar(); });
-      for (const x of [nom, prov, asig, ck, mpin]) x.addEventListener('change', guardar);
-      fila.append(nom, prov, tipo, asig, act, mpin);
+      for (const x of [nom, prov, asig, ck, pd, mpin]) x.addEventListener('change', guardar);
+      fila.append(nom, prov, tipo, asig, act, pdl, mpin);
       bloque.append(fila);
     }
     const nueva = el('div', 'cj-term nueva');
@@ -3407,9 +3410,10 @@ function cjPintarTerminales() {
     const tipoN = cjSelTipo('manual');
     const mpN = cjInputMp(''); mpN.hidden = true;
     tipoN.addEventListener('change', () => { mpN.hidden = tipoN.value !== 'conectada'; });
+    const pdlN = el('label', 'cj-term-act'); const pdN = el('input'); pdN.type = 'checkbox'; pdN.checked = s.terminales.length === 0; pdlN.append(pdN, el('span', '', 'Por defecto'));
     const bag = el('button', 'btn chico principal', '+ Agregar terminal'); bag.type = 'button';
-    bag.addEventListener('click', () => cjAccion({ accion: 'terminal_crear', sucursal_id: s.id, nombre: nom.value.trim() || nom.placeholder, proveedor: prov.value.trim(), tipo: tipoN.value, mp_terminal_id: mpN.value.trim(), ...cuerpo(asig) }));
-    nueva.append(nom, prov, tipoN, asig, bag, mpN);
+    bag.addEventListener('click', () => cjAccion({ accion: 'terminal_crear', sucursal_id: s.id, nombre: nom.value.trim() || nom.placeholder, proveedor: prov.value.trim(), tipo: tipoN.value, predeterminada: pdN.checked, mp_terminal_id: mpN.value.trim(), ...cuerpo(asig) }));
+    nueva.append(nom, prov, tipoN, asig, pdlN, bag, mpN);
     bloque.append(nueva);
     cont.append(bloque);
   }
@@ -3489,7 +3493,8 @@ $('cj-ambitos').addEventListener('change', (ev) => {
   const sin = (j) => { const o = JSON.parse(j); return JSON.stringify(o.c); };
   if (sin(cjSnap()) === sin(cjBase)) cjMostrarDelPrimero(); else acActualizar();
 });
-for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
+$('cj-pct').addEventListener('input', () => acActualizar());
+for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref', 'cj-propina']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
 $('cj-fabrica').addEventListener('click', () => { cjPonerValores(datosCaja.defecto); cjVista(); acActualizar(); });
 $('cj-quitar').addEventListener('click', async () => {
   $('cj-error').textContent = '';
