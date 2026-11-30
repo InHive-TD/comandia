@@ -127,7 +127,20 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
 
       const [lineas, total] = await validarLineas(c, datos['items']);
       const modalidad = leerModalidad(datos['modalidad']);
-      if (agregarA === 0 && !(await configClienteDe(c.nid, c.sid)).modalidades.includes(modalidad)) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');
+      const cfgTipos = await configClienteDe(c.nid, c.sid);
+      if (agregarA === 0 && !cfgTipos.modalidades.includes(modalidad)) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');
+      // A domicilio: dirección y teléfono obligatorios; el costo de envío fijo de la sucursal se suma al total
+      let direccion: string | null = null;
+      let referencias: string | null = null;
+      let costoEnvio = 0;
+      if (agregarA === 0 && modalidad === 'domicilio') {
+        direccion = String(datos['direccion'] ?? '').trim();
+        referencias = String(datos['referencias'] ?? '').trim() || null;
+        if (largo(direccion) < 5) throw fallo('Escribe la dirección de entrega (calle, número y colonia).');
+        if (largo(direccion) > 255 || (referencias !== null && largo(referencias) > 255)) throw fallo('La dirección y las referencias no pueden pasar de 255 caracteres.');
+        if (telefono === null) throw fallo('Para un pedido a domicilio escribe el teléfono del cliente (10 dígitos).');
+        costoEnvio = cfgTipos.envio;
+      }
       const unidades = lineas.reduce((s, l) => s + (l.cantidad || 1), 0);
       const horaPrometida = agregarA === 0 ? await calcularHoraPrometida(c, datos) : null;
       const agendado = horaPrometida !== null;
@@ -137,7 +150,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const orden =
         agregarA > 0
           ? await agregarAOrden(c, agregarA, lineas, total)
-          : await crearOrden(c, { cliente: nombreCliente, notas: notasOrden, lineas, total, origen: 'mostrador', creadoPor: usuario.id, telefono, modalidad, horaPrometida, mesa });
+          : await crearOrden(c, { cliente: nombreCliente, notas: notasOrden, lineas, total: total + costoEnvio, origen: 'mostrador', creadoPor: usuario.id, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio });
 
       // ¿Con qué piensa pagar? (opcional; solo informativo, el cobro real se hace en Caja)
       const pagoPrevisto = String(datos['pago_previsto'] ?? '');

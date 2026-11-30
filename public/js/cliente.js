@@ -34,6 +34,8 @@ const actualizarEspera = montarEspera($('espera-previa'), API + 'cliente/espera.
   oculto: !!destino,
 }));
 cuando.onChange = actualizarEspera;
+const esTodo = (m) => m === 'recoger' || m === 'domicilio';   // se deciden para TODO el pedido (no por plato)
+let envioDom = 0;   // costo de envío fijo de la sucursal
 let modalidadesOk = ['aqui', 'llevar', 'recoger'];   // tipos de pedido que esta sucursal ofrece
 let mixtoOk = false;                                  // ¿se puede elegir plato por plato (uno aquí y otro para llevar)?
 const platosLlevar = new Set();                       // platos marcados «para llevar» dentro de un pedido para comer aquí
@@ -67,6 +69,7 @@ function aplicarMesas(suc) {
 function aplicarTipos(suc) {
   modalidadesOk = Array.isArray(suc.modalidades) && suc.modalidades.length ? suc.modalidades : ['aqui', 'llevar', 'recoger'];
   mixtoOk = suc.mixto === true;
+  envioDom = Number(suc.envio) || 0;
   fijarModalidad(modalidadesOk.includes(modalidad) ? modalidad : modalidadesOk[0]);
   aplicarMesas(suc);
 }
@@ -84,8 +87,11 @@ function aplicarPago(suc) {
 }
 function fijarModalidad(m) {
   modalidad = m;
-  $('tel-nota').textContent = m === 'recoger' ? '(obligatorio para recoger)' : '(opcional)';
-  $('telefono').placeholder = m === 'recoger' ? 'Obligatorio · 10 dígitos, ej. 322 123 4567' : '10 dígitos, ej. 322 123 4567';
+  $('tel-nota').textContent = m === 'recoger' ? '(obligatorio para recoger)' : m === 'domicilio' ? '(obligatorio para el envío)' : '(opcional)';
+  $('dom-fila').hidden = m !== 'domicilio';
+  $('dom-envio').hidden = m !== 'domicilio' || !(envioDom > 0);
+  $('dom-envio').textContent = `Se suma ${dinero.format(envioDom)} de envío al total.`;
+  $('telefono').placeholder = esTodo(m) ? 'Obligatorio · 10 dígitos, ej. 322 123 4567' : '10 dígitos, ej. 322 123 4567';
   if (typeof actualizarEspera === 'function') actualizarEspera();
   if (typeof actualizarMesaCliente === 'function') actualizarMesaCliente();
   if (typeof pintarTipo === 'function') pintarTipo();
@@ -108,14 +114,14 @@ function normalizarTipo() {
 function elegirTipo(m) {
   const n = platoActual;
   if (destino) {   // pedido ya levantado: solo se decide por plato entre «aquí» y «para llevar»
-    if (!mixtoPosible() || m === 'recoger') return;
+    if (!mixtoPosible() || esTodo(m)) return;
     if (m === 'llevar') platosLlevar.add(n); else platosLlevar.delete(n);
     pintarCarrito();
     return;
   }
-  if (m === 'recoger') { if (hayMezcla()) return; platosLlevar.clear(); fijarModalidad('recoger'); pintarCarrito(); return; }
+  if (esTodo(m)) { if (hayMezcla()) return; platosLlevar.clear(); fijarModalidad(m); pintarCarrito(); return; }
   const platos = platosEnUso();
-  if (!mixtoOk || platos.length === 1 || modalidad === 'recoger') { platosLlevar.clear(); fijarModalidad(m); pintarCarrito(); return; }
+  if (!mixtoOk || platos.length === 1 || esTodo(modalidad)) { platosLlevar.clear(); fijarModalidad(m); pintarCarrito(); return; }
   const mods = platos.map((x) => (x === n ? m : modDePlato(x)));
   platosLlevar.clear();
   if (mods.every((x) => x === 'aqui')) fijarModalidad('aqui');
@@ -126,10 +132,10 @@ function elegirTipo(m) {
 function pintarTipo() {
   const bloque = $('tipo-bloque');
   // «Recoger» es de todo el pedido: con 2 o más platos desaparece (para recoger se hace otro pedido)
-  const variosPlatos = platosEnUso().length > 1 && modalidad !== 'recoger';
+  const variosPlatos = platosEnUso().length > 1 && !esTodo(modalidad);
   const hay = pintarTipoAgrupado(bloque, modDePlato(platoActual),
-    (m) => (destino ? m !== 'recoger' : !(m === 'recoger' && variosPlatos)),
-    (m) => (!modalidadesOk.includes(m) ? RAZON_TIPO_APAGADO : (m === 'recoger' && hayMezcla() ? 'No se puede recoger si unos platos son para comer aquí y otros para llevar' : '')));
+    (m) => (destino ? !esTodo(m) : !(esTodo(m) && variosPlatos)),
+    (m) => (!modalidadesOk.includes(m) ? RAZON_TIPO_APAGADO : (esTodo(m) && hayMezcla() ? 'No se puede si unos platos son para comer aquí y otros para llevar' : '')));
   bloque.hidden = destino ? !mixtoPosible() || !hay : !hay;
   const varios = platosEnUso().length > 1;
   $('tipo-plato').hidden = !varios;
@@ -139,9 +145,9 @@ bloqueTipoListo();
 function bloqueTipoListo() {
   document.querySelectorAll('#tipo-bloque .mod-btn').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.mod) { elegirTipo(b.dataset.mod); return; }
-    // «Para llevar» (grupo): si ya está en uno de sus tipos no cambia; si no, entra por «Llevar ahora» (o «Recoger» si es lo único)
+    // «Para llevar» (grupo): si ya está en uno de sus tipos no cambia; si no, entra por «Llevar» (o «Recoger» / «A domicilio» si es lo único)
     if (modDePlato(platoActual) !== 'aqui') return;
-    elegirTipo(modalidadesOk.includes('llevar') ? 'llevar' : 'recoger');
+    elegirTipo(modalidadesOk.includes('llevar') ? 'llevar' : modalidadesOk.includes('recoger') ? 'recoger' : 'domicilio');
   }));
 }
 let platoActual = 1;
@@ -535,7 +541,7 @@ function pintarCarrito() {
     fila.append(ctl);
     caja.append(fila);
   }
-  const total = dinero.format(carrito.reduce((s, l) => s + precioLinea(l), 0));
+  const total = dinero.format(carrito.reduce((s, l) => s + precioLinea(l), 0) + (!destino && modalidad === 'domicilio' ? envioDom : 0));
   const piezas = carrito.reduce((s, l) => s + l.cantidad, 0);
   $('total').textContent = total;
   actualizarEspera();
@@ -579,7 +585,11 @@ $('btn-levantar').addEventListener('click', async () => {
   const telefono = $('telefono').value.trim();
   if (!destino && cuando.incompleto()) { error.textContent = 'Completa la hora del pedido agendado (hora, minutos y AM/PM) o quita la agenda.'; return; }
   if (!destino && modalidad === 'recoger' && !telefono) { error.textContent = 'Para recoger tu pedido escribe tu teléfono de 10 dígitos (te avisamos cuando esté listo).'; $('telefono').focus(); return; }
-  if (!destino && telefono && !/^(\+?52)?\D*(\d\D*){10}$/.test(telefono)) { error.textContent = 'El teléfono debe tener 10 dígitos' + (modalidad === 'recoger' ? '.' : ' (o déjalo vacío).'); $('telefono').focus(); return; }
+  if (!destino && modalidad === 'domicilio') {
+    if (!telefono) { error.textContent = 'Para el envío a domicilio escribe tu teléfono de 10 dígitos (el repartidor puede llamarte).'; $('telefono').focus(); return; }
+    if ($('dom-direccion').value.trim().length < 5) { error.textContent = 'Escribe tu dirección de entrega (calle, número y colonia).'; $('dom-direccion').focus(); return; }
+  }
+  if (!destino && telefono && !/^(\+?52)?\D*(\d\D*){10}$/.test(telefono)) { error.textContent = 'El teléfono debe tener 10 dígitos' + (esTodo(modalidad) ? '.' : ' (o déjalo vacío).'); $('telefono').focus(); return; }
   if (!destino && mesaObligatoria() && !$('mesa').value) { error.textContent = 'Elige tu mesa.'; $('mesa').focus(); return; }
   if (!destino && !nombre && !nombreOpcional()) { error.textContent = modalidad === 'aqui' ? 'Elige tu mesa o escribe tu nombre.' : 'Escribe tu nombre para entregarte tu pedido.'; $('cliente').focus(); return; }
 
@@ -595,7 +605,7 @@ $('btn-levantar').addEventListener('click', async () => {
       // La clave se crea una sola vez: si el envío se repite por mala señal, el servidor devuelve el mismo pedido.
       if (!claveNueva) claveNueva = nuevaClave();
       const creado = await enviarJson(API + 'cliente/pedido.php', {
-        accion: 'crear', clave: claveNueva, nombre_cliente: nombre, modalidad, mesa_id: mesaVisible() && $('mesa').value ? Number($('mesa').value) : undefined, ...cuando.datos(), telefono, acepta_promos: !!telefono && $('acepta-promos').checked, notas: $('notas-orden').value.trim(), web: $('web').value, items: itemsParaEnviar(),
+        accion: 'crear', clave: claveNueva, nombre_cliente: nombre, modalidad, direccion: modalidad === 'domicilio' ? $('dom-direccion').value.trim() : undefined, referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined, mesa_id: mesaVisible() && $('mesa').value ? Number($('mesa').value) : undefined, ...cuando.datos(), telefono, acepta_promos: !!telefono && $('acepta-promos').checked, notas: $('notas-orden').value.trim(), web: $('web').value, items: itemsParaEnviar(),
       });
       if (creado.orden && creado.orden.estimado != null) avisar(`¡Pedido enviado! Tiempo de espera: unos ${creado.orden.estimado} min`);
       guardarContacto(nombre, telefono);

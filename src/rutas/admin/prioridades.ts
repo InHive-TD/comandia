@@ -66,11 +66,11 @@ async function estadoPedirPorMesa(nid: number, alcance: number | null) {
  * ------------------------------------------------------------------------------------------- */
 export interface Carril { id: string; nombre: string; color: string; tipos: string[]; estaciones: number[]; categorias: string[]; productos: number[] }
 const COLORES_CARRIL = ['verde', 'naranja', 'azul', 'morado', 'rojo', 'gris'];
-const TIPOS_CARRIL = ['aqui', 'llevar', 'recoger'];
+const TIPOS_CARRIL = ['aqui', 'llevar', 'recoger', 'domicilio'];
 const MAX_CARRILES = 8;
 export const CARRILES_DEFECTO: Carril[] = [
   { id: 'aqui', nombre: '🍽 Comer aquí', color: 'verde', tipos: ['aqui'], estaciones: [], categorias: [], productos: [] },
-  { id: 'llevar', nombre: '🥡 Para llevar', color: 'naranja', tipos: ['llevar', 'recoger'], estaciones: [], categorias: [], productos: [] },
+  { id: 'llevar', nombre: '🥡 Para llevar', color: 'naranja', tipos: ['llevar', 'recoger', 'domicilio'], estaciones: [], categorias: [], productos: [] },
 ];
 
 /** Lee lo guardado con tolerancia (si el JSON está dañado se usan los carriles por defecto). */

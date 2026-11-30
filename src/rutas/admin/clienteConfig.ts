@@ -65,6 +65,11 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
           await guardar(`cliente_mixto${suf}`, noVacio(d['mixto']) ? '1' : '0');
           const mesa = MODOS_MESA.find((m) => m === d['mesa']);
           if (mesa) await guardar(`cliente_mesa${suf}`, mesa);
+          if (d['envio'] !== undefined) {
+            const envio = Number(d['envio']);
+            if (!Number.isFinite(envio) || envio < 0 || envio > 9999) throw fallo('El costo de envío debe ir de 0 a 9,999.');
+            await guardar(`cliente_envio${suf}`, String(Math.round(envio * 100) / 100));
+          }
           return estado();
         }
         case 'pago': {

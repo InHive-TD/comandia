@@ -66,7 +66,7 @@ export async function rutasTiempos(app: FastifyInstance): Promise<void> {
       donde.push('t.sucursal_id = ?');
       par.push(sucursalFiltro);
     }
-    if (['aqui', 'llevar', 'recoger'].includes(String(q['modalidad']))) {
+    if (['aqui', 'llevar', 'recoger', 'domicilio'].includes(String(q['modalidad']))) {
       donde.push('t.modalidad = ?');
       par.push(q['modalidad']);
     }

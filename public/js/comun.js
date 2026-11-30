@@ -289,10 +289,11 @@ const MODALIDADES = {
   aqui:    { clase: 'aqui',    chip: '🍽 AQUÍ',    largo: '🍽 Comer aquí',  corto: '🍽 Aquí' },
   llevar:  { clase: 'llevar',  chip: '🥡 LLEVAR',  largo: '🥡 Para llevar', corto: '🥡 Para llevar' },
   recoger: { clase: 'recoger', chip: '🛍 RECOGER', largo: '🛍 Recoger',     corto: '🛍 Recoger' },
+  domicilio: { clase: 'domicilio', chip: '🛵 A DOMICILIO', largo: '🛵 A domicilio', corto: '🛵 A domicilio' },
 };
 const infoMod = (m) => MODALIDADES[m] || MODALIDADES.aqui;
 
-/** Tipo de pedido agrupado: fila 1 «Aquí | Para llevar»; fila 2 «Llevar ahora | Recoger» (solo con «Para llevar» y si hay 2 o más).
+/** Tipo de pedido agrupado: fila 1 «Aquí | Para llevar»; fila 2 «Llevar | Recoger | A domicilio» (solo con «Para llevar» y si hay 2 o más).
  *  `visible(m)`: si el tipo se muestra. `razon(m)`: texto si está deshabilitado ('' = se puede usar); un tipo apagado por el
  *  administrador sigue apareciendo, deshabilitado y con ese texto al pasar el cursor. Devuelve true si el bloque tiene algo que mostrar. */
 const RAZON_TIPO_APAGADO = 'Deshabilitado por el administrador';

@@ -59,11 +59,11 @@ export function textoTurno(fecha: string | null, turno: number | null): string |
   return `${fecha}-${String(turno).padStart(3, '0')}`;
 }
 
-export type Modalidad = 'aqui' | 'llevar' | 'recoger';
+export type Modalidad = 'aqui' | 'llevar' | 'recoger' | 'domicilio';
 
-/** 'aqui' (comer aquí), 'llevar' (para llevar) o 'recoger' (pasan por él); cualquier otra cosa se toma como 'aqui'. */
+/** 'aqui' (comer aquí), 'llevar' (para llevar), 'recoger' (pasan por él) o 'domicilio' (se lo llevamos); cualquier otra cosa se toma como 'aqui'. */
 export function leerModalidad(v: unknown): Modalidad {
-  return v === 'llevar' || v === 'recoger' ? v : 'aqui';
+  return v === 'llevar' || v === 'recoger' || v === 'domicilio' ? v : 'aqui';
 }
 
 // ------------------------------------------------------------------ tiempos estimados y fila de cocina
@@ -325,7 +325,7 @@ export async function minutosPreparacion(c: Cx, general = false): Promise<number
   return v === null ? 15 : Math.max(0, Math.min(120, entero(v)));
 }
 
-/** Minutos extra de prioridad por tipo de pedido (configurables en la administración). "recoger" = "llevar". */
+/** Minutos extra de prioridad por tipo de pedido (configurables en la administración). "recoger" y "domicilio" = "llevar". */
 export async function bonosModalidad(c: Cx, general = false): Promise<Record<string, number>> {
   const b: Record<string, number> = { aqui: 0, llevar: 5 };
   for (const [k, clave] of [['aqui', 'bono_aqui'], ['llevar', 'bono_llevar']] as const) {
@@ -333,6 +333,7 @@ export async function bonosModalidad(c: Cx, general = false): Promise<Record<str
     if (v !== null) b[k] = Math.max(0, Math.min(60, entero(v)));
   }
   b['recoger'] = b['llevar'] ?? 5;
+  b['domicilio'] = b['llevar'] ?? 5;
   return b;
 }
 
@@ -529,6 +530,9 @@ export interface DatosOrden {
   clave?: string | null;
   telefono?: string | null;
   modalidad?: Modalidad;
+  direccion?: string | null;      // solo a domicilio
+  referencias?: string | null;
+  costoEnvio?: number;            // ya incluido en `total`
   horaPrometida?: string | null;
   mesa?: Mesa | null;
 }
@@ -557,10 +561,11 @@ export async function crearOrden(c: Cx, d: DatosOrden): Promise<OrdenCreada> {
         }
         const r = await t.ejecutar(
           `INSERT INTO ordenes (negocio_id, sucursal_id, nombre_cliente, origen, estado, total, notas, fecha_turno, turno, creado_por, clave_cliente, telefono,
-                                modalidad, hora_prometida, estimado_min, posicion_cola, retrasados_delante, mesa_id, mesa, mesa_zona)
-           VALUES (?, ?, ?, ?, 'nueva', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                modalidad, hora_prometida, estimado_min, posicion_cola, retrasados_delante, mesa_id, mesa, mesa_zona, direccion, referencias, costo_envio)
+           VALUES (?, ?, ?, ?, 'nueva', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [t.nid, t.sid, d.cliente, d.origen, d.total.toFixed(2), d.notas === '' ? null : d.notas, fecha, turno, d.creadoPor, d.clave ?? null, d.telefono ?? null,
-           modalidad, d.horaPrometida ?? null, estimado, posicion, retrasados, d.mesa?.id ?? null, d.mesa?.nombre ?? null, d.mesa?.zona ?? null],
+           modalidad, d.horaPrometida ?? null, estimado, posicion, retrasados, d.mesa?.id ?? null, d.mesa?.nombre ?? null, d.mesa?.zona ?? null,
+           modalidad === 'domicilio' ? d.direccion ?? null : null, modalidad === 'domicilio' ? d.referencias ?? null : null, modalidad === 'domicilio' ? (d.costoEnvio ?? 0).toFixed(2) : '0.00'],
         );
         await insertarLineas(t, r.insertId, d.lineas);
         return { id: r.insertId, turno: textoTurno(fecha, turno), nombre_cliente: d.cliente, total: d.total };
@@ -775,8 +780,8 @@ export async function cerrarOrden(c: Cx, ordenId: number): Promise<void> {
 
 /** Recalcula el total del pedido a partir de sus renglones. */
 export async function recalcularTotal(c: Cx, ordenId: number): Promise<number> {
-  const r = await una(c, 'SELECT COALESCE(SUM(cantidad * (precio_unitario + extras_precio)), 0) AS t FROM orden_items WHERE orden_id = ?', [ordenId]);
-  const total = Number(r?.['t'] ?? 0);
+  const r = await una(c, 'SELECT COALESCE(SUM(cantidad * (precio_unitario + extras_precio)), 0) AS t, (SELECT costo_envio FROM ordenes WHERE id = ? AND negocio_id = ?) AS envio FROM orden_items WHERE orden_id = ?', [ordenId, c.nid, ordenId]);
+  const total = Number(r?.['t'] ?? 0) + Number(r?.['envio'] ?? 0);   // el envío a domicilio se queda en el total
   await c.ejecutar('UPDATE ordenes SET total = ? WHERE id = ? AND negocio_id = ?', [total.toFixed(2), ordenId, c.nid]);
   await actualizarPagado(c, ordenId);
   return total;

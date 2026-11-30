@@ -134,6 +134,14 @@ export async function asegurarEsquema(): Promise<void> {
     console.error('No se pudo pasar el nombre único de mesa a «por zona»:', e);
   }
   await asegurarColumna('ordenes', 'mesa_zona', 'VARCHAR(40) NULL');   // zona de la mesa (Piso 1, Patio…) al levantar el pedido
+  // Pedidos a domicilio: tipo nuevo, dirección, referencias y costo de envío (que se suma al total)
+  for (const tabla of ['ordenes', 'tiempos_pedido']) {
+    const t = await tipoColumna(tabla, 'modalidad');
+    if (t !== null && !t.includes('domicilio')) await ejecutar(`ALTER TABLE ${tabla} MODIFY modalidad ENUM('aqui','llevar','recoger','domicilio') NOT NULL${tabla === 'ordenes' ? " DEFAULT 'aqui'" : ''}`);
+  }
+  await asegurarColumna('ordenes', 'direccion', 'VARCHAR(255) NULL');
+  await asegurarColumna('ordenes', 'referencias', 'VARCHAR(255) NULL');
+  await asegurarColumna('ordenes', 'costo_envio', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
   await asegurarColumna('mesas', 'ancho_cm', 'SMALLINT UNSIGNED NULL');   // medidas reales de la mesa (cm); NULL = las de su forma
   await asegurarColumna('mesas', 'alto_cm', 'SMALLINT UNSIGNED NULL');
   await asegurarColumna('zonas', 'ancho_m', 'DECIMAL(5,1) NOT NULL DEFAULT 10.0');   // ancho real del espacio que muestra el plano (m)

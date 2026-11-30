@@ -987,3 +987,7 @@ fieldset.extras-campo { position: relative; }
 .desplegable[open] > summary .desp-resumen { display: none; }
 .desplegable > .desp-cuerpo, .desplegable > .lote-lista { padding: 0 12px 10px; }
 .lote-op:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+
+/* Tipos de pedido: grupo «Para llevar» con sus tres opciones, y costo de envío */
+.ct-sub { margin-left: 1.4rem; display: flex; flex-direction: column; gap: .15rem; }
+.ct-envio { display: block; margin-top: .6rem; max-width: 16rem; }

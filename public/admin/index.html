@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611291900">
+  <link rel="stylesheet" href="../css/admin.css?v=202611291945">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -533,9 +533,8 @@
             <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cliente" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cliente ↗</a></div>
       <h2>Datos de pago</h2>
       <p class="ayuda">Es lo que el cliente ve en la pestaña <strong>Pagar</strong>: la clave interbancaria (CLABE), el beneficiario y la institución. Cada sucursal puede tener los suyos; si no, usa los de la empresa.</p>
-      <label>¿Para quién?
-        <select id="pg-ambito"></select>
-      </label>
+      <div id="pg-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
+      <select id="pg-ambito" hidden></select>
       <label class="switch" id="pg-activo-fila">
         <input id="pg-activo" type="checkbox" checked><span class="slider"></span><span>Aceptar pagos por transferencia</span>
       </label>
@@ -828,16 +827,22 @@
             <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="pedidos" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de pedidos ↗</a></div>
       <h2>Ajustes de pedidos</h2>
         <h3 class="cp-sub">🧾 Tipos de pedido que se ofrecen</h3>
-        <p class="ayuda">Los tipos que se ofrecen al levantar un pedido, tanto en Tomar pedidos como en la pantalla del cliente. Si apagas uno, desaparece de ahí y su carril de cocina se oculta. «Llevar ahora» es lo que el cliente se lleva en el momento; «Recoger» es el que pasa a buscarlo después.</p>
+        <p class="ayuda">Los tipos que se ofrecen al levantar un pedido, tanto en Tomar pedidos como en la pantalla del cliente. Si apagas uno, desaparece de ahí y su carril de cocina se oculta. «Llevar» es lo que el cliente se lleva en el momento; «Recoger», el que pasa a buscarlo después; «A domicilio», lo que se le envía (pide dirección y teléfono, y suma el costo de envío).</p>
         <label class="ct-fila">¿Para quién?
           <select id="ct-ambito"></select>
         </label>
         <div id="ct-mods" class="lote-lista" data-sin-seltodo="1" data-desplegable="Tipos de pedido" data-vacio="Ninguno">
           <label class="lote-op"><input type="checkbox" data-mod="aqui"><span>🍽 Comer aquí</span></label>
-          <span class="ayuda ct-sep">Para llevar:</span>
-          <label class="lote-op"><input type="checkbox" data-mod="llevar"><span>Llevar ahora</span></label>
-          <label class="lote-op"><input type="checkbox" data-mod="recoger"><span>🛍 Recoger</span></label>
+          <label class="lote-op"><input type="checkbox" data-grupo="llevar"><span>🥡 Para llevar</span></label>
+          <div class="ct-sub">
+            <label class="lote-op"><input type="checkbox" data-mod="llevar"><span>Llevar</span></label>
+            <label class="lote-op"><input type="checkbox" data-mod="recoger"><span>🛍 Recoger</span></label>
+            <label class="lote-op"><input type="checkbox" data-mod="domicilio"><span>🛵 A domicilio</span></label>
+          </div>
         </div>
+        <label id="ct-envio-fila" class="ct-envio" hidden>Costo de envío a domicilio ($)
+          <input id="ct-envio" type="number" min="0" max="9999" step="0.5" inputmode="decimal" placeholder="0">
+        </label>
         <label class="lote-op">
           <input id="ct-mixto" type="checkbox">
           <span><strong>Elegir plato por plato:</strong> en un pedido para comer aquí, el cliente puede poner un plato para llevar y otro no (necesita «Comer aquí» y «Para llevar»)</span>
@@ -848,7 +853,7 @@
             <option value="opcional">Mesa opcional: el cliente puede elegirla</option>
             <option value="obligatoria">Mesa obligatoria (el nombre pasa a ser opcional)</option>
           </select>
-          <small>Solo aplica si la sucursal tiene mesas y el pedido es para comer aquí. En «Llevar ahora» y «Recoger» siempre se pide el nombre.</small>
+          <small>Solo aplica si la sucursal tiene mesas y el pedido es para comer aquí. En «Llevar», «Recoger» y «A domicilio» siempre se pide el nombre.</small>
         </label>
         <p id="ct-nota" class="ayuda" hidden></p>
         <p id="ct-error" class="msg-error" role="alert"></p>
@@ -984,13 +989,13 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202611291800"></script>
+  <script src="../js/comun.js?v=202611291945"></script>
   <script src="../js/selectorMesa.js?v=1795557467"></script>
   <script src="../js/tablero.js?v=1795557101"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611291930"></script>
+  <script src="../js/admin.js?v=202611291945"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

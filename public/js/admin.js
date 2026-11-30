@@ -1829,7 +1829,7 @@ function cpActualizarPendiente() {
 /* Ajustes de cliente: un solo botón «Guardar» en la barra superior para tipos de pedido y pestañas. */
 let ctBase = null;       // foto de los tipos de pedido tal como se pintaron (para saber si hay cambios)
 let ctAmbitoPrevio = null;
-const ctSnap = () => JSON.stringify({ a: $('ct-ambito').value, m: [...document.querySelectorAll('#ct-mods input')].filter((x) => x.checked).map((x) => x.dataset.mod), x: $('ct-mixto').checked, s: $('ct-mesa').value });
+const ctSnap = () => JSON.stringify({ a: $('ct-ambito').value, m: [...document.querySelectorAll('#ct-mods input[data-mod]')].filter((x) => x.checked).map((x) => x.dataset.mod), x: $('ct-mixto').checked, s: $('ct-mesa').value, e: $('ct-envio').value });
 const ctSucio = () => ctBase !== null && ctSnap() !== ctBase;
 const acSucio = () => { const r = regAbierto(); return !!r && !!r.sucio(); };
 function acActualizar() {
@@ -2100,7 +2100,7 @@ let crEstado = null;     // lo que manda el servidor (carriles de la empresa y d
 let crLista = [];        // carriles que se están editando
 const crAbiertos = new Set();   // ids de carriles expandidos (por defecto todos compactos)
 const COLORES_CR = [['verde', '🟢 Verde'], ['naranja', '🟠 Naranja'], ['azul', '🔵 Azul'], ['morado', '🟣 Morado'], ['rojo', '🔴 Rojo'], ['gris', '⚪ Gris']];
-const TIPOS_CR = [['aqui', '🍽 Comer aquí'], ['llevar', '🥡 Llevar ahora'], ['recoger', '🛍 Recoger']];
+const TIPOS_CR = [['aqui', '🍽 Comer aquí'], ['llevar', '🥡 Llevar'], ['recoger', '🛍 Recoger'], ['domicilio', '🛵 A domicilio']];
 /** «Seleccionar todo» de una lista jerárquica: marca o desmarca todas las `cajas` (las deshabilitadas no se tocan) y refleja su estado. */
 function selTodoJerarquico(contenedor, cajas) {
   const x = document.createElement('input'); x.type = 'checkbox';
@@ -2321,11 +2321,11 @@ PAG['dlg-pedidos-qr'] = { sucio: () => !!cpOriginal && cpCambios().length > 0, g
 
 /* Tipos de pedido, plato por plato y datos de pago: por empresa (dueño) y por sucursal (dueño o gerente) */
 let cfgCliente = null;   // lo que manda el servidor: { puede_general, general, sucursales: [{ id, nombre, propio, efectivo }] }
-const TODOS_TIPOS = ['aqui', 'llevar', 'recoger'];
+const TODOS_TIPOS = ['aqui', 'llevar', 'recoger'];   // los que vienen activos de fábrica («A domicilio» nace apagado)
 
 async function cargarCfgCliente() {
   const r = await pedir(API + 'admin/cliente-config.php');
-  const antes = { tipos: $('ct-ambito').value, pago: $('pg-ambito').value };
+  const antes = { tipos: $('ct-ambito').value, pago: pgSeleccion() };
   cfgCliente = r;
   for (const sel of [$('ct-ambito'), $('pg-ambito')]) {
     sel.replaceChildren();
@@ -2333,17 +2333,22 @@ async function cargarCfgCliente() {
     for (const s of r.sucursales) sel.append(new Option(s.nombre, String(s.id)));
   }
   const elige = (sel, v) => { if ([...sel.options].some((o) => o.value === v)) sel.value = v; };
-  elige($('ct-ambito'), antes.tipos); elige($('pg-ambito'), antes.pago);
+  elige($('ct-ambito'), antes.tipos);
+  pgPoblarAmbitos(antes.pago);
   ctPintar(); pgPintar();
 }
-const cfgAmbito = (sel) => (sel.value === 'general' ? { ambito: 'general' } : { ambito: 'sucursal', sucursal_id: Number(sel.value) });
+const cfgAmbitoV = (v) => (v === 'general' ? { ambito: 'general' } : { ambito: 'sucursal', sucursal_id: Number(v) });
+const cfgAmbito = (sel) => cfgAmbitoV(sel.value);
 
 function ctPintar() {
   const v = $('ct-ambito').value;
   const suc = cfgCliente.sucursales.find((s) => String(s.id) === v);
   const mods = v === 'general' ? (cfgCliente.general.modalidades || TODOS_TIPOS) : suc.efectivo.modalidades;
   const mixto = v === 'general' ? (cfgCliente.general.mixto ?? true) : (suc.propio.mixto ?? suc.efectivo.mixto);
-  document.querySelectorAll('#ct-mods input').forEach((x) => { x.checked = mods.includes(x.dataset.mod); });
+  document.querySelectorAll('#ct-mods input[data-mod]').forEach((x) => { x.checked = mods.includes(x.dataset.mod); });
+  const env = v === 'general' ? (cfgCliente.general.envio ?? 0) : suc.efectivo.envio;
+  $('ct-envio').value = env ? String(env) : '';
+  ctSincronizarGrupo();
   $('ct-mixto').checked = mixto && mods.includes('aqui') && mods.includes('llevar');
   $('ct-mixto').disabled = !(mods.includes('aqui') && mods.includes('llevar'));
   const heredado = suc && suc.propio.modalidades === null && suc.propio.mixto === null && suc.propio.mesa === null;
@@ -2355,22 +2360,67 @@ function ctPintar() {
 }
 protegerSelector($('ct-ambito'), ctSucio, () => guardarTomaPedidos(), ctPintar);
 for (const id of ['ct-mods', 'ct-mixto', 'ct-mesa']) $(id).addEventListener('change', acActualizar);
+$('ct-envio').addEventListener('input', acActualizar);
+/* Tipos de pedido jerárquico: «Seleccionar todo» arriba y «Para llevar» como grupo de Llevar / Recoger / A domicilio */
+{
+  const cont = $('ct-mods');
+  const cajas = () => [...cont.querySelectorAll('input[data-mod]')];
+  const grupo = cont.querySelector('input[data-grupo]');
+  const hijos = () => cajas().filter((x) => x.dataset.mod !== 'aqui');
+  cont.insertBefore(selTodoJerarquico(cont, cajas()), cont.firstChild);
+  grupo.addEventListener('change', () => { for (const x of hijos()) if (x.checked !== grupo.checked) { x.checked = grupo.checked; x.dispatchEvent(new Event('change', { bubbles: true })); } });
+  window.ctSincronizarGrupo = () => {
+    const h = hijos();
+    grupo.checked = h.every((x) => x.checked);
+    grupo.indeterminate = !grupo.checked && h.some((x) => x.checked);
+    $('ct-envio-fila').hidden = !cont.querySelector('input[data-mod="domicilio"]').checked;
+  };
+  cont.addEventListener('change', () => ctSincronizarGrupo());
+}
 $('ct-mods').addEventListener('change', (ev) => {
-  const marcados = [...document.querySelectorAll('#ct-mods input')].filter((x) => x.checked);
+  const marcados = [...document.querySelectorAll('#ct-mods input[data-mod]')].filter((x) => x.checked);
   if (marcados.length === 0) { ev.target.checked = true; avisar('Deja al menos un tipo de pedido.', true); }
-  const m = [...document.querySelectorAll('#ct-mods input')].filter((x) => x.checked).map((x) => x.dataset.mod);
+  const m = [...document.querySelectorAll('#ct-mods input[data-mod]')].filter((x) => x.checked).map((x) => x.dataset.mod);
   const dos = m.includes('aqui') && m.includes('llevar');
   $('ct-mixto').disabled = !dos;
   if (!dos) $('ct-mixto').checked = false;
 });
 /** Guarda los tipos de pedido de lo que está seleccionado en «¿Para quién?». Lanza el error si falla. */
 async function guardarTiposPedido() {
-  const modalidades = [...document.querySelectorAll('#ct-mods input')].filter((x) => x.checked).map((x) => x.dataset.mod);
-  await enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ...cfgAmbito($('ct-ambito')), modalidades, mixto: $('ct-mixto').checked, mesa: $('ct-mesa').value });
+  const modalidades = [...document.querySelectorAll('#ct-mods input[data-mod]')].filter((x) => x.checked).map((x) => x.dataset.mod);
+  await enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ...cfgAmbito($('ct-ambito')), modalidades, mixto: $('ct-mixto').checked, mesa: $('ct-mesa').value, envio: Number($('ct-envio').value) || 0 });
 }
 
 const dlgPago = $('dlg-pago');
+/** «¿Para quién?» de Datos de pago: desplegable de casillas (toda la empresa y/o varias sucursales). */
+const pgCajas = () => [...document.querySelectorAll('#pg-ambitos input[data-v]')];
+const pgSeleccion = () => pgCajas().filter((x) => x.checked).map((x) => x.dataset.v);
+function pgPoblarAmbitos(previas) {
+  const cont = $('pg-ambitos');
+  cont.replaceChildren();
+  const opciones = [];
+  if (cfgCliente.puede_general) opciones.push(['general', 'Toda la empresa (valor por defecto)']);
+  for (const s of cfgCliente.sucursales) opciones.push([String(s.id), s.nombre]);
+  const cajas = opciones.map(([v, tx]) => {
+    const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.v = v;
+    const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); return [x, l];
+  });
+  const todas = cajas.map(([x]) => x);
+  if (todas.length > 1) cont.append(selTodoJerarquico(cont, todas));
+  for (const [, l] of cajas) cont.append(l);
+  const quedan = (previas || []).filter((v) => opciones.some(([o]) => o === v));
+  const marcar = quedan.length ? quedan : [opciones[0][0]];
+  for (const x of todas) x.checked = marcar.includes(x.dataset.v);
+  pgSincronizarPrincipal();
+}
+/** El «principal» (el primero marcado) es el que se usa para mostrar los datos en el formulario. */
+function pgSincronizarPrincipal() {
+  const sel = pgSeleccion();
+  $('pg-ambito').replaceChildren(...sel.map((v) => new Option(v, v)));
+  if (sel.length) $('pg-ambito').value = sel[0];
+}
 function pgPintar() {
+  pgSincronizarPrincipal();
   const v = $('pg-ambito').value;
   const suc = cfgCliente.sucursales.find((s) => String(s.id) === v);
   const propio = v === 'general' ? cfgCliente.general.pago : suc.propio.pago;
@@ -2385,12 +2435,20 @@ function pgPintar() {
   $('pg-activo-nota').hidden = !($('pg-activo').disabled || (v !== 'general' && !generalOk));
   $('pg-activo-nota').textContent = !generalOk ? 'El pago por transferencia no está activado en toda la empresa.' + (cfgCliente.puede_general ? ' Actívalo en «Toda la empresa» para poder usarlo en una sucursal.' : ' Solo el dueño puede activarlo.') : '';
   $('pg-campos').hidden = !$('pg-activo').checked;
-  $('pg-quitar').hidden = !(suc && propio);
+  $('pg-quitar').hidden = !pgSeleccion().some((x) => x !== 'general' && (cfgCliente.sucursales.find((s) => String(s.id) === x) || {}).propio?.pago);
   $('pg-nota').hidden = !(suc && !propio);
   pgBase = pgSnap(); acActualizar();
   $('pg-nota').textContent = suc && !propio ? (mostrado ? 'Esta sucursal usa los datos de la empresa. Al guardar, tendrá los suyos.' : 'Esta sucursal todavía no tiene datos de pago: el cliente ve «paga en caja».') : '';
 }
-protegerSelector($('pg-ambito'), () => pgBase !== null && pgSnap() !== pgBase, guardarPago, pgPintar);
+$('pg-ambitos').addEventListener('change', (ev) => {
+  if (ev.target.dataset.v === undefined) return;
+  if (pgSeleccion().length === 0) { ev.target.checked = true; avisar('Deja al menos un destino seleccionado.', true); return; }
+  const campos = (JSON.parse(pgSnap()).a, (({ a, ...r }) => JSON.stringify(r))(JSON.parse(pgSnap())));
+  const baseCampos = (({ a, ...r }) => JSON.stringify(r))(JSON.parse(pgBase));
+  if (campos === baseCampos) pgPintar();      // sin cambios escritos: muestra los datos del primero marcado
+  else { pgSincronizarPrincipal(); acActualizar(); }   // con cambios escritos: se aplicarán a todo lo marcado
+  $('pg-ambito').dispatchEvent(new Event('change'));
+});
 $('pg-activo').addEventListener('change', () => { $('pg-campos').hidden = !$('pg-activo').checked; acActualizar(); });
 for (const id of ['pg-clabe', 'pg-benef', 'pg-inst']) $(id).addEventListener('input', acActualizar);
 PAG['dlg-pago'] = { sucio: () => pgBase !== null && pgSnap() !== pgBase, guardar: guardarPago };
@@ -2398,23 +2456,25 @@ PAG['dlg-pago'] = { sucio: () => pgBase !== null && pgSnap() !== pgBase, guardar
 async function guardarPago() {
   $('pg-error').textContent = '';
   try {
-    const ambito = cfgAmbito($('pg-ambito'));
-    const v = $('pg-ambito').value;
-    const suc = cfgCliente.sucursales.find((s) => String(s.id) === v);
-    const antes = v === 'general' ? cfgCliente.general.transferencia === true : suc.propio.transferencia !== false && cfgCliente.general.transferencia === true;
-    if (!$('pg-activo').disabled && $('pg-activo').checked !== antes) await enviarJson(API + 'admin/cliente-config.php', { accion: 'transferencia', ...ambito, activo: $('pg-activo').checked });
-    if ($('pg-activo').checked && ($('pg-clabe').value.trim() || !(v === 'general' ? cfgCliente.general.pago : (suc.propio.pago || suc.efectivo.pago)))) await enviarJson(API + 'admin/cliente-config.php', { accion: 'pago', ...ambito, clabe: $('pg-clabe').value, beneficiario: $('pg-benef').value, institucion: $('pg-inst').value });
+    for (const v of pgSeleccion()) {
+      const ambito = cfgAmbitoV(v);
+      const suc = cfgCliente.sucursales.find((s) => String(s.id) === v);
+      const antes = v === 'general' ? cfgCliente.general.transferencia === true : suc.propio.transferencia !== false && cfgCliente.general.transferencia === true;
+      const bloqueado = v !== 'general' && cfgCliente.general.transferencia !== true && !cfgCliente.puede_general;
+      if (!bloqueado && $('pg-activo').checked !== antes) await enviarJson(API + 'admin/cliente-config.php', { accion: 'transferencia', ...ambito, activo: $('pg-activo').checked });
+      if ($('pg-activo').checked && ($('pg-clabe').value.trim() || !(v === 'general' ? cfgCliente.general.pago : (suc.propio.pago || suc.efectivo.pago)))) await enviarJson(API + 'admin/cliente-config.php', { accion: 'pago', ...ambito, clabe: $('pg-clabe').value, beneficiario: $('pg-benef').value, institucion: $('pg-inst').value });
+    }
     avisar('Pago por transferencia guardado');
     await cargarCfgCliente();
     return true;
   } catch (err) { $('pg-error').textContent = err.message; return false; }
 }
 let pgBase = null;
-const pgSnap = () => JSON.stringify({ a: $('pg-ambito').value, t: $('pg-activo').checked, c: $('pg-clabe').value, b: $('pg-benef').value, i: $('pg-inst').value });
+const pgSnap = () => JSON.stringify({ a: pgSeleccion().join(','), t: $('pg-activo').checked, c: $('pg-clabe').value, b: $('pg-benef').value, i: $('pg-inst').value });
 $('pg-quitar').addEventListener('click', async () => {
   $('pg-error').textContent = '';
   try {
-    await enviarJson(API + 'admin/cliente-config.php', { accion: 'pago_quitar', ...cfgAmbito($('pg-ambito')) });
+    for (const v of pgSeleccion().filter((x) => x !== 'general')) await enviarJson(API + 'admin/cliente-config.php', { accion: 'pago_quitar', ...cfgAmbitoV(v) });
     avisar('Esta sucursal volvió a usar los datos de la empresa');
     await cargarCfgCliente();
   } catch (err) { $('pg-error').textContent = err.message; }
@@ -3092,7 +3152,7 @@ const RAIZ_EMPRESA = BASE_ADMIN.replace(/admin\/$/, '');   // "/lavale/"
 function actualizarEnlacesPagina() {
   const slugCliente = (() => {
     if (!cfgCliente || !cfgCliente.sucursales.length) return '';
-    const ambito = $('pg-ambito').offsetParent !== null ? $('pg-ambito') : $('ct-ambito');
+    const ambito = $('pg-ambitos').offsetParent !== null ? $('pg-ambito') : $('ct-ambito');
     const suc = cfgCliente.sucursales.find((x) => String(x.id) === ambito.value) || cfgCliente.sucursales[0];
     return suc.slug || '';
   })();
@@ -3642,7 +3702,7 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
     return sm ? (sm.querySelector('span') || sm).textContent.trim() : '';
   };
   function resumenDe(cuerpo, vacio) {
-    const todas = [...cuerpo.querySelectorAll('input[type="checkbox"]')].filter((c) => !c.closest('.sel-todo'));
+    const todas = [...cuerpo.querySelectorAll('input[type="checkbox"]')].filter((c) => !c.closest('.sel-todo') && c.dataset.grupo === undefined);
     const marcadas = todas.filter((c) => c.checked).filter((c) => {
       const d = c.closest('details.cr-platillos');   // si la categoría completa está marcada, sus platillos no se cuentan aparte
       const cat = d && d.querySelector(':scope > summary > input[type="checkbox"]');

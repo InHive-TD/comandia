@@ -538,3 +538,9 @@ body.barra-auto main.contenedor { padding-top: 8px; min-height: 100vh; }
 .desp > .btn { background: #fff; color: var(--color-oscuro, #1a2b22); border: 1px solid var(--color-borde, #cfd8d2); font-weight: 700; }
 .desp > .btn:hover { background: var(--color-fondo, #eef3ef); }
 .desp > .btn[data-vista="1"] { background: var(--color-principal, #0f6e56); color: #fff; border-color: transparent; }
+
+/* Rótulo del tipo de pedido dentro de «Para llevar» y dirección de entrega */
+.com-tipo { font-size: .72rem; font-weight: 800; letter-spacing: .02em; padding: .05rem .45rem; border-radius: 999px; background: #fff3e0; color: #b45309; border: 1px solid #f59e0b; }
+.com-tipo.recoger { background: #eef2ff; color: #3730a3; border-color: #818cf8; }
+.com-tipo.domicilio { background: #ecfdf5; color: #065f46; border-color: #34d399; }
+.com-dom { font-size: .8rem; line-height: 1.25; padding: .25rem .5rem; margin: 0 .4rem .25rem; background: rgba(0,0,0,.05); border-radius: 6px; }

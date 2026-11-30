@@ -206,6 +206,7 @@ async function cargarMenu() {
     $('form-codigo').hidden = r.codigo_rapido === false;
     pedirPorMesa = r.pedir_por_mesa === true;
     tiposOk = Array.isArray(r.tipos_pedido) && r.tipos_pedido.length ? r.tipos_pedido : ['aqui', 'llevar', 'recoger'];
+    envioDom = Number(r.envio) || 0;
     ajustarTiposOk();
     actualizarMesa();
     if (r.codigo_rapido === false) $('codigo-msg').textContent = '';
@@ -243,7 +244,7 @@ let vozGrabador = null, vozPartes = [], vozTimer = null, vozInicio = 0, vozProce
 let vozPropuesta = { lineas: [], dudas: [], pedido: {} };
 let vozMod = 'aqui';
 let vozPendientesOpciones = [];
-const NOMBRE_MOD = { aqui: 'Comer aquí', llevar: 'Llevar ahora', recoger: 'Recoger' };
+const NOMBRE_MOD = { aqui: 'Comer aquí', llevar: 'Llevar', recoger: 'Recoger', domicilio: 'A domicilio' };
 const MIC_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>';
 
 /** Muestra el botón del micrófono solo si la voz está activada para esta empresa y hay micrófono disponible. */
@@ -913,9 +914,11 @@ $('form-opciones').addEventListener('submit', (ev) => {
 
 const clave = (l) => `${l.plato}|${l.producto.id}|${l.extras.map((x) => x.id).sort((a, b) => a - b).join(',')}|${l.notas}`;
 const precioLinea = (l) => (l.producto.precio + l.extras.reduce((s, x) => s + x.precio, 0)) * l.cantidad;
-const totalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
+const totalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0) + (modalidad === 'domicilio' && !ordenDestino ? envioDom : 0);
 
 let modalidad = 'aqui';
+const esTodo = (m) => m === 'recoger' || m === 'domicilio';   // se deciden para TODO el pedido (no por plato)
+let envioDom = 0;                  // costo de envío fijo de la sucursal
 let tiposOk = ['aqui', 'llevar', 'recoger'];   // tipos de pedido que esta sucursal ofrece (los activa el administrador)
 const tipoInicial = () => (tiposOk.includes('aqui') ? 'aqui' : tiposOk[0] || 'aqui');
 const cuando = montarCuando($('cuando'));
@@ -930,16 +933,20 @@ const textoModalidad = (m) => infoMod(m).corto;
 const chipModalidad = (m) => el('span', 'chip-mod ' + infoMod(m).clase, textoModalidad(m));
 function fijarModalidad(m) {
   modalidad = m;
-  $('tel-fila').hidden = m !== 'recoger';
+  $('tel-fila').hidden = !esTodo(m);
+  $('tel-nota-p').textContent = m === 'domicilio' ? '(obligatorio)' : '(opcional)';
+  $('dom-fila').hidden = m !== 'domicilio';
+  $('dom-envio').hidden = m !== 'domicilio' || !(envioDom > 0);
+  $('dom-envio').textContent = `Se suma ${dinero.format(envioDom)} de envío al total.`;
   if (typeof actualizarMesa === 'function') actualizarMesa();
   if (typeof actualizarEspera === 'function') actualizarEspera();
   try { pintarPlatos(); } catch { /* aún no inicia la pantalla */ }
 }
 document.querySelectorAll('#tipo-bloque .mod-btn').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.mod) { elegirTipo(b.dataset.mod); return; }
-  // «Para llevar» (grupo): si ya está en uno de sus tipos no cambia; si no, entra por «Llevar ahora» (o «Recoger» si es lo único)
+  // «Para llevar» (grupo): si ya está en uno de sus tipos no cambia; si no, entra por «Llevar» (o «Recoger» / «A domicilio» si es lo único)
   if (modDePlato(platoActual) !== 'aqui') return;
-  elegirTipo(tiposOk.includes('llevar') ? 'llevar' : 'recoger');
+  elegirTipo(tiposOk.includes('llevar') ? 'llevar' : tiposOk.includes('recoger') ? 'recoger' : 'domicilio');
 }));
 
 let platoActual = 1;
@@ -964,14 +971,14 @@ function normalizarTipo() {
 function elegirTipo(m) {
   const n = platoActual;
   if (ordenDestino) {   // pedido ya levantado: solo se decide por plato entre «aquí» y «para llevar»
-    if (!mixtoPosible() || m === 'recoger') return;
+    if (!mixtoPosible() || esTodo(m)) return;
     if (m === 'llevar') platosLlevar.add(n); else platosLlevar.delete(n);
     pintarCarrito();
     return;
   }
-  if (m === 'recoger') { if (hayMezcla()) return; platosLlevar.clear(); fijarModalidad('recoger'); pintarCarrito(); return; }
+  if (esTodo(m)) { if (hayMezcla()) return; platosLlevar.clear(); fijarModalidad(m); pintarCarrito(); return; }
   const platos = platosEnUso();
-  if (platos.length === 1 || modalidad === 'recoger') { platosLlevar.clear(); fijarModalidad(m); pintarCarrito(); return; }
+  if (platos.length === 1 || esTodo(modalidad)) { platosLlevar.clear(); fijarModalidad(m); pintarCarrito(); return; }
   const mods = platos.map((x) => (x === n ? m : modDePlato(x)));
   platosLlevar.clear();
   if (mods.every((x) => x === 'aqui')) fijarModalidad('aqui');
@@ -981,10 +988,10 @@ function elegirTipo(m) {
 }
 function pintarTipo() {
   const bloque = $('tipo-bloque');
-  const variosPlatos = platosEnUso().length > 1 && modalidad !== 'recoger';   // con 2+ platos «Recoger» desaparece
+  const variosPlatos = platosEnUso().length > 1 && !esTodo(modalidad);   // con 2+ platos «Recoger» y «A domicilio» desaparecen
   const hay = pintarTipoAgrupado(bloque, modDePlato(platoActual),
-    (m) => !(m === 'recoger' && (!!ordenDestino || variosPlatos)),
-    (m) => (!tiposOk.includes(m) ? RAZON_TIPO_APAGADO : (m === 'recoger' && hayMezcla() ? 'No se puede recoger si unos platos son para comer aquí y otros para llevar' : '')));
+    (m) => !(esTodo(m) && (!!ordenDestino || variosPlatos)),
+    (m) => (!tiposOk.includes(m) ? RAZON_TIPO_APAGADO : (esTodo(m) && hayMezcla() ? 'No se puede si unos platos son para comer aquí y otros para llevar' : '')));
   bloque.hidden = (!!ordenDestino && !mixtoPosible()) || !hay;
   $('tipo-plato').hidden = platosEnUso().length < 2;
   $('tipo-plato').textContent = `Tipo del plato ${platoActual} (elige el plato en «Plato:» más abajo)`;
@@ -1157,7 +1164,7 @@ $('destino-quitar').addEventListener('click', () => { fijarDestino(null); avisar
 function vaciarTodo() {
   fijarDestino(null);
   fijarModalidad(tipoInicial());
-  $('telefono').value = '';
+  $('telefono').value = ''; $('dom-direccion').value = ''; $('dom-referencias').value = '';
   $('mesa').value = '';
   cuando.fijar(null);
   cuando.fijar(null);
@@ -1216,6 +1223,10 @@ async function levantar(pagarAhora = false) {
     if (!$('mesa').value) { error.textContent = 'Elige la mesa del pedido.'; $('mesa').focus(); return; }
   } else if (!cliente && !ordenDestino && !nombreOpcional()) { error.textContent = modalidad === 'aqui' && mesas.length ? 'Elige la mesa o escribe el nombre del cliente.' : 'Escribe el nombre del cliente.'; $('cliente').focus(); return; }
 
+  if (!ordenDestino && modalidad === 'domicilio') {
+    if ($('dom-direccion').value.trim().length < 5) { error.textContent = 'Escribe la dirección de entrega (calle, número y colonia).'; $('dom-direccion').focus(); return; }
+    if (!$('telefono').value.trim()) { error.textContent = 'Para un pedido a domicilio escribe el teléfono del cliente (10 dígitos).'; $('telefono').focus(); return; }
+  }
   enviando = true;
   const boton = pagarAhora ? $('btn-levantar-pagar') : $('btn-levantar');
   $('btn-levantar').disabled = true; $('btn-levantar-pagar').disabled = true;
@@ -1228,7 +1239,9 @@ async function levantar(pagarAhora = false) {
       modalidad,
       mesa_id: modalidad === 'aqui' && $('mesa').value ? Number($('mesa').value) : undefined,
       pago_previsto: pagoPrevisto || undefined,
-      telefono: modalidad === 'recoger' ? $('telefono').value.trim() : undefined,
+      telefono: esTodo(modalidad) ? $('telefono').value.trim() : undefined,
+      direccion: modalidad === 'domicilio' ? $('dom-direccion').value.trim() : undefined,
+      referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined,
       ...cuando.datos(),
       notas: $('notas-orden').value.trim(),
       items: carrito.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas, plato: l.plato, llevar: esLlevar(l.plato) })),

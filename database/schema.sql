@@ -247,7 +247,10 @@ CREATE TABLE IF NOT EXISTS ordenes (
     creado_por      INT UNSIGNED NULL,
     clave_cliente   CHAR(32) NULL,             -- clave secreta del cliente que pidió por QR
     telefono        VARCHAR(15) NULL,          -- 10 dígitos (opcional, pedido por QR)
-    modalidad       ENUM('aqui','llevar','recoger') NOT NULL DEFAULT 'aqui',   -- comer aquí / para llevar / recoger
+    modalidad       ENUM('aqui','llevar','recoger','domicilio') NOT NULL DEFAULT 'aqui',   -- comer aquí / para llevar / recoger / a domicilio
+    direccion       VARCHAR(255) NULL,         -- solo a domicilio
+    referencias     VARCHAR(255) NULL,         -- solo a domicilio (entre calles, color de la casa…)
+    costo_envio     DECIMAL(10,2) NOT NULL DEFAULT 0,   -- ya sumado en `total`
     revision        INT UNSIGNED NOT NULL DEFAULT 0,   -- sube con cada edición de renglones (aviso en cocina)
     editado_en      DATETIME NULL,
     cancelado_en    DATETIME NULL,
@@ -415,7 +418,7 @@ CREATE TABLE IF NOT EXISTS tiempos_pedido (
     entrega_n           TINYINT UNSIGNED NOT NULL DEFAULT 1,   -- 1 = primera entrega; 2, 3… = tras reabrirse
     fecha               DATE NOT NULL,                          -- fecha del turno
     turno               SMALLINT UNSIGNED NOT NULL,
-    modalidad           ENUM('aqui','llevar','recoger') NOT NULL,
+    modalidad           ENUM('aqui','llevar','recoger','domicilio') NOT NULL,
     origen              VARCHAR(20) NULL,
     unidades            SMALLINT UNSIGNED NOT NULL,
     agendado            TINYINT(1) NOT NULL DEFAULT 0,

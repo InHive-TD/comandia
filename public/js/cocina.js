@@ -399,7 +399,7 @@ function pintar() {
   // lo que no entra en ninguno se muestra en "Otros". Por defecto: Comer aquí y Para llevar (llevar y recoger juntos).
   const CARRILES_DEFECTO = [
     { id: 'aqui', nombre: '🍽 Comer aquí', color: 'verde', tipos: ['aqui'], estaciones: [], categorias: [], productos: [] },
-    { id: 'llevar', nombre: '🥡 Para llevar', color: 'naranja', tipos: ['llevar', 'recoger'], estaciones: [], categorias: [], productos: [] },
+    { id: 'llevar', nombre: '🥡 Para llevar', color: 'naranja', tipos: ['llevar', 'recoger', 'domicilio'], estaciones: [], categorias: [], productos: [] },
   ];
   const cfg = Array.isArray(datos.carriles) && datos.carriles.length ? datos.carriles : CARRILES_DEFECTO;
   const cumple = (o, c) => (!c.tipos.length || c.tipos.includes(o.modalidad))
@@ -559,8 +559,9 @@ async function cambiarVarios(lineas, nuevo) {
 function logosComanda(o, carril) {
   const logos = [];
   const platoLlevar = o.modalidad === 'aqui' && o.items.some((i) => i.llevar);
-  if (carril === 'urgentes') logos.push(o.modalidad === 'aqui' ? '🍽' : o.modalidad === 'recoger' ? '🛍' : '🥡');
+  if (carril === 'urgentes') logos.push(o.modalidad === 'aqui' ? '🍽' : o.modalidad === 'recoger' ? '🛍' : o.modalidad === 'domicilio' ? '🛵' : '🥡');
   else if (carril === 'llevar' && o.modalidad === 'recoger') logos.push('🛍');
+  else if (carril === 'llevar' && o.modalidad === 'domicilio') logos.push('🛵');
   if (platoLlevar) logos.push('🥡');
   return logos.join(' ');
 }
@@ -570,6 +571,7 @@ function comanda(o, carril = '') {
   c.dataset.id = String(o.id);
   c.classList.add(o.modalidad === 'aqui' ? 'aqui' : 'llevar');
   if (o.modalidad === 'recoger') c.classList.add('recoger');
+  if (o.modalidad === 'domicilio') c.classList.add('domicilio');
   if (o.prioritario) { c.classList.add('prioritaria'); c.append(cintaPrioridad()); }
   // Pedido agendado: cinta fija arriba (como la de prioridad) con la hora a la que lo recogen/entregan
   if (o.para) c.append(cintaPrioridad('🕒 Para las ' + hora12(o.para), 'cinta-agenda' + (o.faltan !== null && o.faltan < 0 ? ' tarde' : '')));
@@ -578,7 +580,9 @@ function comanda(o, carril = '') {
   const cab = el('div', 'com-cab');
   const quien = el('div', 'com-cliente', o.cliente);
   const datosLinea = el('div', 'com-datos');
-  datosLinea.append(el('span', 'com-turno', '#' + o.turno.slice(-3)), ...(o.mesa ? [el('span', 'chip-mesa', '🪑 ' + etiquetaMesa(o))] : []));
+  // Fuera de «Comer aquí» se rotula cómo sale el pedido: Llevar, Recoger o A domicilio (así se entiende de un vistazo)
+  const rotulo = o.modalidad === 'aqui' ? [] : [el('span', 'com-tipo ' + o.modalidad, { llevar: 'Llevar', recoger: 'Recoger', domicilio: 'A domicilio' }[o.modalidad] || '')];
+  datosLinea.append(el('span', 'com-turno', '#' + o.turno.slice(-3)), ...rotulo, ...(o.mesa ? [el('span', 'chip-mesa', '🪑 ' + etiquetaMesa(o))] : []));
   const izq = el('div', 'com-izq');
   izq.append(quien, datosLinea);
   const espera = el('div', 'com-espera');
@@ -591,6 +595,13 @@ function comanda(o, carril = '') {
   cab.append(izq, espera);
   cab.title = o.turno;
   c.append(cab);
+  if (o.modalidad === 'domicilio') {
+    const dir = el('div', 'com-dom');
+    dir.append(el('strong', '', '📍 ' + (o.direccion || 'Sin dirección')));
+    if (o.referencias) dir.append(el('span', '', ' · ' + o.referencias));
+    if (o.telefono) dir.append(el('span', '', ' · 📞 ' + o.telefono));
+    c.append(dir);
+  }
   if (modPendiente(o)) {
     c.classList.add('modificado');
     // Franja de una línea: "✎ Modificado · 7:05 pm". Tocarla la quita (equivale al antiguo botón "Entendido").

@@ -93,7 +93,7 @@ export async function rutasMenu(app: FastifyInstance): Promise<void> {
       menu.set(cid, grupo);
     }
     // Interruptor del dueño: ¿se muestra el código rápido en Tomar pedidos? (por defecto sí)
-    return { ok: true, menu: [...menu.values()], codigo_rapido: await codigoRapidoEn(nid, suc), pedir_por_mesa: await pedirPorMesaEn(nid, suc), tipos_pedido: (await configClienteDe(nid, suc)).modalidades };
+    return { ok: true, menu: [...menu.values()], codigo_rapido: await codigoRapidoEn(nid, suc), pedir_por_mesa: await pedirPorMesaEn(nid, suc), tipos_pedido: (await configClienteDe(nid, suc)).modalidades, envio: (await configClienteDe(nid, suc)).envio };
   });
 
   app.get('/mesas', async (req) => {

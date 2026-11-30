@@ -17,7 +17,7 @@ import { fallo } from '../../errores.js';
 import { enteros, largo, noVacio } from '../../util.js';
 
 const COLORES = ['verde', 'naranja', 'azul', 'morado', 'rojo', 'gris'];
-const TIPOS = ['aqui', 'llevar', 'recoger'];
+const TIPOS = ['aqui', 'llevar', 'recoger', 'domicilio'];
 const MAX_PARRILLAS = 12;
 
 export interface ReglasParrilla { ver: 'completo' | 'mios'; color: string; categorias: string[]; productos: number[]; tipos: string[]; usuarios: number[] }
