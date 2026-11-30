@@ -999,3 +999,12 @@ fieldset.extras-campo { position: relative; }
 .pt-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem; margin: .5rem 0; }
 .pt-rejilla input { width: 100%; }
 .pt-tiempos { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+
+/* Ajustes de caja */
+.cj-suc { margin: .5rem 0; }
+.cj-suc h4 { margin: .4rem 0 .2rem; }
+.cj-caja { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 3px 0; }
+.cj-caja span { flex: 1 1 8rem; font-weight: 600; }
+.cj-caja.apagada span { color: #8a7a6b; font-weight: 400; }
+.cj-nueva { display: flex; gap: 8px; margin-top: 6px; }
+.cj-nueva input { flex: 1; min-width: 0; }

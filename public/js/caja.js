@@ -57,7 +57,7 @@ async function iniciar() {
 async function entrar(usuario) {
   $('quien').textContent = document.body.dataset.shell ? '' : usuario.nombre;   // con el menú lateral el nombre va abajo, junto a la foto
   montarSucursal();
-  if (!['caja', 'admin'].includes(usuario.rol)) {
+  if (!['caja', 'admin', 'gerente', 'mesero'].includes(usuario.rol)) {
     $('aviso-titulo').textContent = 'Esta pantalla es para caja';
     $('aviso-texto').textContent = 'Entra con un usuario de caja o administrador para cobrar.';
     mostrar('vista-aviso');
@@ -103,6 +103,7 @@ async function cargar() {
   try {
     datos = await pedir(API + 'caja.php?fecha=' + encodeURIComponent(fecha));
     pintar();
+    await cargarTurno();
     if (abrirOrden) {
       const o = datos.ordenes.find((x) => x.id === abrirOrden);
       abrirOrden = 0;
@@ -262,6 +263,14 @@ function filaPago(p) {
     const b = el('button', 'btn peligro', anularPendiente === p.id ? '¿Seguro? Anular' : 'Anular');
     b.type = 'button';
     b.addEventListener('click', async () => {
+      if (turnoInfo && turnoInfo.cfg.turnos) {   // con turnos de caja se pide siempre el motivo (queda registrado con quién anuló)
+        const motivo = await pedirTexto('¿Por qué se anula este pago?', { si: 'Anular pago', minimo: 3 });
+        if (motivo === null) return;
+        b.disabled = true;
+        try { await enviarJson(API + 'caja.php', { accion: 'anular', pago_id: p.id, motivo: motivo.trim() }); avisar('Pago anulado.'); } catch (err) { avisar(err.message, true); }
+        await cargar();
+        return;
+      }
       if (anularPendiente !== p.id) {
         anularPendiente = p.id;
         pintar();
@@ -532,8 +541,187 @@ $('form-cobro').addEventListener('submit', async (ev) => {
     $('cb-error').textContent = err.message;
     $('cb-confirmar').disabled = false;
     cobro.enviando = false;
+    if (err.codigo === 'turno_requerido') { await cargarTurno(); abrirTurnoUI(() => $('form-cobro').requestSubmit()); return; }   // pide abrir el turno y sigue con el cobro
     if (err.estado === 409) cargar();
   }
 });
+
+/* ------------------------------------------------------------------ */
+/*  Turnos de caja (solo si el negocio los activó en Ajustes de caja)  */
+/* ------------------------------------------------------------------ */
+let turnoInfo = null;
+const ETQ_MOV = { entrada: 'Entrada', salida: 'Salida', retiro: 'Retiro', entrega: 'Entrega', recepcion: 'Recibido', devolucion: 'Devolución' };
+const MENOS = new Set(['salida', 'retiro', 'entrega', 'devolucion']);
+
+async function cargarTurno() {
+  try { turnoInfo = await pedir(API + 'caja-turno.php'); } catch { turnoInfo = null; }
+  pintarTurno();
+}
+
+function campoTurno(texto, tipo, attrs = {}) {
+  const f = el('label', '', texto);
+  const i = el('input'); i.type = tipo;
+  for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v);
+  f.append(i);
+  return { fila: f, input: i };
+}
+
+let accionTurno = null;
+function dialogoTurno(titulo, nodos, textoOk, enviar) {
+  $('tn-titulo').textContent = titulo;
+  $('tn-cuerpo').replaceChildren(...nodos);
+  $('tn-error').textContent = '';
+  $('tn-ok').textContent = textoOk;
+  $('tn-ok').disabled = false;
+  $('tn-cancelar').hidden = false;
+  accionTurno = enviar;
+  if (!$('dlg-turno').open) $('dlg-turno').showModal();
+}
+$('tn-cancelar').addEventListener('click', () => $('dlg-turno').close());
+$('form-turno').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (!accionTurno) return;
+  $('tn-ok').disabled = true;
+  $('tn-error').textContent = '';
+  try {
+    const cerrar = await accionTurno();
+    if (cerrar !== false) $('dlg-turno').close();
+  } catch (err) { $('tn-error').textContent = err.message; }
+  $('tn-ok').disabled = false;
+});
+
+/** Abrir turno: fondo inicial y, si el negocio usa cajas con nombre, en cuál. `despues` se ejecuta al abrirse. */
+function abrirTurnoUI(despues) {
+  if (!turnoInfo) return;
+  const cf = turnoInfo.cfg;
+  const nodos = [];
+  const fondo = campoTurno('Fondo inicial: efectivo con el que empiezas (déjalo en 0 si no hay)', 'number', { min: 0, step: 1, inputmode: 'decimal', placeholder: '0' });
+  let sel = null;
+  if (cf.modo === 'cajas') {
+    sel = el('select');
+    for (const c of turnoInfo.cajas) {
+      const o = el('option', '', c.nombre + (c.ocupada_por ? ` · en uso (${c.ocupada_por})` : ''));
+      o.value = String(c.id); o.disabled = Boolean(c.ocupada_por);
+      sel.append(o);
+    }
+    const libre = [...sel.options].find((o) => !o.disabled);
+    if (libre) sel.value = libre.value;
+    if (turnoInfo.cajas.length === 0) nodos.push(el('p', 'ayuda', 'El administrador todavía no creó cajas (Ajustes de caja).'));
+    else { const f = el('label', '', '¿En qué caja vas a cobrar?'); f.append(sel); nodos.push(f); }
+  } else if (cf.modo === 'personal' && turnoInfo.mio === null) {
+    nodos.push(el('p', 'ayuda', 'Si levantas pedidos y cobras, esta es tu caja personal: al cerrar entregas lo que tengas a la caja principal.'));
+  }
+  nodos.push(fondo.fila);
+  dialogoTurno('Abrir turno', nodos, 'Abrir turno', async () => {
+    await enviarJson(API + 'caja-turno.php', { accion: 'abrir', fondo: fondo.input.value === '' ? 0 : Number(fondo.input.value), caja_id: sel ? Number(sel.value) : undefined });
+    avisar('Turno abierto ✓');
+    await cargarTurno();
+    if (despues) despues();
+  });
+}
+
+function movimientoUI(turno) {
+  const tipo = el('select');
+  for (const [v, t] of [['salida', 'Salida: pagué algo con dinero del cajón'], ['retiro', 'Retiro a caja fuerte'], ['entrada', 'Entrada: agregué efectivo']]) { const o = el('option', '', t); o.value = v; tipo.append(o); }
+  const f = el('label', '', 'Tipo de movimiento'); f.append(tipo);
+  const monto = campoTurno('Monto', 'number', { min: 0.01, step: 0.01, inputmode: 'decimal' });
+  const motivo = campoTurno('Motivo (ej. hielo, proveedor de tortillas)', 'text', { maxlength: 120 });
+  dialogoTurno('Movimiento de efectivo', [f, monto.fila, motivo.fila], 'Registrar', async () => {
+    await enviarJson(API + 'caja-turno.php', { accion: 'movimiento', tipo: tipo.value, monto: Number(monto.input.value), motivo: motivo.input.value.trim(), turno_id: turno ? turno.id : undefined });
+    avisar('Movimiento registrado ✓');
+    await cargarTurno();
+  });
+}
+
+/** Cerrar un turno: se cuenta el efectivo (conteo ciego si el negocio lo usa) y se muestra el resultado. */
+function cerrarTurnoUI(turno) {
+  const cf = turnoInfo.cfg;
+  const contado = campoTurno(cf.ciego ? 'Efectivo que hay en el cajón (cuéntalo y escribe el total)' : 'Efectivo contado', 'number', { min: 0, step: 0.5, inputmode: 'decimal', placeholder: '0' });
+  const nota = campoTurno('Nota (opcional)', 'text', { maxlength: 200 });
+  const nodos = [contado.fila, nota.fila];
+  if (turno.tipo === 'personal') nodos.unshift(el('p', 'ayuda', 'Lo que cuentes se entrega a la caja principal.'));
+  if (!cf.ciego && turno.esperado !== null) nodos.unshift(el('p', 'ayuda', `Debería haber ${dinero.format(turno.esperado)}.`));
+  dialogoTurno(`Cerrar turno${turno.caja ? ' · ' + turno.caja : ''}`, nodos, 'Cerrar turno', async () => {
+    if (contado.input.value === '') throw new Error('Escribe cuánto efectivo hay (0 si no hay).');
+    const r = await enviarJson(API + 'caja-turno.php', { accion: 'cerrar', contado: Number(contado.input.value), nota: nota.input.value.trim(), turno_id: turno.id });
+    const x = r.resultado;
+    const cls = Math.abs(x.diferencia) < 0.005 ? 'ok' : 'alerta';
+    const res = el('div', 'tiles');
+    res.append(tile('Esperado', dinero.format(x.esperado)), tile('Contado', dinero.format(x.contado)), tile(x.diferencia < -0.004 ? 'Faltante' : x.diferencia > 0.004 ? 'Sobrante' : 'Diferencia', dinero.format(Math.abs(x.diferencia)), cls));
+    const nodosRes = [res];
+    if (x.entrega_a_caja_principal) nodosRes.push(el('p', 'ayuda', '✓ Entregado a la caja principal.'));
+    if (x.entrega_pendiente) nodosRes.push(el('p', 'ayuda', 'No hay turno de caja principal abierto: entrega el efectivo y regístralo cuando abran la caja.'));
+    $('tn-titulo').textContent = 'Turno cerrado ✓';
+    $('tn-cuerpo').replaceChildren(...nodosRes);
+    $('tn-ok').textContent = 'Listo';
+    $('tn-cancelar').hidden = true;
+    accionTurno = async () => true;
+    await cargarTurno();
+    return false;
+  });
+}
+
+function resumenTurno(t) {
+  const e = t.por_metodo;
+  return `Efectivo ${dinero.format(e.efectivo.monto)} · Tarjeta ${dinero.format(e.tarjeta.monto)} · Transferencia ${dinero.format(e.transferencia.monto)} · Propinas ${dinero.format(e.efectivo.propina + e.tarjeta.propina + e.transferencia.propina)}`;
+}
+
+function filaTurno(t, { cerrar = false } = {}) {
+  const f = el('div', 'turno-lista-fila');
+  const tit = `${t.caja ? t.caja + ' · ' : ''}${t.usuario}`;
+  const info = el('div', 'turno-lista-info');
+  info.append(el('strong', '', tit), el('small', '', `${t.abierto_en}${t.cerrado_en ? ' → ' + t.cerrado_en.slice(11) : ''} · fondo ${dinero.format(t.fondo)}`), el('small', '', resumenTurno(t)));
+  f.append(info);
+  if (t.estado === 'cerrado') {
+    const d = t.diferencia;
+    f.append(el('span', 'turno-dif ' + (Math.abs(d) < 0.005 ? 'ok' : 'alerta'), Math.abs(d) < 0.005 ? '✓ Cuadró' : (d < 0 ? 'Faltó ' : 'Sobró ') + dinero.format(Math.abs(d))));
+  } else if (cerrar) {
+    if (t.esperado !== null) f.append(el('span', 'turno-esperado', 'Esperado ' + dinero.format(t.esperado)));
+    const b = el('button', 'btn chico', 'Cerrar'); b.type = 'button';
+    b.addEventListener('click', () => cerrarTurnoUI(t));
+    f.append(b);
+  }
+  return f;
+}
+
+function pintarTurno() {
+  const b = $('barra-turno');
+  if (!turnoInfo || !turnoInfo.cfg.turnos) { b.hidden = true; return; }
+  b.hidden = false;
+  b.replaceChildren();
+  const t = turnoInfo.mio;
+  const fila = el('div', 'turno-fila');
+  if (t) {
+    fila.append(el('strong', '', `🟢 Mi turno${t.caja ? ' · ' + t.caja : ''}`), el('span', 'ayuda', `desde ${t.abierto_en.slice(11)} · fondo ${dinero.format(t.fondo)}`));
+    fila.append(t.esperado !== null ? el('span', 'turno-esperado', 'Efectivo esperado ' + dinero.format(t.esperado)) : el('span', 'ayuda', 'Conteo ciego: se muestra al cerrar'));
+    const bm = el('button', 'btn chico', '💸 Movimiento'); bm.type = 'button'; bm.addEventListener('click', () => movimientoUI(null));
+    const bc = el('button', 'btn chico peligro', 'Cerrar turno'); bc.type = 'button'; bc.addEventListener('click', () => cerrarTurnoUI(t));
+    fila.append(bm, bc);
+  } else {
+    fila.append(el('strong', '', '⚪ Sin turno abierto'));
+    if (!turnoInfo.cfg.pedir_fondo && turnoInfo.cfg.modo !== 'cajas') fila.append(el('span', 'ayuda', 'Se abre solo con tu primer cobro'));
+    const ba = el('button', 'btn chico principal', 'Abrir turno'); ba.type = 'button'; ba.addEventListener('click', () => abrirTurnoUI());
+    fila.append(ba);
+  }
+  b.append(fila);
+  if (t && t.movimientos.length) {
+    const d = el('details', 'turno-det');
+    d.append(el('summary', '', `Movimientos de efectivo (${t.movimientos.length})`));
+    for (const m of t.movimientos) d.append(el('div', 'turno-mov', `${m.hora} · ${ETQ_MOV[m.tipo] || m.tipo} ${MENOS.has(m.tipo) ? '−' : '+'}${dinero.format(m.monto)} · ${m.motivo || ''}`));
+    b.append(d);
+  }
+  if (turnoInfo.abiertos.length) {
+    const d = el('details', 'turno-det');
+    d.append(el('summary', '', `Turnos abiertos en esta sucursal (${turnoInfo.abiertos.length})`));
+    for (const x of turnoInfo.abiertos) d.append(filaTurno(x, { cerrar: true }));
+    b.append(d);
+  }
+  if (turnoInfo.cerrados.length) {
+    const d = el('details', 'turno-det');
+    d.append(el('summary', '', 'Cortes anteriores'));
+    for (const x of turnoInfo.cerrados) d.append(filaTurno(x));
+    b.append(d);
+  }
+}
 
 iniciar();

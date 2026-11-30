@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611292150">
+  <link rel="stylesheet" href="../css/admin.css?v=202611292255">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -505,7 +505,30 @@
     <div class="formulario dialogo">
       <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="caja" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de caja ↗</a></div>
       <h2>Ajustes de caja</h2>
-      <p class="ayuda">Desde aquí abres la pantalla de caja (cobros y propinas). Por ahora no tiene ajustes propios; cuando los tenga, aparecerán en esta página.</p>
+      <p class="ayuda">Los cobros y las propinas se hacen en la pantalla de caja. Aquí activas el control del efectivo: turnos, fondo, movimientos y corte. Si no lo activas, la caja funciona como siempre.</p>
+      <div id="cj-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
+      <label class="switch"><input id="cj-turnos" type="checkbox"><span class="slider"></span><span>⏱ Turnos y corte de caja <span class="tip" tabindex="0" data-tip="Cada turno se abre con un fondo, registra entradas y salidas de efectivo y se cierra contando lo que hay. El sistema compara contra lo que debería haber.">i</span></span></label>
+      <div id="cj-detalle">
+        <label>¿Cómo se maneja el dinero? <span class="tip" tabindex="0" data-tip="Caja compartida: todos los que cobran usan el mismo cajón (un conteo). Caja personal: quien levanta pedidos y cobra trae su propia caja y la entrega a la principal al cerrar. Cajas con nombre: «Caja 1», «Caja 2»… cada una con su turno y su conteo.">i</span>
+          <select id="cj-modo">
+            <option value="compartida">Caja compartida (un solo cajón)</option>
+            <option value="personal">Caja personal de quien levanta pedidos</option>
+            <option value="cajas">Cajas con nombre (Caja 1, Caja 2…)</option>
+          </select>
+        </label>
+        <label class="switch"><input id="cj-ciego" type="checkbox"><span class="slider"></span><span>Conteo ciego <span class="tip" tabindex="0" data-tip="Quien cierra cuenta el efectivo antes de ver cuánto debería haber. Solo el gerente y el dueño ven el esperado mientras el turno está abierto.">i</span></span></label>
+        <label class="switch"><input id="cj-fondo" type="checkbox"><span class="slider"></span><span>Pedir el fondo al abrir el turno <span class="tip" tabindex="0" data-tip="Apagado, el turno compartido o personal se abre solo con $0 al primer cobro en efectivo. Con cajas con nombre siempre se pide.">i</span></span></label>
+        <label class="switch"><input id="cj-mesero" type="checkbox"><span class="slider"></span><span>Quien levanta pedidos (mesero) también cobra <span class="tip" tabindex="0" data-tip="Le permite entrar a la pantalla de Caja y cobrar. Con «Caja personal» lleva su propio efectivo.">i</span></span></label>
+        <details id="cj-cajas-desp" class="desplegable" hidden>
+          <summary><span class="desp-titulo">🗄 Cajas con nombre</span><span id="cj-cajas-resumen" class="desp-resumen ayuda"></span></summary>
+          <div id="cj-cajas" class="desp-cuerpo"></div>
+        </details>
+      </div>
+      <div class="ex-botones">
+        <button id="cj-fabrica" class="btn" type="button">↺ Valores de fábrica</button>
+        <button id="cj-quitar" class="btn peligro" type="button">Quitar los propios de lo marcado</button>
+      </div>
+      <p id="cj-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="caja-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
@@ -1025,13 +1048,13 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202611292150"></script>
+  <script src="../js/comun.js?v=202611292240"></script>
   <script src="../js/selectorMesa.js?v=1795557467"></script>
   <script src="../js/tablero.js?v=202611292015"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611292150"></script>
+  <script src="../js/admin.js?v=202611292255"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

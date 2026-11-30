@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/admin.css?v=202611292150">
   <link rel="stylesheet" href="../css/menu-barra.css?v=1795557467">
-  <link rel="stylesheet" href="../css/caja.css?v=1795736000">
+  <link rel="stylesheet" href="../css/caja.css?v=202611292240">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
   <link rel="stylesheet" href="../api/tema.php">
@@ -64,6 +64,7 @@
     </section>
 
     <section id="vista-caja" hidden>
+      <section id="barra-turno" class="barra-turno" hidden></section>
       <div class="caja-fecha">
         <label>Día
           <input id="fecha" type="date">
@@ -131,14 +132,26 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-turno">
+    <form id="form-turno" class="formulario dialogo" novalidate>
+      <h2 id="tn-titulo"></h2>
+      <div id="tn-cuerpo"></div>
+      <p id="tn-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo">
+        <button id="tn-cancelar" class="btn" type="button">Cancelar</button>
+        <button id="tn-ok" class="btn principal grande" type="submit">Aceptar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden>
     <span id="toast-texto"></span>
   </div>
 
-  <script src="../js/comun.js?v=202611292150"></script>
+  <script src="../js/comun.js?v=202611292240"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/eventos.js?v=1795557467"></script>
-  <script src="../js/caja.js?v=202611292015"></script>
+  <script src="../js/caja.js?v=202611292240"></script>
 </body>
 </html>

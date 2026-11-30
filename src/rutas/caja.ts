@@ -11,7 +11,9 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
-import { fallo } from '../errores.js';
+import { cajaDe } from '../cajaCfg.js';
+import { abrirTurno, turnoAbierto } from '../cajaTurnos.js';
+import { ErrorHttp, fallo } from '../errores.js';
 import { actualizarPagado, contexto, enTransaccion, montoPagado, redondear, textoTurno } from '../ordenes.js';
 
 const METODOS = ['efectivo', 'tarjeta', 'transferencia'] as const;
@@ -56,8 +58,10 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
     method: ['GET', 'POST'],
     url: '/caja',
     handler: async (req) => {
-      const usuario = await requerirRol(req, 'caja', 'admin', 'gerente');
+      const usuario = await requerirRol(req, 'caja', 'admin', 'gerente', 'mesero');
       const c = contexto(req);
+      const cfgCaja = await cajaDe(c.nid, c.sid);
+      if (usuario.rol === 'mesero' && !cfgCaja.mesero_cobra) throw new ErrorHttp(403, 'sin_permiso', 'No tienes permiso para hacer esto.');
 
       // ------------------------------------------------------------ GET
       if (req.method === 'GET') {
@@ -217,9 +221,20 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
               throw fallo(`El monto debe ser mayor a cero y no pasar de lo que falta por pagar (${saldo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`);
             }
             const comision = metodo === 'tarjeta' ? comisionTarjeta(monto) : 0;
+            // Turnos de caja (si el negocio los usa): el cobro queda ligado al turno de quien cobra. Solo el efectivo exige tenerlo abierto.
+            let turnoId: number | null = null;
+            if (cfgCaja.turnos) {
+              let tr = await turnoAbierto(t, cfgCaja, usuario);
+              if (!tr && !cfgCaja.pedir_fondo && cfgCaja.modo !== 'cajas') {
+                await abrirTurno(t, cfgCaja, usuario, 0, null);   // caja compartida / personal sin fondo: se abre sola con el primer cobro
+                tr = await turnoAbierto(t, cfgCaja, usuario);
+              }
+              if (!tr && metodo === 'efectivo') throw new ErrorHttp(409, 'turno_requerido', 'Abre tu turno de caja para cobrar en efectivo.');
+              turnoId = tr ? Number(tr['id']) : null;
+            }
             const ins = await t.ejecutar(
-              'INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-              [t.nid, Number(o['sucursal_id']), ordenId, monto.toFixed(2), propina.toFixed(2), comision.toFixed(2), metodo, usuario.id],
+              'INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por, turno_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              [t.nid, Number(o['sucursal_id']), ordenId, monto.toFixed(2), propina.toFixed(2), comision.toFixed(2), metodo, usuario.id, turnoId],
             );
             for (const pt of partes) await t.ejecutar('INSERT INTO pago_items (pago_id, item_id, unidades, monto) VALUES (?, ?, ?, ?)', [ins.insertId, pt.item_id, pt.unidades, pt.monto.toFixed(2)]);
             const pagado = await actualizarPagado(t, ordenId);
@@ -229,10 +244,27 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
 
         case 'anular': {
           const pagoId = Number(datos['pago_id'] ?? 0) || 0;
+          const motivo = String(datos['motivo'] ?? '').trim().slice(0, 120);
+          if (cfgCaja.turnos && motivo.length < 3) throw fallo('Escribe el motivo para anular el pago.');
           return enTransaccion(c, async (t) => {
-            const p = (await t.filas('SELECT orden_id, anulado FROM pagos WHERE id = ? AND negocio_id = ? FOR UPDATE', [pagoId, t.nid]))[0];
+            const p = (await t.filas('SELECT orden_id, anulado, turno_id, metodo, monto, propina FROM pagos WHERE id = ? AND negocio_id = ? FOR UPDATE', [pagoId, t.nid]))[0];
             if (!p) throw fallo('Ese pago ya no existe.', 404);
-            if (Number(p['anulado']) === 0) await t.ejecutar('UPDATE pagos SET anulado = 1, anulado_en = NOW() WHERE id = ? AND negocio_id = ?', [pagoId, t.nid]);
+            if (Number(p['anulado']) === 0) {
+              // Un pago de un turno ya cerrado solo lo anula un gerente o el dueño; la devolución en efectivo sale del turno vigente
+              let devolucion = false;
+              if (p['turno_id'] !== null) {
+                const tp = (await t.filas('SELECT estado FROM caja_turnos WHERE id = ?', [p['turno_id']]))[0];
+                if (tp && tp['estado'] === 'cerrado') {
+                  if (!['admin', 'gerente'].includes(usuario.rol)) throw new ErrorHttp(403, 'sin_permiso', 'Ese cobro es de un turno ya cerrado: solo un gerente o el dueño puede anularlo.');
+                  devolucion = p['metodo'] === 'efectivo';
+                }
+              }
+              await t.ejecutar('UPDATE pagos SET anulado = 1, anulado_en = NOW(), anulado_por = ?, anulado_motivo = ? WHERE id = ? AND negocio_id = ?', [usuario.id, motivo || null, pagoId, t.nid]);
+              if (devolucion) {
+                const vig = await turnoAbierto(t, cfgCaja, usuario);
+                if (vig) await t.ejecutar("INSERT INTO caja_movimientos (negocio_id, turno_id, tipo, monto, motivo, creado_por) VALUES (?, ?, 'devolucion', ?, ?, ?)", [t.nid, vig['id'], (Number(p['monto']) + Number(p['propina'])).toFixed(2), `Pago anulado de un turno cerrado${motivo ? ': ' + motivo : ''}`.slice(0, 120), usuario.id]);
+              }
+            }
             await actualizarPagado(t, Number(p['orden_id']));
             return { ok: true };
           });

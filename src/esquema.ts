@@ -72,6 +72,10 @@ export async function asegurarEsquema(): Promise<void> {
   // Precio propio de un extra en un platillo concreto (NULL = precio general del extra)
   await asegurarColumna('producto_extras', 'precio', 'DECIMAL(10,2) NULL');
   await asegurarColumna('pagos', 'comision', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
+  // Caja: a qué turno pertenece cada pago, y quién lo anuló y por qué (turno_id vacío = pago sin turno o anterior a los turnos)
+  await asegurarColumna('pagos', 'turno_id', 'INT UNSIGNED NULL');
+  await asegurarColumna('pagos', 'anulado_por', 'INT UNSIGNED NULL');
+  await asegurarColumna('pagos', 'anulado_motivo', 'VARCHAR(120) NULL');
   // Platillos con opción obligatoria (ej. el burrito: hay que elegir de qué). grupo_obligatorio: NULL = cualquier opción; con nombre = una de esa sección.
   await asegurarColumna('productos', 'opciones_obligatorias', 'TINYINT(1) NOT NULL DEFAULT 0');
   await asegurarColumna('productos', 'grupo_obligatorio', 'VARCHAR(40) NULL');
@@ -271,6 +275,47 @@ async function actualizarV2(): Promise<void> {
     INDEX idx_pi_pago (pago_id),
     CONSTRAINT fk_pi_pago FOREIGN KEY (pago_id) REFERENCES pagos(id) ON DELETE CASCADE,
     CONSTRAINT fk_pi_item FOREIGN KEY (item_id) REFERENCES orden_items(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
+  // ---- Caja: cajas con nombre, turnos (apertura / cierre con conteo) y movimientos de efectivo (módulo opcional) ----
+  await ejecutar(`CREATE TABLE IF NOT EXISTS caja_cajas (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(40) NOT NULL,
+    activa TINYINT(1) NOT NULL DEFAULT 1,
+    orden INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_caja_nombre (negocio_id, sucursal_id, nombre)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS caja_turnos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    tipo ENUM('general','personal','caja') NOT NULL DEFAULT 'general',
+    caja_id INT UNSIGNED NULL,
+    usuario_id INT UNSIGNED NOT NULL,
+    estado ENUM('abierto','cerrado') NOT NULL DEFAULT 'abierto',
+    abierto_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fondo_inicial DECIMAL(12,2) NOT NULL DEFAULT 0,
+    cerrado_en DATETIME NULL,
+    cerrado_por INT UNSIGNED NULL,
+    esperado DECIMAL(12,2) NULL,
+    contado DECIMAL(12,2) NULL,
+    diferencia DECIMAL(12,2) NULL,
+    nota VARCHAR(200) NULL,
+    KEY ix_turno_suc (negocio_id, sucursal_id, estado),
+    KEY ix_turno_usr (negocio_id, usuario_id, estado)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS caja_movimientos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    turno_id INT UNSIGNED NOT NULL,
+    tipo ENUM('entrada','salida','retiro','entrega','recepcion','devolucion') NOT NULL,
+    monto DECIMAL(12,2) NOT NULL,
+    motivo VARCHAR(120) NULL,
+    creado_por INT UNSIGNED NULL,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_mov_turno (turno_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 
   // ---- Inventario (módulo opcional, nivel básico): insumos, proveedores, compras, existencias por sucursal y movimientos ----

@@ -102,3 +102,18 @@
 .cb-sel-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cb-sel-suma { margin-left: auto; font-weight: 700; }
 .pago-partes { display: block; opacity: .75; flex-basis: 100%; }
+
+/* Turnos de caja */
+.barra-turno { margin: 0 0 12px; padding: 10px 12px; background: var(--color-tarjeta); border: 1px solid var(--color-borde); border-radius: var(--radio); }
+.turno-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.turno-esperado { font-weight: 800; font-variant-numeric: tabular-nums; }
+.turno-det { margin-top: 8px; }
+.turno-det > summary { cursor: pointer; font-weight: 700; }
+.turno-mov { padding: 2px 0; font-size: .9rem; }
+.turno-lista-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-top: 1px solid var(--color-borde); }
+.turno-lista-info { display: grid; gap: 1px; min-width: 0; }
+.turno-lista-info small { color: #5a4636; }
+.turno-dif { font-weight: 800; }
+.turno-dif.ok { color: #1e5a28; }
+.turno-dif.alerta { color: #8c1c12; }
+#dlg-turno .tiles { margin: 8px 0; }

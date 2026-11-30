@@ -52,6 +52,7 @@ async function pedir(ruta, opciones = {}) {
   if (!respuesta.ok || datos.ok === false) {
     const error = new Error(datos.mensaje || 'Error al comunicarse con el servidor.');
     error.estado = respuesta.status;
+    error.codigo = datos.error;
     throw error;
   }
   if (datos.negocio && datos.negocio.nombre) aplicarNegocio(datos.negocio.nombre);

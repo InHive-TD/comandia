@@ -3241,7 +3241,123 @@ for (const id of ['ct-ambito', 'pg-ambito']) $(id).addEventListener('change', ac
 document.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('.ver-pagina')) actualizarEnlacesPagina(); }, true);
 
 const dlgCaja = $('dlg-caja');
-$('btn-caja-cfg').addEventListener('click', () => { abrirPagina(dlgCaja, 'btn-caja-cfg'); actualizarEnlacesPagina(); });
+/* ---- Ajustes de caja: turnos y corte, modo de caja y cajas con nombre (por empresa y por sucursal) ---- */
+let datosCaja = null, cjBase = null;
+const cjCajasEl = () => [...document.querySelectorAll('#cj-ambitos input[data-d]')];
+const cjSeleccion = () => cjCajasEl().filter((x) => x.checked).map((x) => x.dataset.d);
+const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked });
+const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer() });
+const cjSucio = () => cjBase !== null && cjSnap() !== cjBase;
+function cjPonerValores(cfg) {
+  $('cj-turnos').checked = !!cfg.turnos; $('cj-modo').value = cfg.modo; $('cj-ciego').checked = !!cfg.ciego;
+  $('cj-fondo').checked = !!cfg.pedir_fondo; $('cj-mesero').checked = !!cfg.mesero_cobra;
+}
+function cjVista() {
+  const on = $('cj-turnos').checked;
+  $('cj-detalle').hidden = !on;
+  $('cj-cajas-desp').hidden = !on || $('cj-modo').value !== 'cajas';
+  $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
+  if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
+}
+function cjMostrarDelPrimero() {
+  const d = datosCaja;
+  const primero = cjSeleccion()[0];
+  const suc = d.sucursales.find((x) => String(x.id) === primero);
+  cjPonerValores(primero === 'general' ? d.efectivo_general : suc ? suc.efectivo : d.defecto);
+  cjVista(); cjBase = cjSnap(); cjResumen();
+}
+function cjResumen() {
+  cjCajasResumen();
+}
+function cjCajasResumen() {
+  const n = (datosCaja ? datosCaja.sucursales : []).reduce((s, x) => s + x.cajas.filter((c) => c.activa).length, 0);
+  $('cj-cajas-resumen').textContent = n ? `${n} ${n === 1 ? 'caja' : 'cajas'}` : 'Sin cajas todavía';
+}
+function cjPintarCajas() {
+  const cont = $('cj-cajas');
+  cont.replaceChildren(el('p', 'ayuda', 'Las cajas son por sucursal. Quien va a cobrar elige en cuál trabaja al abrir su turno. Estos cambios se aplican al momento.'));
+  for (const s of datosCaja.sucursales) {
+    const bloque = el('div', 'cj-suc');
+    bloque.append(el('h4', '', s.nombre + (s.turnos_abiertos ? ` · ${s.turnos_abiertos} turno(s) abierto(s)` : '')));
+    for (const c of s.cajas) {
+      const fila = el('div', 'cj-caja' + (c.activa ? '' : ' apagada'));
+      fila.append(el('span', '', c.nombre + (c.activa ? '' : ' (desactivada)')));
+      const bn = el('button', 'btn chico', '✎ Renombrar'); bn.type = 'button';
+      bn.addEventListener('click', async () => {
+        const n = await pedirTexto('Nuevo nombre de la caja', { si: 'Guardar', valor: c.nombre, minimo: 1 });
+        if (n === null) return;
+        await cjAccion({ accion: 'caja_renombrar', id: c.id, nombre: n.trim() });
+      });
+      const ba = el('button', 'btn chico', c.activa ? 'Desactivar' : 'Activar'); ba.type = 'button';
+      ba.addEventListener('click', () => cjAccion({ accion: 'caja_activa', id: c.id, activa: !c.activa }));
+      fila.append(bn, ba);
+      bloque.append(fila);
+    }
+    const nuevo = el('div', 'cj-nueva');
+    const inp = el('input'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = s.cajas.length ? `Caja ${s.cajas.length + 1}` : 'Caja 1';
+    const bag = el('button', 'btn chico principal', '+ Agregar caja'); bag.type = 'button';
+    bag.addEventListener('click', () => cjAccion({ accion: 'caja_crear', sucursal_id: s.id, nombre: inp.value.trim() || inp.placeholder }));
+    nuevo.append(inp, bag);
+    bloque.append(nuevo);
+    cont.append(bloque);
+  }
+}
+async function cjAccion(cuerpo) {
+  $('cj-error').textContent = '';
+  try { const r = await enviarJson(API + 'admin/caja.php', cuerpo); datosCaja = r.caja; cjPintarCajas(); cjCajasResumen(); avisar('Listo'); }
+  catch (err) { $('cj-error').textContent = err.message; }
+}
+function cjPoblar() {
+  const d = datosCaja;
+  const previas = cjSeleccion();
+  const cont = $('cj-ambitos');
+  cont.replaceChildren();
+  const opciones = [];
+  if (d.puede_general) opciones.push(['general', 'Toda la empresa (valor por defecto)']);
+  for (const s of d.sucursales) opciones.push([String(s.id), s.nombre]);
+  const cajas = opciones.map(([v, tx]) => {
+    const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.d = v;
+    const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); return [x, l];
+  });
+  if (cajas.length > 1) cont.append(selTodoJerarquico(cont, cajas.map(([x]) => x)));
+  for (const [, l] of cajas) cont.append(l);
+  const quedan = previas.filter((v) => opciones.some(([o]) => o === v));
+  const marcar = quedan.length ? quedan : [opciones[0][0]];
+  for (const [x] of cajas) x.checked = marcar.includes(x.dataset.d);
+  cjMostrarDelPrimero(); cjPintarCajas(); cjCajasResumen();
+}
+async function cargarCaja() { datosCaja = (await pedir(API + 'admin/caja.php')).caja; cjPoblar(); }
+async function guardarCaja() {
+  $('cj-error').textContent = '';
+  try {
+    await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg', destinos: cjSeleccion(), cfg: cjLeer() });
+    avisar('Ajustes de caja guardados');
+    await cargarCaja();
+    return true;
+  } catch (err) { $('cj-error').textContent = err.message; return false; }
+}
+PAG['dlg-caja'] = { sucio: cjSucio, guardar: guardarCaja };
+$('cj-ambitos').addEventListener('change', (ev) => {
+  if (ev.target.dataset.d === undefined) return;
+  if (cjSeleccion().length === 0) { ev.target.checked = true; avisar('Deja al menos un destino seleccionado.', true); return; }
+  const sin = (j) => { const o = JSON.parse(j); return JSON.stringify(o.c); };
+  if (sin(cjSnap()) === sin(cjBase)) cjMostrarDelPrimero(); else acActualizar();
+});
+for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
+$('cj-fabrica').addEventListener('click', () => { cjPonerValores(datosCaja.defecto); cjVista(); acActualizar(); });
+$('cj-quitar').addEventListener('click', async () => {
+  $('cj-error').textContent = '';
+  try {
+    await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg_quitar', destinos: cjSeleccion() });
+    avisar('Listo: se quitaron los valores propios (se usan los de la empresa o los de fábrica)');
+    await cargarCaja();
+  } catch (err) { $('cj-error').textContent = err.message; }
+});
+$('btn-caja-cfg').addEventListener('click', async () => {
+  $('cj-error').textContent = '';
+  try { await cargarCaja(); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgCaja, 'btn-caja-cfg'); actualizarEnlacesPagina();
+});
 $('caja-cerrar').addEventListener('click', () => dlgCaja.close());
 
 
