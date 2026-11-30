@@ -509,7 +509,7 @@ function pintarTerminales() {
     const s = lista.find((x) => x.sugerida) || (lista.length === 1 ? lista[0] : null);
     cobro.terminal = s ? s.id : null;
   }
-  const ver = cobro.metodo === 'tarjeta' && lista.length > 1;
+  const ver = cobro.metodo === 'tarjeta' && lista.length > 0;   // también con una sola: así siempre se ve con cuál terminal se cobra
   $('cb-terminal-grupo').hidden = !ver;
   const c = $('cb-terminales');
   c.replaceChildren();
@@ -531,9 +531,12 @@ function refPedida() {
   return t && t.tipo !== 'manual' ? 'no' : modo;
 }
 /** ¿La terminal elegida es una terminal conectada (el cobro se envía a la terminal)? */
+function terminalElegida() {
+  if (!cobro || cobro.metodo !== 'tarjeta') return null;
+  return ((turnoInfo && turnoInfo.terminales) || []).find((x) => x.id === cobro.terminal) || null;
+}
 function terminalConectada() {
-  if (!cobro || cobro.metodo !== 'tarjeta') return false;
-  const t = ((turnoInfo && turnoInfo.terminales) || []).find((x) => x.id === cobro.terminal);
+  const t = terminalElegida();
   return !!t && t.tipo === 'conectada';
 }
 function pintarOpciones() {
@@ -559,7 +562,7 @@ function recalcular() {
   $('cb-comision-monto').textContent = '+' + dinero.format(comision);
   const total = montoActual() + propinaActual() + comision;
   $('cb-total').textContent = dinero.format(total);
-  $('cb-confirmar').textContent = terminalConectada() ? `Enviar ${dinero.format(total)} a la terminal` : `Cobrar ${dinero.format(total)}`;
+  $('cb-confirmar').textContent = terminalConectada() ? `Enviar ${dinero.format(total)} a ${terminalElegida().nombre}` : `Cobrar ${dinero.format(total)}`;
   const rec = parseFloat($('cb-recibido').value);
   const cambio = $('cb-cambio');
   if (cobro.metodo === 'efectivo' && Number.isFinite(rec) && rec > 0) {
