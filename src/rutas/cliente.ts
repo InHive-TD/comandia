@@ -15,7 +15,7 @@
  * bajar ni quitar desde aquí (evita pedir de más y luego "arrepentirse"); solo cocina o caja.
  * Límites por dirección IP para evitar abuso (se guardan solo con un hash, nunca la IP).
  */
-import { configClienteDe } from '../clienteConfig.js';
+import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { cuerpoJson, exigirMetodo, fijarSucursalAuto, fijarSucursalPublica } from '../auth.js';
@@ -239,7 +239,7 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
 
         const horaPrometida = await calcularHoraPrometida(c, datos);
         const [lineas, total] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto));
-        const costoEnvio = modalidad === 'domicilio' ? cfg.envio : 0;
+        const costoEnvio = modalidad === 'domicilio' ? costoEnvioDe(cfg, total) : 0;
         await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio });
         await ejecutar('INSERT INTO intentos_pedido (negocio_id, sucursal_id, ip_hash) VALUES (?, ?, ?)', [nid, c.sid, ip]);
         if (telefono !== null) {

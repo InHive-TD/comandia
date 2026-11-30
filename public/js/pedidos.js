@@ -206,7 +206,7 @@ async function cargarMenu() {
     $('form-codigo').hidden = r.codigo_rapido === false;
     pedirPorMesa = r.pedir_por_mesa === true;
     tiposOk = Array.isArray(r.tipos_pedido) && r.tipos_pedido.length ? r.tipos_pedido : ['aqui', 'llevar', 'recoger'];
-    envioDom = Number(r.envio) || 0;
+    envioDom = Number(r.envio) || 0; envioGratisDesde = Number(r.envio_gratis) || 0;
     ajustarTiposOk();
     actualizarMesa();
     if (r.codigo_rapido === false) $('codigo-msg').textContent = '';
@@ -914,11 +914,13 @@ $('form-opciones').addEventListener('submit', (ev) => {
 
 const clave = (l) => `${l.plato}|${l.producto.id}|${l.extras.map((x) => x.id).sort((a, b) => a - b).join(',')}|${l.notas}`;
 const precioLinea = (l) => (l.producto.precio + l.extras.reduce((s, x) => s + x.precio, 0)) * l.cantidad;
-const totalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0) + (modalidad === 'domicilio' && !ordenDestino ? envioDom : 0);
+const subtotalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
+const envioAplicado = () => (envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde ? 0 : envioDom);
+const totalCarrito = () => subtotalCarrito() + (modalidad === 'domicilio' && !ordenDestino ? envioAplicado() : 0);
 
 let modalidad = 'aqui';
 const esTodo = (m) => m === 'recoger' || m === 'domicilio';   // se deciden para TODO el pedido (no por plato)
-let envioDom = 0;                  // costo de envío fijo de la sucursal
+let envioDom = 0; let envioGratisDesde = 0;                 // costo de envío fijo de la sucursal
 let tiposOk = ['aqui', 'llevar', 'recoger'];   // tipos de pedido que esta sucursal ofrece (los activa el administrador)
 const tipoInicial = () => (tiposOk.includes('aqui') ? 'aqui' : tiposOk[0] || 'aqui');
 const cuando = montarCuando($('cuando'));
@@ -931,13 +933,18 @@ const actualizarEspera = montarEspera($('espera-previa'), API + 'cliente/espera.
 cuando.onChange = actualizarEspera;
 const textoModalidad = (m) => infoMod(m).corto;
 const chipModalidad = (m) => el('span', 'chip-mod ' + infoMod(m).clase, textoModalidad(m));
+function pintarNotaEnvio() {
+  const n = $('dom-envio');
+  n.hidden = modalidad !== 'domicilio' || !(envioDom > 0);
+  const gratis = envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde;
+  n.textContent = gratis ? '¡Envío gratis!' : `Se suma ${dinero.format(envioDom)} de envío al total.` + (envioGratisDesde > 0 ? ` Gratis desde ${dinero.format(envioGratisDesde)}.` : '');
+}
 function fijarModalidad(m) {
   modalidad = m;
   $('tel-fila').hidden = !esTodo(m);
   $('tel-nota-p').textContent = m === 'domicilio' ? '(obligatorio)' : '(opcional)';
   $('dom-fila').hidden = m !== 'domicilio';
-  $('dom-envio').hidden = m !== 'domicilio' || !(envioDom > 0);
-  $('dom-envio').textContent = `Se suma ${dinero.format(envioDom)} de envío al total.`;
+  pintarNotaEnvio();
   if (typeof actualizarMesa === 'function') actualizarMesa();
   if (typeof actualizarEspera === 'function') actualizarEspera();
   try { pintarPlatos(); } catch { /* aún no inicia la pantalla */ }
@@ -1052,6 +1059,7 @@ function pintarCarrito() {
     caja.append(fila);
   }
 
+  pintarNotaEnvio();
   const total = dinero.format(totalCarrito());
   const piezas = carrito.reduce((s, l) => s + l.cantidad, 0);
   $('total').textContent = total;

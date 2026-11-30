@@ -35,7 +35,7 @@ const actualizarEspera = montarEspera($('espera-previa'), API + 'cliente/espera.
 }));
 cuando.onChange = actualizarEspera;
 const esTodo = (m) => m === 'recoger' || m === 'domicilio';   // se deciden para TODO el pedido (no por plato)
-let envioDom = 0;   // costo de envío fijo de la sucursal
+let envioDom = 0; let envioGratisDesde = 0;  // costo de envío fijo de la sucursal
 let modalidadesOk = ['aqui', 'llevar', 'recoger'];   // tipos de pedido que esta sucursal ofrece
 let mixtoOk = false;                                  // ¿se puede elegir plato por plato (uno aquí y otro para llevar)?
 const platosLlevar = new Set();                       // platos marcados «para llevar» dentro de un pedido para comer aquí
@@ -69,7 +69,7 @@ function aplicarMesas(suc) {
 function aplicarTipos(suc) {
   modalidadesOk = Array.isArray(suc.modalidades) && suc.modalidades.length ? suc.modalidades : ['aqui', 'llevar', 'recoger'];
   mixtoOk = suc.mixto === true;
-  envioDom = Number(suc.envio) || 0;
+  envioDom = Number(suc.envio) || 0; envioGratisDesde = Number(suc.envio_gratis) || 0;
   fijarModalidad(modalidadesOk.includes(modalidad) ? modalidad : modalidadesOk[0]);
   aplicarMesas(suc);
 }
@@ -85,12 +85,19 @@ function aplicarPago(suc) {
     if (valor) $(id).querySelector('span').textContent = valor;
   }
 }
+const subtotalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
+const envioAplicado = () => (envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde ? 0 : envioDom);
+function pintarNotaEnvio() {
+  const n = $('dom-envio');
+  n.hidden = modalidad !== 'domicilio' || !(envioDom > 0);
+  const gratis = envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde;
+  n.textContent = gratis ? '¡Envío gratis!' : `Se suma ${dinero.format(envioDom)} de envío al total.` + (envioGratisDesde > 0 ? ` Gratis desde ${dinero.format(envioGratisDesde)}.` : '');
+}
 function fijarModalidad(m) {
   modalidad = m;
   $('tel-nota').textContent = m === 'recoger' ? '(obligatorio para recoger)' : m === 'domicilio' ? '(obligatorio para el envío)' : '(opcional)';
   $('dom-fila').hidden = m !== 'domicilio';
-  $('dom-envio').hidden = m !== 'domicilio' || !(envioDom > 0);
-  $('dom-envio').textContent = `Se suma ${dinero.format(envioDom)} de envío al total.`;
+  pintarNotaEnvio();
   $('telefono').placeholder = esTodo(m) ? 'Obligatorio · 10 dígitos, ej. 322 123 4567' : '10 dígitos, ej. 322 123 4567';
   if (typeof actualizarEspera === 'function') actualizarEspera();
   if (typeof actualizarMesaCliente === 'function') actualizarMesaCliente();
@@ -541,7 +548,8 @@ function pintarCarrito() {
     fila.append(ctl);
     caja.append(fila);
   }
-  const total = dinero.format(carrito.reduce((s, l) => s + precioLinea(l), 0) + (!destino && modalidad === 'domicilio' ? envioDom : 0));
+  pintarNotaEnvio();
+  const total = dinero.format(subtotalCarrito() + (!destino && modalidad === 'domicilio' ? envioAplicado() : 0));
   const piezas = carrito.reduce((s, l) => s + l.cantidad, 0);
   $('total').textContent = total;
   actualizarEspera();

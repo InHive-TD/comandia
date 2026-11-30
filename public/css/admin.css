@@ -991,3 +991,5 @@ fieldset.extras-campo { position: relative; }
 /* Tipos de pedido: grupo «Para llevar» con sus tres opciones, y costo de envío */
 .ct-sub { margin-left: 1.4rem; display: flex; flex-direction: column; gap: .15rem; }
 .ct-envio { display: block; margin-top: .6rem; max-width: 16rem; }
+.ct-envio { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .6rem; max-width: 34rem; }
+.info-i { cursor: help; color: #64748b; margin-left: .25rem; font-size: .95em; }

@@ -14,7 +14,7 @@
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol, sesionDeNegocio } from '../auth.js';
 import { ejecutar, fila, filas } from '../db.js';
-import { configClienteDe } from '../clienteConfig.js';
+import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import {
   type OrdenCreada, agregarAOrden, calcularHoraPrometida, contexto, crearOrden, estimarNuevo, leerMesa, leerModalidad, textoTurno, validarLineas,
@@ -139,7 +139,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
         if (largo(direccion) < 5) throw fallo('Escribe la dirección de entrega (calle, número y colonia).');
         if (largo(direccion) > 255 || (referencias !== null && largo(referencias) > 255)) throw fallo('La dirección y las referencias no pueden pasar de 255 caracteres.');
         if (telefono === null) throw fallo('Para un pedido a domicilio escribe el teléfono del cliente (10 dígitos).');
-        costoEnvio = cfgTipos.envio;
+        costoEnvio = costoEnvioDe(cfgTipos, total);
       }
       const unidades = lineas.reduce((s, l) => s + (l.cantidad || 1), 0);
       const horaPrometida = agregarA === 0 ? await calcularHoraPrometida(c, datos) : null;

@@ -31,6 +31,8 @@ export interface ConfigCliente {
   transferencia: boolean;
   mesa: ModoMesa;
   envio: number;
+  /** Compras desde este monto llevan el envío gratis (0 = sin envío gratis). */
+  envioGratis: number;
 }
 
 /** Valores guardados, tal cual, de un solo nivel (empresa o una sucursal); null = sin valor propio. */
@@ -41,6 +43,7 @@ export interface NivelCliente {
   transferencia: boolean | null;
   mesa: ModoMesa | null;
   envio: number | null;
+  envioGratis: number | null;
 }
 
 export type AjustesCliente = Map<string, string>;
@@ -87,6 +90,7 @@ export function nivelCliente(a: AjustesCliente, sucursalId: number | null): Nive
     mesa: MODOS_MESA.find((m) => m === a.get(`cliente_mesa${sufijo}`)) ?? null,
     transferencia: a.get(`cliente_transferencia${sufijo}`) === undefined ? null : a.get(`cliente_transferencia${sufijo}`) !== '0',
     envio: leerEnvio(a.get(`cliente_envio${sufijo}`)),
+    envioGratis: leerEnvio(a.get(`cliente_envio_gratis${sufijo}`)),
   };
 }
 
@@ -98,7 +102,7 @@ export function configEfectiva(a: AjustesCliente, sucursalId: number): ConfigCli
   // "Uno aquí y otro para llevar" necesita que existan los dos tipos
   const mixto = (s.mixto ?? g.mixto ?? false) && modalidades.includes('aqui') && modalidades.includes('llevar');
   // Transferencia: deben permitirla la empresa Y la sucursal (por defecto NO: la empresa debe activarla; los negocios anteriores a la versión nueva ya quedan con ella activada)
-  return { modalidades, mixto, pago: s.pago ?? g.pago, transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', envio: s.envio ?? g.envio ?? 0 };
+  return { modalidades, mixto, pago: s.pago ?? g.pago, transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0 };
 }
 
 export async function configClienteDe(negocioId: number, sucursalId: number): Promise<ConfigCliente> {
@@ -113,4 +117,9 @@ export async function tiposActivosEmpresa(negocioId: number): Promise<string[]> 
   for (const s of sucs) for (const m of configEfectiva(a, Number(s['id'])).modalidades) uni.add(m);
   if (sucs.length === 0) for (const m of configEfectiva(a, 0).modalidades) uni.add(m);
   return TIPOS_PEDIDO.filter((t) => uni.has(t));
+}
+
+/** Costo de envío a domicilio de un pedido: el fijo de la sucursal, o $0 si lo comprado llega al monto de envío gratis. */
+export function costoEnvioDe(cfg: { envio: number; envioGratis: number }, subtotal: number): number {
+  return cfg.envioGratis > 0 && subtotal >= cfg.envioGratis ? 0 : cfg.envio;
 }

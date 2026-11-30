@@ -70,6 +70,11 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
             if (!Number.isFinite(envio) || envio < 0 || envio > 9999) throw fallo('El costo de envío debe ir de 0 a 9,999.');
             await guardar(`cliente_envio${suf}`, String(Math.round(envio * 100) / 100));
           }
+          if (d['envio_gratis'] !== undefined) {
+            const g = Number(d['envio_gratis']);
+            if (!Number.isFinite(g) || g < 0 || g > 99999) throw fallo('El monto de envío gratis debe ir de 0 a 99,999 (0 = sin envío gratis).');
+            await guardar(`cliente_envio_gratis${suf}`, String(Math.round(g * 100) / 100));
+          }
           return estado();
         }
         case 'pago': {
