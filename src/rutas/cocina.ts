@@ -162,6 +162,14 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
             total: Number(o['total']), pagado: Boolean(Number(o['pagado'])), revision: Number(o['revision']), editado: o['editado'], para: o['para'],
             faltan: o['faltan'] === null ? null : Number(o['faltan']), orden_ts: Number(o['orden_ts']), prioritario: Number(o['prioritario']) === 1, prio_ts: Number(o['prio_ts']),
             espera, puntaje: puntaje === null ? null : Math.round(puntaje * 10) / 10, items: itemsVista,
+            // Avance de TODO el pedido (aunque la vista solo muestre una parrilla): «✓ Listo» sale únicamente cuando todas terminaron
+            todos_listos: items.length > 0 && items.every((x) => x.estado === 'listo'),
+            avance: parrillasOn ? [...items.reduce((m, x) => {
+              const k = x.parrilla_id ?? 0;
+              const a = m.get(k) ?? { nombre: k === 0 ? 'Sin parrilla' : (nombreParrilla.get(k) ?? ''), listos: 0, total: 0 };
+              a.total++; if (x.estado === 'listo') a.listos++;
+              return m.set(k, a);
+            }, new Map<number, { nombre: string; listos: number; total: number }>()).values()] : [],
           };
           if (o['estado'] === 'lista') {
             listas.push(fila);

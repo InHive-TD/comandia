@@ -619,7 +619,15 @@ function comanda(o, carril = '') {
 
   const nListos = o.items.filter((i) => i.estado === 'listo').length;
   const verTodos = expandidos.has(o.id);
-  const completo = o.items.length > 0 && nListos === o.items.length;     // todos los renglones listos: la comanda se pliega
+  const mios = o.items.filter((i) => i.mio);
+  const todosListos = o.todos_listos !== undefined ? o.todos_listos : (o.items.length > 0 && nListos === o.items.length);   // TODO el pedido (todas las parrillas)
+  // Con parrillas: tu parte puede estar lista mientras otra parrilla sigue; entonces la comanda se pliega pero NO aparece «✓ Listo»
+  const miParteLista = !todosListos && mios.length > 0 && mios.every((i) => i.estado === 'listo') && Array.isArray(o.avance) && o.avance.length > 1;
+  const completo = todosListos || miParteLista || (o.todos_listos === undefined && o.items.length > 0 && nListos === o.items.length);   // la comanda se pliega
+  if (miParteLista) {
+    const faltan = o.avance.filter((a) => a.listos < a.total).map((a) => `${a.nombre} (${a.listos}/${a.total})`);
+    c.append(el('div', 'com-parte-lista', '✓ Tu parte está lista' + (faltan.length ? ' · falta: ' + faltan.join(', ') : '')));
+  }
   if (completo) {
     c.classList.add('completo');
     const t = el('button', 'com-toggle', verTodos ? '▾ Ocultar' : `▸ Ver ${o.items.length} ${o.items.length === 1 ? 'platillo listo' : 'platillos listos'}`);
@@ -654,7 +662,7 @@ function comanda(o, carril = '') {
   ed.type = 'button';
   ed.addEventListener('click', () => abrirPedido(o.id));
   pie.append(ed);
-  if (completo) {                      // el botón solo aparece cuando TODOS los renglones están listos (y se va si el pedido se reabre)
+  if (todosListos || (o.todos_listos === undefined && completo)) {   // el botón solo aparece cuando TODOS los renglones de TODAS las parrillas están listos (y se va si el pedido se reabre)
     const mover = el('button', 'btn verde com-mover', '✓ Listo');
     mover.type = 'button';
     mover.title = 'Listo para entregar: pasa este pedido a "listas para entregar"';
@@ -925,6 +933,11 @@ function ajustarVista(p) {
   // Si una parrilla elegida ya no existe o ya no se ofrece, se quita.
   const validas = vistaParrillas.filter((id) => p.lista.some((x) => x.id === id));
   if (validas.length !== vistaParrillas.length) { vistaParrillas = validas; guardar('cocina_vista', validas.join(',')); firma = ''; }
+  // Primera vez en este dispositivo: quien tiene parrillas asignadas arranca viendo las suyas
+  if (leer('cocina_vista') === null && p.restringido && !vistaParrillas.length) {
+    vistaParrillas = p.lista.map((x) => x.id); guardar('cocina_vista', vistaParrillas.join(',')); firma = '';
+    setTimeout(() => cargar(true), 0);
+  }
   caja.hidden = false;
   $('btn-vista').textContent = nombresVista(p) + ' ▾';
   $('btn-vista').dataset.vista = vistaParrillas.length ? '1' : '';
