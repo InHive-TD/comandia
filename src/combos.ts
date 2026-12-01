@@ -59,7 +59,7 @@ export async function combosVigentes(c: Cx, sucursal: number, modalidad: string,
     if (!k.activo) return false;
     const s = k.sucursales.find((x) => x.sucursal_id === sucursal);
     if (!s || !s.activo) return false;
-    if (k.modalidades.length && !k.modalidades.includes(modalidad)) return false;
+    if (modalidad !== '' && k.modalidades.length && !k.modalidades.includes(modalidad)) return false;   // '' = no filtrar por tipo de pedido (para el menú)
     if (k.dias.length && !k.dias.includes(dia)) return false;
     if (k.hora_ini && k.hora_fin) {
       const dentro = k.hora_ini <= k.hora_fin ? hora >= k.hora_ini && hora <= k.hora_fin : hora >= k.hora_ini || hora <= k.hora_fin;

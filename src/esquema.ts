@@ -346,6 +346,9 @@ async function actualizarV2(): Promise<void> {
   // Promociones automáticas (opcional, apagado por defecto): el descuento se reparte por renglón y se recalcula con cada cambio del pedido
   await asegurarColumna('ordenes', 'desc_promo', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
   await asegurarColumna('orden_items', 'desc_promo', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
+  await asegurarColumna('orden_items', 'combo_id', 'INT UNSIGNED NULL');
+  await asegurarColumna('orden_items', 'combo_grupo', 'INT UNSIGNED NULL');
+  await asegurarColumna('orden_items', 'combo_nombre', 'VARCHAR(60) NULL');
   await ejecutar(`CREATE TABLE IF NOT EXISTS promociones (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

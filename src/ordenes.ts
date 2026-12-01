@@ -13,6 +13,7 @@
  */
 import type { FastifyRequest } from 'fastify';
 import { aplicarPromos, promosEncendidas } from './promos.js';
+import { combosVigentes, precioEnSucursal } from './combos.js';
 import { type Fila, type Tx, ejecutar, filas, transaccion } from './db.js';
 import { ErrorHttp, fallo } from './errores.js';
 import { CARTA_AGOTADO, CARTA_PRECIO, cartaUnir, cartaVisible, extraVisible } from './carta.js';
@@ -388,21 +389,108 @@ export interface Linea {
   notas: string;
   extras: ExtraLinea[];
   suma: number;
+  /** Si la pieza viene de un combo: cuál, y a qué unidad del combo pertenece (grupo provisional; al guardar se numera dentro del pedido). */
+  combo?: { id: number; nombre: string; grupo: number };
+}
+
+const COLUMNAS_PRODUCTO = (c: Cx): string => `p.id, p.nombre, ${CARTA_PRECIO} AS precio, COALESCE(p.codigo_cocina, p.codigo) AS codigo, p.max_carnes, p.disponible, p.opciones_obligatorias, p.grupo_obligatorio,
+              ${CARTA_AGOTADO} AS agotado_hoy, p.estacion_id, c.nombre AS categoria`;
+
+/**
+ * Convierte un combo pedido ({ combo_id, elecciones:[{espacio_id, productos:[ids]}], cantidad }) en renglones normales, una pieza por elección.
+ * El precio del combo (el de la sucursal + los cargos extra de lo elegido) se reparte entre las piezas en proporción a su precio normal,
+ * y la última pieza absorbe los centavos: la suma es exactamente el precio del combo, así caja, cocina y reportes no necesitan reglas nuevas.
+ */
+async function armarCombo(c: Cx, reg: Record<string, unknown>, modalidad: string | undefined, grupoSiguiente: () => number): Promise<[Linea[], number]> {
+  const cantidad = entero(reg['cantidad']);
+  if (cantidad < 1 || cantidad > 20) throw fallo('Los combos van de 1 a 20 por renglón.');
+  const plato = reg['plato'] === undefined || reg['plato'] === null ? 1 : entero(reg['plato']);
+  if (plato < 1 || plato > 20) throw fallo('El plato debe ir de 1 a 20.');
+  const llevar = noVacio(reg['llevar']) ? 1 : 0;
+  const notas = String(reg['notas'] ?? '').trim();
+  if (largo(notas) > 255) throw fallo('La nota de un combo no puede pasar de 255 caracteres.');
+  const ahora = String((await una(c, "SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS f"))?.['f']);
+  const k = (await combosVigentes(c, c.sid, modalidad ?? '', ahora)).find((x) => x.id === entero(reg['combo_id']));
+  if (!k) throw fallo('Ese combo ya no está disponible. Recarga el menú.');
+
+  const elecciones = Array.isArray(reg['elecciones']) ? (reg['elecciones'] as unknown[]) : [];
+  const cache = new Map<number, Fila>();
+  const leerProducto = async (id: number): Promise<Fila> => {
+    const hecho = cache.get(id);
+    if (hecho) return hecho;
+    const p = await una(
+      c,
+      `SELECT ${COLUMNAS_PRODUCTO(c)} FROM productos p JOIN categorias c ON c.id = p.categoria_id${cartaUnir(c.sid)}
+        WHERE p.id = ? AND p.negocio_id = ${c.nid} AND c.negocio_id = p.negocio_id${cartaVisible(c.sid)}`,
+      [id],
+    );
+    if (!p) throw fallo(`Un platillo de «${k.nombre}» ya no existe. Recarga el menú.`);
+    if (!n(p['disponible']) || n(p['agotado_hoy']) === 1) throw fallo(`“${p['nombre']}” está agotado.`);
+    cache.set(id, p);
+    return p;
+  };
+
+  // Piezas del combo, en el orden de sus espacios
+  const piezas: { p: Fila; extra: number }[] = [];
+  for (const e of k.espacios) {
+    const dado = elecciones.map((x) => (x ?? {}) as Record<string, unknown>).find((x) => entero(x['espacio_id']) === e.id);
+    const lista = dado && Array.isArray(dado['productos']) ? (dado['productos'] as unknown[]).map(entero) : [];
+    if (lista.length !== e.cantidad) throw fallo(`En «${k.nombre}» elige ${e.cantidad} en «${e.nombre}».`);
+    for (const pid of lista) {
+      const o = e.opciones.find((x) => x.producto_id === pid);
+      if (!o) throw fallo(`Ese platillo no se puede elegir en «${e.nombre}».`);
+      piezas.push({ p: await leerProducto(pid), extra: o.extra });
+    }
+  }
+  const precioCombo = redondear(precioEnSucursal(k, c.sid) + piezas.reduce((s, x) => s + x.extra, 0));
+  const pesos = piezas.map((x) => Number(x.p['precio']) + x.extra);
+  const sumaPesos = pesos.reduce((s, v) => s + v, 0);
+  const lineas: Linea[] = [];
+  let total = 0;
+  for (let u = 0; u < cantidad; u++) {
+    const grupo = grupoSiguiente();
+    let asignado = 0;
+    const partes = piezas.map((x, i) => {
+      const parte = i === piezas.length - 1 ? redondear(precioCombo - asignado) : redondear(sumaPesos > 0 ? (precioCombo * pesos[i]!) / sumaPesos : precioCombo / piezas.length);
+      asignado = redondear(asignado + parte);
+      return { x, parte };
+    });
+    for (const { x, parte } of partes) {
+      const previa = lineas[lineas.length - 1];
+      if (previa && previa.combo?.grupo === grupo && previa.p.id === n(x.p['id']) && Number(previa.p.precio) === parte) { previa.cantidad += 1; continue; }   // piezas iguales con el mismo precio van juntas
+      lineas.push({
+        p: {
+          id: n(x.p['id']), nombre: String(x.p['nombre']), precio: parte.toFixed(2), codigo: (x.p['codigo'] as string | null) ?? null, categoria: String(x.p['categoria']),
+          estacion_id: x.p['estacion_id'] === null ? null : n(x.p['estacion_id']), max_carnes: null,
+        },
+        plato, llevar, cantidad: 1, notas, extras: [], suma: 0, combo: { id: k.id, nombre: k.nombre, grupo },
+      });
+    }
+    total += precioCombo;
+  }
+  return [lineas, redondear(total)];
 }
 
 /**
  * Valida los renglones contra la base de datos: producto existente, visible en la sucursal, no agotado,
  * extras ligados al producto y activos, máximo de carnes, cantidades. Devuelve [líneas, total].
  */
-export async function validarLineas(c: Cx, entrada: unknown): Promise<[Linea[], number]> {
+export async function validarLineas(c: Cx, entrada: unknown, modalidad?: string): Promise<[Linea[], number]> {
   if (!Array.isArray(entrada) || entrada.length === 0) throw fallo('Agrega al menos un producto al pedido.');
   if (entrada.length > 60) throw fallo('Un pedido no puede tener más de 60 renglones.');
 
   const lineas: Linea[] = [];
   let total = 0;
+  let grupos = 0;
   for (const r of entrada as unknown[]) {
     if (!r || typeof r !== 'object' || Array.isArray(r)) throw fallo('Pedido mal formado.');
     const reg = r as Record<string, unknown>;
+    if (reg['combo_id'] !== undefined && reg['combo_id'] !== null) {   // un combo: se convierte en sus piezas
+      const [piezas, sumaCombo] = await armarCombo(c, reg, modalidad, () => ++grupos);
+      lineas.push(...piezas);
+      total += sumaCombo;
+      continue;
+    }
     const productoId = entero(reg['producto_id']);
     const cantidad = entero(reg['cantidad']);
     if (cantidad < 1 || cantidad > 50) throw fallo('La cantidad de cada producto debe ir de 1 a 50.');
@@ -488,12 +576,18 @@ export async function insertarLineas(c: Cx, ordenId: number, lineas: Linea[]): P
   // "Para llevar" por plato solo tiene sentido en pedidos para comer aquí (en los demás todo ya es para llevar)
   const mo = await una(c, 'SELECT modalidad FROM ordenes WHERE id = ? AND negocio_id = ?', [ordenId, c.nid]);
   const esAqui = mo?.['modalidad'] === 'aqui';
+  // Las unidades de combo se numeran dentro del pedido: continúan después de los combos que ya tenga
+  let ultimoGrupo = n((await una(c, 'SELECT COALESCE(MAX(combo_grupo), 0) AS g FROM orden_items WHERE orden_id = ?', [ordenId]))?.['g']);
+  const grupoReal = new Map<number, number>();
   for (const l of lineas) {
     const p = l.p;
+    let grupo: number | null = null;
+    if (l.combo) { grupo = grupoReal.get(l.combo.grupo) ?? (grupoReal.set(l.combo.grupo, ++ultimoGrupo), ultimoGrupo); }
     const r = await c.ejecutar(
-      `INSERT INTO orden_items (orden_id, producto_id, nombre_producto, precio_unitario, cantidad, notas, codigo, categoria, estacion_id, extras_precio, plato, llevar)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [ordenId, p.id, p.nombre, p.precio, l.cantidad, l.notas === '' ? null : l.notas, p.codigo, p.categoria, p.estacion_id, l.suma.toFixed(2), l.plato, esAqui && l.llevar ? 1 : 0],
+      `INSERT INTO orden_items (orden_id, producto_id, nombre_producto, precio_unitario, cantidad, notas, codigo, categoria, estacion_id, extras_precio, plato, llevar, combo_id, combo_grupo, combo_nombre)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [ordenId, p.id, p.nombre, p.precio, l.cantidad, l.notas === '' ? null : l.notas, p.codigo, p.categoria, p.estacion_id, l.suma.toFixed(2), l.plato, esAqui && l.llevar ? 1 : 0,
+       l.combo ? l.combo.id : null, grupo, l.combo ? l.combo.nombre : null],
     );
     for (const x of l.extras) {
       await c.ejecutar('INSERT INTO orden_item_extras (item_id, extra_id, nombre, codigo, precio) VALUES (?, ?, ?, ?, ?)', [r.insertId, x.id, x.nombre, x.codigo, x.precio]);
@@ -867,6 +961,7 @@ export async function cambiarCantidad(c: Cx, itemId: number, cantidad: number, o
   if (cantidad < 1 || cantidad > 50) throw fallo('La cantidad debe ir de 1 a 50 (para quitarlo usa “Quitar”).');
   return enTransaccion(c, async (t) => {
     const it = await bloquearItem(t, itemId, ordenId);
+    if (it['combo_grupo'] !== null && it['combo_grupo'] !== undefined) throw fallo('Lo que va dentro de un combo no se cambia pieza por pieza. Quita el combo y agrega otro.', 409);
     const id = n(it['orden_id']);
     const actual = n(it['cantidad']);
     const ee = await una(t, 'SELECT estado FROM ordenes WHERE id = ? AND negocio_id = ?', [id, t.nid]);
@@ -898,9 +993,18 @@ export async function quitarRenglon(c: Cx, itemId: number, ordenId: number | nul
   return enTransaccion(c, async (t) => {
     const it = await bloquearItem(t, itemId, ordenId);
     const id = n(it['orden_id']);
+    const esCombo = it['combo_grupo'] !== null && it['combo_grupo'] !== undefined;
+    if (esCombo) {   // quitar una pieza de un combo quita el combo completo (si todo sigue pendiente)
+      const grupo = await t.filas('SELECT id, estado FROM orden_items WHERE orden_id = ? AND combo_grupo = ? FOR UPDATE', [id, it['combo_grupo']]);
+      if (esCliente && grupo.some((g) => g['estado'] !== 'pendiente')) throw fallo('Ese combo ya se está preparando o ya se entregó. Pide el cambio en caja.', 409);
+      await t.ejecutar('DELETE x FROM orden_item_extras x JOIN orden_items i ON i.id = x.item_id WHERE i.orden_id = ? AND i.combo_grupo = ?', [id, it['combo_grupo']]);
+      await t.ejecutar('DELETE FROM orden_items WHERE orden_id = ? AND combo_grupo = ?', [id, it['combo_grupo']]);
+      await registrarCambio(t, id, `Se quitó el combo ${it['combo_nombre'] ?? ''}`.trim());
+    } else {
     if (esCliente && it['estado'] !== 'pendiente') throw fallo('Esa parte ya se está preparando o ya se entregó. Pide el cambio en caja.', 409);
     await t.ejecutar('DELETE FROM orden_items WHERE id = ?', [itemId]);
     await registrarCambio(t, id, `Se quitó ${n(it['cantidad'])}× ${it['nombre_producto']}`);
+    }
     const quedan = n((await una(t, 'SELECT COUNT(*) AS n FROM orden_items WHERE orden_id = ?', [id]))?.['n']);
     const total = await recalcularTotal(t, id);
     let estado: string;

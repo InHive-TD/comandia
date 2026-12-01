@@ -40,8 +40,9 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       await requerirRol(req, ...ROLES_PERSONAL);
       const c = contexto(req);
       const datos = cuerpoJson(req);
-      const [lineas] = await validarLineas(c, datos['items']);
-      return { ok: true, ...(await cotizarPromos(c, leerModalidad(datos['modalidad']), lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })))) };
+      const modalidadCot = leerModalidad(datos['modalidad']);
+      const [lineas] = await validarLineas(c, datos['items'], modalidadCot);
+      return { ok: true, ...(await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })))) };
     },
   });
 
@@ -139,7 +140,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
         telefono = digitos;
       }
 
-      const [lineas, total] = await validarLineas(c, datos['items']);
+      const [lineas, total] = await validarLineas(c, datos['items'], agregarA > 0 ? undefined : modalidadPedida);
       const modalidad = leerModalidad(datos['modalidad']);
       const cfgTipos = await configClienteDe(c.nid, c.sid);
       if (agregarA === 0 && !cfgTipos.modalidades.includes(modalidad)) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');

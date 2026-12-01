@@ -136,8 +136,9 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
       const c = contexto(req);
       const datos = cuerpoJson(req);
       const cfg = await configClienteDe(c.nid, c.sid);
-      const [lineas] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto));
-      return { ok: true, ...(await cotizarPromos(c, leerModalidad(datos['modalidad']), lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })))) };
+      const modalidadCot = leerModalidad(datos['modalidad']);
+      const [lineas] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidadCot);
+      return { ok: true, ...(await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })))) };
     },
   });
 
@@ -254,7 +255,7 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         if (Number(hora[0]?.['n']) >= MAX_ACTIVOS_POR_IP * 2) throw fallo('Ya tienes varios pedidos recientes. Acércate a caja si necesitas algo más.', 429);
 
         const horaPrometida = await calcularHoraPrometida(c, datos);
-        const [lineas, total] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto));
+        const [lineas, total] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidad);
         const costoEnvio = modalidad === 'domicilio' ? costoEnvioDe(cfg, total) : 0;
         await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio });
         await ejecutar('INSERT INTO intentos_pedido (negocio_id, sucursal_id, ip_hash) VALUES (?, ?, ?)', [nid, c.sid, ip]);

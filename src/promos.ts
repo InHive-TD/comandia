@@ -117,7 +117,7 @@ export async function aplicarPromos(c: Cx, ordenId: number): Promise<number> {
   const promos = await promosVigentes(c, Number(o['sucursal_id']), String(o['modalidad']), String(o['creado_en'] instanceof Date ? isoLocal(o['creado_en']) : o['creado_en']));
   const items = await c.filas(
     `SELECT i.id, i.producto_id, i.cantidad, i.precio_unitario, i.extras_precio, i.desc_promo, p.categoria_id
-       FROM orden_items i LEFT JOIN productos p ON p.id = i.producto_id WHERE i.orden_id = ?`, [ordenId]);
+       FROM orden_items i LEFT JOIN productos p ON p.id = i.producto_id WHERE i.orden_id = ? AND i.combo_grupo IS NULL`, [ordenId]);   // lo que va dentro de un combo no entra a promociones
   const unidades: Unidad[] = [];
   for (const i of items) {
     for (let k = 0; k < Number(i['cantidad']); k++) {
