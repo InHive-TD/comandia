@@ -53,7 +53,7 @@
     }
     L.push(raya(c), par('Subtotal', m2(subt), c));
     if (prop > 0) L.push(par(`Propina ${ESTADO.propina}%`, m2(prop), c));
-    if (com.monto > 0) { L.push(par('Comisión por tarjeta', m2(com.monto), c)); L.push(` (${com.texto} sobre ${m2(subt)})`); }
+    if (com.monto > 0) { L.push(par('Comisión por tarjeta', m2(com.monto), c)); }
     L.push(raya(c, '='), par('TOTAL', m2(total), c), raya(c, '='));
     if (ESTADO.metodo === 'efectivo') {
       const recibido = Math.ceil(total / 100) * 100;
