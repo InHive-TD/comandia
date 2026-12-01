@@ -1055,3 +1055,10 @@ fieldset.extras-campo { position: relative; }
 #prov-conectados .prov-et { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: .25rem; }
 #prov-conectados label select { max-width: 22rem; }
 #prov-conectados .cj-com { margin: .6rem 0; }
+
+/* Vista previa de tickets */
+.tk-barra, .tk-opciones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: .4rem 0; }
+.tk-barra select, .tk-opciones select { width: auto; max-width: 16rem; }
+.tk-marco { background: #e9e3da; border-radius: 10px; padding: 14px; display: flex; justify-content: center; overflow-x: auto; }
+.tk-papel { margin: 0; background: #fff; color: #1b1b1b; padding: 1rem 1.2rem; font: 13px/1.35 "Courier New", ui-monospace, monospace; white-space: pre; box-shadow: 0 2px 10px rgba(0,0,0,.18); border-radius: 2px 2px 0 0; max-width: none; box-sizing: content-box; }
+.tk-pie { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: .5rem; }
