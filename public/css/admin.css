@@ -1076,3 +1076,11 @@ fieldset.extras-campo { position: relative; }
 .tk-qr.con-qr { border: 0; padding: 0; }
 .tk-qr svg { width: 100%; height: 100%; display: block; }
 .fa-et { display: flex; align-items: center; gap: 6px; }
+
+/* Control de descuentos: quién autoriza cada acción */
+.ct-grupo { padding: 8px 0; border-bottom: 1px solid var(--borde, #e3e6e4); }
+.ct-grupo:last-child { border-bottom: 0; }
+.ct-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ct-cab .btn { margin-left: auto; }
+.ct-roles { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
+.ct-rol { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

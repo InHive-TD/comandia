@@ -208,6 +208,85 @@ function lista(o) {
   return todo;
 }
 
+/* ------------------------------------------------------------------ */
+/*  Descuentos y cortesías (solo con el control encendido)             */
+/* ------------------------------------------------------------------ */
+function selectorTexto(texto, opciones) {
+  const f = el('label', '', texto);
+  const sel = el('select');
+  for (const [v, t] of opciones) { const op = el('option', '', t); op.value = v; sel.append(op); }
+  f.append(sel);
+  return { fila: f, input: sel };
+}
+const puedeControl = (k) => !!(datos && datos.control && datos.control.puede[k]);
+const motivosOpciones = () => Object.entries(datos.control.motivos);
+
+/** Campos comunes: motivo, nota y quién lo pidió. */
+function camposMotivo() {
+  const motivo = selectorTexto('Motivo', [['', 'Elige el motivo…'], ...motivosOpciones()]);
+  const nota = campoTurno('Nota (opcional; obligatoria con «Otro»)', 'text', { maxlength: '200', autocomplete: 'off' });
+  const pidio = campoTurno('Quién lo pidió (cliente, mesero…)', 'text', { maxlength: '60', autocomplete: 'off' });
+  return { nodos: [motivo.fila, pidio.fila, nota.fila], leer: () => ({ motivo: motivo.input.value, nota: nota.input.value.trim(), pidio: pidio.input.value.trim() }) };
+}
+
+function abrirDescuento(o) {
+  const tipos = [];
+  if (puedeControl('descuento')) tipos.push(['pct', 'Porcentaje del pedido'], ['monto', 'Monto fijo'], ['platillo', 'Descuento a un platillo']);
+  if (puedeControl('cortesia')) tipos.push(['cortesia', 'Cortesía (100 %)']);
+  const tipo = selectorTexto('Tipo', tipos);
+  const valor = campoTurno('Porcentaje a descontar (%)', 'number', { min: '0', step: '0.01', inputmode: 'decimal', autocomplete: 'off' });
+  const platillo = selectorTexto('Platillo', o.items.map((i) => [String(i.id), `${i.cantidad}× ${i.nombre}`]));
+  const m = camposMotivo();
+  const vista = () => {
+    const t = tipo.input.value;
+    valor.fila.firstChild.textContent = t === 'monto' ? 'Monto a descontar ($)' : 'Porcentaje a descontar (%)';
+    valor.fila.hidden = t === 'cortesia';
+    platillo.fila.hidden = !(t === 'platillo');
+    if (t === 'cortesia') { platillo.input.querySelector('.todo')?.remove(); const op = el('option', 'todo', 'Todo el pedido'); op.value = ''; platillo.input.prepend(op); platillo.input.value = ''; platillo.fila.hidden = false; }
+    else platillo.input.querySelector('.todo')?.remove();
+    if (t !== 'cortesia' && t !== 'platillo') platillo.fila.hidden = true;
+  };
+  tipo.input.addEventListener('change', vista);
+  vista();
+  dialogoTurno(`Descuento · #${o.turno.slice(-3)}`, [tipo.fila, valor.fila, platillo.fila, ...m.nodos], 'Aplicar', async () => {
+    const t = tipo.input.value;
+    const r = await enviarJson(API + 'caja.php', { accion: 'descuento', orden_id: o.id, tipo: t, valor: Number(valor.input.value), item_id: (t === 'platillo' || t === 'cortesia') && platillo.input.value ? Number(platillo.input.value) : null, ...m.leer() });
+    avisar('Descuento aplicado');
+    await cargar();
+    return r && true;
+  });
+}
+
+function quitarDescuentoUI(d) {
+  const m = camposMotivo();
+  dialogoTurno('Quitar descuento', [el('p', 'ayuda', `${d.tipo === 'cortesia' ? 'Cortesía' : d.tipo === 'monto' ? dinero.format(d.valor) : d.valor + ' %'}${d.platillo ? ' · ' + d.platillo : ''} (−${dinero.format(d.monto)})`), ...m.nodos], 'Quitar', async () => {
+    await enviarJson(API + 'caja.php', { accion: 'quitar_descuento', id: d.id, ...m.leer() });
+    avisar('Descuento quitado');
+    await cargar();
+  });
+}
+
+/** Línea del descuento del pedido (con ✕ para quitarlo si tiene permiso) y botón para dar uno. */
+function bloqueDescuento(o, conBoton) {
+  const g = el('div', 'cobro-descuentos');
+  for (const d of o.descuentos || []) {
+    const f = el('div', 'cobro-desc');
+    f.append(el('span', '', `🏷️ ${d.tipo === 'cortesia' ? 'Cortesía' : d.tipo === 'monto' ? dinero.format(d.valor) : d.valor + ' %'}${d.platillo ? ' · ' + d.platillo : ''}`), el('strong', '', '−' + dinero.format(d.monto)));
+    if (puedeControl(d.tipo === 'cortesia' ? 'cortesia' : 'descuento')) {
+      const x = el('button', 'btn chico', '✕'); x.type = 'button'; x.title = 'Quitar este descuento'; x.setAttribute('aria-label', 'Quitar este descuento');
+      x.addEventListener('click', () => quitarDescuentoUI(d));
+      f.append(x);
+    }
+    g.append(f);
+  }
+  if (conBoton && o.estado !== 'cancelada' && (puedeControl('descuento') || puedeControl('cortesia'))) {
+    const b = el('button', 'btn chico', '🏷️ Descuento o cortesía'); b.type = 'button';
+    b.addEventListener('click', () => abrirDescuento(o));
+    g.append(b);
+  }
+  return g;
+}
+
 function pintarPorCobrar() {
   const caja = $('panel');
   const devolver = datos.ordenes.filter((o) => o.devolver > 0.004);
@@ -239,6 +318,7 @@ function pintarPorCobrar() {
     const m = el('div', 'cobro-monto');
     m.append(el('span', '', o.pagado > 0 ? `Falta (de ${dinero.format(o.total)})` : 'Total'), el('strong', '', dinero.format(o.saldo)));
     t.append(m);
+    if (datos.control) t.append(bloqueDescuento(o, true));
     for (const p of o.pagos.filter((x) => !x.anulado)) t.append(filaPago(p));
     const b = el('button', 'btn principal', '💵 Cobrar');
     b.type = 'button';
@@ -304,6 +384,7 @@ function pintarCobrados() {
     const m = el('div', 'cobro-monto');
     m.append(el('span', '', completo ? 'Pagado ✓' : `Pagado ${dinero.format(o.pagado)} de ${dinero.format(o.total)}`), el('strong', '', dinero.format(o.pagado)));
     t.append(m);
+    if (datos.control) t.append(bloqueDescuento(o, false));
     if (o.propina > 0) t.append(el('p', '', `Propina: ${dinero.format(o.propina)}`));
     if (!completo && o.saldo > 0.004) {
       const b = el('button', 'btn principal', `💵 Cobrar lo que falta (${dinero.format(o.saldo)})`);

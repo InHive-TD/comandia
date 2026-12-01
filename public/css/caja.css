@@ -135,3 +135,10 @@
 .cb-tipos .btn { min-height: 48px; }
 .cb-sel-terminal { width: 100%; min-height: 52px; font-size: 1.05rem; font-weight: 700; }
 .cb-et { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* Descuentos y cortesías */
+.cobro-descuentos { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+.cobro-desc { display: flex; align-items: center; gap: 8px; font-size: .92rem; }
+.cobro-desc span { flex: 1; }
+.cobro-descuentos > .btn.chico { align-self: flex-start; min-height: 34px; padding: 2px 12px; }
+.cobro-desc .btn.chico { min-height: 30px; padding: 0 10px; }

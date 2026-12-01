@@ -3277,7 +3277,49 @@ const dlgCaja = $('dlg-caja');
 let datosCaja = null, cjBase = null;
 const cjCajasEl = () => [...document.querySelectorAll('#cj-ambitos input[data-d]')];
 const cjSeleccion = () => cjCajasEl().filter((x) => x.checked).map((x) => x.dataset.d);
-const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100) });
+/* ---- Control de descuentos, cortesías y cancelaciones: qué roles autorizan cada acción (el dueño siempre puede) ---- */
+const CT_ACCIONES = [['descuento', 'Dar descuentos', 'Porcentaje o monto del pedido, o sobre un platillo.'], ['cortesia', 'Dar cortesías (100 %)', 'Regalar un platillo o todo el pedido.'], ['cancelar', 'Cancelar pedidos y quitar platillos', 'Cancelar un pedido, o quitar un platillo ya levantado.']];
+const CT_ROLES = [['gerente', 'Gerente'], ['caja', 'Caja'], ['mesero', 'Mesero'], ['taquero', 'Cocina']];
+function ctPintar() {
+  const cont = $('ct-grupos');
+  if (cont.childElementCount) return;
+  for (const [k, et, tip] of CT_ACCIONES) {
+    const g = el('div', 'ct-grupo');
+    const cab = el('div', 'ct-cab');
+    const t = el('span', 'tip', 'i'); t.tabIndex = 0; t.dataset.tip = tip;
+    const todo = el('button', 'btn chico', 'Seleccionar todo'); todo.type = 'button';
+    todo.addEventListener('click', () => { const cs = [...g.querySelectorAll('input:not(:disabled)')]; const on = cs.some((x) => !x.checked); cs.forEach((x) => { x.checked = on; }); ctResumen(); acActualizar(); });
+    cab.append(el('strong', '', et), t, todo);
+    g.append(cab);
+    const fila = el('div', 'ct-roles');
+    const dueno = el('label', 'ct-rol'); const d = document.createElement('input'); d.type = 'checkbox'; d.checked = true; d.disabled = true; dueno.append(d, el('span', '', 'Dueño'));
+    fila.append(dueno);
+    for (const [r, nom] of CT_ROLES) {
+      const l = el('label', 'ct-rol'); const c = document.createElement('input'); c.type = 'checkbox'; c.dataset.ct = k; c.dataset.rol = r;
+      c.addEventListener('change', () => { ctResumen(); acActualizar(); });
+      l.append(c, el('span', '', nom)); fila.append(l);
+    }
+    g.append(fila); cont.append(g);
+  }
+}
+const ctCasillas = () => [...document.querySelectorAll('#ct-grupos input[data-ct]')];
+function ctLeer() {
+  const r = { descuento: [], cortesia: [], cancelar: [] };
+  for (const c of ctCasillas()) if (c.checked) r[c.dataset.ct].push(c.dataset.rol);
+  return r;
+}
+function ctPoner(perm) {
+  ctPintar();
+  const p = perm || { descuento: [], cortesia: [], cancelar: [] };
+  for (const c of ctCasillas()) c.checked = (p[c.dataset.ct] || []).includes(c.dataset.rol);
+  ctResumen();
+}
+function ctResumen() {
+  const p = ctLeer();
+  const t = (n) => (n ? `${n} rol${n === 1 ? '' : 'es'} + dueño` : 'solo dueño');
+  $('ct-resumen').textContent = `Descuentos: ${t(p.descuento.length)} · Cortesías: ${t(p.cortesia.length)} · Cancelar: ${t(p.cancelar.length)}`;
+}
+const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100), control: $('cj-control').checked, perm: ctLeer() });
 /** Proveedores de terminales conectadas: lo que cambia entre uno y otro (textos y campos). */
 const PROV = {
   mercadopago: { nombre: 'Mercado Pago', icono: '🌐', modos: [['apagado', 'Apagado'], ['simulacion', 'Simulación (sin Mercado Pago)'], ['prueba', 'Prueba (credenciales de prueba)'], ['produccion', 'Producción (cobros reales)']],
@@ -3310,6 +3352,7 @@ function cjPonerValores(cfg) {
   $('cj-fondo').checked = !!cfg.pedir_fondo; $('cj-mesero').checked = !!cfg.mesero_cobra;
   $('cj-terminales').checked = !!cfg.terminales; $('cj-propia').checked = !!cfg.terminal_propia;
   $('cj-ref').value = cfg.ref_tarjeta || 'no';
+  $('cj-control').checked = !!cfg.control; ctPoner(cfg.perm);
   $('cj-propina').checked = cfg.propina !== false; $('cj-pct').value = (cfg.propina_pct || [5, 10, 15]).join(', ');
 }
 function cjVista() {
@@ -3319,6 +3362,7 @@ function cjVista() {
   $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
   if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
   $('cj-pct-fila').hidden = !$('cj-propina').checked;
+  $('ct-desp').hidden = !$('cj-control').checked;
   $('cj-propia-fila').hidden = !$('cj-terminales').checked;
   $('cj-term-desp').hidden = !$('cj-terminales').checked;
 }
@@ -3683,7 +3727,7 @@ $('cj-ambitos').addEventListener('change', (ev) => {
   if (sin(cjSnap()) === sin(cjBase)) cjMostrarDelPrimero(); else acActualizar();
 });
 for (const id of ['cj-pct']) $(id).addEventListener('input', () => acActualizar());
-for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref', 'cj-propina']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
+for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref', 'cj-propina', 'cj-control']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
 $('cj-fabrica').addEventListener('click', () => { cjPonerValores(datosCaja.defecto); cjVista(); acActualizar(); });
 $('cj-quitar').addEventListener('click', async () => {
   $('cj-error').textContent = '';
