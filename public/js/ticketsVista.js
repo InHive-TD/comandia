@@ -17,6 +17,7 @@
   let puedeEditar = true, ui = null;
   const centrarTexto = (t, c) => envolver(t, c, 0).map((l) => centrar(l, c));
   const sub = () => PLATOS.reduce((a, p) => a + p.n * p.pu, 0);
+  const QR = '\u0001';   // marca el lugar del cuadro del QR (en pantalla es un recuadro; al imprimir la prueba, uno de texto)
   const m2 = (n) => '$' + Number(n).toFixed(2);
 
   // ---- utilidades de texto de ancho fijo
@@ -40,6 +41,8 @@
   };
   const nombreNegocio = () => ($('menu-negocio') && $('menu-negocio').textContent.trim()) || 'Tu negocio';
   const proveedorTexto = (t) => (t.tipo === 'conectada' ? ({ mercadopago: 'Mercado Pago', stripe: 'Stripe Terminal', clip: 'Clip' }[t.pasarela || 'mercadopago']) : (t.proveedor || ''));
+
+  const qrTexto = (c) => { const an = Math.min(18, c - 4), al = Math.round(an / 2); return [centrar('+' + '-'.repeat(an - 2) + '+', c), ...Array.from({ length: al - 2 }, () => centrar('|' + ' '.repeat(an - 2) + '|', c)), centrar('+' + '-'.repeat(an - 2) + '+', c)]; };
 
   // ---- los tickets
   function cobro(c) {
@@ -77,10 +80,7 @@
     L.push(raya(c));
     if (TK.qr.activo) {
       // Espacio reservado para el QR de facturación: un cuadro tenue (de puntos) con su leyenda
-      const an = Math.min(18, c - 4), al = Math.round(an / 2);
-      L.push(centrar('┌' + '┄'.repeat(an - 2) + '┐', c));
-      for (let k = 0; k < al - 2; k++) L.push(centrar('┆' + ' '.repeat(an - 2) + '┆', c));
-      L.push(centrar('└' + '┄'.repeat(an - 2) + '┘', c));
+      L.push(QR);
       if (TK.qr.leyenda) L.push(...centrarTexto(TK.qr.leyenda, c));
       L.push('');
     }
@@ -182,13 +182,16 @@
       op.append(pr);
       cont.append(op);
     }
-    const papel = el('pre', 'tk-papel');
-    papel.style.width = `calc(${c}ch + 2.4rem)`;
-    papel.textContent = TIPOS[ESTADO.tipo][1](c).join('\n');
+    const lineas = TIPOS[ESTADO.tipo][1](c);
+    const papel = el('div', 'tk-papel');
+    let tramo = [];
+    const cerrar = () => { if (tramo.length) { const pr = el('pre', 'tk-texto'); pr.textContent = tramo.join('\n'); papel.append(pr); tramo = []; } };
+    for (const l of lineas) { if (l === QR) { cerrar(); papel.append(el('div', 'tk-qr')); } else tramo.push(l); }
+    cerrar();
     const marco = el('div', 'tk-marco'); marco.append(papel); cont.append(marco);
     const pie = el('div', 'tk-pie');
     const imp = el('button', 'btn chico', '🖨 Imprimir prueba'); imp.type = 'button';
-    imp.addEventListener('click', () => imprimir(papel.textContent, ESTADO.papel));
+    imp.addEventListener('click', () => imprimir(lineas.flatMap((l) => (l === QR ? qrTexto(c) : [l])).join('\n'), ESTADO.papel));
     pie.append(imp, el('span', 'ayuda', 'Datos de ejemplo. Propina, terminal y comisión del ticket de cobro salen de tu configuración.'));
     cont.append(pie);
   }
