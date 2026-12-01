@@ -87,8 +87,9 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
       const precio = dinero(d['precio'], 'El precio del combo');
       const espacios = Array.isArray(d['espacios']) ? d['espacios'] : [];
       if (espacios.length < 1 || espacios.length > 8) throw fallo('El combo necesita de 1 a 8 espacios (ej. «Tacos», «Bebida»).');
-      const prods = await c.filas('SELECT id FROM productos WHERE negocio_id = ?', [c.nid]);
+      const prods = await c.filas('SELECT id, nombre, opciones_obligatorias FROM productos WHERE negocio_id = ?', [c.nid]);
       const validos = new Set(prods.map((p) => Number(p['id'])));
+      const conObligatorias = new Map(prods.filter((p) => Number(p['opciones_obligatorias']) === 1).map((p) => [Number(p['id']), String(p['nombre'])]));
       const espLimpios = espacios.map((e: unknown, i: number) => {
         const o = (e ?? {}) as Record<string, unknown>;
         const en = [...String(o['nombre'] ?? '').trim()].slice(0, 40).join('');
@@ -100,6 +101,7 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
           const p = (x ?? {}) as Record<string, unknown>;
           const pid = Math.trunc(Number(p['producto_id']));
           if (!validos.has(pid)) throw fallo(`En «${en}», algún platillo ya no existe.`);
+          if (conObligatorias.has(pid)) throw fallo(`«${conObligatorias.get(pid)}» exige elegir opciones y todavía no puede ir dentro de un combo. Quítalo de «${en}».`);
           return { producto_id: pid, extra: dinero(p['extra'] ?? 0, `El cargo extra en «${en}»`, true) };
         }).filter((p) => (vistos.has(p.producto_id) ? false : (vistos.add(p.producto_id), true)));
         if (opciones.length < 1 || opciones.length > 40) throw fallo(`«${en}» necesita al menos un platillo a elegir.`);

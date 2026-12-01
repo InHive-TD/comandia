@@ -618,6 +618,11 @@ const Tablero = (() => {
         frag.append(tarjeta('Lista contra cobrable por día', 'Cada barra es el precio de lista del día; pasa el cursor para ver cuánto se rebajó.', g));
         requestAnimationFrame(() => barras(g, { datos: dias.map((x) => ({ k: x.fecha, etiqueta: fechaCorta(x.fecha), v: x.lista, nombreV: 'Precio de lista', extra: [['Promociones', '−' + dinero.format(x.promo)], ['Descuentos manuales', '−' + dinero.format(x.manual)], ['Total', dinero.format(x.total)], ['Pedidos', String(x.pedidos)]] })), formato: 'dinero', alto: 200, colorVar: 'var(--s2)' }));
       }
+      if ((d.datos.por_combo || []).length) {
+        const cc = el('div', 'tb-tabla-caja');
+        cc.append(tablaHtml(['Combo', 'Vendidos', 'Pedidos', 'Importe'], d.datos.por_combo.map((x) => ['🍱 ' + x.nombre, x.vendidos, x.pedidos, dinero.format(x.monto)])));
+        frag.append(tarjeta('Ventas por combo', 'Combos vendidos en los pedidos filtrados y lo que sumaron (ya con el precio de cada sucursal).', cc));
+      }
       if (d.datos.por_modalidad.length) {
         const caja = el('div', 'tb-tabla-caja');
         caja.append(tablaHtml(['Tipo de pedido', 'Pedidos', 'Lista', 'Promociones', 'Manuales', 'Total'], d.datos.por_modalidad.map((x) => [nom(x.clave), x.pedidos, dinero.format(x.lista), '−' + dinero.format(x.promo), '−' + dinero.format(x.manual), dinero.format(x.total)])));

@@ -119,6 +119,12 @@ export async function rutasVentasDescuentos(app: FastifyInstance): Promise<void>
       `SELECT b.modalidad AS clave, COUNT(*) AS pedidos, SUM(b.lista) AS lista, SUM(b.desc_promo) AS promo, SUM(b.descuento) AS manual, SUM(b.total) AS total FROM ${base} GROUP BY b.modalidad ORDER BY total DESC`, par))
       .map((f) => ({ clave: String(f['clave']), pedidos: ent(f['pedidos']), lista: num(f['lista']), promo: num(f['promo']), manual: num(f['manual']), total: num(f['total']) }));
 
+    const porCombo = (await filas(
+      `SELECT i.combo_id AS id, MAX(i.combo_nombre) AS nombre, COUNT(DISTINCT i.orden_id, i.combo_grupo) AS vendidos, COUNT(DISTINCT i.orden_id) AS pedidos,
+              SUM((i.precio_unitario + COALESCE(i.extras_precio, 0)) * i.cantidad) AS monto
+         FROM orden_items i JOIN ${base} ON b.id = i.orden_id WHERE i.combo_grupo IS NOT NULL GROUP BY i.combo_id ORDER BY monto DESC LIMIT 30`, par))
+      .map((f) => ({ id: Number(f['id']), nombre: String(f['nombre']), vendidos: ent(f['vendidos']), pedidos: ent(f['pedidos']), monto: num(f['monto']) }));
+
     // Pedidos de la página pedida
     const orden = ORDENES[String(q['ordenar'] ?? 'fecha')] ?? ORDENES['fecha']!;
     const paginas = Math.max(1, Math.ceil(resumen.pedidos / POR_PAGINA));
@@ -135,7 +141,7 @@ export async function rutasVentasDescuentos(app: FastifyInstance): Promise<void>
 
     const opcionPromos = (await filas('SELECT id, nombre FROM promociones WHERE negocio_id = ? ORDER BY activa DESC, nombre', [nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']) }));
     return {
-      ok: true, desde, hasta, resumen, por_promo: porPromo, por_motivo: porMotivo, por_dia: porDia, por_modalidad: porModalidad,
+      ok: true, desde, hasta, resumen, por_promo: porPromo, por_motivo: porMotivo, por_dia: porDia, por_modalidad: porModalidad, por_combo: porCombo,
       filas: lista_, pagina, paginas, por_pagina: POR_PAGINA,
       opciones: { promos: opcionPromos, motivos: Object.entries(MOTIVOS).map(([id, etiqueta]) => ({ id, etiqueta })) },
     };

@@ -11,6 +11,8 @@
     { n: 2, nombre: 'Taco de asada', pu: 28, mods: [] },
     { n: 1, nombre: 'Quesadilla de arrachera', pu: 65, mods: ['Sin cebolla', 'Salsa aparte'] },
     { n: 1, nombre: 'Refresco', pu: 25, mods: [] },
+    // Un combo sale como un solo renglón con su precio; lo que se eligió va debajo
+    { n: 1, nombre: 'Combo 3 tacos + refresco', pu: 75, mods: ['Tacos: 2 pastor, 1 suadero', 'Refresco: cola'] },
   ];
   let FAC = { razon: '', rfc: '', direccion: '', cp: '', telefono: '', enlace: '' };
   const enlaceOk = () => /^https?:\/\/\S+\.\S{2,}$/i.test(FAC.enlace || '');
