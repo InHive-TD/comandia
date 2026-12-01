@@ -11,11 +11,11 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
-import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
+import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../../auth.js';
 import { ejecutar } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto, enTransaccion } from '../../ordenes.js';
-import { CFG_BASE, aMs, ahora, cfgSucursal, deMs, limpiarCfg, mesasLibres, reservasGlobal } from '../../reservas.js';
+import { CFG_BASE, aMs, ahora, cfgEfectiva, cfgSucursal, deMs, limpiarCfg, mesasLibres, reservasGlobal } from '../../reservas.js';
 import type { CfgReservas } from '../../reservas.js';
 import type { Cx } from '../../ordenes.js';
 
@@ -131,6 +131,57 @@ export async function rutasAdminReservas(app: FastifyInstance): Promise<void> {
         return { ok: true };
       }
       throw fallo('Acción no válida.');
+    },
+  });
+}
+
+/**
+ * Reservaciones para quien levanta pedidos (mesero, caja…): la agenda de SU sucursal y alta rápida.
+ *   GET  /reservas?fecha=  → { activo, fecha, hoy, mesas, reservas }
+ *   POST { accion:'crear', nombre, telefono?, personas, fecha, hora, notas?, mesa_id? } · { accion:'estado', id, estado }
+ */
+export async function rutasReservasPersonal(app: FastifyInstance): Promise<void> {
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/reservas',
+    handler: async (req) => {
+      await requerirRol(req, 'taquero', 'caja', 'admin', 'mesero', 'gerente');
+      const c = contexto(req);
+      const cfg = await cfgEfectiva(c, c.sid);
+      if (req.method === 'GET') {
+        if (!cfg) return { ok: true, activo: false };
+        const q = req.query as Record<string, unknown>;
+        const hoy = String((await c.filas('SELECT CURDATE() AS f'))[0]?.['f']);
+        const fecha = fechaOk(q['fecha']) ? q['fecha'] : hoy;
+        const mesas = (await c.filas('SELECT id, nombre, capacidad FROM mesas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid])).map((m) => ({ id: Number(m['id']), nombre: String(m['nombre']), capacidad: Number(m['capacidad']) }));
+        const reservas = (await c.filas(
+          `SELECT r.id, r.nombre, r.telefono, r.personas, r.notas, r.estado, m.nombre AS mesa, DATE_FORMAT(r.inicio, '%H:%i') AS hora
+             FROM reservas r LEFT JOIN mesas m ON m.id = r.mesa_id WHERE r.negocio_id = ? AND r.sucursal_id = ? AND DATE(r.inicio) = ? ORDER BY r.inicio, r.id`, [c.nid, c.sid, fecha]))
+          .map((r) => ({ id: Number(r['id']), nombre: String(r['nombre']), telefono: r['telefono'] === null ? '' : String(r['telefono']), personas: Number(r['personas']), notas: r['notas'] === null ? '' : String(r['notas']), estado: String(r['estado']), mesa: String(r['mesa'] ?? ''), hora: String(r['hora']) }));
+        return { ok: true, activo: true, fecha, hoy, mesas, reservas };
+      }
+      exigirMetodo(req, 'POST');
+      if (!cfg) throw new ErrorHttp(403, 'reservas_desactivadas', 'Esta sucursal no recibe reservaciones.');
+      const d = cuerpoJson(req);
+      if (d['accion'] === 'estado') {
+        const estado = String(d['estado'] ?? '');
+        if (!ESTADOS.includes(estado)) throw fallo('Estado no válido.');
+        const r = await ejecutar('UPDATE reservas SET estado = ? WHERE id = ? AND negocio_id = ? AND sucursal_id = ?', [estado, Number(d['id']) || 0, c.nid, c.sid]);
+        if (r.affectedRows === 0) throw new ErrorHttp(404, 'validacion', 'Esa reservación no existe.');
+        return { ok: true };
+      }
+      if (d['accion'] !== 'crear') throw fallo('Acción no válida.');
+      const nombre = [...String(d['nombre'] ?? '').trim()].slice(0, 80).join('');
+      if (nombre === '') throw fallo('Escribe el nombre de quien reserva.');
+      let tel: string | null = null;
+      let dig = String(d['telefono'] ?? '').replace(/\D+/g, '');
+      if (dig !== '') { if (dig.length === 12 && dig.startsWith('52')) dig = dig.slice(2); if (!/^\d{10}$/.test(dig)) throw fallo('El teléfono debe tener 10 dígitos.'); tel = dig; }
+      const personas = Math.trunc(Number(d['personas']));
+      if (!(personas >= 1 && personas <= 60)) throw fallo('Indica cuántas personas son.');
+      if (!fechaOk(d['fecha']) || !horaOk(d['hora'])) throw fallo('Elige la fecha y la hora.');
+      const notas = [...String(d['notas'] ?? '').trim()].slice(0, 255).join('') || null;
+      const r = await crearReserva(c, c.sid, cfg, { nombre, telefono: tel, personas, fecha: d['fecha'], hora: d['hora'], notas, origen: 'personal', mesaId: Math.trunc(Number(d['mesa_id'])) || undefined });
+      return { ok: true, ...r };
     },
   });
 }

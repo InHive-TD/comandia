@@ -515,3 +515,7 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .cmb-fila output { min-width: 1.5em; text-align: center; font-weight: 700; }
 .cmb-fila .btn.paso { min-width: 38px; min-height: 38px; padding: 0; }
 .cmb-fila.agotado { opacity: .55; }
+
+#dlg-reservas .rs-fila { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; padding: .45rem 0; border-top: 1px solid var(--borde, #ddd); }
+#dlg-reservas .rs-fila.rs-nada { opacity: .55; text-decoration: line-through; }
+#dlg-reservas .rs-quien { flex: 1 1 10rem; }

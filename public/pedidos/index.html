@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/admin.css?v=202611292150">
   <link rel="stylesheet" href="../css/menu-barra.css?v=1795557467">
-  <link rel="stylesheet" href="../css/pedidos.css?v=202612011400">
+  <link rel="stylesheet" href="../css/pedidos.css?v=202612011900">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
@@ -37,6 +37,7 @@
     <button id="btn-menu" class="btn claro solo-celu" type="button" aria-label="Menú" aria-expanded="false" aria-controls="barra-botones">☰</button>
     <div class="barra-botones" id="barra-botones">
       <button id="btn-tomar" class="btn claro" type="button" hidden>➕ Tomar pedido</button>
+      <button id="btn-reservas" class="btn claro" type="button" hidden>📅 Reservaciones</button>
       <button id="btn-seguimiento" class="btn claro" type="button" hidden>🍳 Preparando</button>
       <a id="btn-caja" class="btn claro" href="../caja/">💵 Caja</a>
       <button id="btn-salir" class="btn claro" type="button" hidden>🚪 Salir</button>
@@ -305,6 +306,27 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-reservas">
+    <div class="formulario dialogo">
+      <h2>Reservaciones</h2>
+      <label>Día <input id="rs-dia" type="date"></label>
+      <div id="rs-lista"></div>
+      <details class="desplegable"><summary><span class="desp-titulo">＋ Nueva reservación</span></summary>
+        <div class="desp-cuerpo">
+          <label>Nombre <input id="rs-nombre" type="text" maxlength="80"></label>
+          <label>Teléfono (opcional) <input id="rs-tel" type="tel" maxlength="16"></label>
+          <label>Personas <input id="rs-personas" type="number" min="1" max="60" value="2"></label>
+          <label>Hora <input id="rs-hora" type="time" value="20:00"></label>
+          <label>Mesa <select id="rs-mesa"></select></label>
+          <label>Notas (opcional) <input id="rs-notas" type="text" maxlength="255"></label>
+          <p id="rs-error" class="msg-error" role="alert"></p>
+          <button id="rs-crear" class="btn principal" type="button">Reservar</button>
+        </div>
+      </details>
+      <div class="acciones-dialogo"><button id="rs-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
   <dialog id="dlg-opciones">
     <form id="form-opciones" class="formulario dialogo">
       <!-- Lo ya agregado en esta ventana: va arriba (justo bajo la barra) para que se vea sin hacer scroll -->
@@ -402,6 +424,6 @@
   <script src="../js/eventos.js?v=1795557467"></script>
   <script src="../js/codigos.js?v=1795813000"></script>
   <script src="../js/selectorMesa.js?v=202612011800"></script>
-  <script src="../js/pedidos.js?v=202612011800"></script>
+  <script src="../js/pedidos.js?v=202612011900"></script>
 </body>
 </html>

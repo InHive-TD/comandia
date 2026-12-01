@@ -1824,3 +1824,46 @@ function ajustarTiposOk() {
   if (!tiposOk.includes(modalidad)) { platosLlevar.clear(); fijarModalidad(tipoInicial()); }
   try { pintarTipo(); } catch { /* aún no inicia la pantalla */ }
 }
+
+
+/* ------------------------------------------------------------------ */
+/*  Reservaciones (solo si la sucursal las tiene activas)               */
+/* ------------------------------------------------------------------ */
+let rsFecha = '';
+async function rsRevisar() {
+  let r = { activo: false };
+  try { r = await pedir(API + 'reservas.php'); } catch { /* sin reservaciones */ }
+  $('btn-reservas').hidden = !r.activo;
+}
+async function rsCargar(fecha) {
+  const r = await pedir(API + 'reservas.php' + (fecha ? '?fecha=' + encodeURIComponent(fecha) : ''));
+  if (!r.activo) { $('btn-reservas').hidden = true; $('dlg-reservas').close(); return; }
+  rsFecha = r.fecha; $('rs-dia').value = r.fecha;
+  $('rs-mesa').replaceChildren(new Option('Asignar automáticamente', ''), ...r.mesas.map((m) => new Option(`Mesa ${m.nombre} (${m.capacidad} pers.)`, String(m.id))));
+  const lista = $('rs-lista'); lista.replaceChildren();
+  if (!r.reservas.length) lista.append(el('p', 'ayuda', 'No hay reservaciones este día.'));
+  const ETI = { activa: 'Por llegar', sentada: 'Llegó', cancelada: 'Cancelada', no_llego: 'No llegó' };
+  for (const x of r.reservas) {
+    const f = el('div', 'rs-fila' + (x.estado === 'cancelada' || x.estado === 'no_llego' ? ' rs-nada' : ''));
+    f.append(el('strong', '', x.hora), el('span', 'rs-quien', ` ${x.nombre} · ${x.personas} pers. · mesa ${x.mesa}${x.telefono ? ' · ' + x.telefono : ''}${x.notas ? ' · ' + x.notas : ''} `), el('em', '', ETI[x.estado] || x.estado));
+    const acc = (txt, estado) => { const b = el('button', 'btn chico', txt); b.type = 'button'; b.addEventListener('click', async () => { try { await enviarJson(API + 'reservas.php', { accion: 'estado', id: x.id, estado }); await rsCargar(rsFecha); } catch (err) { avisar(err.message, true); } }); return b; };
+    if (x.estado === 'activa') f.append(acc('Llegó', 'sentada'), acc('No llegó', 'no_llego'), acc('Cancelar', 'cancelada')); else f.append(acc('Reactivar', 'activa'));
+    lista.append(f);
+  }
+}
+$('btn-reservas').addEventListener('click', async () => {
+  $('rs-error').textContent = '';
+  try { await rsCargar(''); $('dlg-reservas').showModal(); } catch (err) { avisar(err.message, true); }
+});
+$('rs-dia').addEventListener('change', () => rsCargar($('rs-dia').value).catch((err) => avisar(err.message, true)));
+$('rs-cerrar').addEventListener('click', () => $('dlg-reservas').close());
+$('rs-crear').addEventListener('click', async () => {
+  $('rs-error').textContent = '';
+  try {
+    const r = await enviarJson(API + 'reservas.php', { accion: 'crear', nombre: $('rs-nombre').value.trim(), telefono: $('rs-tel').value.trim(), personas: Number($('rs-personas').value), fecha: rsFecha, hora: $('rs-hora').value, mesa_id: $('rs-mesa').value ? Number($('rs-mesa').value) : undefined, notas: $('rs-notas').value.trim() });
+    avisar(`Reservado: mesa ${r.mesa}, código ${r.codigo}`);
+    $('rs-nombre').value = ''; $('rs-tel').value = ''; $('rs-notas').value = '';
+    await rsCargar(rsFecha);
+  } catch (err) { $('rs-error').textContent = err.message; }
+});
+rsRevisar();
