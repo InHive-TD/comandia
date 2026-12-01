@@ -77,9 +77,11 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('pagos', 'anulado_por', 'INT UNSIGNED NULL');
   await asegurarColumna('pagos', 'anulado_motivo', 'VARCHAR(120) NULL');
   await asegurarColumna('caja_terminales', 'predeterminada', 'TINYINT(1) NOT NULL DEFAULT 0');   // la que viene elegida al cobrar (una por sucursal)
+  await asegurarColumna('caja_terminales', 'pasarela', 'VARCHAR(12) NULL');   // proveedor de las terminales conectadas: mercadopago · stripe · clip
   await asegurarColumna('caja_terminales', 'mp_terminal_id', 'VARCHAR(80) NULL');   // id de la terminal en Mercado Pago (terminales conectadas)
   await asegurarColumna('pagos', 'mp_order_id', 'VARCHAR(40) NULL');
   await asegurarColumna('caja_terminales', 'tipo', "VARCHAR(12) NOT NULL DEFAULT 'manual'");   // manual (Bluetooth/celular: se capturan los dígitos) · conectada (por API, próximamente)
+  await ejecutar("UPDATE caja_terminales SET pasarela = 'mercadopago' WHERE tipo = 'conectada' AND pasarela IS NULL");
   await asegurarColumna('pagos', 'ref_tarjeta', 'VARCHAR(8) NULL');   // últimos dígitos de la transacción con tarjeta (los captura quien cobra)
   await asegurarColumna('pagos', 'terminal_id', 'INT UNSIGNED NULL');   // terminal de tarjeta con la que se cobró
   await asegurarColumna('pagos', 'caja_id', 'INT UNSIGNED NULL');   // caja con nombre en la que se cobró (copia del turno, para reportes)
@@ -338,6 +340,7 @@ async function actualizarV2(): Promise<void> {
     KEY ix_mp_orden (negocio_id, mp_order_id),
     KEY ix_mp_estado (negocio_id, sucursal_id, estado)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await asegurarColumna('caja_mp_cobros', 'pasarela', "VARCHAR(12) NOT NULL DEFAULT 'mercadopago'");
   await ejecutar(`CREATE TABLE IF NOT EXISTS caja_turnos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

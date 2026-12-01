@@ -10,7 +10,7 @@
  */
 import type { CajaCfg, Comision } from './cajaCfg.js';
 import { filas } from './db.js';
-import { leerMp } from './mercadoPago.js';
+import { esPas, leerMp, type Pas } from './mercadoPago.js';
 import { fallo } from './errores.js';
 import { redondear, type Cx } from './ordenes.js';
 
@@ -73,12 +73,12 @@ export async function sumasTurno(c: Cx, turnoId: number, fondo: number) {
   return { por_metodo: por, entradas, salidas, esperado: redondear(fondo + efectivo.monto + efectivo.propina + entradas - salidas) };
 }
 
-export interface TerminalVisible { id: number; nombre: string; proveedor: string | null; tipo: string; comision: Comision | null; sugerida: boolean }
+export interface TerminalVisible { id: number; nombre: string; proveedor: string | null; tipo: string; pasarela: Pas | null; comision: Comision | null; sugerida: boolean }
 
 /** Terminales que esta persona puede usar ahora (activas, de la sucursal; con «propia», solo las suyas y las libres) y cuál se sugiere. */
 export async function terminalesVisibles(c: Cx, cfg: CajaCfg, u: Quien, turno: Fila | null): Promise<TerminalVisible[]> {
   if (!cfg.terminales) return [];
-  const todas = await c.filas('SELECT id, nombre, proveedor, tipo, predeterminada, caja_id, usuario_id FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid]);
+  const todas = await c.filas('SELECT id, nombre, proveedor, tipo, pasarela, predeterminada, caja_id, usuario_id FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid]);
   const miCaja = turno && turno['caja_id'] !== null && turno['caja_id'] !== undefined ? Number(turno['caja_id']) : null;
   const libre = (t: Fila) => t['caja_id'] === null && t['usuario_id'] === null;
   const mia = (t: Fila) => (miCaja !== null && Number(t['caja_id']) === miCaja) || (t['usuario_id'] !== null && Number(t['usuario_id']) === u.id);
@@ -96,7 +96,7 @@ export async function terminalesVisibles(c: Cx, cfg: CajaCfg, u: Quien, turno: F
   // Comisión del proveedor de cada terminal manual (si el proveedor tiene la suya)
   const provs = new Map<string, Comision>();
   for (const x of await c.filas('SELECT nombre, comision_fija, comision_pct FROM caja_proveedores WHERE negocio_id = ? AND comision_fija IS NOT NULL AND comision_pct IS NOT NULL', [c.nid])) provs.set(String(x['nombre']).toLowerCase(), { activa: true, fija: Number(x['comision_fija']), pct: Number(x['comision_pct']) });
-  return vis.map((t) => ({ id: Number(t['id']), nombre: String(t['nombre']), proveedor: t['proveedor'] === null ? null : String(t['proveedor']), tipo: String(t['tipo']), comision: t['proveedor'] === null ? null : provs.get(String(t['proveedor']).toLowerCase()) ?? null, sugerida: Number(t['id']) === sug }));
+  return vis.map((t) => ({ id: Number(t['id']), nombre: String(t['nombre']), proveedor: t['proveedor'] === null ? null : String(t['proveedor']), tipo: String(t['tipo']), pasarela: esPas(t['pasarela']) ? t['pasarela'] : String(t['tipo']) === 'conectada' ? 'mercadopago' : null, comision: t['proveedor'] === null ? null : provs.get(String(t['proveedor']).toLowerCase()) ?? null, sugerida: Number(t['id']) === sug }));
 }
 
 /** Tarjeta cobrada por terminal en un turno (para conciliar con cada aparato). */
@@ -107,10 +107,10 @@ export async function tarjetaPorTerminal(c: Cx, turnoId: number) {
 
 /** Comisión de la terminal por defecto de una sucursal (la que vería Pedidos al estimar el total con tarjeta); null si no hay o no tiene. */
 export async function comisionPredeterminada(negocioId: number, sucursalId: number): Promise<Comision | null> {
-  const ts = await filas('SELECT tipo, proveedor, predeterminada FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [negocioId, sucursalId]);
+  const ts = await filas('SELECT tipo, pasarela, proveedor, predeterminada FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [negocioId, sucursalId]);
   const t = ts.find((x) => Number(x['predeterminada']) === 1) ?? (ts.length === 1 ? ts[0] : undefined);
   if (!t) return null;
-  if (String(t['tipo']) === 'conectada') return (await leerMp(negocioId)).comision;
+  if (String(t['tipo']) === 'conectada') return (await leerMp(negocioId, esPas(t['pasarela']) ? t['pasarela'] : 'mercadopago')).comision;
   if (t['proveedor'] === null) return null;
   const f = (await filas('SELECT comision_fija, comision_pct FROM caja_proveedores WHERE negocio_id = ? AND nombre = ? AND comision_fija IS NOT NULL AND comision_pct IS NOT NULL', [negocioId, String(t['proveedor'])]))[0];
   return f ? { activa: true, fija: Number(f['comision_fija']), pct: Number(f['comision_pct']) } : null;

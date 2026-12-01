@@ -12,7 +12,8 @@ import type { Usuario } from './auth.js';
 import { cajaDe, type CajaCfg } from './cajaCfg.js';
 import { ejecutar, filas } from './db.js';
 import { ErrorHttp, fallo } from './errores.js';
-import { cancelarOrdenMp, crearOrdenMp, leerMp, leerOrdenMp, simularOrdenMp, veredicto, type MpCfg } from './mercadoPago.js';
+import { esPas, leerMp, NOMBRE_PAS, type Pas, type Veredicto } from './mercadoPago.js';
+import { cancelarCobro, crearCobro, leerCobro, simularCobro } from './pasarelasApi.js';
 import { enTransaccion, redondear, type Cx } from './ordenes.js';
 import { CobroCalculado, registrarCobro } from './rutas/caja.js';
 
@@ -24,8 +25,13 @@ const esPendiente = (e: string): boolean => PENDIENTES.includes(e);
 
 export interface CobroMp {
   id: number; estado: string; total: number; orden_id: number; terminal: string; detalle: string | null; modo: string;
-  pendiente: boolean; puede_simular: boolean; segundos: number;
+  pendiente: boolean; puede_simular: boolean; segundos: number; pasarela: string; proveedor: string;
 }
+
+/** Proveedor del cobro (los anteriores a Stripe y Clip son de Mercado Pago). */
+const pasDe = (f: Fila): Pas => (esPas(f['pasarela']) ? f['pasarela'] : 'mercadopago');
+/** Identificador de la terminal en el proveedor (lector, número de serie…). */
+const terminalPas = async (nid: number, f: Fila): Promise<string> => String((await filas('SELECT mp_terminal_id FROM caja_terminales WHERE id = ? AND negocio_id = ?', [f['terminal_id'], nid]))[0]?.['mp_terminal_id'] ?? '');
 
 async function presentar(nid: number, f: Fila): Promise<CobroMp> {
   const t = (await filas('SELECT nombre FROM caja_terminales WHERE id = ? AND negocio_id = ?', [f['terminal_id'], nid]))[0];
@@ -34,7 +40,7 @@ async function presentar(nid: number, f: Fila): Promise<CobroMp> {
   return {
     id: Number(f['id']), estado, total: Number(f['total']), orden_id: Number(f['orden_id']), terminal: t ? String(t['nombre']) : '', detalle: f['detalle'] === null ? null : String(f['detalle']),
     modo, pendiente: esPendiente(estado), puede_simular: esPendiente(estado) && (modo === 'simulacion' || modo === 'prueba'),
-    segundos: Math.max(0, Number(f['edad'] ?? 0)),
+    segundos: Math.max(0, Number(f['edad'] ?? 0)), pasarela: pasDe(f), proveedor: NOMBRE_PAS[pasDe(f)],
   };
 }
 
@@ -46,16 +52,17 @@ const cargar = async (nid: number, id: number): Promise<Fila> => {
 
 /** Valida con las reglas de siempre y manda el cobro a la terminal conectada elegida. */
 export async function iniciarCobroMp(c: Cx, u: Usuario, cfgCaja: CajaCfg, datos: Record<string, unknown>): Promise<CobroMp> {
-  const mp = await leerMp(c.nid);
-  if (mp.modo === 'apagado') throw fallo('Los cobros por terminal conectada no están activados (Ajustes de caja → Mercado Pago).');
   const pedido = { ...datos, metodo: 'tarjeta' };
   let calc: CobroCalculado | null = null;
   try {
     await enTransaccion(c, (t) => registrarCobro(t, u, cfgCaja, pedido, { soloCalcular: true, mp: { orderId: 'x', ref: null } }));
   } catch (e) { if (e instanceof CobroCalculado) calc = e; else throw e; }
   if (!calc || calc.terminalId === null) throw fallo('Elige la terminal conectada con la que se cobra.');
-  const term = (await filas('SELECT id, nombre, tipo, mp_terminal_id FROM caja_terminales WHERE id = ? AND negocio_id = ?', [calc.terminalId, c.nid]))[0];
+  const term = (await filas('SELECT id, nombre, tipo, pasarela, mp_terminal_id FROM caja_terminales WHERE id = ? AND negocio_id = ?', [calc.terminalId, c.nid]))[0];
   if (!term || term['tipo'] !== 'conectada' || !term['mp_terminal_id']) throw fallo('Esa terminal no es una terminal conectada.');
+  const pas: Pas = esPas(term['pasarela']) ? term['pasarela'] : 'mercadopago';
+  const mp = await leerMp(c.nid, pas);
+  if (mp.modo === 'apagado') throw fallo(`Los cobros con ${NOMBRE_PAS[pas]} no están activados (Ajustes de caja → Proveedores de terminales).`);
   const total = redondear(calc.monto + calc.propina + calc.comision);
   if (total < 1) throw fallo('El importe a cobrar es demasiado pequeño.');
 
@@ -64,12 +71,12 @@ export async function iniciarCobroMp(c: Cx, u: Usuario, cfgCaja: CajaCfg, datos:
   if (ocupada) throw new ErrorHttp(409, 'terminal_ocupada', 'Esa terminal (o ese pedido) ya tiene un cobro en curso. Espera a que termine o cancélalo.');
 
   const idem = randomUUID();
-  const ins = await ejecutar('INSERT INTO caja_mp_cobros (negocio_id, sucursal_id, orden_id, terminal_id, usuario_id, idem, modo, estado, total, carga) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [c.nid, c.sid, Number(datos['orden_id']), term['id'], u.id, idem, mp.modo, 'creado', total.toFixed(2), JSON.stringify(pedido)]);
+  const ins = await ejecutar('INSERT INTO caja_mp_cobros (negocio_id, sucursal_id, orden_id, terminal_id, usuario_id, idem, modo, estado, total, carga, pasarela) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [c.nid, c.sid, Number(datos['orden_id']), term['id'], u.id, idem, mp.modo, 'creado', total.toFixed(2), JSON.stringify(pedido), pas]);
   const id = ins.insertId;
   try {
     let orderId: string;
     if (mp.modo === 'simulacion') orderId = 'SIM-' + idem.slice(0, 12);
-    else orderId = (await crearOrdenMp(mp, { terminalId: String(term['mp_terminal_id']), total, referencia: `cmd-${c.nid}-${id}`, descripcion: `Pedido ${Number(datos['orden_id'])}`, idem, minutos: MINUTOS_ORDEN })).id;
+    else orderId = await crearCobro(pas, mp, { terminalId: String(term['mp_terminal_id']), total, referencia: `cmd-${c.nid}-${id}`, descripcion: `Pedido ${Number(datos['orden_id'])}`, idem, minutos: MINUTOS_ORDEN });
     await ejecutar("UPDATE caja_mp_cobros SET mp_order_id = ?, estado = 'en_terminal' WHERE id = ?", [orderId, id]);
   } catch (e) {
     await ejecutar("UPDATE caja_mp_cobros SET estado = 'cancelado', detalle = ? WHERE id = ?", [(e as Error).message.slice(0, 230), id]);
@@ -85,7 +92,7 @@ async function usuarioDe(nid: number, id: number, sid: number): Promise<Usuario>
 }
 
 /** Aplica el resultado de Mercado Pago. Se puede llamar muchas veces (consulta, webhook): el pago se registra una sola vez. */
-async function aplicar(nid: number, id: number, v: ReturnType<typeof veredicto>, ref: string | null, detalle: string | null): Promise<void> {
+async function aplicar(nid: number, id: number, v: Veredicto, ref: string | null, detalle: string | null): Promise<void> {
   if (v === 'pendiente') return;
   await enTransaccion({ ejecutar, filas, nid, sid: 0 }, async (t) => {
     const f = (await t.filas('SELECT * FROM caja_mp_cobros WHERE id = ? AND negocio_id = ? FOR UPDATE', [id, nid]))[0];
@@ -116,15 +123,16 @@ const ultimaConsulta = new Map<number, number>();
 export async function consultarCobroMp(nid: number, id: number, sinEspera = false): Promise<CobroMp> {
   let f = await cargar(nid, id);
   if (esPendiente(String(f['estado']))) {
-    const mp = await leerMp(nid);
+    const pas = pasDe(f);
+    const mp = await leerMp(nid, pas);
     const ahora = Date.now();
     if (mp.modo !== 'simulacion' && f['mp_order_id'] && (sinEspera || ahora - (ultimaConsulta.get(id) ?? 0) > 1500)) {
       ultimaConsulta.set(id, ahora);
       try {
-        const o = await leerOrdenMp(mp, String(f['mp_order_id']));
-        await aplicar(nid, id, veredicto(o.status), o.ref, o.detalle ? `Mercado Pago: ${o.detalle}` : null);
+        const o = await leerCobro(pas, mp, String(f['mp_order_id']), await terminalPas(nid, f));
+        await aplicar(nid, id, o.v, o.ref, o.detalle || null);
       } catch (e) {
-        if (!(e instanceof ErrorHttp) || e.codigo === 'mp_token') throw e;   // un fallo pasajero de red no cierra el cobro: se vuelve a intentar
+        if (!(e instanceof ErrorHttp) || e.codigo === 'mp_token' || e.codigo === 'pas_token') throw e;   // un fallo pasajero de red no cierra el cobro: se vuelve a intentar
       }
       f = await cargar(nid, id);
     }
@@ -139,12 +147,13 @@ export async function consultarCobroMp(nid: number, id: number, sinEspera = fals
 export async function cancelarCobroMp(nid: number, id: number): Promise<CobroMp> {
   const f = await cargar(nid, id);
   if (!esPendiente(String(f['estado']))) return presentar(nid, f);
-  const mp = await leerMp(nid);
+  const pas = pasDe(f);
+  const mp = await leerMp(nid, pas);
   if (mp.modo === 'simulacion') await aplicar(nid, id, 'cancelado', null, 'Cancelado desde la caja.');
   else {
     try {
-      await cancelarOrdenMp(mp, String(f['mp_order_id']), randomUUID());
-      await ejecutar("UPDATE caja_mp_cobros SET estado = 'cancelando', detalle = 'Cancelación solicitada a Mercado Pago…' WHERE id = ? AND estado IN ('creado','en_terminal')", [id]);
+      await cancelarCobro(pas, mp, String(f['mp_order_id']), randomUUID(), await terminalPas(nid, f));
+      await ejecutar("UPDATE caja_mp_cobros SET estado = 'cancelando', detalle = 'Cancelación solicitada…' WHERE id = ? AND estado IN ('creado','en_terminal')", [id]);
     } catch (e) {
       // Si ya no se puede cancelar (por ejemplo, ya se pagó), se consulta para reflejar lo que realmente pasó
       const r = await consultarCobroMp(nid, id);
@@ -159,9 +168,10 @@ export async function cancelarCobroMp(nid: number, id: number): Promise<CobroMp>
 export async function simularCobroMp(nid: number, id: number, resultado: 'aprobado' | 'rechazado'): Promise<CobroMp> {
   const f = await cargar(nid, id);
   if (!esPendiente(String(f['estado']))) return presentar(nid, f);
-  const mp: MpCfg = await leerMp(nid);
+  const pas = pasDe(f);
+  const mp = await leerMp(nid, pas);
   if (mp.modo === 'simulacion') await aplicar(nid, id, resultado === 'aprobado' ? 'pagado' : 'rechazado', null, resultado === 'aprobado' ? null : 'Rechazado (simulado).');
-  else if (mp.modo === 'prueba') await simularOrdenMp(mp, String(f['mp_order_id']), resultado === 'aprobado' ? 'processed' : 'failed');
+  else if (mp.modo === 'prueba') await simularCobro(pas, mp, String(f['mp_order_id']), resultado, await terminalPas(nid, f));
   else throw fallo('Simular solo está disponible en los modos de simulación y de prueba.');
   return consultarCobroMp(nid, id, true);
 }

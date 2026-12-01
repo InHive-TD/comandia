@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611302000">
+  <link rel="stylesheet" href="../css/admin.css?v=202611302100">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -541,40 +541,7 @@
         <summary><span class="desp-titulo">🔌 Proveedores de terminales</span><span id="prov-resumen" class="desp-resumen ayuda"></span></summary>
         <div class="desp-cuerpo">
           <p class="ayuda">Cada proveedor tiene su propia configuración y su comisión. Los conectados (como Mercado Pago) envían el cobro a la terminal por internet; los manuales (Clip, Getnet, tu banco…) solo llevan nombre y comisión.</p>
-      <details id="mp-desp" class="desplegable" hidden>
-        <summary><span class="desp-titulo">🌐 Mercado Pago (terminales conectadas)</span><span id="mp-resumen" class="desp-resumen ayuda"></span></summary>
-        <div class="desp-cuerpo">
-          <label class="cj-ref-fila">Modo <span class="tip" tabindex="0" data-tip="Apagado: sin terminales conectadas. Simulación: no llama a Mercado Pago, tú apruebas o rechazas el cobro a mano (para ensayar la pantalla). Prueba: usa tus credenciales de prueba y la terminal virtual de Mercado Pago. Producción: cobros reales.">i</span>
-            <select id="mp-modo"><option value="apagado">Apagado</option><option value="simulacion">Simulación (sin Mercado Pago)</option><option value="prueba">Prueba (credenciales de prueba)</option><option value="produccion">Producción (cobros reales)</option></select>
-          </label>
-          <div class="cj-com">
-            <label class="switch"><input id="mp-com-propia" type="checkbox"><span class="slider"></span><span>Cobrar comisión por pagar con tarjeta <span class="tip" tabindex="0" data-tip="Se le suma al cliente cuando paga con una terminal de Mercado Pago (cubre lo que cobra el proveedor). Apagado, no se cobra comisión en estas terminales.">i</span></span></label>
-            <div id="mp-com-campos" class="cj-com-campos">
-              <label class="cj-campo"><span>Monto fijo ($)</span><input id="mp-com-fija" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label>
-              <label class="cj-campo"><span>Porcentaje (%)</span><input id="mp-com-pct" type="number" min="0" max="30" step="0.01" inputmode="decimal"></label>
-            </div>
-          </div>
-          <div id="mp-campos">
-            <label>Access Token <span class="tip" tabindex="0" data-tip="Mercado Pago Developers → Tus integraciones → tu aplicación → Credenciales de prueba (o de producción) → Access Token. Se guarda cifrado en el servidor y no se vuelve a mostrar.">i</span>
-              <input id="mp-token" type="password" autocomplete="new-password" spellcheck="false" placeholder="Pega aquí el Access Token (empieza con APP_USR- o TEST-)">
-            </label>
-            <p id="mp-token-estado" class="ayuda"></p>
-            <label>Clave secreta del webhook (opcional) <span class="tip" tabindex="0" data-tip="Con el webhook, Mercado Pago avisa a Comandia al instante cuando se paga. Sin él, la caja consulta cada pocos segundos y también funciona. En Mercado Pago: Tu aplicación → Webhooks → configura la URL de abajo con el evento «Order (Mercado Pago)» y copia la clave secreta.">i</span>
-              <input id="mp-secreto" type="password" autocomplete="new-password" spellcheck="false" placeholder="Clave secreta del webhook">
-            </label>
-            <label>URL del webhook <span class="tip" tabindex="0" data-tip="Pégala en Mercado Pago Developers → tu aplicación → Webhooks.">i</span>
-              <input id="mp-webhook" type="text" readonly>
-            </label>
-            <div class="cj-acciones">
-              <button id="mp-probar" class="btn chico" type="button">Probar conexión</button>
-              <button id="mp-buscar" class="btn chico" type="button">Buscar mis terminales</button>
-              <button id="mp-quitar" class="btn chico" type="button">Quitar el token</button>
-            </div>
-            <div id="mp-lista" class="ayuda"></div>
-          </div>
-          <div id="mp-recientes"></div>
-        </div>
-      </details>
+      <div id="prov-conectados"></div>
       <details id="pm-desp" class="desplegable">
         <summary><span class="desp-titulo">📱 Proveedores manuales</span><span id="pm-resumen" class="desp-resumen ayuda"></span></summary>
         <div class="desp-cuerpo">
@@ -1118,13 +1085,13 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202611302000"></script>
+  <script src="../js/comun.js?v=202611302100"></script>
   <script src="../js/selectorMesa.js?v=1795557467"></script>
   <script src="../js/tablero.js?v=202611292015"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611302000"></script>
+  <script src="../js/admin.js?v=202611302100"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

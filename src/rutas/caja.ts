@@ -12,7 +12,7 @@
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol, type Usuario } from '../auth.js';
 import { cajaDe, calcularComision, type CajaCfg, type Comision } from '../cajaCfg.js';
-import { leerMp } from '../mercadoPago.js';
+import { leerMp, type Pas } from '../mercadoPago.js';
 import { abrirTurno, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import { actualizarPagado, contexto, enTransaccion, montoPagado, redondear, textoTurno, type Cx } from '../ordenes.js';
@@ -125,6 +125,7 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
       let terminalId: number | null = null;
       let terminalTipo = 'manual';
       let comProveedor: Comision | null = null;
+      let pasTerminal: Pas = 'mercadopago';
       if (cfgCaja.terminales && metodo === 'tarjeta') {
         const vis = await terminalesVisibles(t, cfgCaja, usuario, miTurno);
         if (vis.length > 0) {
@@ -137,12 +138,13 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
           const tv = vis.find((x) => x.id === terminalId);
           terminalTipo = tv?.tipo ?? 'manual';
           comProveedor = tv?.comision ?? null;
+          pasTerminal = tv?.pasarela ?? 'mercadopago';
         }
       }
       if (terminalTipo === 'conectada' && !op.mp) throw fallo('Esa terminal es conectada: el cobro se envía a la terminal desde la pantalla de cobro.');
       // Comisión de tarjeta: la del proveedor de la terminal (Mercado Pago si es conectada); sin comisión configurada, no se cobra
       let comision = 0;
-      if (metodo === 'tarjeta') comision = calcularComision(monto, (terminalTipo === 'conectada' ? (await leerMp(t.nid)).comision : comProveedor) ?? { activa: false, fija: 0, pct: 0 });
+      if (metodo === 'tarjeta') comision = calcularComision(monto, (terminalTipo === 'conectada' ? (await leerMp(t.nid, pasTerminal)).comision : comProveedor) ?? { activa: false, fija: 0, pct: 0 });
       if (op.soloCalcular) throw new CobroCalculado(monto, propina, comision, metodo, terminalId);
       // Últimos dígitos de la transacción con tarjeta (si el negocio los pide)
       let refTarjeta: string | null = null;

@@ -15,15 +15,22 @@ import { cifrar, descifrar } from './secreto.js';
 import { limpiarComision, type Comision } from './cajaCfg.js';
 
 export type ModoMp = 'apagado' | 'simulacion' | 'prueba' | 'produccion';
+/** Proveedores de terminales conectadas. Cada uno guarda su configuración en ajustes (mp_cfg · stripe_cfg · clip_cfg) con el mismo formato. */
+export type Pas = 'mercadopago' | 'stripe' | 'clip';
+export const PASARELAS: readonly Pas[] = ['mercadopago', 'stripe', 'clip'];
+export const NOMBRE_PAS: Record<Pas, string> = { mercadopago: 'Mercado Pago', stripe: 'Stripe Terminal', clip: 'Clip' };
+const CLAVES: Record<Pas, string> = { mercadopago: 'mp_cfg', stripe: 'stripe_cfg', clip: 'clip_cfg' };
+/** Clip no tiene modo de prueba. */
+export const modosDe = (p: Pas): readonly string[] => (p === 'clip' ? ['apagado', 'simulacion', 'produccion'] : MODOS_MP);
+export const esPas = (v: unknown): v is Pas => typeof v === 'string' && (PASARELAS as readonly string[]).includes(v);
 export const MODOS_MP: readonly string[] = ['apagado', 'simulacion', 'prueba', 'produccion'];
 
 export interface MpCfg { modo: ModoMp; token: string | null; secreto: string | null; /** Comisión propia de las terminales de Mercado Pago; null = usa la general de la caja. */ comision: Comision | null }
 
-const CLAVE = 'mp_cfg';
 const base = (): string => (process.env['MP_API_BASE'] ?? 'https://api.mercadopago.com').replace(/\/+$/, '');
 
-export async function leerMp(negocioId: number): Promise<MpCfg> {
-  const f = (await filas('SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = ?', [negocioId, CLAVE]))[0];
+export async function leerMp(negocioId: number, pas: Pas = 'mercadopago'): Promise<MpCfg> {
+  const f = (await filas('SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = ?', [negocioId, CLAVES[pas]]))[0];
   const vacio: MpCfg = { modo: 'apagado', token: null, secreto: null, comision: null };
   if (!f || typeof f['valor'] !== 'string') return vacio;
   try {
@@ -34,23 +41,24 @@ export async function leerMp(negocioId: number): Promise<MpCfg> {
 }
 
 /** Lo que se puede mostrar en pantalla: nunca el token ni el secreto completos. */
-export async function estadoPublicoMp(negocioId: number) {
-  const c = await leerMp(negocioId);
+export async function estadoPublicoMp(negocioId: number, pas: Pas = 'mercadopago') {
+  const c = await leerMp(negocioId, pas);
   return { modo: c.modo, tiene_token: c.token !== null, token_fin: c.token ? c.token.slice(-4) : null, tiene_secreto: c.secreto !== null, comision: c.comision };
 }
 
 export interface CambioMp { modo: ModoMp; token?: string; secreto?: string; quitar_token?: boolean; comision?: Comision | null }
 
-export async function guardarMp(negocioId: number, cambio: CambioMp): Promise<void> {
-  if (!MODOS_MP.includes(cambio.modo)) throw fallo('Elige el modo de Mercado Pago.');
-  const actual = await leerMp(negocioId);
+export async function guardarMp(negocioId: number, cambio: CambioMp, pas: Pas = 'mercadopago'): Promise<void> {
+  if (!modosDe(pas).includes(cambio.modo)) throw fallo(`Elige el modo de ${NOMBRE_PAS[pas]}.`);
+  const actual = await leerMp(negocioId, pas);
   let token = actual.token;
   let secreto = actual.secreto;
   if (cambio.quitar_token) { token = null; secreto = null; }
   if (cambio.token !== undefined && cambio.token.trim() !== '') {
     const t = cambio.token.trim();
-    if (/\s/.test(t) || t.length < 20 || t.length > 300) throw fallo('Ese Access Token no parece válido. Cópialo completo, sin espacios, desde Mercado Pago Developers.');
-    if (!/^(APP_USR|TEST)-/.test(t)) throw fallo('El Access Token de Mercado Pago empieza con «APP_USR-» o «TEST-». Revisa que no sea la Public Key.');
+    if (/\s/.test(t) || t.length < (pas === 'clip' ? 8 : 20) || t.length > 300) throw fallo(`Esa credencial de ${NOMBRE_PAS[pas]} no parece válida. Cópiala completa, sin espacios.`);
+    if (pas === 'mercadopago' && !/^(APP_USR|TEST)-/.test(t)) throw fallo('El Access Token de Mercado Pago empieza con «APP_USR-» o «TEST-». Revisa que no sea la Public Key.');
+    if (pas === 'stripe' && !/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/.test(t)) throw fallo('La clave secreta de Stripe empieza con «sk_test_», «sk_live_» o «rk_» (clave restringida). Revisa que no sea la clave pública (pk_).');
     token = t;
   }
   if (cambio.secreto !== undefined && cambio.secreto.trim() !== '') {
@@ -58,9 +66,12 @@ export async function guardarMp(negocioId: number, cambio: CambioMp): Promise<vo
     if (/\s/.test(s) || s.length < 8 || s.length > 200) throw fallo('Esa clave secreta del webhook no parece válida.');
     secreto = s;
   }
-  if ((cambio.modo === 'prueba' || cambio.modo === 'produccion') && token === null) throw fallo('Para usar los modos de prueba o producción pega primero tu Access Token.');
+  if ((cambio.modo === 'prueba' || cambio.modo === 'produccion') && token === null) throw fallo(`Para usar ${cambio.modo === 'prueba' ? 'el modo de prueba' : 'producción'} pega primero tu ${pas === 'stripe' ? 'clave secreta' : pas === 'clip' ? 'API Key' : 'Access Token'}.`);
+  if (pas === 'clip' && cambio.modo === 'produccion' && secreto === null) throw fallo('Para cobrar con Clip pega también tu Secret Key.');
+  if (pas === 'stripe' && token !== null && cambio.modo === 'prueba' && !token.includes('_test_')) throw fallo('El modo de prueba necesita una clave de prueba (sk_test_…).');
+  if (pas === 'stripe' && token !== null && cambio.modo === 'produccion' && !token.includes('_live_')) throw fallo('Producción necesita una clave real (sk_live_…).');
   const valor = JSON.stringify({ modo: cambio.modo, token: token ? await cifrar(token) : '', secreto: secreto ? await cifrar(secreto) : '', comision: cambio.comision === undefined ? actual.comision : cambio.comision });
-  await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [negocioId, CLAVE, valor]);
+  await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [negocioId, CLAVES[pas], valor]);
 }
 
 // ------------------------------------------------------------------ llamadas a la API

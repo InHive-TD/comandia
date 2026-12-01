@@ -16,7 +16,8 @@ import { cajaDe } from '../cajaCfg.js';
 import { avisoMp, cancelarCobroMp, consultarCobroMp, iniciarCobroMp, pendientesDe, recientesMp, simularCobroMp } from '../cobrosMp.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import { limpiarComision } from '../cajaCfg.js';
-import { estadoPublicoMp, firmaValida, guardarMp, leerMp, listarTerminalesMp, MODOS_MP, probarMp, type ModoMp } from '../mercadoPago.js';
+import { esPas, estadoPublicoMp, firmaValida, guardarMp, leerMp, modosDe, NOMBRE_PAS, PASARELAS, type ModoMp, type Pas } from '../mercadoPago.js';
+import { listarTerminales, probarProveedor } from '../pasarelasApi.js';
 import { contexto } from '../ordenes.js';
 
 function urlWebhook(req: FastifyRequest): string {
@@ -63,28 +64,35 @@ export async function rutasCajaMp(app: FastifyInstance): Promise<void> {
     handler: async (req) => {
       const u = await requerirGestion(req);
       const c = contexto(req);
-      const estado = async () => ({ ok: true, mp: { ...(await estadoPublicoMp(c.nid)), webhook: urlWebhook(req), puede_editar: u.rol === 'admin', recientes: await recientesMp(c.nid) } });
+      const estado = async () => {
+        const proveedores: Record<string, unknown> = {};
+        for (const p of PASARELAS) proveedores[p] = await estadoPublicoMp(c.nid, p);
+        return { ok: true, proveedores, mp: { ...(await estadoPublicoMp(c.nid)), webhook: urlWebhook(req), puede_editar: u.rol === 'admin', recientes: await recientesMp(c.nid) }, webhook: urlWebhook(req), puede_editar: u.rol === 'admin' };
+      };
       if (req.method === 'GET') return estado();
       exigirMetodo(req, 'POST');
       const datos = cuerpoJson(req);
+      const pedida = datos['pasarela'] ?? 'mercadopago';
+      if (!esPas(pedida)) throw fallo('Proveedor desconocido.');
+      const pas: Pas = pedida;
+      const nombre = NOMBRE_PAS[pas];
       switch (String(datos['accion'] ?? '')) {
         case 'guardar': {
-          if (u.rol !== 'admin') throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede cambiar la conexión con Mercado Pago.');
+          if (u.rol !== 'admin') throw new ErrorHttp(403, 'sin_permiso', `Solo el dueño puede cambiar la conexión con ${nombre}.`);
           const modo = String(datos['modo'] ?? '');
-          if (!MODOS_MP.includes(modo)) throw fallo('Elige el modo de Mercado Pago.');
-          await guardarMp(c.nid, { modo: modo as ModoMp, token: typeof datos['token'] === 'string' ? datos['token'] : undefined, secreto: typeof datos['secreto'] === 'string' ? datos['secreto'] : undefined, quitar_token: datos['quitar_token'] === true, ...(datos['comision'] === undefined ? {} : { comision: limpiarComision(datos['comision']) }) });
+          if (!modosDe(pas).includes(modo)) throw fallo(`Elige el modo de ${nombre}.`);
+          await guardarMp(c.nid, { modo: modo as ModoMp, token: typeof datos['token'] === 'string' ? datos['token'] : undefined, secreto: typeof datos['secreto'] === 'string' ? datos['secreto'] : undefined, quitar_token: datos['quitar_token'] === true, ...(datos['comision'] === undefined ? {} : { comision: limpiarComision(datos['comision']) }) }, pas);
           return estado();
         }
         case 'probar': {
-          const cfg = await leerMp(c.nid);
-          if (cfg.modo === 'apagado') throw fallo('Mercado Pago está apagado: elige un modo y guarda primero.');
-          const n = await probarMp(cfg);
-          return { ok: true, mensaje: cfg.modo === 'simulacion' ? 'Modo simulación: no se llama a Mercado Pago.' : `Conexión correcta: ${n} ${n === 1 ? 'terminal encontrada' : 'terminales encontradas'}.` };
+          const cfg = await leerMp(c.nid, pas);
+          if (cfg.modo === 'apagado') throw fallo(`${nombre} está apagado: elige un modo y guarda primero.`);
+          return { ok: true, mensaje: await probarProveedor(pas, cfg) };
         }
         case 'terminales': {
-          const cfg = await leerMp(c.nid);
-          if (cfg.modo === 'apagado') throw fallo('Mercado Pago está apagado: elige un modo y guarda primero.');
-          return { ok: true, terminales: await listarTerminalesMp(cfg) };
+          const cfg = await leerMp(c.nid, pas);
+          if (cfg.modo === 'apagado') throw fallo(`${nombre} está apagado: elige un modo y guarda primero.`);
+          return { ok: true, terminales: await listarTerminales(pas, cfg) };
         }
         default: throw fallo('Acción desconocida.');
       }

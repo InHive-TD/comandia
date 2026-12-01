@@ -1050,3 +1050,8 @@ fieldset.extras-campo { position: relative; }
 .cj-com { display: grid; gap: 8px; margin: .5rem 0; }
 .cj-com-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 12rem)); gap: 10px; }
 .cj-com-campos[hidden] { display: none; }
+
+/* Proveedores de terminales: etiqueta con su ⓘ en una sola línea */
+#prov-conectados .prov-et { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: .25rem; }
+#prov-conectados label select { max-width: 22rem; }
+#prov-conectados .cj-com { margin: .6rem 0; }

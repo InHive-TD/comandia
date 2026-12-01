@@ -14,14 +14,14 @@ import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { CAJA_DEFECTO, efectivaCaja, limpiarComision, nivelesCaja, validarCaja } from '../../cajaCfg.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto } from '../../ordenes.js';
-import { leerMp } from '../../mercadoPago.js';
+import { esPas, leerMp, NOMBRE_PAS } from '../../mercadoPago.js';
 import { entero } from '../../util.js';
 
 async function estado(c: ReturnType<typeof contexto>, alcance: number | null) {
   const niv = await nivelesCaja(c.nid);
   const sucs = await c.filas(`SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1${alcance !== null ? ' AND id = ?' : ''} ORDER BY orden, id`, alcance !== null ? [c.nid, alcance] : [c.nid]);
   const cajas = await c.filas('SELECT id, sucursal_id, nombre, activa FROM caja_cajas WHERE negocio_id = ? ORDER BY orden, id', [c.nid]);
-  const terms = await c.filas('SELECT id, sucursal_id, nombre, proveedor, tipo, mp_terminal_id, predeterminada, caja_id, usuario_id, activa FROM caja_terminales WHERE negocio_id = ? ORDER BY orden, id', [c.nid]);
+  const terms = await c.filas('SELECT id, sucursal_id, nombre, proveedor, tipo, pasarela, mp_terminal_id, predeterminada, caja_id, usuario_id, activa FROM caja_terminales WHERE negocio_id = ? ORDER BY orden, id', [c.nid]);
   const cobradores = (await c.filas("SELECT id, nombre, rol, sucursal_id FROM usuarios WHERE negocio_id = ? AND activo = 1 AND rol IN ('caja','mesero','gerente','admin') ORDER BY nombre", [c.nid])).map((u) => ({ id: Number(u['id']), nombre: String(u['nombre']), rol: String(u['rol']) }));
   const abiertos = await c.filas("SELECT sucursal_id, COUNT(*) AS n FROM caja_turnos WHERE negocio_id = ? AND estado = 'abierto' GROUP BY sucursal_id", [c.nid]);
   const proveedores = (await c.filas('SELECT id, nombre, comision_fija, comision_pct FROM caja_proveedores WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), comision: x['comision_fija'] === null || x['comision_pct'] === null ? null : { activa: true, fija: Number(x['comision_fija']), pct: Number(x['comision_pct']) } }));
@@ -37,7 +37,7 @@ async function estado(c: ReturnType<typeof contexto>, alcance: number | null) {
       return {
         id, nombre: String(s['nombre']), propio: niv.sucursales.get(id) ?? null, efectivo: efectivaCaja(niv, id),
         cajas: cajas.filter((x) => Number(x['sucursal_id']) === id).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), activa: Boolean(Number(x['activa'])) })),
-        terminales: terms.filter((x) => Number(x['sucursal_id']) === id).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), proveedor: x['proveedor'] === null ? '' : String(x['proveedor']), tipo: String(x['tipo']), mp_terminal_id: x['mp_terminal_id'] === null ? '' : String(x['mp_terminal_id']), predeterminada: Number(x['predeterminada']) === 1, caja_id: x['caja_id'] === null ? null : Number(x['caja_id']), usuario_id: x['usuario_id'] === null ? null : Number(x['usuario_id']), activa: Boolean(Number(x['activa'])) })),
+        terminales: terms.filter((x) => Number(x['sucursal_id']) === id).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), proveedor: x['proveedor'] === null ? '' : String(x['proveedor']), tipo: String(x['tipo']), pasarela: esPas(x['pasarela']) ? x['pasarela'] : String(x['tipo']) === 'conectada' ? 'mercadopago' : null, mp_terminal_id: x['mp_terminal_id'] === null ? '' : String(x['mp_terminal_id']), predeterminada: Number(x['predeterminada']) === 1, caja_id: x['caja_id'] === null ? null : Number(x['caja_id']), usuario_id: x['usuario_id'] === null ? null : Number(x['usuario_id']), activa: Boolean(Number(x['activa'])) })),
         turnos_abiertos: Number(abiertos.find((a) => Number(a['sucursal_id']) === id)?.['n'] ?? 0),
       };
     }),
@@ -125,11 +125,15 @@ export async function rutasAdminCaja(app: FastifyInstance): Promise<void> {
         const tipo = String(datos['tipo'] ?? 'manual');
         if (tipo !== 'manual' && tipo !== 'conectada') throw fallo('Elige el tipo de terminal.');
         let mpTerminal: string | null = null;
+        let pasarela: string | null = null;
         if (tipo === 'conectada') {
-          if ((await leerMp(c.nid)).modo === 'apagado') throw fallo('Para usar una terminal conectada, activa primero Mercado Pago (modo simulación, prueba o producción) y guarda.');
+          const pedida = datos['pasarela'] ?? 'mercadopago';
+          if (!esPas(pedida)) throw fallo('Elige el proveedor de la terminal conectada.');
+          pasarela = pedida;
+          if ((await leerMp(c.nid, pedida)).modo === 'apagado') throw fallo(`Para usar una terminal de ${NOMBRE_PAS[pedida]}, activa primero ese proveedor (Proveedores de terminales: modo simulación, prueba o producción) y guarda.`);
           mpTerminal = String(datos['mp_terminal_id'] ?? '').trim().slice(0, 80);
-          if (mpTerminal === '' || /\s/.test(mpTerminal)) throw fallo('Escribe el identificador de la terminal en Mercado Pago (por ejemplo NEWLAND_N950__N950NCB801293324). Usa «Buscar mis terminales» para verlo.');
-          if ((await c.filas('SELECT id FROM caja_terminales WHERE negocio_id = ? AND mp_terminal_id = ? AND id <> ?', [c.nid, mpTerminal, id])).length > 0) throw fallo('Ese identificador de Mercado Pago ya está asignado a otra terminal.');
+          if (mpTerminal === '' || /\s/.test(mpTerminal)) throw fallo(pedida === 'clip' ? 'Escribe el número de serie de la terminal Clip (sin espacios).' : pedida === 'stripe' ? 'Escribe el ID del lector de Stripe (empieza con tmr_). Usa «Buscar mis terminales» para verlo.' : 'Escribe el identificador de la terminal en Mercado Pago (por ejemplo NEWLAND_N950__N950NCB801293324). Usa «Buscar mis terminales» para verlo.');
+          if ((await c.filas('SELECT id FROM caja_terminales WHERE negocio_id = ? AND pasarela = ? AND mp_terminal_id = ? AND id <> ?', [c.nid, pedida, mpTerminal, id])).length > 0) throw fallo(`Ese identificador de ${NOMBRE_PAS[pedida]} ya está asignado a otra terminal.`);
         }
         const predet = datos['predeterminada'] === true;
         const cajaId = Number(datos['caja_id'] ?? 0) || null;
@@ -139,10 +143,10 @@ export async function rutasAdminCaja(app: FastifyInstance): Promise<void> {
         if (cajaId !== null && usuarioId !== null) throw fallo('Asígnala a una caja o a una persona, no a las dos.');
         if (crear) {
           const n = Number((await c.filas('SELECT COUNT(*) AS n FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ?', [c.nid, sid]))[0]?.['n'] ?? 0);
-          const ins = await c.ejecutar('INSERT INTO caja_terminales (negocio_id, sucursal_id, nombre, proveedor, tipo, mp_terminal_id, predeterminada, caja_id, usuario_id, orden) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [c.nid, sid, nombre, proveedor, tipo, mpTerminal, predet ? 1 : 0, cajaId, usuarioId, n]);
+          const ins = await c.ejecutar('INSERT INTO caja_terminales (negocio_id, sucursal_id, nombre, proveedor, tipo, pasarela, mp_terminal_id, predeterminada, caja_id, usuario_id, orden) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [c.nid, sid, nombre, proveedor, tipo, pasarela, mpTerminal, predet ? 1 : 0, cajaId, usuarioId, n]);
           id = ins.insertId;
         } else {
-          await c.ejecutar('UPDATE caja_terminales SET nombre = ?, proveedor = ?, tipo = ?, mp_terminal_id = ?, predeterminada = ?, caja_id = ?, usuario_id = ?, activa = ? WHERE id = ?', [nombre, proveedor, tipo, mpTerminal, predet ? 1 : 0, cajaId, usuarioId, datos['activa'] === false ? 0 : 1, id]);
+          await c.ejecutar('UPDATE caja_terminales SET nombre = ?, proveedor = ?, tipo = ?, pasarela = ?, mp_terminal_id = ?, predeterminada = ?, caja_id = ?, usuario_id = ?, activa = ? WHERE id = ?', [nombre, proveedor, tipo, pasarela, mpTerminal, predet ? 1 : 0, cajaId, usuarioId, datos['activa'] === false ? 0 : 1, id]);
         }
         if (predet) await c.ejecutar('UPDATE caja_terminales SET predeterminada = 0 WHERE negocio_id = ? AND sucursal_id = ? AND id <> ?', [c.nid, sid, id]);   // solo una por sucursal
         return { ok: true, caja: await estado(c, alcance) };
