@@ -591,16 +591,48 @@ function verMisPedidos() {
 }
 
 let promoCarrito = { ahorro: 0, promos: [] };   // promociones automáticas del carrito (las calcula el servidor)
+
+/* Cupón: el cliente escribe un código; el servidor lo revisa al cotizar y lo aplica de verdad al levantar el pedido */
+let cuponCodigo = '', cuponInfo = null, cuponError = '', cuponesActivos = false;
+const cuponMonto = () => (cuponInfo ? cuponInfo.monto : 0);
+function pintarCupon() {
+  const caja = $('cupon-caja');
+  caja.hidden = !cuponesActivos || !!destino;
+  if (caja.hidden) return;
+  const msg = $('cupon-msg');
+  msg.hidden = !(cuponInfo || cuponError);
+  msg.classList.toggle('error', !!cuponError);
+  msg.textContent = cuponInfo ? `Cupón ${cuponInfo.codigo} aplicado (≈ −${dinero.format(cuponInfo.monto)})` : cuponError;
+  $('cupon-aplicar').textContent = cuponInfo ? 'Quitar' : 'Aplicar';
+  if (cuponInfo) { $('cupon-campo').hidden = false; $('cupon-codigo').disabled = true; } else $('cupon-codigo').disabled = false;
+}
+$('cupon-abrir').addEventListener('click', () => { $('cupon-campo').hidden = !$('cupon-campo').hidden; if (!$('cupon-campo').hidden) $('cupon-codigo').focus(); });
+$('cupon-aplicar').addEventListener('click', () => {
+  if (cuponInfo) { cuponCodigo = ''; cuponInfo = null; cuponError = ''; $('cupon-codigo').value = ''; pintarCupon(); pintarTotales(); return; }
+  cuponCodigo = $('cupon-codigo').value.trim().toUpperCase();
+  cuponError = cuponCodigo ? '' : 'Escribe el código del cupón.';
+  if (!cuponCodigo) { pintarCupon(); return; }
+  cotizarPromos();
+});
+$('cupon-codigo').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('cupon-aplicar').click(); } });
+function aplicarRespuestaCupon(r) {
+  cuponesActivos = !!r.cupones;
+  cuponInfo = r.cupon || null;
+  cuponError = r.cupon_error || '';
+  if (r.cupon_error) cuponCodigo = '';   // un código que no sirve no se manda con el pedido
+}
 function pintarTotales() {
   pintarNotaEnvio();
-  const total = dinero.format(subtotalCarrito() - promoCarrito.ahorro + (!destino && modalidad === 'domicilio' ? envioAplicado() : 0));
+  const total = dinero.format(subtotalCarrito() - promoCarrito.ahorro - (destino ? 0 : cuponMonto()) + (!destino && modalidad === 'domicilio' ? envioAplicado() : 0));
   const piezas = carrito.reduce((s, l) => s + l.cantidad, 0);
   $('total').textContent = total;
   $('barra-total').textContent = total;
   $('barra-texto').textContent = piezas ? `Ver tu pedido (${piezas})` : 'Ver tu pedido';
   const pl = $('promo-lineas'); pl.replaceChildren();
   for (const p of promoCarrito.promos) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🎁 ' + p.nombre), el('strong', '', '−' + dinero.format(p.ahorro))); pl.append(f); }
-  pl.hidden = promoCarrito.promos.length === 0;
+  if (cuponInfo && !destino) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🏷️ Cupón ' + cuponInfo.codigo), el('strong', '', '≈ −' + dinero.format(cuponInfo.monto))); pl.append(f); }
+  pl.hidden = pl.children.length === 0;
+  pintarCupon();
 }
 
 /* ------------------------------------------------------------------ */
@@ -706,14 +738,15 @@ let promoTimer = null, promoSolicitud = 0;
 function cotizarPromos() {
   clearTimeout(promoTimer);
   if (!carrito.length || destino) {
-    if (promoCarrito.ahorro || promoCarrito.promos.length) { promoCarrito = { ahorro: 0, promos: [] }; pintarTotales(); }
+    if (promoCarrito.ahorro || promoCarrito.promos.length || cuponInfo) { promoCarrito = { ahorro: 0, promos: [] }; cuponInfo = null; pintarTotales(); }
     return;
   }
   promoTimer = setTimeout(async () => {
     const id = ++promoSolicitud;
     let r = { ahorro: 0, promos: [] };
-    try { r = await enviarJson(API + 'cliente/cotizar.php', { modalidad, items: itemsParaEnviar() }); } catch { /* sin promociones que mostrar */ }
+    try { r = await enviarJson(API + 'cliente/cotizar.php', { modalidad, items: itemsParaEnviar(), cupon: cuponCodigo || undefined }); } catch { /* sin promociones que mostrar */ }
     if (id !== promoSolicitud) return;
+    aplicarRespuestaCupon(r);
     promoCarrito = { ahorro: r.ahorro || 0, promos: r.promos || [] };
     pintarTotales();
   }, 250);
@@ -751,8 +784,10 @@ $('btn-levantar').addEventListener('click', async () => {
       // La clave se crea una sola vez: si el envío se repite por mala señal, el servidor devuelve el mismo pedido.
       if (!claveNueva) claveNueva = nuevaClave();
       const creado = await enviarJson(API + 'cliente/pedido.php', {
-        accion: 'crear', clave: claveNueva, nombre_cliente: nombre, modalidad, direccion: modalidad === 'domicilio' ? $('dom-direccion').value.trim() : undefined, referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined, mesa_id: mesaVisible() && $('mesa').value ? Number($('mesa').value) : undefined, ...cuando.datos(), telefono, acepta_promos: !!telefono && $('acepta-promos').checked, notas: $('notas-orden').value.trim(), web: $('web').value, items: itemsParaEnviar(),
+        accion: 'crear', clave: claveNueva, nombre_cliente: nombre, modalidad, direccion: modalidad === 'domicilio' ? $('dom-direccion').value.trim() : undefined, referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined, mesa_id: mesaVisible() && $('mesa').value ? Number($('mesa').value) : undefined, ...cuando.datos(), telefono, acepta_promos: !!telefono && $('acepta-promos').checked, notas: $('notas-orden').value.trim(), web: $('web').value, items: itemsParaEnviar(), cupon: cuponInfo ? cuponCodigo : undefined,
       });
+      if (creado.cupon_aviso) avisar('Pedido enviado, pero el cupón no se aplicó: ' + creado.cupon_aviso);
+      cuponCodigo = ''; cuponInfo = null; cuponError = ''; $('cupon-codigo').value = '';
       if (creado.orden && creado.orden.estimado != null) avisar(`¡Pedido enviado! Tiempo de espera: unos ${creado.orden.estimado} min`);
       guardarContacto(nombre, telefono);
       if (!claves.includes(claveNueva)) claves.push(claveNueva);
@@ -878,6 +913,7 @@ function tarjetaPedido(o) {
   }
   c.append(items);
 
+  if (o.cupon) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🏷️ Cupón ' + o.cupon.codigo), el('strong', '', '−' + dinero.format(o.cupon.monto))); c.append(f); }
   const tot = el('div', 'total-fila');
   tot.append(el('span', '', 'Total'), el('strong', '', dinero.format(o.total)));
   c.append(tot, el('p', 'ayuda', o.pagado ? 'Pagado ✓' : 'El pago se hace en caja (efectivo, transferencia o tarjeta).'));

@@ -485,6 +485,29 @@ async function actualizarV2(): Promise<void> {
     anulado_en DATETIME NULL,
     KEY ix_desc_orden (orden_id, anulado)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await asegurarColumna('orden_descuentos', 'cupon_id', 'INT UNSIGNED NULL');
+  // Cupones (opcional, apagado por defecto): código que da un descuento (porcentaje o monto) con límite de usos, vigencia y alcance
+  await ejecutar(`CREATE TABLE IF NOT EXISTS cupones (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    codigo VARCHAR(20) NOT NULL,
+    nombre VARCHAR(60) NOT NULL,
+    tipo VARCHAR(5) NOT NULL,
+    valor DECIMAL(10,2) NOT NULL,
+    minimo DECIMAL(10,2) NOT NULL DEFAULT 0,
+    limite VARCHAR(10) NOT NULL DEFAULT 'ilimitado',
+    max_usos INT UNSIGNED NULL,
+    desde DATE NULL,
+    hasta DATE NULL,
+    productos TEXT NULL,
+    categorias TEXT NULL,
+    conjuntos TEXT NULL,
+    sucursales TEXT NULL,
+    modalidades VARCHAR(60) NOT NULL DEFAULT '',
+    activo TINYINT(1) NOT NULL DEFAULT 1,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_cupon_codigo (negocio_id, codigo)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS control_bitacora (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

@@ -11,6 +11,7 @@
  * El navegador NUNCA manda precios: se leen de la base de datos (carta de la sucursal) y el servidor calcula los totales.
  * `token` evita pedidos duplicados por doble toque: si el mismo token llega otra vez, se devuelve el pedido original.
  */
+import { aplicarCupon, buscarCupon, cotizarCupon, cuponesEncendidos, revisarCupon } from '../cupones.js';
 import type { FastifyInstance } from 'fastify';
 import { cotizarPromos } from '../promos.js';
 import { cuerpoJson, exigirMetodo, requerirRol, sesionDeNegocio } from '../auth.js';
@@ -42,7 +43,16 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const datos = cuerpoJson(req);
       const modalidadCot = leerModalidad(datos['modalidad']);
       const [lineas] = await validarLineas(c, datos['items'], modalidadCot);
-      return { ok: true, ...(await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })))) };
+      const lin = lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma }));
+      const cot = await cotizarPromos(c, modalidadCot, lin);
+      // Cupón (opcional): se valida y se estima lo que descontaría; el cálculo final lo hace el servidor al levantar el pedido
+      const codigo = String(datos['cupon'] ?? '').trim();
+      let cupon, cuponError: string | undefined;
+      if (codigo !== '') {
+        try { cupon = await cotizarCupon(c, codigo, c.sid, modalidadCot, lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })), cot.ahorro); }
+        catch (e) { cuponError = e instanceof Error ? e.message : 'No se pudo revisar el cupón.'; }
+      }
+      return { ok: true, ...cot, cupon, cupon_error: cuponError, cupones: await cuponesEncendidos(c) };
     },
   });
 
@@ -160,6 +170,8 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const horaPrometida = agregarA === 0 ? await calcularHoraPrometida(c, datos) : null;
       const agendado = horaPrometida !== null;
       const espera = agregarA > 0 ? null : await estimarNuevo(c, modalidad, unidades);
+      const codigoCupon = agregarA > 0 ? '' : String(datos['cupon'] ?? '').trim();
+      if (codigoCupon !== '') await revisarCupon(c, await buscarCupon(c, codigoCupon), c.sid, modalidad);   // si no vale, el pedido no se levanta y se avisa
       const mesa = agregarA > 0 || modalidad !== 'aqui' ? null : await leerMesa(c, datos['mesa_id'], datos['confirmar_reserva'] === true);
       if (nombreCliente === '' && (porMesa || mesa)) nombreCliente = mesa ? (/mesa/i.test(mesa.nombre) ? mesa.nombre : `Mesa ${mesa.nombre}`) : 'Mesa';
       const orden =
@@ -176,9 +188,14 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
         orden.estimado = espera.estimado;
         orden.delante = espera.delante;
       }
+      let cuponAplicado: { codigo: string; monto: number } | undefined, cuponAviso: string | undefined;
+      if (codigoCupon !== '') {
+        try { const r = await aplicarCupon(c, orden.id, codigoCupon, usuario.id); cuponAplicado = { codigo: r.codigo, monto: r.monto }; orden.total = r.total; }
+        catch (e) { cuponAviso = e instanceof Error ? e.message : 'No se pudo aplicar el cupón.'; }   // el pedido ya está levantado; se puede poner después en Caja
+      }
       ses.poner('pedidos_enviados', [...previos, { token, orden }].slice(-20));
       reply.code(201);
-      return { ok: true, orden };
+      return { ok: true, orden, cupon: cuponAplicado, cupon_aviso: cuponAviso };
     },
   });
 

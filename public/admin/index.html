@@ -127,6 +127,7 @@
         <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación</button>
         <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones</button>
         <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos</button>
+        <button id="btn-cupones" data-titulo="Cupones" class="btn nav-ico i-cupon" type="button">Cupones</button>
         <button id="btn-reservas" data-titulo="Reservaciones de mesa" class="btn nav-ico i-reserva" type="button">Reservaciones</button>
         <button id="btn-conjuntos" data-titulo="Conjuntos" class="btn nav-ico i-conjunto" type="button">Conjuntos</button>
         <button id="btn-control" data-titulo="Descuentos y cancelaciones" class="btn nav-ico i-control" type="button">Descuentos</button>
@@ -595,6 +596,18 @@
       <div id="promo-uso" class="ctr-tabla"></div>
       <p id="promo-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="promo-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-cupones" class="dlg-ancho pagina">
+    <div class="formulario dialogo">
+      <h2>Cupones</h2>
+      <p class="ayuda">Códigos que dan un descuento (porcentaje o monto fijo). El cliente los escribe en su pedido (QR) y el personal en Tomar pedidos o en Caja.</p>
+      <label class="switch"><input id="cu-activo" type="checkbox"><span class="slider"></span><span>🎟 Cupones activados <span class="tip" tabindex="0" data-tip="Apagado, ningún cupón se acepta aunque existan. Encendido, se aceptan los que estén activos, vigentes y con usos disponibles.">i</span></span></label>
+      <div id="cu-lista"></div>
+      <div class="ex-botones"><button id="cu-nuevo" class="btn" type="button">＋ Nuevo cupón</button></div>
+      <p id="cu-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="cu-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1215,7 +1228,7 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202612012100"></script>
+  <script src="../js/admin.js?v=202612012300"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>

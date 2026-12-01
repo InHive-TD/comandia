@@ -146,5 +146,5 @@ export async function reporteControl(c: Cx, desde: string, hasta: string, sucurs
     pars,
   );
   const sucursales = await c.filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? ORDER BY id', [c.nid]);
-  return { filas: filas.map((f) => ({ ...f, motivo_txt: MOTIVOS[String(f['motivo'])] ?? f['motivo'] })), resumen, sucursales };
+  return { filas: filas.map((f) => ({ ...f, motivo_txt: String(f['motivo']) === 'cupon' ? 'Cupón' : (MOTIVOS[String(f['motivo'])] ?? f['motivo']) })), resumen, sucursales };
 }

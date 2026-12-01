@@ -519,3 +519,10 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 #dlg-reservas .rs-fila { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; padding: .45rem 0; border-top: 1px solid var(--borde, #ddd); }
 #dlg-reservas .rs-fila.rs-nada { opacity: .55; text-decoration: line-through; }
 #dlg-reservas .rs-quien { flex: 1 1 10rem; }
+
+.cupon-caja { margin: 6px 0; }
+.cupon-enlace { background: none; border: 0; padding: 2px 0; color: var(--color-principal, #0a6b4e); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.cupon-campo { display: flex; gap: 6px; margin-top: 4px; }
+.cupon-campo input { flex: 1; min-width: 0; text-transform: uppercase; }
+.cupon-msg { margin: 4px 0 0; font-size: .9em; color: var(--color-principal, #0a6b4e); }
+.cupon-msg.error { color: #b3261e; }

@@ -44,7 +44,7 @@ export async function rutasVentasDescuentos(app: FastifyInstance): Promise<void>
       const promos = (await filas('SELECT nombre, SUM(ahorro) AS ahorro FROM orden_promos WHERE orden_id = ? GROUP BY promo_id, nombre', [unico])).map((p) => ({ nombre: String(p['nombre']), ahorro: num(p['ahorro']) }));
       const manuales = (await filas(
         `SELECT d.tipo, d.valor, d.monto, d.motivo, d.nota, d.pidio, d.anulado, u.nombre AS quien FROM orden_descuentos d LEFT JOIN usuarios u ON u.id = d.usuario_id WHERE d.orden_id = ? ORDER BY d.id`, [unico]))
-        .map((d) => ({ tipo: String(d['tipo']), valor: num(d['valor']), monto: num(d['monto']), motivo: MOTIVOS[String(d['motivo'])] ?? String(d['motivo']), nota: d['nota'] === null ? '' : String(d['nota']), pidio: d['pidio'] === null ? '' : String(d['pidio']), anulado: Number(d['anulado']) === 1, quien: d['quien'] === null ? '' : String(d['quien']) }));
+        .map((d) => ({ tipo: String(d['tipo']), valor: num(d['valor']), monto: num(d['monto']), motivo: String(d['motivo']) === 'cupon' ? 'Cupón' : (MOTIVOS[String(d['motivo'])] ?? String(d['motivo'])), nota: d['nota'] === null ? '' : String(d['nota']), pidio: d['pidio'] === null ? '' : String(d['pidio']), anulado: Number(d['anulado']) === 1, quien: d['quien'] === null ? '' : String(d['quien']) }));
       return { ok: true, items, promos, manuales, envio: num(o['costo_envio']) };
     }
 
@@ -111,7 +111,7 @@ export async function rutasVentasDescuentos(app: FastifyInstance): Promise<void>
       .map((f) => ({ id: Number(f['id']), nombre: String(f['nombre']), pedidos: ent(f['pedidos']), ahorro: num(f['ahorro']) }));
     const porMotivo = (await filas(
       `SELECT od.motivo AS clave, COUNT(*) AS n, SUM(od.monto) AS monto FROM orden_descuentos od JOIN ${base} ON b.id = od.orden_id WHERE od.anulado = 0 GROUP BY od.motivo ORDER BY monto DESC`, par))
-      .map((f) => ({ clave: String(f['clave']), etiqueta: MOTIVOS[String(f['clave'])] ?? String(f['clave']), n: ent(f['n']), monto: num(f['monto']) }));
+      .map((f) => ({ clave: String(f['clave']), etiqueta: String(f['clave']) === 'cupon' ? 'Cupón' : (MOTIVOS[String(f['clave'])] ?? String(f['clave'])), n: ent(f['n']), monto: num(f['monto']) }));
     const porDia = (await filas(
       `SELECT b.fecha_turno AS fecha, COUNT(*) AS pedidos, SUM(b.lista) AS lista, SUM(b.desc_promo) AS promo, SUM(b.descuento) AS manual, SUM(b.total) AS total FROM ${base} GROUP BY b.fecha_turno ORDER BY b.fecha_turno`, par))
       .map((f) => ({ fecha: String(f['fecha']).slice(0, 10), pedidos: ent(f['pedidos']), lista: num(f['lista']), promo: num(f['promo']), manual: num(f['manual']), total: num(f['total']) }));

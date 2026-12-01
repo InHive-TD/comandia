@@ -545,6 +545,22 @@ function pintarPropina() {
   $('cb-propina').placeholder = p.tipo === 'pct' ? 'Ej. 12' : 'Ej. 20';
 }
 
+/** Pide el código y lo pone al pedido (el servidor lo valida: vigencia, límite de usos, sucursal, mínimo). */
+async function ponerCuponUI(o) {
+  const codigo = await pedirTexto('Código del cupón:', { si: 'Aplicar' });
+  if (!codigo) return;
+  try {
+    const r = await enviarJson(API + 'caja.php', { accion: 'cupon', orden_id: o.id, codigo });
+    avisar(`Cupón ${r.codigo}: −${dinero.format(r.monto)}`);
+    $('dlg-cobro').close(); await cargar();
+  } catch (err) { avisar(err.message, true); }
+}
+async function quitarCuponUI(o) {
+  if (!(await confirmar(`¿Quitar el cupón ${o.cupon.codigo} de este pedido?`, { si: 'Quitar', peligro: true }))) return;
+  try { await enviarJson(API + 'caja.php', { accion: 'quitar_cupon', orden_id: o.id }); avisar('Cupón quitado'); $('dlg-cobro').close(); await cargar(); }
+  catch (err) { avisar(err.message, true); }
+}
+
 function abrirCobro(o) {
   cobro = { orden: o, metodo: ['efectivo', 'tarjeta', 'transferencia'].includes(o.pago_previsto) ? o.pago_previsto : 'efectivo', enviando: false, modo: (o.items || []).some((i) => i.id) ? 'plato' : 'monto', sel: new Map() };
   $('cb-titulo').textContent = `${o.cliente} · #${o.turno.slice(-3)}`;
@@ -559,6 +575,15 @@ function abrirCobro(o) {
       b.addEventListener('click', () => { $('dlg-cobro').close(); abrirDescuento(o, true); });
       dz.append(b);
     }
+  }
+  if (o.cupon) {
+    const f = el('p', 'ayuda', `🎟 Cupón ${o.cupon.codigo}: −${dinero.format(o.cupon.monto)} `);
+    if (o.estado !== 'cancelada') { const x = el('button', 'btn chico', '✕'); x.type = 'button'; x.title = 'Quitar el cupón'; x.addEventListener('click', () => quitarCuponUI(o)); f.append(x); }
+    dz.append(f);
+  } else if (datos.cupones && o.estado !== 'cancelada') {
+    const b = el('button', 'btn chico', '🎟 Poner cupón'); b.type = 'button';
+    b.addEventListener('click', () => ponerCuponUI(o));
+    dz.append(b);
   }
   dz.hidden = dz.childElementCount === 0;
   $('cb-monto').value = '';

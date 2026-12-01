@@ -11,6 +11,7 @@
  * Contexto (`Cx`): agrupa la forma de consultar (el pool, o una transacción) con la empresa y la sucursal de la petición.
  * Así cada función sirve igual dentro y fuera de una transacción.
  */
+import { montoCuponDeOrden } from './cupones.js';
 import { mesasBloqueadas } from './reservas.js';
 import type { FastifyRequest } from 'fastify';
 import { aplicarPromos, promosEncendidas } from './promos.js';
@@ -895,7 +896,7 @@ export async function cerrarOrden(c: Cx, ordenId: number): Promise<void> {
  */
 export async function descuentoVigente(c: Cx, ordenId: number, subtotal: number): Promise<number> {
   const fs = await c.filas(
-    `SELECT d.tipo, d.valor, d.item_id, i.cantidad * (i.precio_unitario + i.extras_precio) AS linea
+    `SELECT d.tipo, d.valor, d.item_id, d.cupon_id, i.cantidad * (i.precio_unitario + i.extras_precio) AS linea
        FROM orden_descuentos d LEFT JOIN orden_items i ON i.id = d.item_id AND i.orden_id = d.orden_id
       WHERE d.orden_id = ? AND d.negocio_id = ? AND d.anulado = 0`,
     [ordenId, c.nid],
@@ -903,7 +904,8 @@ export async function descuentoVigente(c: Cx, ordenId: number, subtotal: number)
   let suma = 0;
   for (const f of fs) {
     const tipo = String(f['tipo']), valor = Number(f['valor']);
-    if (tipo === 'pct') suma += (subtotal * valor) / 100;
+    if (tipo === 'cupon') suma += f['cupon_id'] === null ? 0 : await montoCuponDeOrden(c, ordenId, Number(f['cupon_id']), subtotal);
+    else if (tipo === 'pct') suma += (subtotal * valor) / 100;
     else if (tipo === 'monto') suma += valor;
     else if (f['item_id'] !== null) suma += f['linea'] === null ? 0 : (Number(f['linea']) * (tipo === 'cortesia' ? 100 : valor)) / 100;
     else if (tipo === 'cortesia') suma += subtotal;

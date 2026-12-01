@@ -197,3 +197,10 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .cmb-fila output { min-width: 1.5em; text-align: center; font-weight: 700; }
 .cmb-fila .btn.paso { min-width: 38px; min-height: 38px; padding: 0; }
 .cmb-fila.agotado { opacity: .55; }
+
+.cupon-caja { margin: 6px 0; }
+.cupon-enlace { background: none; border: 0; padding: 2px 0; color: var(--color-principal, #0a6b4e); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.cupon-campo { display: flex; gap: 6px; margin-top: 4px; }
+.cupon-campo input { flex: 1; min-width: 0; text-transform: uppercase; }
+.cupon-msg { margin: 4px 0 0; font-size: .9em; color: var(--color-principal, #0a6b4e); }
+.cupon-msg.error { color: #b3261e; }

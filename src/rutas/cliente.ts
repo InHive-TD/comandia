@@ -15,6 +15,7 @@
  * bajar ni quitar desde aquí (evita pedir de más y luego "arrepentirse"); solo cocina o caja.
  * Límites por dirección IP para evitar abuso (se guardan solo con un hash, nunca la IP).
  */
+import { aplicarCupon, buscarCupon, cotizarCupon, cuponDeOrden, cuponesEncendidos, revisarCupon } from '../cupones.js';
 import { cotizarPromos } from '../promos.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
 import { prioridadDe } from '../prioridadCfg.js';
@@ -98,6 +99,7 @@ async function vistaOrden(base: Cx, o: Fila): Promise<Record<string, unknown>> {
     numero: String(o['turno']).padStart(3, '0'),
     cliente: o['nombre_cliente'], modalidad: o['modalidad'], para: o['para'],
     programado: o['para'] !== null && o['estado'] === 'nueva' && o['activada_en'] === null,
+    cupon: await cuponDeOrden(c, Number(o['id'])),
     estado: o['estado'], total: Number(o['total']), pagado: Boolean(Number(o['pagado'])), hora: o['hora'], delante, estimado,
     editable: ESTADOS_ACTIVOS.includes(String(o['estado'])),
     items: items.map((i) => ({
@@ -138,7 +140,18 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
       const cfg = await configClienteDe(c.nid, c.sid);
       const modalidadCot = leerModalidad(datos['modalidad']);
       const [lineas] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidadCot);
-      return { ok: true, ...(await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })))) };
+      const cot = await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })));
+      const codigo = String(datos['cupon'] ?? '').trim();
+      let cupon, cuponError: string | undefined;
+      if (codigo !== '') {
+        try {
+          const ip = sha(`${req.ip}|cupon`).slice(0, 40);
+          if ((await intentos(c, 'cupon', ip)) >= 20) throw limite();
+          try { cupon = await cotizarCupon(c, codigo, c.sid, modalidadCot, lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })), cot.ahorro); }
+          catch (e) { await ejecutar("INSERT INTO intentos_login (negocio_id, ip, usuario) VALUES (?, ?, 'cupon')", [c.nid, ip]); throw e; }   // solo los fallos cuentan: frena adivinar códigos
+        } catch (e) { cuponError = e instanceof Error ? e.message : 'No se pudo revisar el cupón.'; }
+      }
+      return { ok: true, ...cot, cupon, cupon_error: cuponError, cupones: await cuponesEncendidos(c) };
     },
   });
 
@@ -254,10 +267,17 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         const hora = await c.filas('SELECT COUNT(*) AS n FROM intentos_pedido WHERE negocio_id = ? AND ip_hash = ? AND creado_en > NOW() - INTERVAL 60 MINUTE', [nid, ip]);
         if (Number(hora[0]?.['n']) >= MAX_ACTIVOS_POR_IP * 2) throw fallo('Ya tienes varios pedidos recientes. Acércate a caja si necesitas algo más.', 429);
 
+        const codigoCupon = String(datos['cupon'] ?? '').trim();
+        if (codigoCupon !== '') {
+          const ipc = sha(`${req.ip}|cupon`).slice(0, 40);
+          if ((await intentos(c, 'cupon', ipc)) >= 20) throw limite();
+          try { await revisarCupon(c, await buscarCupon(c, codigoCupon), c.sid, modalidad); }
+          catch (e) { await ejecutar("INSERT INTO intentos_login (negocio_id, ip, usuario) VALUES (?, ?, 'cupon')", [c.nid, ipc]); throw e; }
+        }
         const horaPrometida = await calcularHoraPrometida(c, datos);
         const [lineas, total] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidad);
         const costoEnvio = modalidad === 'domicilio' ? costoEnvioDe(cfg, total) : 0;
-        await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio });
+        const creada = await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio });
         await ejecutar('INSERT INTO intentos_pedido (negocio_id, sucursal_id, ip_hash) VALUES (?, ?, ?)', [nid, c.sid, ip]);
         if (telefono !== null) {
           // Un contacto por teléfono. El consentimiento solo se activa (nunca se quita) desde aquí.
@@ -270,9 +290,14 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
             [nid, telefono, nombre, aceptaPromos ? 1 : 0, aceptaPromos ? 1 : 0],
           );
         }
+        let cuponAviso: string | undefined;
+        if (codigoCupon !== '') {
+          try { await aplicarCupon(c, creada.id, codigoCupon, 0); }
+          catch (e) { cuponAviso = e instanceof Error ? e.message : 'No se pudo aplicar el cupón.'; }   // el pedido ya se levantó: se puede pedir el descuento en caja
+        }
         const o = await buscarOrden(c, clave);
         reply.code(201);
-        return { ok: true, orden: await vistaOrden(c, o!) };
+        return { ok: true, orden: await vistaOrden(c, o!), cupon_aviso: cuponAviso };
       }
 
       // Todo lo demás exige un pedido existente

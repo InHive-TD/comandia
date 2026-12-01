@@ -14,6 +14,7 @@ import { cuerpoJson, exigirMetodo, requerirRol, type Usuario } from '../auth.js'
 import { cajaDe, calcularComision, type CajaCfg, type Comision } from '../cajaCfg.js';
 import { leerMp, type Pas } from '../mercadoPago.js';
 import { abrirTurno, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
+import { aplicarCupon, cuponDeOrden, cuponesEncendidos, quitarCupon } from '../cupones.js';
 import { MOTIVOS, aplicarDescuento, puede, quitarDescuento } from '../control.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import { actualizarPagado, contexto, enTransaccion, montoPagado, redondear, textoTurno, type Cx } from '../ordenes.js';
@@ -198,13 +199,15 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
             promosPorOrden.set(Number(x['orden_id']), [...(promosPorOrden.get(Number(x['orden_id'])) ?? []), { nombre: String(x['nombre']), ahorro: Number(x['a']) }]);
           }
         }
+        const cuponPorOrden = new Map<number, { codigo: string; monto: number }>();
+        for (const o of ordenes) { const k = await cuponDeOrden(c, Number(o['id'])); if (k) cuponPorOrden.set(Number(o['id']), k); }
         const descPorOrden = new Map<number, Record<string, unknown>[]>();
         if (cfgCaja.control && ordenes.length > 0) {
           const dids = ordenes.map((o) => Number(o['id']));
           const ds = await c.filas(
             `SELECT d.id, d.orden_id, d.item_id, d.tipo, d.valor, d.monto, d.motivo, u.nombre AS autorizo, i.nombre_producto AS platillo
                FROM orden_descuentos d LEFT JOIN usuarios u ON u.id = d.usuario_id LEFT JOIN orden_items i ON i.id = d.item_id
-              WHERE d.negocio_id = ? AND d.anulado = 0 AND d.orden_id IN (${dids.map(() => '?').join(',')}) ORDER BY d.id`,
+              WHERE d.negocio_id = ? AND d.anulado = 0 AND d.tipo <> 'cupon' AND d.orden_id IN (${dids.map(() => '?').join(',')}) ORDER BY d.id`,
             [c.nid, ...dids],
           );
           for (const d of ds) descPorOrden.set(Number(d['orden_id']), [...(descPorOrden.get(Number(d['orden_id'])) ?? []), { ...d, id: Number(d['id']), valor: Number(d['valor']), monto: Number(d['monto']) }]);
@@ -297,7 +300,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
           }
           return {
             id, turno: textoTurno(String(o['fecha_turno']), o['turno'] === null ? null : Number(o['turno'])), cliente: o['nombre_cliente'], estado: o['estado'],
-            modalidad: o['modalidad'], mesa: o['mesa'], mesa_zona: o['mesa_zona'], pago_previsto: o['pago_previsto'], telefono: o['modalidad'] === 'recoger' || o['modalidad'] === 'domicilio' ? o['telefono'] : null, direccion: o['modalidad'] === 'domicilio' ? o['direccion'] : null, referencias: o['modalidad'] === 'domicilio' ? o['referencias'] : null, costo_envio: Number(o['costo_envio'] ?? 0), descuento: Number(o['descuento'] ?? 0), desc_promo: Number(o['desc_promo'] ?? 0), promos: promosPorOrden.get(id) ?? [], descuentos: descPorOrden.get(id) ?? [], origen: o['origen'],
+            modalidad: o['modalidad'], mesa: o['mesa'], mesa_zona: o['mesa_zona'], pago_previsto: o['pago_previsto'], telefono: o['modalidad'] === 'recoger' || o['modalidad'] === 'domicilio' ? o['telefono'] : null, direccion: o['modalidad'] === 'domicilio' ? o['direccion'] : null, referencias: o['modalidad'] === 'domicilio' ? o['referencias'] : null, costo_envio: Number(o['costo_envio'] ?? 0), descuento: Number(o['descuento'] ?? 0), desc_promo: Number(o['desc_promo'] ?? 0), promos: promosPorOrden.get(id) ?? [], descuentos: descPorOrden.get(id) ?? [], cupon: cuponPorOrden.get(id) ?? null, origen: o['origen'],
             hora: String(o['creado_en']).slice(11, 16), total, pagado: pagadoMonto, propina, saldo, devolver: redondear(devolver),
             items: itemsPorOrden.get(id) ?? [], cambios: cambiosPorOrden.get(id) ?? [], // nota de "pedido modificado" (qué se cambió)
             pagos,
@@ -306,7 +309,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
         resumen.cobrado = redondear(resumen.cobrado);
         resumen.propinas = redondear(resumen.propinas);
         resumen.por_cobrar = redondear(resumen.por_cobrar);
-        return { ok: true, fecha, control: cfgCaja.control ? { puede: { descuento: puede(cfgCaja, usuario, 'descuento'), cortesia: puede(cfgCaja, usuario, 'cortesia'), cancelar: puede(cfgCaja, usuario, 'cancelar') }, motivos: MOTIVOS } : null, ordenes: salida, resumen: { ...resumen, por_terminal: [...porTerminal.values()] } };
+        return { ok: true, fecha, cupones: await cuponesEncendidos(c), control: cfgCaja.control ? { puede: { descuento: puede(cfgCaja, usuario, 'descuento'), cortesia: puede(cfgCaja, usuario, 'cortesia'), cancelar: puede(cfgCaja, usuario, 'cancelar') }, motivos: MOTIVOS } : null, ordenes: salida, resumen: { ...resumen, por_terminal: [...porTerminal.values()] } };
       }
 
       // ------------------------------------------------------------ POST
@@ -319,6 +322,13 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
 
         case 'descuento':
           return { ok: true, ...(await aplicarDescuento(c, usuario, cfgCaja, datos)) };
+
+        case 'cupon':
+        case 'quitar_cupon': {
+          const oid = Number(datos['orden_id'] ?? 0) || 0;
+          if ((await c.filas('SELECT id FROM ordenes WHERE id = ? AND negocio_id = ? AND sucursal_id = ?', [oid, c.nid, c.sid])).length === 0) throw fallo('Ese pedido no existe en esta sucursal.', 404);
+          return { ok: true, ...(datos['accion'] === 'cupon' ? await aplicarCupon(c, oid, datos['codigo'], usuario.id) : await quitarCupon(c, oid, usuario.id)) };
+        }
 
         case 'quitar_descuento':
           return { ok: true, ...(await quitarDescuento(c, usuario, cfgCaja, datos)) };

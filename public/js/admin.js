@@ -677,7 +677,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', reservas: 'btn-reservas', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -5009,3 +5009,106 @@ $('btn-reservas').addEventListener('click', async () => {
   abrirPagina(dlgReservas, 'btn-reservas');
 });
 $('rs-cerrar').addEventListener('click', () => dlgReservas.close());
+
+
+/* ------------------------------------------------------------------ */
+/*  Cupones                                                             */
+/* ------------------------------------------------------------------ */
+const dlgCupones = $('dlg-cupones');
+let cuDatos = null, cuTarjetas = [], cuBorrados = [], cuBase = null;
+
+function cuTarjeta(k) {
+  const cambio = () => { resumen(); acActualizar(); };
+  const d = el('details', 'desplegable promo-tarjeta');
+  const sm = el('summary'); const tt = el('span', 'desp-titulo'); const rs = el('span', 'desp-resumen ayuda'); sm.append(tt, rs); d.append(sm);
+  const cuerpo = el('div', 'desp-cuerpo');
+  const campo = (txt, nodo, tip) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (tip) { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = tip; t.append(i); } l.append(t, nodo); return l; };
+  const num = (v, min, max, step = '1') => { const i = document.createElement('input'); i.type = 'number'; i.min = min; i.max = max; i.step = step; i.value = v; i.inputMode = 'decimal'; return i; };
+  const codigo = document.createElement('input'); codigo.type = 'text'; codigo.maxLength = 20; codigo.className = 'cu-codigo'; codigo.value = k.codigo || ''; codigo.placeholder = 'Ej. VERANO10'; codigo.autocapitalize = 'characters';
+  const gen = el('button', 'btn chico', 'Generar'); gen.type = 'button';
+  gen.addEventListener('click', () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; codigo.value = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => L[x % L.length]).join(''); cambio(); });
+  const filaCodigo = el('div', 'cj-com-campos'); filaCodigo.append(campo('Código', codigo, 'Lo que escribe el cliente o el personal. Solo letras y números; no importa si es mayúscula o minúscula.'), gen);
+  const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = k.nombre || ''; nombre.placeholder = 'Ej. Promo de verano';
+  const tipo = document.createElement('select'); for (const [v, t] of [['pct', 'Porcentaje (%)'], ['monto', 'Monto fijo ($)']]) { const o = el('option', '', t); o.value = v; tipo.append(o); } tipo.value = k.tipo || 'pct';
+  const valor = num(k.valor ?? '', 0, 100000, '0.01'); const minimo = num(k.minimo || '', 0, 1000000, '0.01');
+  const filaValor = el('div', 'cj-com-campos'); filaValor.append(campo('Tipo', tipo), campo('Descuenta', valor, 'Si es porcentaje, de 1 a 100. Si es monto, los pesos que se rebajan (nunca más que lo que cubre el cupón).'), campo('Compra mínima ($)', minimo, 'Opcional: el pedido debe llegar a este monto para que el cupón valga.'));
+  const limite = document.createElement('select'); for (const [v, t] of [['ilimitado', 'Ilimitado'], ['uno', 'Un solo uso'], ['max', 'Máximo de usos en total']]) { const o = el('option', '', t); o.value = v; limite.append(o); } limite.value = k.limite || 'ilimitado';
+  const maxU = num(k.max_usos ?? '', 1, 1000000); maxU.placeholder = 'Usos';
+  const filaLimite = el('div', 'cj-com-campos'); filaLimite.append(campo('Límite de uso', limite, 'Un solo uso: el cupón sirve para un único pedido. Máximo: sirve hasta ese total de pedidos. Un cupón cuyo pedido se cancela o al que se le quita el cupón vuelve a quedar disponible.'), campo('Usos permitidos', maxU));
+  const desde = document.createElement('input'); desde.type = 'date'; desde.value = k.desde || ''; const hasta = document.createElement('input'); hasta.type = 'date'; hasta.value = k.hasta || '';
+  const vig = el('div', 'cj-com-campos'); vig.append(campo('Vale desde', desde, 'Opcional. Déjalo vacío para que valga desde ya.'), campo('Vale hasta', hasta, 'Opcional. Incluye ese día.'));
+  const conj = promoLista('Conjuntos que cubre', (cuDatos.conjuntos || []).map((x) => [x.id, x.nombre]), k.conjuntos || [], 'Todo el pedido (si no eliges nada)', cambio);
+  const cats = promoLista('Categorías que cubre', cuDatos.categorias.map((c) => [c.id, c.nombre]), k.categorias || [], 'Todo el pedido (si no eliges nada)', cambio);
+  const prods = promoLista('Platillos que cubre', cuDatos.productos.map((x) => [x.id, x.nombre]), k.productos || [], 'Todo el pedido (si no eliges nada)', cambio);
+  const sucs = promoLista('Sucursales', cuDatos.sucursales.map((s) => [s.id, s.nombre]), k.sucursales || [], 'Todas', cambio);
+  const mods = promoLista('Tipos de pedido', PROMO_MODS, k.modalidades || [], 'Todos', cambio);
+  const activo = document.createElement('input'); activo.type = 'checkbox'; activo.checked = k.activo !== false;
+  const sw = el('label', 'switch'); sw.append(activo, el('span', 'slider'), el('span', '', 'Cupón activo'));
+  const borrar = el('button', 'btn peligro chico', 'Eliminar cupón'); borrar.type = 'button';
+  const usos = el('p', 'ayuda', k.id ? `Se ha usado ${k.usos || 0} ${(k.usos || 0) === 1 ? 'vez' : 'veces'}.` : '');
+  cuerpo.append(filaCodigo, campo('Nombre', nombre, 'Solo para ti y el reporte; el cliente ve el código.'), filaValor, filaLimite, vig, conj.el, cats.el, prods.el, sucs.el, mods.el, sw, usos, borrar);
+  d.append(cuerpo);
+  const resumen = () => {
+    const c = codigo.value.trim().toUpperCase();
+    tt.textContent = c || 'Nuevo cupón';
+    const v = tipo.value === 'pct' ? `${valor.value || 0} %` : dinero.format(Number(valor.value) || 0);
+    const l = limite.value === 'uno' ? 'un solo uso' : limite.value === 'max' ? `máx. ${maxU.value || '?'} usos` : 'sin límite';
+    rs.textContent = `${v} · ${l}${activo.checked ? '' : ' · en pausa'}`;
+    maxU.disabled = limite.value !== 'max' || !cuDatos.puede_editar; maxU.closest('label').hidden = limite.value !== 'max';
+    d.classList.toggle('promo-pausa', !activo.checked);
+  };
+  for (const x of [codigo, nombre, tipo, valor, minimo, limite, maxU, desde, hasta, activo]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
+  const t = {
+    id: k.id || null, el: d,
+    leer: () => ({ id: t.id, codigo: codigo.value.trim().toUpperCase(), nombre: nombre.value.trim(), tipo: tipo.value, valor: Number(valor.value), minimo: Number(minimo.value) || 0, limite: limite.value, max_usos: limite.value === 'max' ? Number(maxU.value) : null, desde: desde.value, hasta: hasta.value, conjuntos: conj.leer(), categorias: cats.leer(), productos: prods.leer(), sucursales: sucs.leer(), modalidades: mods.leer(), activo: activo.checked }),
+  };
+  borrar.addEventListener('click', async () => {
+    if (!(await confirmar(`¿Eliminar el cupón ${codigo.value.trim().toUpperCase() || 'sin código'}? (Si ya se usó en pedidos, mejor pausarlo.)`, { si: 'Eliminar', peligro: true }))) return;
+    if (t.id) cuBorrados.push(t.id);
+    cuTarjetas = cuTarjetas.filter((x) => x !== t); d.remove(); acActualizar();
+  });
+  resumen();
+  return t;
+}
+const cuSnap = () => JSON.stringify({ a: $('cu-activo').checked, p: cuTarjetas.map((t) => t.leer()), b: cuBorrados });
+const cuSucio = () => cuBase !== null && cuSnap() !== cuBase;
+function cuPintar() {
+  const cont = $('cu-lista'); cont.replaceChildren(); cuTarjetas = []; cuBorrados = [];
+  $('cu-activo').checked = cuDatos.activo;
+  for (const k of cuDatos.cupones) { const t = cuTarjeta(k); cuTarjetas.push(t); cont.append(t.el); }
+  if (!cuDatos.cupones.length) cont.append(el('p', 'ayuda', 'Todavía no hay cupones. Crea el primero con «Nuevo cupón».'));
+  const edita = cuDatos.puede_editar;
+  for (const x of dlgCupones.querySelectorAll('input, select, button.peligro, button.chico, #cu-nuevo')) if (x.id !== 'cu-cerrar') x.disabled = !edita;
+  cuBase = cuSnap();
+}
+async function cuCargar() { cuDatos = await pedir(API + 'admin/cupones.php'); cuPintar(); }
+async function cuGuardar() {
+  $('cu-error').textContent = '';
+  try {
+    const base = JSON.parse(cuBase);
+    for (const id of cuBorrados) await enviarJson(API + 'admin/cupones.php', { accion: 'borrar', id });
+    for (const t of cuTarjetas) {
+      const x = t.leer(), antes = base.p.find((b) => b.id === t.id);
+      if (t.id && antes && JSON.stringify(antes) === JSON.stringify(x)) continue;
+      const r = await enviarJson(API + 'admin/cupones.php', { accion: 'guardar', ...x });
+      if (!x.activo || (antes && antes.activo !== x.activo)) await enviarJson(API + 'admin/cupones.php', { accion: 'pausar', id: r.id, activo: x.activo });
+    }
+    if ($('cu-activo').checked !== base.a) await enviarJson(API + 'admin/cupones.php', { accion: 'activo', activo: $('cu-activo').checked });
+    avisar('Cupones guardados');
+    await cuCargar();
+    return true;
+  } catch (err) { $('cu-error').textContent = err.message; return false; }
+}
+PAG['dlg-cupones'] = { sucio: cuSucio, guardar: cuGuardar };
+$('cu-activo').addEventListener('change', () => acActualizar());
+$('cu-nuevo').addEventListener('click', () => {
+  const t = cuTarjeta({ activo: true, tipo: 'pct', limite: 'ilimitado' }); cuTarjetas.push(t);
+  const cont = $('cu-lista'); if (cont.querySelector('p.ayuda')) cont.replaceChildren();
+  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); acActualizar();
+});
+$('btn-cupones').addEventListener('click', async () => {
+  $('cu-error').textContent = '';
+  try { await cuCargar(); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgCupones, 'btn-cupones');
+});
+$('cu-cerrar').addEventListener('click', () => dlgCupones.close());

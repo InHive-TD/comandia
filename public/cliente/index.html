@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/estilos.css?v=1795842000">
   <link rel="stylesheet" href="css/admin.css?v=202611292150">
-  <link rel="stylesheet" href="css/pedidos.css?v=202611291800">
-  <link rel="stylesheet" href="css/cliente.css?v=202612011430">
+  <link rel="stylesheet" href="css/pedidos.css?v=202612012330">
+  <link rel="stylesheet" href="css/cliente.css?v=202612012330">
   <link rel="stylesheet" href="css/plano.css?v=202612011800">
   <link rel="stylesheet" href="api/tema.php">
 </head>
@@ -125,6 +125,14 @@
           <input id="web" type="text" name="web" tabindex="-1" autocomplete="off" aria-hidden="true" class="trampa">
         </div>
 
+        <div id="cupon-caja" class="cupon-caja" hidden>
+          <button type="button" id="cupon-abrir" class="cupon-enlace">🏷️ ¿Tienes un cupón?</button>
+          <div id="cupon-campo" class="cupon-campo" hidden>
+            <input id="cupon-codigo" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Código" aria-label="Código de cupón">
+            <button type="button" id="cupon-aplicar" class="btn">Aplicar</button>
+          </div>
+          <p id="cupon-msg" class="cupon-msg" role="status" hidden></p>
+        </div>
         <div id="promo-lineas" class="promo-lineas" hidden></div>
         <div class="total-fila"><span>Total</span><strong id="total">$0.00</strong></div>
         <p id="espera-previa" class="espera-previa" role="status" hidden></p>
@@ -326,6 +334,6 @@
   <script src="js/comun.js?v=202611292240"></script>
   <script src="js/eventos.js?v=1795557467"></script>
   <script src="js/selectorMesa.js?v=202612011800"></script>
-  <script src="js/cliente.js?v=202612011800"></script>
+  <script src="js/cliente.js?v=202612012330"></script>
 </body>
 </html>
