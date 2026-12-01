@@ -1078,9 +1078,18 @@ fieldset.extras-campo { position: relative; }
 .fa-et { display: flex; align-items: center; gap: 6px; }
 
 /* Control de descuentos: quién autoriza cada acción */
-.ct-grupo { padding: 8px 0; border-bottom: 1px solid var(--borde, #e3e6e4); }
-.ct-grupo:last-child { border-bottom: 0; }
-.ct-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ct-cab .btn { margin-left: auto; }
-.ct-roles { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
-.ct-rol { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.cc-grupo { padding: 8px 0; border-bottom: 1px solid var(--borde, #e3e6e4); }
+.cc-grupo:last-child { border-bottom: 0; }
+.cc-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cc-cab .btn { margin-left: auto; }
+.cc-roles { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
+.cc-rol { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* Reporte de descuentos y cancelaciones */
+.i-control { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z%22/%3E%3Cpath d=%22M9 12l2 2 4-4%22/%3E%3C/svg%3E"); }
+.ctr-resumen { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.ctr-tile { display: flex; flex-direction: column; padding: 8px 14px; border: 1px solid var(--borde, #e3e6e4); border-radius: 10px; background: #fff; }
+.ctr-scroll { overflow-x: auto; }
+table.ctr { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.ctr th, table.ctr td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--borde, #e3e6e4); vertical-align: top; }
+table.ctr th { white-space: nowrap; font-weight: 700; }

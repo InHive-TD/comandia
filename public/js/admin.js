@@ -677,7 +677,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -3278,48 +3278,48 @@ let datosCaja = null, cjBase = null;
 const cjCajasEl = () => [...document.querySelectorAll('#cj-ambitos input[data-d]')];
 const cjSeleccion = () => cjCajasEl().filter((x) => x.checked).map((x) => x.dataset.d);
 /* ---- Control de descuentos, cortesías y cancelaciones: qué roles autorizan cada acción (el dueño siempre puede) ---- */
-const CT_ACCIONES = [['descuento', 'Dar descuentos', 'Porcentaje o monto del pedido, o sobre un platillo.'], ['cortesia', 'Dar cortesías (100 %)', 'Regalar un platillo o todo el pedido.'], ['cancelar', 'Cancelar pedidos y quitar platillos', 'Cancelar un pedido, o quitar un platillo ya levantado.']];
-const CT_ROLES = [['gerente', 'Gerente'], ['caja', 'Caja'], ['mesero', 'Mesero'], ['taquero', 'Cocina']];
-function ctPintar() {
-  const cont = $('ct-grupos');
+const CC_ACCIONES = [['descuento', 'Dar descuentos', 'Porcentaje o monto del pedido, o sobre un platillo.'], ['cortesia', 'Dar cortesías (100 %)', 'Regalar un platillo o todo el pedido.'], ['cancelar', 'Cancelar pedidos y quitar platillos', 'Cancelar un pedido, o quitar un platillo ya levantado.']];
+const CC_ROLES = [['gerente', 'Gerente'], ['caja', 'Caja'], ['mesero', 'Mesero'], ['taquero', 'Cocina']];
+function ccPintar() {
+  const cont = $('cc-grupos');
   if (cont.childElementCount) return;
-  for (const [k, et, tip] of CT_ACCIONES) {
-    const g = el('div', 'ct-grupo');
-    const cab = el('div', 'ct-cab');
+  for (const [k, et, tip] of CC_ACCIONES) {
+    const g = el('div', 'cc-grupo');
+    const cab = el('div', 'cc-cab');
     const t = el('span', 'tip', 'i'); t.tabIndex = 0; t.dataset.tip = tip;
     const todo = el('button', 'btn chico', 'Seleccionar todo'); todo.type = 'button';
-    todo.addEventListener('click', () => { const cs = [...g.querySelectorAll('input:not(:disabled)')]; const on = cs.some((x) => !x.checked); cs.forEach((x) => { x.checked = on; }); ctResumen(); acActualizar(); });
+    todo.addEventListener('click', () => { const cs = [...g.querySelectorAll('input:not(:disabled)')]; const on = cs.some((x) => !x.checked); cs.forEach((x) => { x.checked = on; }); ccResumen(); acActualizar(); });
     cab.append(el('strong', '', et), t, todo);
     g.append(cab);
-    const fila = el('div', 'ct-roles');
-    const dueno = el('label', 'ct-rol'); const d = document.createElement('input'); d.type = 'checkbox'; d.checked = true; d.disabled = true; dueno.append(d, el('span', '', 'Dueño'));
+    const fila = el('div', 'cc-roles');
+    const dueno = el('label', 'cc-rol'); const d = document.createElement('input'); d.type = 'checkbox'; d.checked = true; d.disabled = true; dueno.append(d, el('span', '', 'Dueño'));
     fila.append(dueno);
-    for (const [r, nom] of CT_ROLES) {
-      const l = el('label', 'ct-rol'); const c = document.createElement('input'); c.type = 'checkbox'; c.dataset.ct = k; c.dataset.rol = r;
-      c.addEventListener('change', () => { ctResumen(); acActualizar(); });
+    for (const [r, nom] of CC_ROLES) {
+      const l = el('label', 'cc-rol'); const c = document.createElement('input'); c.type = 'checkbox'; c.dataset.cc = k; c.dataset.rol = r;
+      c.addEventListener('change', () => { ccResumen(); acActualizar(); });
       l.append(c, el('span', '', nom)); fila.append(l);
     }
     g.append(fila); cont.append(g);
   }
 }
-const ctCasillas = () => [...document.querySelectorAll('#ct-grupos input[data-ct]')];
-function ctLeer() {
+const ccCasillas = () => [...document.querySelectorAll('#cc-grupos input[data-cc]')];
+function ccLeer() {
   const r = { descuento: [], cortesia: [], cancelar: [] };
-  for (const c of ctCasillas()) if (c.checked) r[c.dataset.ct].push(c.dataset.rol);
+  for (const c of ccCasillas()) if (c.checked) r[c.dataset.cc].push(c.dataset.rol);
   return r;
 }
-function ctPoner(perm) {
-  ctPintar();
+function ccPoner(perm) {
+  ccPintar();
   const p = perm || { descuento: [], cortesia: [], cancelar: [] };
-  for (const c of ctCasillas()) c.checked = (p[c.dataset.ct] || []).includes(c.dataset.rol);
-  ctResumen();
+  for (const c of ccCasillas()) c.checked = (p[c.dataset.cc] || []).includes(c.dataset.rol);
+  ccResumen();
 }
-function ctResumen() {
-  const p = ctLeer();
+function ccResumen() {
+  const p = ccLeer();
   const t = (n) => (n ? `${n} rol${n === 1 ? '' : 'es'} + dueño` : 'solo dueño');
-  $('ct-resumen').textContent = `Descuentos: ${t(p.descuento.length)} · Cortesías: ${t(p.cortesia.length)} · Cancelar: ${t(p.cancelar.length)}`;
+  $('cc-resumen').textContent = `Descuentos: ${t(p.descuento.length)} · Cortesías: ${t(p.cortesia.length)} · Cancelar: ${t(p.cancelar.length)}`;
 }
-const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100), control: $('cj-control').checked, perm: ctLeer() });
+const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100), control: $('cj-control').checked, perm: ccLeer() });
 /** Proveedores de terminales conectadas: lo que cambia entre uno y otro (textos y campos). */
 const PROV = {
   mercadopago: { nombre: 'Mercado Pago', icono: '🌐', modos: [['apagado', 'Apagado'], ['simulacion', 'Simulación (sin Mercado Pago)'], ['prueba', 'Prueba (credenciales de prueba)'], ['produccion', 'Producción (cobros reales)']],
@@ -3352,7 +3352,7 @@ function cjPonerValores(cfg) {
   $('cj-fondo').checked = !!cfg.pedir_fondo; $('cj-mesero').checked = !!cfg.mesero_cobra;
   $('cj-terminales').checked = !!cfg.terminales; $('cj-propia').checked = !!cfg.terminal_propia;
   $('cj-ref').value = cfg.ref_tarjeta || 'no';
-  $('cj-control').checked = !!cfg.control; ctPoner(cfg.perm);
+  $('cj-control').checked = !!cfg.control; ccPoner(cfg.perm);
   $('cj-propina').checked = cfg.propina !== false; $('cj-pct').value = (cfg.propina_pct || [5, 10, 15]).join(', ');
 }
 function cjVista() {
@@ -3362,7 +3362,7 @@ function cjVista() {
   $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
   if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
   $('cj-pct-fila').hidden = !$('cj-propina').checked;
-  $('ct-desp').hidden = !$('cj-control').checked;
+  $('cc-desp').hidden = !$('cj-control').checked;
   $('cj-propia-fila').hidden = !$('cj-terminales').checked;
   $('cj-term-desp').hidden = !$('cj-terminales').checked;
 }
@@ -4389,3 +4389,62 @@ $('btn-facturacion').addEventListener('click', async () => {
   abrirPagina(dlgFactura, 'btn-facturacion');
 });
 $('fa-cerrar').addEventListener('click', () => dlgFactura.close());
+
+
+/* ------------------------------------------------------------------ */
+/*  Reporte de descuentos, cortesías y cancelaciones (bitácora)        */
+/* ------------------------------------------------------------------ */
+const dlgControl = $('dlg-control');
+const CC_TIPOS = { descuento: 'Descuento', cortesia: 'Cortesía', descuento_quitado: 'Descuento quitado', cancel_pedido: 'Pedido cancelado', cancel_platillo: 'Platillo quitado' };
+function ccRango(r) {
+  const hoy = new Date(); let a = new Date(hoy), b = new Date(hoy);
+  if (r === 'ayer') { a.setDate(a.getDate() - 1); b = new Date(a); }
+  else if (r === '7') a.setDate(a.getDate() - 6);
+  else if (r === '30') a.setDate(a.getDate() - 29);
+  else if (r === 'mes') a = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  $('ctr-desde').value = isoLocal(a); $('ctr-hasta').value = isoLocal(b);
+}
+let ccCarga = 0;
+async function ccCargar() {
+  $('ctr-error').textContent = '';
+  const mia = ++ccCarga;
+  const q = new URLSearchParams({ desde: $('ctr-desde').value, hasta: $('ctr-hasta').value, sucursal: $('ctr-sucursal').value || '0' });
+  let r;
+  try { r = await pedir(API + 'admin/control-reporte.php?' + q); } catch (err) { $('ctr-error').textContent = err.message; return; }
+  if (mia !== ccCarga) return;
+  $('ctr-suc-fila').hidden = !r.puede_elegir;
+  const sel = $('ctr-sucursal');
+  if (sel.options.length !== r.sucursales.length + 1) {
+    sel.replaceChildren(new Option('Todas', '0'), ...r.sucursales.map((s) => new Option(s.nombre, String(s.id))));
+  }
+  sel.value = String(r.sucursal || 0);
+  const res = $('ctr-resumen'); res.replaceChildren();
+  if (!r.activo) res.append(el('p', 'ayuda', 'El control está apagado: no se están registrando descuentos ni cancelaciones nuevas.'));
+  for (const k of Object.keys(CC_TIPOS)) {
+    const x = r.resumen.find((y) => y.tipo === k); if (!x) continue;
+    const t = el('div', 'ctr-tile');
+    t.append(el('span', 'ayuda', CC_TIPOS[k]), el('strong', '', `${x.veces} · ${dinero.format(Number(x.monto))}`));
+    res.append(t);
+  }
+  const cont = $('ctr-tabla'); cont.replaceChildren();
+  if (!r.filas.length) { cont.append(el('p', 'vacio', 'No hay movimientos en este periodo.')); return; }
+  const tb = el('table', 'ctr'); const cab = el('tr');
+  for (const h of ['Fecha', 'Tipo', 'Pedido', 'Detalle', 'Monto', 'Motivo', 'Lo pidió', 'Lo autorizó', ...(r.sucursales.length > 1 && !r.sucursal ? ['Sucursal'] : [])]) cab.append(el('th', '', h));
+  tb.append(cab);
+  for (const f of r.filas) {
+    const tr = el('tr');
+    const motivo = f.motivo_txt + (f.nota ? ' — ' + f.nota : '');
+    const cel = [f.cuando, CC_TIPOS[f.tipo] || f.tipo, '#' + String(f.turno ?? f.orden_id).slice(-3), f.detalle || '', dinero.format(Number(f.monto)), motivo, f.pidio || '—', `${f.autorizo || '—'} (${ROL_TEXTO[f.rol] || f.rol})`, ...(r.sucursales.length > 1 && !r.sucursal ? [f.sucursal || ''] : [])];
+    for (const c of cel) tr.append(el('td', '', c));
+    tb.append(tr);
+  }
+  const caja = el('div', 'ctr-scroll'); caja.append(tb); cont.append(caja);
+}
+$('btn-control').addEventListener('click', () => {
+  if (!$('ctr-desde').value) ccRango('7');
+  abrirPagina(dlgControl, 'btn-control');
+  ccCargar();
+});
+$('ctr-cerrar').addEventListener('click', () => dlgControl.close());
+document.querySelectorAll('[data-cc-rango]').forEach((b) => b.addEventListener('click', () => { ccRango(b.dataset.ccRango); ccCargar(); }));
+['ctr-desde', 'ctr-hasta', 'ctr-sucursal'].forEach((id) => $(id).addEventListener('change', ccCargar));

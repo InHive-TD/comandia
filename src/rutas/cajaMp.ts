@@ -107,14 +107,15 @@ export async function rutasCajaMp(app: FastifyInstance): Promise<void> {
     method: 'GET',
     url: '/admin/control-reporte',
     handler: async (req) => {
-      await requerirGestion(req);
+      const u = await requerirGestion(req);
       const c = contexto(req);
       const q = req.query as Record<string, unknown>;
+      const suc = u.rol === 'admin' ? (Number(q['sucursal'] ?? 0) || 0) : c.sid;   // el dueño ve todas o una; el gerente solo la suya
       const ok = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
       const hoy = String((await c.filas('SELECT CURDATE() AS f'))[0]?.['f']);
       const hasta = ok(q['hasta']) ? q['hasta'] : hoy;
       const desde = ok(q['desde']) ? q['desde'] : hasta;
-      return { ok: true, desde, hasta, activo: (await cajaDe(c.nid, c.sid)).control, ...(await reporteControl(c, desde, hasta)) };
+      return { ok: true, desde, hasta, activo: (await cajaDe(c.nid, c.sid)).control, ...(await reporteControl(c, desde, hasta, suc)), sucursal: suc, puede_elegir: u.rol === 'admin' };
     },
   });
 

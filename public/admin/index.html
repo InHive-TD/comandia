@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202612010100">
+  <link rel="stylesheet" href="../css/admin.css?v=202612010300">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -125,6 +125,7 @@
         </div>
         <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios</button>
         <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación</button>
+        <button id="btn-control" data-titulo="Descuentos y cancelaciones" class="btn nav-ico i-control" type="button">Descuentos</button>
         <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia</button>
       </div>
         <div class="menu-usuario">
@@ -553,9 +554,9 @@
         </div>
       </details>
       <label class="switch"><input id="cj-control" type="checkbox"><span class="slider"></span><span>🛡️ Controlar descuentos, cortesías y cancelaciones <span class="tip" tabindex="0" data-tip="Apagado, todo funciona como siempre. Encendido, descontar, regalar o cancelar exige que el rol tenga permiso y un motivo, y todo queda en una bitácora con quién lo pidió, quién lo autorizó, el monto y el pedido.">i</span></span></label>
-      <details id="ct-desp" class="desplegable" hidden>
-        <summary><span class="desp-titulo">🛡️ Quién puede autorizar</span><span id="ct-resumen" class="desp-resumen ayuda"></span></summary>
-        <div class="desp-cuerpo" id="ct-grupos"></div>
+      <details id="cc-desp" class="desplegable" hidden>
+        <summary><span class="desp-titulo">🛡️ Quién puede autorizar</span><span id="cc-resumen" class="desp-resumen ayuda"></span></summary>
+        <div class="desp-cuerpo" id="cc-grupos"></div>
       </details>
       <details id="tk-desp" class="desplegable">
         <summary><span class="desp-titulo">🧾 Vista previa de tickets</span><span class="desp-resumen ayuda">Cobro, cuenta, comanda y corte</span></summary>
@@ -568,6 +569,29 @@
       </div>
       <p id="cj-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="caja-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-control" class="dlg-ancho pagina">
+    <div class="formulario dialogo">
+      <h2>Descuentos, cortesías y cancelaciones</h2>
+      <p class="ayuda">Todo lo que se descontó, regaló o canceló, con el motivo, quién lo pidió y quién lo autorizó. Se llena solo cuando el control está encendido en Ajustes de caja.</p>
+      <div class="tb-filtros">
+        <div class="rep-rapidos" role="group" aria-label="Periodos">
+          <button class="btn chico" type="button" data-cc-rango="hoy">Hoy</button>
+          <button class="btn chico" type="button" data-cc-rango="ayer">Ayer</button>
+          <button class="btn chico" type="button" data-cc-rango="7">7 días</button>
+          <button class="btn chico" type="button" data-cc-rango="30">30 días</button>
+          <button class="btn chico" type="button" data-cc-rango="mes">Este mes</button>
+        </div>
+        <label>Desde <input id="ctr-desde" type="date"></label>
+        <label>Hasta <input id="ctr-hasta" type="date"></label>
+        <label id="ctr-suc-fila">Sucursal <select id="ctr-sucursal"></select></label>
+      </div>
+      <p id="ctr-error" class="msg-error" role="alert"></p>
+      <div id="ctr-resumen" class="ctr-resumen"></div>
+      <div id="ctr-tabla" class="ctr-tabla"></div>
+      <div class="acciones-dialogo"><button id="ctr-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1130,7 +1154,7 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202612010100"></script>
+  <script src="../js/admin.js?v=202612010300"></script>
   <script src="../js/ticketsVista.js?v=202611302350"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>

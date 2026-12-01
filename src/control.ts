@@ -130,18 +130,21 @@ export async function anotarCancelacion(c: Cx, u: Usuario, m: { motivo: string; 
   await bitacora(c, u, { tipo: f.item_id ? 'cancel_platillo' : 'cancel_pedido', orden_id: f.orden_id, item_id: f.item_id ?? null, monto: f.monto, detalle: f.detalle, ...m });
 }
 
-/** Reporte de la bitácora por periodo (fechas AAAA-MM-DD, ambas incluidas). */
-export async function reporteControl(c: Cx, desde: string, hasta: string): Promise<{ filas: Fila[]; resumen: Fila[] }> {
+/** Reporte de la bitácora por periodo (fechas AAAA-MM-DD, ambas incluidas). `sucursal` 0 = todas las de la empresa. */
+export async function reporteControl(c: Cx, desde: string, hasta: string, sucursal: number): Promise<{ filas: Fila[]; resumen: Fila[]; sucursales: Fila[] }> {
+  const filtro = sucursal > 0 ? ' AND b.sucursal_id = ?' : '';
+  const pars: unknown[] = sucursal > 0 ? [c.nid, desde, hasta, sucursal] : [c.nid, desde, hasta];
   const filas = await c.filas(
-    `SELECT b.id, DATE_FORMAT(b.creado_en, '%Y-%m-%d %H:%i') AS cuando, b.tipo, b.orden_id, o.turno, b.monto, b.detalle, b.motivo, b.nota, b.pidio, u.nombre AS autorizo, b.rol
-       FROM control_bitacora b LEFT JOIN usuarios u ON u.id = b.usuario_id LEFT JOIN ordenes o ON o.id = b.orden_id
-      WHERE b.negocio_id = ? AND b.sucursal_id = ? AND DATE(b.creado_en) BETWEEN ? AND ? ORDER BY b.id DESC LIMIT 1000`,
-    [c.nid, c.sid, desde, hasta],
+    `SELECT b.id, DATE_FORMAT(b.creado_en, '%Y-%m-%d %H:%i') AS cuando, b.tipo, b.orden_id, o.turno, o.fecha_turno, b.monto, b.detalle, b.motivo, b.nota, b.pidio, u.nombre AS autorizo, b.rol, s.nombre AS sucursal
+       FROM control_bitacora b LEFT JOIN usuarios u ON u.id = b.usuario_id LEFT JOIN ordenes o ON o.id = b.orden_id LEFT JOIN sucursales s ON s.id = b.sucursal_id
+      WHERE b.negocio_id = ? AND DATE(b.creado_en) BETWEEN ? AND ?${filtro} ORDER BY b.id DESC LIMIT 1000`,
+    pars,
   );
   const resumen = await c.filas(
-    `SELECT tipo, COUNT(*) AS veces, COALESCE(SUM(monto), 0) AS monto FROM control_bitacora
-      WHERE negocio_id = ? AND sucursal_id = ? AND DATE(creado_en) BETWEEN ? AND ? GROUP BY tipo`,
-    [c.nid, c.sid, desde, hasta],
+    `SELECT b.tipo, COUNT(*) AS veces, COALESCE(SUM(b.monto), 0) AS monto FROM control_bitacora b
+      WHERE b.negocio_id = ? AND DATE(b.creado_en) BETWEEN ? AND ?${filtro} GROUP BY b.tipo`,
+    pars,
   );
-  return { filas: filas.map((f) => ({ ...f, motivo_txt: MOTIVOS[String(f['motivo'])] ?? f['motivo'] })), resumen };
+  const sucursales = await c.filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? ORDER BY id', [c.nid]);
+  return { filas: filas.map((f) => ({ ...f, motivo_txt: MOTIVOS[String(f['motivo'])] ?? f['motivo'] })), resumen, sucursales };
 }
