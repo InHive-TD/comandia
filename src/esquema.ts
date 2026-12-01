@@ -369,6 +369,24 @@ async function actualizarV2(): Promise<void> {
     creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY ix_promo_negocio (negocio_id, activa)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Conjuntos: listas reutilizables de platillos y categorías (las usan las promociones). Valor global y, opcionalmente, otra lista por sucursal
+  await asegurarColumna('promociones', 'conjuntos', 'TEXT NULL');
+  await ejecutar(`CREATE TABLE IF NOT EXISTS conjuntos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(60) NOT NULL,
+    productos TEXT NULL,
+    categorias TEXT NULL,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_conjunto_negocio (negocio_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS conjunto_sucursales (
+    conjunto_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    productos TEXT NULL,
+    categorias TEXT NULL,
+    PRIMARY KEY (conjunto_id, sucursal_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   // Combos: precio fijo con espacios a elegir; precio base y, opcionalmente, otro por sucursal
   await ejecutar(`CREATE TABLE IF NOT EXISTS combos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

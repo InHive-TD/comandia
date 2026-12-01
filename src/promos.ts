@@ -6,11 +6,13 @@
  */
 import type { Cx } from './ordenes.js';
 import { redondear } from './ordenes.js';
+import { contenidoEn, leerConjuntos, listaIds } from './conjuntos.js';
 
 export type TipoPromo = 'nxm' | 'pct';
 export interface Promo {
   id: number; nombre: string; tipo: TipoPromo; n: number; m: number; pct: number;
   productos: number[]; categorias: number[];
+  conjuntos: number[];       // conjuntos cuyo contenido (en la sucursal del pedido) se suma a productos y categorías
   dias: number[];            // 0 = domingo … 6 = sábado; vacío = todos
   hora_ini: string | null; hora_fin: string | null;   // 'HH:MM'; sin horario = todo el día
   sucursales: number[];      // vacío = todas
@@ -75,7 +77,7 @@ const csv = (v: unknown): string[] => String(v ?? '').split(',').map((x) => x.tr
 export function filaAPromo(f: Record<string, unknown>): Promo {
   return {
     id: Number(f['id']), nombre: String(f['nombre']), tipo: f['tipo'] === 'pct' ? 'pct' : 'nxm', n: Number(f['n']), m: Number(f['m']), pct: Number(f['pct']),
-    productos: lista(f['productos']), categorias: lista(f['categorias']), dias: csv(f['dias']).map(Number).filter((x) => x >= 0 && x <= 6),
+    productos: lista(f['productos']), categorias: lista(f['categorias']), conjuntos: lista(f['conjuntos']), dias: csv(f['dias']).map(Number).filter((x) => x >= 0 && x <= 6),
     hora_ini: f['hora_ini'] ? String(f['hora_ini']) : null, hora_fin: f['hora_fin'] ? String(f['hora_fin']) : null,
     sucursales: lista(f['sucursales']), modalidades: csv(f['modalidades']), prioridad: Number(f['prioridad']), activa: Number(f['activa']) === 1,
   };
@@ -94,7 +96,20 @@ export async function promosVigentes(c: Cx, sucursal: number, modalidad: string,
   const fs = await c.filas('SELECT * FROM promociones WHERE negocio_id = ? AND activa = 1', [c.nid]);
   const [fecha, hora] = [cuando.slice(0, 10), cuando.slice(11, 16)];
   const dia = new Date(Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7)) - 1, Number(fecha.slice(8, 10))).getDay();
-  return fs.map(filaAPromo).filter((p) => {
+  const promos = fs.map(filaAPromo);
+  // Se suma lo de cada conjunto (en esta sucursal) a los platillos y categorías de la promoción
+  const usados = [...new Set(promos.flatMap((p) => p.conjuntos))];
+  if (usados.length) {
+    const porId = new Map((await leerConjuntos(c, usados)).map((k) => [k.id, k]));
+    for (const p of promos) {
+      for (const id of p.conjuntos) {
+        const k = porId.get(id); if (!k) continue;
+        const cont = contenidoEn(k, sucursal);
+        p.productos = [...new Set([...p.productos, ...cont.productos])]; p.categorias = [...new Set([...p.categorias, ...cont.categorias])];
+      }
+    }
+  }
+  return promos.filter((p) => {
     if (p.sucursales.length && !p.sucursales.includes(sucursal)) return false;
     if (p.modalidades.length && !p.modalidades.includes(modalidad)) return false;
     if (p.dias.length && !p.dias.includes(dia)) return false;
