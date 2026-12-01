@@ -1093,3 +1093,13 @@ fieldset.extras-campo { position: relative; }
 table.ctr { border-collapse: collapse; width: 100%; font-size: .9rem; }
 table.ctr th, table.ctr td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--borde, #e3e6e4); vertical-align: top; }
 table.ctr th { white-space: nowrap; font-weight: 700; }
+
+/* Promociones */
+.i-promo { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M20 12v9H4v-9%22/%3E%3Crect x=%222%22 y=%227%22 width=%2220%22 height=%225%22/%3E%3Cpath d=%22M12 22V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z%22/%3E%3C/svg%3E"); }
+#promo-lista { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.promo-tarjeta .desp-cuerpo { display: flex; flex-direction: column; gap: 10px; }
+.promo-tarjeta.promo-pausa > summary { opacity: .6; }
+.promo-campo { display: flex; flex-direction: column; gap: 4px; }
+.promo-casillas { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; max-height: 220px; overflow: auto; }
+.promo-casillas label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; width: auto; }
+.promo-casillas input { width: auto; min-height: 0; }

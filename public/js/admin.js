@@ -677,7 +677,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -4449,3 +4449,133 @@ $('btn-control').addEventListener('click', () => {
 $('ctr-cerrar').addEventListener('click', () => dlgControl.close());
 document.querySelectorAll('[data-cc-rango]').forEach((b) => b.addEventListener('click', () => { ccRango(b.dataset.ccRango); ccCargar(); }));
 ['ctr-desde', 'ctr-hasta', 'ctr-sucursal'].forEach((id) => $(id).addEventListener('change', ccCargar));
+
+
+/* ------------------------------------------------------------------ */
+/*  Promociones automáticas (2x1, 3x2, % en ciertos platillos)         */
+/* ------------------------------------------------------------------ */
+const dlgPromos = $('dlg-promos');
+const PROMO_DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
+const PROMO_MODS = [['aqui', 'Comer aquí'], ['llevar', 'Para llevar'], ['recoger', 'Recoger'], ['domicilio', 'A domicilio']];
+let promoDatos = null, promoTarjetas = [], promoBorrados = [], promoBase = null;
+
+/** Desplegable de casillas con «Seleccionar todo» y resumen. `vacio` es lo que significa no marcar nada ('Todas', 'Elige…'). */
+function promoLista(titulo, opciones, marcadas, vacio, cambio) {
+  const d = el('details', 'desplegable');
+  const sm = el('summary'); const tt = el('span', 'desp-titulo', titulo); const rs = el('span', 'desp-resumen ayuda');
+  sm.append(tt, rs); d.append(sm);
+  const cuerpo = el('div', 'desp-cuerpo');
+  const todo = el('button', 'btn chico', 'Seleccionar todo'); todo.type = 'button';
+  const caja = el('div', 'promo-casillas');
+  const cs = opciones.map(([v, nom]) => {
+    const l = el('label', 'cc-rol'); const i = document.createElement('input'); i.type = 'checkbox'; i.value = String(v); i.checked = marcadas.includes(v);
+    l.append(i, el('span', '', nom)); caja.append(l); return i;
+  });
+  const resumen = () => { const n = cs.filter((x) => x.checked).length; rs.textContent = n === 0 ? vacio : n === cs.length ? 'Todos' : n === 1 ? opciones.find(([v]) => String(v) === cs.find((x) => x.checked).value)[1] : n + ' elegidos'; };
+  todo.addEventListener('click', () => { const on = cs.some((x) => !x.checked); cs.forEach((x) => { x.checked = on; }); resumen(); cambio(); });
+  caja.addEventListener('change', () => { resumen(); cambio(); });
+  cuerpo.append(todo, caja); d.append(cuerpo); resumen();
+  return { el: d, leer: () => cs.filter((x) => x.checked).map((x) => (typeof opciones[0][0] === 'number' ? Number(x.value) : x.value)) };
+}
+
+function promoTarjeta(p) {
+  const cambio = () => { resumen(); acActualizar(); };
+  const d = el('details', 'desplegable promo-tarjeta');
+  const sm = el('summary'); const tt = el('span', 'desp-titulo'); const rs = el('span', 'desp-resumen ayuda');
+  sm.append(tt, rs); d.append(sm);
+  const cuerpo = el('div', 'desp-cuerpo');
+  const campo = (txt, nodo, tip) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (tip) { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = tip; t.append(i); } l.append(t, nodo); return l; };
+  const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = p.nombre || ''; nombre.placeholder = 'Ej. 2x1 en tacos';
+  const tipo = document.createElement('select'); for (const [v, t] of [['nxm', 'Llevas N, pagas M (2x1, 3x2…)'], ['pct', 'Porcentaje de descuento']]) { const o = el('option', '', t); o.value = v; tipo.append(o); } tipo.value = p.tipo || 'nxm';
+  const num = (v, min, max, step = '1') => { const i = document.createElement('input'); i.type = 'number'; i.min = min; i.max = max; i.step = step; i.value = v; i.inputMode = 'decimal'; return i; };
+  const n = num(p.n ?? 2, 2, 9), m = num(p.m ?? 1, 1, 8), pct = num(p.pct || '', 1, 100, '0.01');
+  const filaNxM = el('div', 'cj-com-campos'); filaNxM.append(campo('Llevas (N)', n, 'Cuántas piezas lleva el cliente. En 2x1 es 2; en 3x2 es 3.'), campo('Pagas (M)', m, 'Cuántas paga. En 2x1 es 1; en 3x2 es 2. Salen gratis las más baratas.'));
+  const filaPct = el('div', 'cj-com-campos'); filaPct.append(campo('Porcentaje (%)', pct, 'Se descuenta este porcentaje a cada pieza de los platillos elegidos.'));
+  const cats = promoLista('Categorías que entran', promoDatos.categorias.map((c) => [c.id, c.nombre]), p.categorias || [], 'Ninguna', cambio);
+  const prods = promoLista('Platillos que entran', promoDatos.productos.map((x) => [x.id, x.nombre]), p.productos || [], 'Ninguno', cambio);
+  const dias = promoLista('Días', PROMO_DIAS, p.dias || [], 'Todos los días', cambio);
+  const ini = document.createElement('input'); ini.type = 'time'; ini.value = p.hora_ini || ''; const fin = document.createElement('input'); fin.type = 'time'; fin.value = p.hora_fin || '';
+  const horario = el('div', 'cj-com-campos'); horario.append(campo('Desde', ini, 'Déjalo vacío (las dos horas) para que valga todo el día. Si la hora final es menor, cruza la medianoche.'), campo('Hasta', fin));
+  const sucs = promoLista('Sucursales', promoDatos.sucursales.map((s) => [s.id, s.nombre]), p.sucursales || [], 'Todas', cambio);
+  const mods = promoLista('Tipos de pedido', PROMO_MODS, p.modalidades || [], 'Todos', cambio);
+  const prio = num(p.prioridad || 0, -100, 100);
+  const activa = document.createElement('input'); activa.type = 'checkbox'; activa.checked = p.activa !== false;
+  const sw = el('label', 'switch'); sw.append(activa, el('span', 'slider'), el('span', '', 'Promoción activa'));
+  const borrar = el('button', 'btn peligro chico', 'Eliminar promoción'); borrar.type = 'button';
+  const conTip = (txt) => { const s = el('span', '', ''); return s; };
+  cuerpo.append(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo), filaNxM, filaPct, cats.el, prods.el, dias.el, horario, sucs.el, mods.el,
+    campo('Prioridad', prio, 'Si dos promociones aplican a lo mismo gana la que más le ahorra al cliente; con el mismo ahorro, la de mayor prioridad.'), sw, borrar);
+  d.append(cuerpo);
+  const resumen = () => {
+    tt.textContent = nombre.value.trim() || 'Nueva promoción';
+    const regla = tipo.value === 'nxm' ? `Llevas ${n.value}, pagas ${m.value}` : `${pct.value || 0} %`;
+    rs.textContent = `${regla} · ${dias.leer().length ? dias.leer().length + ' días' : 'todos los días'}${ini.value && fin.value ? ` ${ini.value}–${fin.value}` : ''}${activa.checked ? '' : ' · en pausa'}`;
+    filaNxM.hidden = tipo.value !== 'nxm'; filaPct.hidden = tipo.value !== 'pct';
+    d.classList.toggle('promo-pausa', !activa.checked);
+  };
+  for (const x of [nombre, tipo, n, m, pct, ini, fin, prio, activa]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
+  const t = {
+    id: p.id || null, el: d,
+    leer: () => ({ id: t.id, nombre: nombre.value.trim(), tipo: tipo.value, n: Number(n.value), m: Number(m.value), pct: Number(pct.value), productos: prods.leer(), categorias: cats.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked }),
+  };
+  borrar.addEventListener('click', async () => {
+    if (!(await confirmar(`¿Eliminar la promoción «${nombre.value.trim() || 'sin nombre'}»? Los pedidos ya hechos conservan su descuento.`, { si: 'Eliminar', peligro: true }))) return;
+    if (t.id) promoBorrados.push(t.id);
+    promoTarjetas = promoTarjetas.filter((x) => x !== t); d.remove(); acActualizar();
+  });
+  resumen();
+  return t;
+}
+const promoSnap = () => JSON.stringify({ a: $('promo-activo').checked, p: promoTarjetas.map((t) => t.leer()), b: promoBorrados });
+const promoSucio = () => promoBase !== null && promoSnap() !== promoBase;
+function promoPintar() {
+  const cont = $('promo-lista'); cont.replaceChildren(); promoTarjetas = []; promoBorrados = [];
+  $('promo-activo').checked = promoDatos.activo;
+  for (const p of promoDatos.promos) { const t = promoTarjeta(p); promoTarjetas.push(t); cont.append(t.el); }
+  if (!promoDatos.promos.length) cont.append(el('p', 'ayuda', 'Todavía no hay promociones. Crea la primera con «Nueva promoción».'));
+  const edita = promoDatos.puede_editar;
+  for (const x of dlgPromos.querySelectorAll('input, select, button.peligro, #promo-nueva')) if (x.id !== 'promo-cerrar') x.disabled = !edita;
+  promoBase = promoSnap();
+}
+async function promoCargar() { promoDatos = await pedir(API + 'admin/promociones.php'); promoPintar(); }
+async function promoGuardar() {
+  $('promo-error').textContent = '';
+  try {
+    const base = JSON.parse(promoBase);
+    for (const id of promoBorrados) await enviarJson(API + 'admin/promociones.php', { accion: 'borrar', id });
+    for (const t of promoTarjetas) {
+      const x = t.leer(), antes = base.p.find((b) => b.id === t.id);
+      if (t.id && antes && JSON.stringify(antes) === JSON.stringify(x)) continue;
+      const r = await enviarJson(API + 'admin/promociones.php', { accion: 'guardar', ...x });
+      if (!x.activa || (antes && antes.activa !== x.activa)) await enviarJson(API + 'admin/promociones.php', { accion: 'pausar', id: r.id, activa: x.activa });
+    }
+    if ($('promo-activo').checked !== base.a) await enviarJson(API + 'admin/promociones.php', { accion: 'activo', activo: $('promo-activo').checked });
+    avisar('Promociones guardadas');
+    await promoCargar(); promoUso();
+    return true;
+  } catch (err) { $('promo-error').textContent = err.message; return false; }
+}
+PAG['dlg-promos'] = { sucio: promoSucio, guardar: promoGuardar };
+$('promo-activo').addEventListener('change', () => acActualizar());
+$('promo-nueva').addEventListener('click', () => {
+  const t = promoTarjeta({ nombre: '', tipo: 'nxm', n: 2, m: 1 }); promoTarjetas.push(t);
+  const cont = $('promo-lista'); if (cont.querySelector('p.ayuda')) cont.replaceChildren();
+  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); acActualizar();
+});
+async function promoUso(rango) {
+  const hoy = new Date(); let a = new Date(hoy);
+  if (rango === '7') a.setDate(a.getDate() - 6); else if (rango === '30') a.setDate(a.getDate() - 29); else if (rango === 'mes') a = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  let r; try { r = await pedir(API + `admin/promociones-reporte.php?desde=${isoLocal(a)}&hasta=${isoLocal(hoy)}`); } catch (e) { $('promo-error').textContent = e.message; return; }
+  const cont = $('promo-uso'); cont.replaceChildren();
+  if (!r.filas.length) { cont.append(el('p', 'ayuda', 'Sin promociones usadas en este periodo.')); return; }
+  const tb = el('table', 'ctr'); const cab = el('tr'); for (const h of ['Promoción', 'Pedidos', 'Ahorro de clientes']) cab.append(el('th', '', h)); tb.append(cab);
+  for (const f of r.filas) { const tr = el('tr'); for (const v of [f.nombre, String(f.pedidos), dinero.format(f.ahorro)]) tr.append(el('td', '', v)); tb.append(tr); }
+  const sc = el('div', 'ctr-scroll'); sc.append(tb); cont.append(sc);
+}
+document.querySelectorAll('[data-promo-rango]').forEach((b) => b.addEventListener('click', () => promoUso(b.dataset.promoRango)));
+$('btn-promos').addEventListener('click', async () => {
+  $('promo-error').textContent = '';
+  try { await promoCargar(); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgPromos, 'btn-promos'); promoUso('hoy');
+});
+$('promo-cerrar').addEventListener('click', () => dlgPromos.close());
