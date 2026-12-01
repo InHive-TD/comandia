@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
-  <link rel="stylesheet" href="../css/plano.css?v=1795557467">
+  <link rel="stylesheet" href="../css/plano.css?v=202612011800">
   <link rel="stylesheet" href="../css/admin.css?v=202612011330">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
@@ -127,6 +127,7 @@
         <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación</button>
         <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones</button>
         <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos</button>
+        <button id="btn-reservas" data-titulo="Reservaciones de mesa" class="btn nav-ico i-reserva" type="button">Reservaciones</button>
         <button id="btn-conjuntos" data-titulo="Conjuntos" class="btn nav-ico i-conjunto" type="button">Conjuntos</button>
         <button id="btn-control" data-titulo="Descuentos y cancelaciones" class="btn nav-ico i-control" type="button">Descuentos</button>
         <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia</button>
@@ -594,6 +595,18 @@
       <div id="promo-uso" class="ctr-tabla"></div>
       <p id="promo-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="promo-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-reservas" class="dlg-ancho pagina">
+    <div class="formulario dialogo">
+      <h2>Reservaciones de mesa</h2>
+      <p class="ayuda">Los clientes (y tu personal) agendan una mesa por día, hora y número de personas; el sistema asigna una mesa libre con capacidad suficiente y la deja bloqueada en su horario. Solo aplica a sucursales que tienen mesas.</p>
+      <label class="switch"><input id="rs-global" type="checkbox"><span class="slider"></span><span>🪑 Reservaciones activadas <span class="tip" tabindex="0" data-tip="Interruptor general de la empresa. Apagado, ninguna sucursal recibe reservaciones. Encendido, cada sucursal las activa por separado abajo.">i</span></span></label>
+      <label id="rs-suc-fila" class="promo-campo"><span class="fa-et">Sucursal</span><select id="rs-sucursal"></select></label>
+      <div id="rs-cuerpo"></div>
+      <p id="rs-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="rs-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1197,12 +1210,12 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="../js/comun.js?v=202612010200"></script>
-  <script src="../js/selectorMesa.js?v=1795557467"></script>
+  <script src="../js/selectorMesa.js?v=202612011800"></script>
   <script src="../js/tablero.js?v=202612011600"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202612011700"></script>
+  <script src="../js/admin.js?v=202612011800"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>

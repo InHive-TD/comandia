@@ -340,7 +340,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
 
         case 'mesa': {
           // Cambia (o quita) la mesa de un pedido que sigue en curso.
-          const mesa = await leerMesa(c, datos['mesa_id']);
+          const mesa = await leerMesa(c, datos['mesa_id'], datos['confirmar_reserva'] === true);
           await c.ejecutar(
             "UPDATE ordenes SET mesa_id = ?, mesa = ?, mesa_zona = ? WHERE id = ? AND negocio_id = ? AND sucursal_id = ? AND estado IN ('nueva','preparando','lista','entregada')",
             [mesa?.id ?? null, mesa?.nombre ?? null, mesa?.zona ?? null, entero(datos['orden_id']), c.nid, c.sid],

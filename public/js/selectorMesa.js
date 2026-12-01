@@ -38,7 +38,7 @@ function pintarLienzoZona(lienzo, zona) {
   if (poli) lienzo.append(fondoZona(poli));
 }
 
-function elegirMesaEnPlano({ zonas, mesas, elegida, permitirQuitar }) {
+function elegirMesaEnPlano({ zonas, mesas, elegida, permitirQuitar, bloquear }) {
   return new Promise((resolver) => {
     const d = document.createElement('dialog');
     d.className = 'dlg-plano-sel';
@@ -73,6 +73,7 @@ function elegirMesaEnPlano({ zonas, mesas, elegida, permitirQuitar }) {
       for (const m of aqui) {
         const b = el('button', 'plano-mesa ' + (m.forma === 'larga' ? 'rectangular' : m.forma) + (String(m.id) === String(elegida) ? ' elegida' : ''), m.nombre);
         b.type = 'button'; b.style.left = m.x + '%'; b.style.top = m.y + '%'; aplicarTamanoMesa(b, m, (zonas.find((z) => z.id === zona) || {}).ancho_m);
+        if (m.reservada) { b.classList.add('reservada'); b.title = `Reservada a las ${m.reservada.hora} (${m.reservada.nombre})`; b.textContent = '🔒 ' + m.nombre; b.disabled = !!bloquear; }
         b.addEventListener('click', () => elegir(m));
         lienzo.append(b);
       }
@@ -80,7 +81,8 @@ function elegirMesaEnPlano({ zonas, mesas, elegida, permitirQuitar }) {
       const libres = mesas.filter((m) => m.zona_id === null || m.x === null);
       rotSin.hidden = sin.hidden = libres.length === 0;
       for (const m of libres) {
-        const b = el('button', 'btn chico', etiquetaMesaLista(m, zonas)); b.type = 'button';
+        const b = el('button', 'btn chico', etiquetaMesaLista(m, zonas) + (m.reservada ? ` 🔒 ${m.reservada.hora}` : '')); b.type = 'button';
+        if (m.reservada) { b.title = `Reservada a las ${m.reservada.hora} (${m.reservada.nombre})`; b.disabled = !!bloquear; }
         b.addEventListener('click', () => elegir(m));
         sin.append(b);
       }
@@ -99,8 +101,20 @@ function etiquetaMesaLista(m, zonas) {
   return z ? `${m.nombre} · ${z.nombre}` : m.nombre;
 }
 
-function crearCampoMesa(sel, btn, alCambiar) {
+/** `opciones.bloquear`: la mesa con reservación cercana no se puede elegir (pantalla del cliente). Sin eso (personal) se puede, confirmando que llegó quien reservó. */
+function crearCampoMesa(sel, btn, alCambiar, opciones = {}) {
   let datos = { mesas: [], zonas: [], plano: false };
+  let confirmada = '';   // id de la mesa reservada que el personal confirmó
+  const reservadaDe = (id) => (datos.mesas.find((x) => String(x.id) === String(id)) || {}).reservada || null;
+  /** Si la mesa tiene reservación cercana (y es el personal), pide confirmar; devuelve si se puede dejar elegida. */
+  async function permitir(id) {
+    const r = id ? reservadaDe(id) : null;
+    if (!r || opciones.bloquear) return true;
+    if (String(confirmada) === String(id)) return true;
+    const ok = typeof confirmar === 'function' && await confirmar(`La mesa está reservada a las ${r.hora} por ${r.nombre} (${r.personas} personas). ¿Es esa persona? Al continuar la reservación se marcará como «llegó».`, { si: 'Sí, es ella/él' });
+    if (ok) confirmada = String(id);
+    return ok;
+  }
   function refrescar() {
     sel.style.display = datos.plano ? 'none' : '';
     btn.style.display = datos.plano ? '' : 'none';
@@ -109,10 +123,11 @@ function crearCampoMesa(sel, btn, alCambiar) {
     const z = m && datos.zonas.find((q) => q.id === m.zona_id);
     btn.textContent = m ? `🪑 Mesa ${m.nombre}${z ? ' · ' + z.nombre : ''} (cambiar)` : '🪑 Elegir mesa';
   }
-  sel.addEventListener('change', () => { refrescar(); alCambiar(); });
+  sel.addEventListener('change', async () => { if (!(await permitir(sel.value))) sel.value = ''; refrescar(); alCambiar(); });
   btn.addEventListener('click', async () => {
-    const r = await elegirMesaEnPlano({ zonas: datos.zonas, mesas: datos.mesas, elegida: sel.value, permitirQuitar: !!sel.value });
+    const r = await elegirMesaEnPlano({ zonas: datos.zonas, mesas: datos.mesas, elegida: sel.value, permitirQuitar: !!sel.value, bloquear: opciones.bloquear });
     if (r === undefined) return;
+    if (r && !(await permitir(r.id))) return;
     sel.value = r ? String(r.id) : '';
     refrescar();
     alCambiar();
@@ -121,10 +136,12 @@ function crearCampoMesa(sel, btn, alCambiar) {
     poner(d, vacio = 'Elige la mesa…') {
       datos = { mesas: d.mesas || [], zonas: d.zonas || [], plano: d.plano === true };
       const actual = sel.value;
-      sel.replaceChildren(new Option(vacio, ''), ...datos.mesas.map((m) => new Option(etiquetaMesaLista(m, datos.zonas), String(m.id))));
+      sel.replaceChildren(new Option(vacio, ''), ...datos.mesas.map((m) => { const o = new Option(etiquetaMesaLista(m, datos.zonas) + (m.reservada ? ` 🔒 reservada ${m.reservada.hora}` : ''), String(m.id)); if (m.reservada && opciones.bloquear) o.disabled = true; return o; }));
       sel.value = datos.mesas.some((m) => String(m.id) === actual) ? actual : '';
       refrescar();
     },
     refrescar,
+    /** ¿La mesa elegida tiene reservación cercana y el personal confirmó que llegó? (se manda como confirmar_reserva) */
+    reservaConfirmada: () => !!sel.value && !!reservadaDe(sel.value) && String(confirmada) === sel.value,
   };
 }

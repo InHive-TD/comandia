@@ -1408,6 +1408,7 @@ async function levantar(pagarAhora = false) {
       nombre_cliente: cliente,
       modalidad,
       mesa_id: modalidad === 'aqui' && $('mesa').value ? Number($('mesa').value) : undefined,
+      confirmar_reserva: modalidad === 'aqui' && campoMesa.reservaConfirmada() ? true : undefined,
       pago_previsto: pagoPrevisto || undefined,
       telefono: esTodo(modalidad) ? $('telefono').value.trim() : undefined,
       direccion: modalidad === 'domicilio' ? $('dom-direccion').value.trim() : undefined,

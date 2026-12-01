@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/admin.css?v=202611292150">
   <link rel="stylesheet" href="css/pedidos.css?v=202611291800">
   <link rel="stylesheet" href="css/cliente.css?v=202612011430">
-  <link rel="stylesheet" href="css/plano.css?v=1795557467">
+  <link rel="stylesheet" href="css/plano.css?v=202612011800">
   <link rel="stylesheet" href="api/tema.php">
 </head>
 <body>
@@ -37,6 +37,7 @@
   <nav class="cliente-nav" aria-label="Secciones">
     <button id="nav-menu" class="nav-tab" type="button"><span class="nav-ico" aria-hidden="true">🌮</span><span>Menú</span></button>
     <button id="nav-pedido" class="nav-tab" type="button"><span class="nav-ico" aria-hidden="true">🧾</span><span>Mi pedido</span></button>
+    <button id="nav-reservar" class="nav-tab" type="button" hidden><span class="nav-ico" aria-hidden="true">🪑</span><span>Reservar</span></button>
     <button id="nav-pagar" class="nav-tab" type="button"><span class="nav-ico" aria-hidden="true">💳</span><span>Pagar</span></button>
   </nav>
 
@@ -225,6 +226,38 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-reservar">
+    <form id="form-reservar" class="formulario dialogo" autocomplete="off">
+      <h2>Reservar mesa</h2>
+      <p id="rv-info" class="ayuda"></p>
+      <div id="rv-captura">
+        <label>Tu nombre <input id="rv-nombre" type="text" maxlength="80" required></label>
+        <label>Teléfono (10 dígitos) <input id="rv-telefono" type="tel" inputmode="tel" maxlength="16" required></label>
+        <label>Personas <select id="rv-personas"></select></label>
+        <label>Fecha <input id="rv-fecha" type="date" required></label>
+        <label>Hora <select id="rv-hora"><option value="">Elige fecha y personas…</option></select></label>
+        <label>Notas (opcional) <input id="rv-notas" type="text" maxlength="255"></label>
+        <input id="rv-web" type="text" name="web" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true">
+        <p id="rv-error" class="msg-error" role="alert"></p>
+        <div class="acciones-dialogo">
+          <button id="rv-enviar" class="btn principal grande" type="submit">Reservar</button>
+          <button id="rv-cerrar" class="btn" type="button">Cerrar</button>
+        </div>
+        <details class="desplegable"><summary><span class="desp-titulo">Cancelar una reservación</span></summary>
+          <div class="desp-cuerpo">
+            <label>Código <input id="rv-c-codigo" type="text" maxlength="6" style="text-transform:uppercase"></label>
+            <label>Teléfono con el que reservaste <input id="rv-c-telefono" type="tel" inputmode="tel" maxlength="16"></label>
+            <button id="rv-cancelar" class="btn peligro" type="button">Cancelar mi reservación</button>
+          </div>
+        </details>
+      </div>
+      <div id="rv-listo" hidden>
+        <p id="rv-listo-texto"></p>
+        <div class="acciones-dialogo"><button id="rv-listo-cerrar" class="btn principal" type="button">Listo</button></div>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-combo">
     <form id="form-combo" class="formulario dialogo">
       <h2 id="cmb-titulo"></h2>
@@ -292,7 +325,7 @@
 
   <script src="js/comun.js?v=202611292240"></script>
   <script src="js/eventos.js?v=1795557467"></script>
-  <script src="js/selectorMesa.js?v=1795557467"></script>
-  <script src="js/cliente.js?v=202612011430"></script>
+  <script src="js/selectorMesa.js?v=202612011800"></script>
+  <script src="js/cliente.js?v=202612011800"></script>
 </body>
 </html>

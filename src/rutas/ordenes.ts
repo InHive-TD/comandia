@@ -160,7 +160,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const horaPrometida = agregarA === 0 ? await calcularHoraPrometida(c, datos) : null;
       const agendado = horaPrometida !== null;
       const espera = agregarA > 0 ? null : await estimarNuevo(c, modalidad, unidades);
-      const mesa = agregarA > 0 || modalidad !== 'aqui' ? null : await leerMesa(c, datos['mesa_id']);
+      const mesa = agregarA > 0 || modalidad !== 'aqui' ? null : await leerMesa(c, datos['mesa_id'], datos['confirmar_reserva'] === true);
       if (nombreCliente === '' && (porMesa || mesa)) nombreCliente = mesa ? (/mesa/i.test(mesa.nombre) ? mesa.nombre : `Mesa ${mesa.nombre}`) : 'Mesa';
       const orden =
         agregarA > 0

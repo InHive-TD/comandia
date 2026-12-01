@@ -4,6 +4,8 @@
  * Por defecto está apagado; se enciende desde el panel (Pedidos → Plano de mesas).
  */
 import { filas } from './db.js';
+import { ejecutar } from './db.js';
+import { mesasBloqueadas } from './reservas.js';
 
 export async function planoActivoEn(nid: number, sid: number): Promise<boolean> {
   const r = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND clave IN ('plano_mesas', ?)", [nid, `plano_mesas@${sid}`]);
@@ -47,5 +49,8 @@ export async function planoDe(nid: number, sid: number, soloActivas: boolean) {
 export async function mesasParaElegir(nid: number, sid: number) {
   const plano = await planoDe(nid, sid, true);
   const usar = (await planoActivoEn(nid, sid)) && plano.zonas.length > 0 && plano.mesas.some((m) => m.zona_id !== null);
-  return { mesas: plano.mesas, zonas: plano.zonas, plano: usar };
+  // Mesas con una reservación cercana: se marcan para que ni el personal ni el cliente las tomen sin darse cuenta
+  const bloq = await mesasBloqueadas({ ejecutar, filas, nid, sid }, sid);
+  const mesas = plano.mesas.map((m) => { const b = bloq.get(m.id); return b ? { ...m, reservada: { hora: b.hora, nombre: b.nombre, personas: b.personas } } : m; });
+  return { mesas, zonas: plano.zonas, plano: usar };
 }

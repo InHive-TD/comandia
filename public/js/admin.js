@@ -677,7 +677,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', reservas: 'btn-reservas', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -4842,3 +4842,136 @@ $('btn-conjuntos').addEventListener('click', async () => {
   abrirPagina(dlgConjuntos, 'btn-conjuntos');
 });
 $('cn-cerrar').addEventListener('click', () => dlgConjuntos.close());
+
+
+/* ------------------------------------------------------------------ */
+/*  Reservaciones de mesa                                               */
+/* ------------------------------------------------------------------ */
+const dlgReservas = $('dlg-reservas');
+let rsDatos = null, rsBase = null, rsCtl = null;
+
+function rsCampo(txt, nodo, tip) {
+  const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt);
+  if (tip) { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = tip; t.append(i); }
+  l.append(t, nodo); return l;
+}
+const rsNum = (v, min, max) => { const i = document.createElement('input'); i.type = 'number'; i.min = min; i.max = max; i.step = '1'; i.value = v; i.inputMode = 'numeric'; return i; };
+
+function rsPintar() {
+  const D = rsDatos, cont = $('rs-cuerpo'); cont.replaceChildren();
+  $('rs-global').checked = D.global; $('rs-global').disabled = !D.puede_global;
+  const sel = $('rs-sucursal'); sel.replaceChildren(...D.sucursales.map((s) => new Option(s.nombre + (s.activo ? '' : ' (apagada)'), String(s.id)))); sel.value = String(D.sucursal);
+  $('rs-suc-fila').hidden = D.sucursales.length < 2;
+  const c = D.cfg;
+  if (!D.mesas.length) { cont.append(el('p', 'ayuda', 'Esta sucursal no tiene mesas todavía. Créalas en Sucursales y mesas para poder recibir reservaciones.')); rsCtl = { leer: () => ({ cfg: c, caps: [] }) }; rsBase = rsSnap(); return; }
+
+  const activo = document.createElement('input'); activo.type = 'checkbox'; activo.checked = c.activo;
+  const sw = el('label', 'switch'); sw.append(activo, el('span', 'slider'), el('span', '', 'Esta sucursal recibe reservaciones'));
+  const dur = rsNum(c.duracion_min, 30, 360), antes = rsNum(c.antes_min, 0, 240), antic = rsNum(c.anticipacion_min, 0, 10080), dias = rsNum(c.dias_max, 1, 365), pmax = rsNum(c.personas_max, 1, 60);
+  const inter = document.createElement('select'); for (const v of [15, 30, 60]) inter.append(new Option(v + ' min', String(v))); inter.value = String(c.intervalo_min);
+  const hi = document.createElement('input'); hi.type = 'time'; hi.value = c.hora_ini; const hf = document.createElement('input'); hf.type = 'time'; hf.value = c.hora_fin;
+  const rej = el('div', 'rs-rejilla');
+  rej.append(
+    rsCampo('Duración (min)', dur, 'Cuánto tiempo se guarda la mesa por reservación.'),
+    rsCampo('Bloquear antes (min)', antes, 'Desde cuántos minutos antes de la hora la mesa aparece 🔒 reservada y no se puede asignar a otro pedido.'),
+    rsCampo('Anticipación mínima (min)', antic, 'Con cuánta anticipación mínima puede reservar el cliente (60 = hasta una hora antes).'),
+    rsCampo('Días hacia adelante', dias, 'Hasta cuántos días de anticipación se puede reservar.'),
+    rsCampo('Horarios cada', inter),
+    rsCampo('Primera hora', hi, 'Primera hora que se ofrece al cliente.'),
+    rsCampo('Última hora', hf, 'Última hora de llegada que se ofrece (no la hora de cierre).'),
+    rsCampo('Máx. personas', pmax, 'Más personas que esto: el cliente debe llamar a la sucursal.'),
+  );
+  const ajustes = el('details', 'desplegable'); const sm = el('summary'); const t = el('span', 'desp-titulo', 'Ajustes de esta sucursal'); const rs = el('span', 'desp-resumen ayuda');
+  sm.append(t, rs); ajustes.append(sm); const cu = el('div', 'desp-cuerpo'); cu.append(sw, rej); ajustes.append(cu);
+  const caps = el('div', 'rs-caps'); const capIn = [];
+  for (const m of D.mesas) { const i = rsNum(m.capacidad, 1, 60); const l = el('label', '', ''); l.append(el('span', '', 'Mesa ' + m.nombre + (m.zona ? ' · ' + m.zona : '')), i); caps.append(l); capIn.push([m.id, i]); }
+  const dc = el('details', 'desplegable'); const sc = el('summary'); sc.append(el('span', 'desp-titulo', 'Capacidad de las mesas'), el('span', 'desp-resumen ayuda', 'Personas que caben en cada una'));
+  dc.append(sc); const cc = el('div', 'desp-cuerpo'); cc.append(caps); dc.append(cc);
+  const resumen = () => { rs.textContent = `${activo.checked ? 'Activa' : 'Apagada'} · ${dur.value} min`; };
+  for (const x of [activo, dur, antes, antic, dias, inter, hi, hf, pmax, ...capIn.map((q) => q[1])]) { x.addEventListener('input', () => { resumen(); acActualizar(); }); x.addEventListener('change', () => { resumen(); acActualizar(); }); }
+  resumen();
+  cont.append(ajustes, dc);
+  rsCtl = { leer: () => ({
+    cfg: { activo: activo.checked, duracion_min: Number(dur.value), antes_min: Number(antes.value), anticipacion_min: Number(antic.value), dias_max: Number(dias.value), intervalo_min: Number(inter.value), hora_ini: hi.value, hora_fin: hf.value, personas_max: Number(pmax.value) },
+    caps: capIn.map(([id, i]) => ({ id, capacidad: Number(i.value) })),
+  }) };
+  rsAgenda(cont);
+  const edita = true;
+  for (const x of dlgReservas.querySelectorAll('.rs-nuevo input, .rs-nuevo select')) x.disabled = !edita;
+  rsBase = rsSnap();
+}
+const rsSnap = () => JSON.stringify({ g: $('rs-global').checked, ...(rsCtl ? rsCtl.leer() : {}) });
+const rsSucio = () => rsBase !== null && rsSnap() !== rsBase;
+
+/** Agenda del día: lista y alta de reservaciones (son acciones inmediatas, no cambios pendientes). */
+function rsAgenda(cont) {
+  const D = rsDatos;
+  const caja = el('div', 'rs-agenda'); caja.append(el('h3', '', 'Agenda'));
+  const dia = document.createElement('input'); dia.type = 'date'; dia.value = D.fecha;
+  dia.addEventListener('change', () => rsCargar(D.sucursal, dia.value));
+  caja.append(rsCampo('Día', dia));
+  const lista = el('div');
+  if (!D.reservas.length) lista.append(el('p', 'ayuda', 'No hay reservaciones este día.'));
+  for (const r of D.reservas) {
+    const f = el('div', 'rs-fila' + (r.estado === 'cancelada' || r.estado === 'no_llego' ? ' rs-nada' : ''));
+    f.append(el('span', 'rs-hora', r.hora), el('span', 'rs-quien', `${r.nombre} · ${r.personas} pers. · mesa ${r.mesa}${r.telefono ? ' · ' + r.telefono : ''}${r.notas ? ' · ' + r.notas : ''}`),
+      el('span', 'rs-estado ' + r.estado, { activa: 'Por llegar', sentada: 'Llegó', cancelada: 'Cancelada', no_llego: 'No llegó' }[r.estado] || r.estado));
+    const acc = (txt, estado, peligro) => { const b = el('button', 'btn chico' + (peligro ? ' peligro' : ''), txt); b.type = 'button'; b.addEventListener('click', async () => { try { await enviarJson(API + 'admin/reservas.php', { accion: 'estado', id: r.id, estado }); await rsCargar(D.sucursal, D.fecha); } catch (err) { avisar(err.message, true); } }); return b; };
+    if (r.estado === 'activa') f.append(acc('Llegó', 'sentada'), acc('No llegó', 'no_llego'), acc('Cancelar', 'cancelada', true));
+    else f.append(acc('Reactivar', 'activa'));
+    lista.append(f);
+  }
+  caja.append(lista);
+  // Nueva reservación (la hace el personal, p. ej. por teléfono)
+  const nuevo = el('details', 'desplegable'); const sm = el('summary'); sm.append(el('span', 'desp-titulo', '＋ Nueva reservación')); nuevo.append(sm);
+  const cu = el('div', 'desp-cuerpo rs-nuevo');
+  const nom = document.createElement('input'); nom.type = 'text'; nom.maxLength = 80;
+  const tel = document.createElement('input'); tel.type = 'tel'; tel.maxLength = 16;
+  const per = rsNum(2, 1, 60); const fe = document.createElement('input'); fe.type = 'date'; fe.value = D.fecha;
+  const ho = document.createElement('input'); ho.type = 'time'; ho.value = '20:00';
+  const me = document.createElement('select'); me.append(new Option('Asignar automáticamente', '')); for (const m of D.mesas) me.append(new Option(`Mesa ${m.nombre} (${m.capacidad} pers.)`, String(m.id)));
+  const no = document.createElement('input'); no.type = 'text'; no.maxLength = 255;
+  const msg = el('p', 'msg-error'); msg.setAttribute('role', 'alert');
+  const ok = el('button', 'btn principal', 'Reservar'); ok.type = 'button';
+  ok.addEventListener('click', async () => {
+    msg.textContent = '';
+    try {
+      const r = await enviarJson(API + 'admin/reservas.php', { accion: 'crear', sucursal_id: D.sucursal, nombre: nom.value.trim(), telefono: tel.value.trim(), personas: Number(per.value), fecha: fe.value, hora: ho.value, mesa_id: me.value ? Number(me.value) : undefined, notas: no.value.trim() });
+      avisar(`Reservado: mesa ${r.mesa}, código ${r.codigo}`);
+      await rsCargar(D.sucursal, fe.value);
+    } catch (err) { msg.textContent = err.message; }
+  });
+  cu.append(rsCampo('Nombre', nom), rsCampo('Teléfono (opcional)', tel), rsCampo('Personas', per), rsCampo('Fecha', fe), rsCampo('Hora', ho), rsCampo('Mesa', me), rsCampo('Notas (opcional)', no), msg, ok);
+  nuevo.append(cu); caja.append(nuevo);
+  cont.append(caja);
+}
+
+async function rsCargar(sucursal, fecha) {
+  const q = new URLSearchParams(); if (sucursal) q.set('sucursal', sucursal); if (fecha) q.set('fecha', fecha);
+  rsDatos = await pedir(API + 'admin/reservas.php?' + q.toString()); rsPintar();
+}
+async function rsGuardar() {
+  $('rs-error').textContent = '';
+  try {
+    const b = JSON.parse(rsBase), ahora = JSON.parse(rsSnap());
+    if (rsDatos.puede_global && ahora.g !== b.g) await enviarJson(API + 'admin/reservas.php', { accion: 'global', activo: ahora.g });
+    if (ahora.cfg && JSON.stringify(ahora.cfg) !== JSON.stringify(b.cfg)) await enviarJson(API + 'admin/reservas.php', { accion: 'config', sucursal_id: rsDatos.sucursal, cfg: ahora.cfg });
+    if (ahora.caps && JSON.stringify(ahora.caps) !== JSON.stringify(b.caps)) await enviarJson(API + 'admin/reservas.php', { accion: 'capacidad', sucursal_id: rsDatos.sucursal, mesas: ahora.caps });
+    avisar('Reservaciones guardadas');
+    await rsCargar(rsDatos.sucursal, rsDatos.fecha);
+    return true;
+  } catch (err) { $('rs-error').textContent = err.message; return false; }
+}
+PAG['dlg-reservas'] = { sucio: rsSucio, guardar: rsGuardar };
+$('rs-global').addEventListener('change', () => acActualizar());
+$('rs-sucursal').addEventListener('change', async () => {
+  const nueva = Number($('rs-sucursal').value);
+  if (rsSucio() && !(await confirmar('Tienes cambios sin guardar en esta sucursal. ¿Descartarlos?', { si: 'Descartar', peligro: true }))) { $('rs-sucursal').value = String(rsDatos.sucursal); return; }
+  try { await rsCargar(nueva, rsDatos.fecha); } catch (err) { avisar(err.message, true); }
+});
+$('btn-reservas').addEventListener('click', async () => {
+  $('rs-error').textContent = '';
+  try { await rsCargar(0, ''); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgReservas, 'btn-reservas');
+});
+$('rs-cerrar').addEventListener('click', () => dlgReservas.close());

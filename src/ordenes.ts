@@ -11,6 +11,7 @@
  * Contexto (`Cx`): agrupa la forma de consultar (el pool, o una transacción) con la empresa y la sucursal de la petición.
  * Así cada función sirve igual dentro y fuera de una transacción.
  */
+import { mesasBloqueadas } from './reservas.js';
 import type { FastifyRequest } from 'fastify';
 import { aplicarPromos, promosEncendidas } from './promos.js';
 import { combosVigentes, precioEnSucursal } from './combos.js';
@@ -602,9 +603,15 @@ export interface Mesa {
 }
 
 /** Valida la mesa elegida: debe ser una mesa activa de la sucursal actual. Devuelve null si no se eligió ninguna. */
-export async function leerMesa(c: Cx, v: unknown): Promise<Mesa | null> {
+export async function leerMesa(c: Cx, v: unknown, llego = false): Promise<Mesa | null> {
   const id = entero(v);
   if (id <= 0) return null;
+  // Reservación cercana: el cliente (QR) no puede tomar la mesa; el personal sí, confirmando que llegó quien reservó (se marca «sentada»)
+  const bloqueo = (await mesasBloqueadas(c, c.sid)).get(id);
+  if (bloqueo) {
+    if (!llego) throw fallo(`Esa mesa está reservada a las ${bloqueo.hora} (${bloqueo.nombre}). Elige otra.`, 409);
+    await c.ejecutar("UPDATE reservas SET estado = 'sentada' WHERE id = ? AND negocio_id = ?", [bloqueo.reserva_id, c.nid]);
+  }
   const m = await una(c, 'SELECT m.id, m.nombre, z.nombre AS zona FROM mesas m LEFT JOIN zonas z ON z.id = m.zona_id WHERE m.id = ? AND m.negocio_id = ? AND m.sucursal_id = ? AND m.activa = 1', [id, c.nid, c.sid]);
   if (!m) throw fallo('Esa mesa no existe en esta sucursal.', 400);
   return { id: n(m['id']), nombre: String(m['nombre']), zona: m['zona'] === null || m['zona'] === undefined ? null : String(m['zona']) };

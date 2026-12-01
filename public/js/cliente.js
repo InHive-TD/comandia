@@ -47,7 +47,7 @@ let mesasSuc = [];                                    // mesas activas de esta s
 let modoMesa = 'opcional';                            // 'no' | 'opcional' | 'obligatoria' (lo decide el negocio)
 const mesaVisible = () => modalidad === 'aqui' && !destino && mesasSuc.length > 0 && modoMesa !== 'no';
 const mesaObligatoria = () => mesaVisible() && modoMesa === 'obligatoria';
-const campoMesa = crearCampoMesa($('mesa'), $('mesa-plano-btn'), () => actualizarMesaCliente());
+const campoMesa = crearCampoMesa($('mesa'), $('mesa-plano-btn'), () => actualizarMesaCliente(), { bloquear: true });
 /* El nombre es opcional si ya se eligió mesa; para llevar o recoger siempre se pide (la orden se entrega por nombre). */
 const nombreOpcional = () => mesaVisible() && ($('mesa').value !== '' || modoMesa === 'obligatoria');
 function actualizarMesaCliente() {
@@ -67,6 +67,7 @@ function aplicarMesas(suc) {
   const deLaDireccion = new URLSearchParams(location.search).get('mesa');   // QR de una mesa: /…?mesa=ID
   if (deLaDireccion && mesasSuc.some((m) => String(m.id) === deLaDireccion)) { $('mesa').value = deLaDireccion; campoMesa.refrescar(); }
   actualizarMesaCliente();
+  iniciarReservas();
 }
 function aplicarTipos(suc) {
   modalidadesOk = Array.isArray(suc.modalidades) && suc.modalidades.length ? suc.modalidades : ['aqui', 'llevar', 'recoger'];
@@ -1088,3 +1089,59 @@ window.addEventListener('load', medirNav);
     marca.addEventListener('click', (ev) => { ev.preventDefault(); $('nav-menu').click(); });
   }
 }
+
+
+/* ------------------------------------------------------------------ */
+/*  Reservar mesa (solo si el administrador lo activó en la sucursal)  */
+/* ------------------------------------------------------------------ */
+let rvCfg = null;
+async function iniciarReservas() {
+  let r = { activo: false };
+  try { r = await pedir(API + 'cliente/reservas.php'); } catch { /* sin reservaciones */ }
+  rvCfg = r.activo ? r.cfg : null;
+  $('nav-reservar').hidden = !rvCfg;
+}
+async function rvCargarHoras() {
+  const fecha = $('rv-fecha').value, personas = $('rv-personas').value;
+  const sel = $('rv-hora'); $('rv-error').textContent = '';
+  if (!fecha || !personas) { sel.replaceChildren(new Option('Elige fecha y personas…', '')); return; }
+  sel.replaceChildren(new Option('Buscando…', ''));
+  try {
+    const r = await pedir(API + `cliente/reservas.php?fecha=${encodeURIComponent(fecha)}&personas=${encodeURIComponent(personas)}`);
+    sel.replaceChildren(new Option(r.horas.length ? 'Elige la hora…' : 'No hay horarios libres ese día', ''), ...r.horas.map((h) => new Option(h, h)));
+  } catch (err) { sel.replaceChildren(new Option('—', '')); $('rv-error').textContent = err.message; }
+}
+$('nav-reservar').addEventListener('click', () => {
+  if (!rvCfg) return;
+  $('rv-captura').hidden = false; $('rv-listo').hidden = true; $('rv-error').textContent = '';
+  $('rv-info').textContent = `Elige día, hora y cuántos son; te asignamos una mesa. La mesa se guarda por ${rvCfg.duracion_min} minutos.`;
+  $('rv-personas').replaceChildren(...Array.from({ length: rvCfg.personas_max }, (_, i) => new Option(String(i + 1) + (i ? ' personas' : ' persona'), String(i + 1))));
+  $('rv-personas').value = '2';
+  const hoy = new Date(); const f = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  $('rv-fecha').min = f(hoy); $('rv-fecha').max = f(new Date(hoy.getTime() + rvCfg.dias_max * 86400000));
+  $('rv-fecha').value = ''; $('rv-hora').replaceChildren(new Option('Elige fecha y personas…', ''));
+  $('dlg-reservar').showModal();
+});
+$('rv-fecha').addEventListener('change', rvCargarHoras);
+$('rv-personas').addEventListener('change', rvCargarHoras);
+$('rv-cerrar').addEventListener('click', () => $('dlg-reservar').close());
+$('rv-listo-cerrar').addEventListener('click', () => $('dlg-reservar').close());
+$('form-reservar').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('rv-error').textContent = '';
+  if (!$('rv-hora').value) { $('rv-error').textContent = 'Elige la hora.'; return; }
+  $('rv-enviar').disabled = true;
+  try {
+    const r = await enviarJson(API + 'cliente/reservas.php', { nombre: $('rv-nombre').value.trim(), telefono: $('rv-telefono').value.trim(), personas: Number($('rv-personas').value), fecha: $('rv-fecha').value, hora: $('rv-hora').value, notas: $('rv-notas').value.trim(), web: $('rv-web').value });
+    $('rv-captura').hidden = true; $('rv-listo').hidden = false;
+    $('rv-listo-texto').textContent = `¡Listo! Tu mesa quedó reservada el ${r.fecha} a las ${r.hora} (mesa ${r.mesa}, ${r.duracion_min} min). Tu código es ${r.codigo}: guárdalo por si necesitas cancelar.`;
+  } catch (err) { $('rv-error').textContent = err.message; rvCargarHoras().then(() => { $('rv-error').textContent = err.message; }); }
+  finally { $('rv-enviar').disabled = false; }
+});
+$('rv-cancelar').addEventListener('click', async () => {
+  $('rv-error').textContent = '';
+  try {
+    await enviarJson(API + 'cliente/reservas.php', { accion: 'cancelar', codigo: $('rv-c-codigo').value.trim(), telefono: $('rv-c-telefono').value.trim(), web: $('rv-web').value });
+    $('rv-captura').hidden = true; $('rv-listo').hidden = false; $('rv-listo-texto').textContent = 'Tu reservación se canceló.';
+  } catch (err) { $('rv-error').textContent = err.message; }
+});

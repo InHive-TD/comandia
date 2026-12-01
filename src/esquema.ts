@@ -369,6 +369,27 @@ async function actualizarV2(): Promise<void> {
     creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY ix_promo_negocio (negocio_id, activa)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Reservaciones de mesa (opcional, apagado por defecto): capacidad de cada mesa y las reservaciones
+  await asegurarColumna('mesas', 'capacidad', 'TINYINT UNSIGNED NOT NULL DEFAULT 4');
+  await ejecutar(`CREATE TABLE IF NOT EXISTS reservas (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    mesa_id INT UNSIGNED NOT NULL,
+    codigo CHAR(6) NOT NULL,
+    nombre VARCHAR(80) NOT NULL,
+    telefono VARCHAR(15) NULL,
+    personas TINYINT UNSIGNED NOT NULL,
+    inicio DATETIME NOT NULL,
+    fin DATETIME NOT NULL,
+    notas VARCHAR(255) NULL,
+    estado VARCHAR(12) NOT NULL DEFAULT 'activa',
+    origen VARCHAR(10) NOT NULL DEFAULT 'qr',
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_reserva_mesa (mesa_id, inicio),
+    KEY ix_reserva_suc (negocio_id, sucursal_id, inicio),
+    KEY ix_reserva_codigo (negocio_id, codigo)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   // Conjuntos: listas reutilizables de platillos y categorías (las usan las promociones). Valor global y, opcionalmente, otra lista por sucursal
   await asegurarColumna('promociones', 'conjuntos', 'TEXT NULL');
   await ejecutar(`CREATE TABLE IF NOT EXISTS conjuntos (
