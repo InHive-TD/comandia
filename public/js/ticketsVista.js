@@ -12,6 +12,9 @@
     { n: 1, nombre: 'Quesadilla de arrachera', pu: 65, mods: ['Sin cebolla', 'Salsa aparte'] },
     { n: 1, nombre: 'Refresco', pu: 25, mods: [] },
   ];
+  let TK = { fiscal: { activo: false, razon: '', rfc: '', direccion: '', telefono: '' }, mensaje: { activo: true, texto: '¡Gracias por tu visita!' }, qr: { activo: false, leyenda: 'Escanea para facturar' } };
+  let puedeEditar = true, ui = null;
+  const centrarTexto = (t, c) => envolver(t, c, 0).map((l) => centrar(l, c));
   const sub = () => PLATOS.reduce((a, p) => a + p.n * p.pu, 0);
   const m2 = (n) => '$' + Number(n).toFixed(2);
 
@@ -45,7 +48,14 @@
     const t = ESTADO.metodo === 'tarjeta' ? (terminales().find((x) => String(x.id) === ESTADO.terminal) || terminales()[0] || null) : null;
     const com = ESTADO.metodo === 'tarjeta' ? comisionDe(t, subt) : { monto: 0, texto: '' };
     const total = subt + prop + com.monto;
-    L.push(centrar(nombreNegocio().toUpperCase(), c), centrar('Sucursal Centro', c), centrar('RECIBO DE PAGO', c), raya(c));
+    L.push(centrar(nombreNegocio().toUpperCase(), c));
+    if (TK.fiscal.activo) {
+      if (TK.fiscal.razon) L.push(...centrarTexto(TK.fiscal.razon, c));
+      if (TK.fiscal.rfc) L.push(centrar('RFC: ' + TK.fiscal.rfc, c));
+      if (TK.fiscal.direccion) L.push(...centrarTexto(TK.fiscal.direccion, c));
+      if (TK.fiscal.telefono) L.push(centrar('Tel. ' + TK.fiscal.telefono, c));
+    }
+    L.push(centrar('Sucursal Centro', c), centrar('RECIBO DE PAGO', c), raya(c));
     L.push(par('Folio: A-0042', 'Pedido #128', c), par('Fecha: 30/11/2026', '14:32', c), par('Atendió: Marta', 'Mesa 4', c), par('Cobró: Luis', 'Caja 1', c), raya(c));
     for (const p of PLATOS) {
       L.push(par(`${p.n} ${p.nombre}`, m2(p.n * p.pu), c));
@@ -63,7 +73,17 @@
       if (t) { L.push(par('Terminal', t.nombre, c)); const pv = proveedorTexto(t); if (pv) L.push(par('Proveedor', pv, c)); }
       L.push(par('Últimos dígitos', '4821', c));
     }
-    L.push(raya(c), centrar('¡Gracias por tu visita!', c));
+    L.push(raya(c));
+    if (TK.qr.activo) {
+      // Espacio reservado para el QR de facturación: un cuadro tenue (de puntos) con su leyenda
+      const an = Math.min(18, c - 4), al = Math.round(an / 2);
+      L.push(centrar('┌' + '┄'.repeat(an - 2) + '┐', c));
+      for (let k = 0; k < al - 2; k++) L.push(centrar('┆' + ' '.repeat(an - 2) + '┆', c));
+      L.push(centrar('└' + '┄'.repeat(an - 2) + '┘', c));
+      if (TK.qr.leyenda) L.push(...centrarTexto(TK.qr.leyenda, c));
+      L.push('');
+    }
+    if (TK.mensaje.activo && TK.mensaje.texto) L.push(...centrarTexto(TK.mensaje.texto, c));
     if (prop === 0) L.push(centrar('¿Nos dejas una propina?', c));
     return L;
   }
@@ -90,6 +110,48 @@
       par('Efectivo esperado', m2(2930), c), par('Efectivo contado', m2(2925), c), par('Diferencia', '-' + m2(5), c), raya(c, '='), '', centrar('________________', c), centrar('Firma', c)];
   }
   const TIPOS = { cobro: ['🧾 Cobro', cobro], cuenta: ['📋 Cuenta', cuenta], comanda: ['🍳 Comanda', comanda], corte: ['🔒 Corte', corte] };
+
+  // ---- configuración del ticket (se guarda con el «Guardar» de la página)
+  function construir() {
+    const cont = $('tk-config');
+    if (!cont || cont.dataset.listo) return;
+    cont.dataset.listo = '1';
+    ui = {};
+    const tip = (t) => { const x = el('span', 'tip', 'i'); x.tabIndex = 0; x.dataset.tip = t; return x; };
+    const interruptor = (clave, texto, ayuda) => { const l = el('label', 'switch'); const i = el('input'); i.type = 'checkbox'; l.append(i, el('span', 'slider')); const sp = el('span', '', texto + ' '); sp.append(tip(ayuda)); l.append(sp); ui[clave] = i; return l; };
+    const campo = (clave, texto, max, ph) => { const i = el('input'); i.type = 'text'; i.maxLength = max; if (ph) i.placeholder = ph; ui[clave] = i; return cjCampo(texto, i); };
+    const grupo = (...hijos) => { const g = el('div', 'tk-grupo'); g.append(...hijos); return g; };
+    ui.fiscalCampos = el('div', 'tk-campos'); ui.fiscalCampos.append(campo('razon', 'Razón social', 80), campo('rfc', 'RFC', 13), campo('direccion', 'Dirección fiscal', 120), campo('telefono', 'Teléfono', 20));
+    ui.msgCampos = el('div', 'tk-campos'); ui.msgCampos.append(campo('texto', 'Mensaje final', 120, '¡Gracias por tu visita!'));
+    ui.qrCampos = el('div', 'tk-campos'); ui.qrCampos.append(campo('leyenda', 'Texto bajo el cuadro', 40, 'Escanea para facturar'));
+    cont.append(
+      grupo(interruptor('fiscalOn', 'Datos fiscales en el encabezado', 'Razón social, RFC, dirección y teléfono, debajo del nombre del negocio.'), ui.fiscalCampos),
+      grupo(interruptor('msgOn', 'Mensaje final', 'Una frase al pie del ticket (agradecimiento, redes sociales, Wi‑Fi…).'), ui.msgCampos),
+      grupo(interruptor('qrOn', 'Espacio para el QR de facturación', 'Deja un cuadro tenue en el ticket donde luego irá el QR para que el cliente facture. Por ahora solo reserva el espacio.'), ui.qrCampos));
+    for (const x of Object.values(ui)) if (x instanceof HTMLElement && x.tagName === 'INPUT') x.addEventListener('input', () => { tkSincronizar(); pintar(); if (typeof acActualizar === 'function') acActualizar(); });
+  }
+  function tkSincronizar() {
+    TK = {
+      fiscal: { activo: ui.fiscalOn.checked, razon: ui.razon.value.trim(), rfc: ui.rfc.value.trim().toUpperCase(), direccion: ui.direccion.value.trim(), telefono: ui.telefono.value.trim() },
+      mensaje: { activo: ui.msgOn.checked, texto: ui.texto.value.trim() },
+      qr: { activo: ui.qrOn.checked, leyenda: ui.leyenda.value.trim() },
+    };
+    ui.fiscalCampos.hidden = !TK.fiscal.activo; ui.msgCampos.hidden = !TK.mensaje.activo; ui.qrCampos.hidden = !TK.qr.activo;
+  }
+  function aFormulario() {
+    construir();
+    ui.fiscalOn.checked = TK.fiscal.activo; ui.razon.value = TK.fiscal.razon; ui.rfc.value = TK.fiscal.rfc; ui.direccion.value = TK.fiscal.direccion; ui.telefono.value = TK.fiscal.telefono;
+    ui.msgOn.checked = TK.mensaje.activo; ui.texto.value = TK.mensaje.texto;
+    ui.qrOn.checked = TK.qr.activo; ui.leyenda.value = TK.qr.leyenda;
+    for (const x of Object.values(ui)) if (x instanceof HTMLElement && x.tagName === 'INPUT') x.disabled = !puedeEditar;
+    ui.fiscalCampos.hidden = !TK.fiscal.activo; ui.msgCampos.hidden = !TK.mensaje.activo; ui.qrCampos.hidden = !TK.qr.activo;
+  }
+  window.tkLeer = () => (ui ? TK : null);
+  window.tkPuedeEditar = () => puedeEditar;
+  window.tkCargar = async () => {
+    try { const r = await pedir(API + 'admin/ticket-cfg.php'); TK = r.ticket; puedeEditar = r.puede_editar; } catch { /* se queda con lo que había */ }
+    aFormulario(); pintar();
+  };
 
   // ---- pantalla
   function pintar() {

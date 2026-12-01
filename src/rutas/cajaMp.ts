@@ -19,6 +19,8 @@ import { limpiarComision } from '../cajaCfg.js';
 import { esPas, estadoPublicoMp, firmaValida, guardarMp, leerMp, modosDe, NOMBRE_PAS, PASARELAS, type ModoMp, type Pas } from '../mercadoPago.js';
 import { listarTerminales, probarProveedor } from '../pasarelasApi.js';
 import { contexto } from '../ordenes.js';
+import { ejecutar } from '../db.js';
+import { leerTicketCfg, limpiarTicketCfg } from '../ticketCfg.js';
 
 function urlWebhook(req: FastifyRequest): string {
   const proto = String(req.headers['x-forwarded-proto'] ?? 'https').split(',')[0]!.trim();
@@ -96,6 +98,22 @@ export async function rutasCajaMp(app: FastifyInstance): Promise<void> {
         }
         default: throw fallo('Acción desconocida.');
       }
+    },
+  });
+
+  // ---------------------------------------------------------------- datos que se imprimen en el ticket
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/admin/ticket-cfg',
+    handler: async (req) => {
+      const u = await requerirGestion(req);
+      const c = contexto(req);
+      if (req.method === 'GET') return { ok: true, ticket: await leerTicketCfg(c.nid), puede_editar: u.rol === 'admin' };
+      exigirMetodo(req, 'POST');
+      if (u.rol !== 'admin') throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede cambiar los datos del ticket.');
+      const cfg = limpiarTicketCfg(cuerpoJson(req)['ticket']);
+      await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, 'ticket_cfg', JSON.stringify(cfg)]);
+      return { ok: true, ticket: cfg };
     },
   });
 

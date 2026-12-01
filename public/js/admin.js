@@ -3303,7 +3303,7 @@ const mpLeer = () => {
   for (const p of PAS_LISTA) { const u = provUI[p]; r[p] = { modo: u.modo.value, token: u.token.value.trim(), secreto: u.secreto ? u.secreto.value.trim() : '', comision: u.comP.checked ? { activa: true, fija: Number(u.fija.value) || 0, pct: Number(u.pct.value) || 0 } : null }; }
   return r;
 };
-const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer(), m: mpLeer() });
+const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer(), m: mpLeer(), t: window.tkLeer ? window.tkLeer() : null });
 const cjSucio = () => cjBase !== null && cjSnap() !== cjBase;
 function cjPonerValores(cfg) {
   $('cj-turnos').checked = !!cfg.turnos; $('cj-modo').value = cfg.modo; $('cj-ciego').checked = !!cfg.ciego;
@@ -3656,7 +3656,7 @@ async function mpCargar() {
   try { const r = await pedir(API + 'admin/caja-mp.php'); datosMp = { proveedores: r.proveedores, webhook: r.webhook, puede_editar: r.puede_editar, recientes: r.mp.recientes }; } catch { datosMp = null; }
   mpPintar();
 }
-async function cargarCaja() { datosCaja = (await pedir(API + 'admin/caja.php')).caja; await mpCargar(); cjPoblar(); }
+async function cargarCaja() { datosCaja = (await pedir(API + 'admin/caja.php')).caja; await mpCargar(); if (window.tkCargar) await window.tkCargar(); cjPoblar(); }
 async function guardarCaja() {
   $('cj-error').textContent = '';
   try {
@@ -3667,6 +3667,8 @@ async function guardarCaja() {
         await enviarJson(API + 'admin/caja-mp.php', { accion: 'guardar', pasarela: p, modo: m[p].modo, token: m[p].token, secreto: m[p].secreto, comision: m[p].comision });
       }
     }
+    const tk = window.tkLeer ? window.tkLeer() : null, tk0 = cjBase ? JSON.parse(cjBase).t : null;
+    if (tk && window.tkPuedeEditar() && JSON.stringify(tk) !== JSON.stringify(tk0)) await enviarJson(API + 'admin/ticket-cfg.php', { ticket: tk });
     await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg', destinos: cjDestinos(), cfg: cjLeer(), todas: cjTodas() });
     avisar('Ajustes de caja guardados');
     await cargarCaja();
