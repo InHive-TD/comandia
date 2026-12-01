@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611302320">
+  <link rel="stylesheet" href="../css/admin.css?v=202611302350">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -581,6 +581,14 @@
         <label class="cj-campo"><span>Teléfono</span><input id="fa-telefono" type="text" maxlength="20" autocomplete="off"></label>
         <label class="cj-campo"><span>Correo</span><input id="fa-correo" type="email" maxlength="120" autocomplete="off"></label>
       </div>
+      <h3 class="fa-sub">Facturación para clientes (CFDI)</h3>
+      <label><span class="fa-et">Enlace para que el cliente facture <span class="tip" tabindex="0" data-tip="La dirección de la página de autofacturación que te da tu proveedor de CFDI (Facturama, Factura.com, etc.). Comandia dibuja con ella el código QR del ticket y también imprime el enlace.">i</span></span>
+        <input id="fa-enlace" type="url" maxlength="300" placeholder="https://tuempresa.facturama.mx" autocomplete="off" spellcheck="false">
+      </label>
+      <div id="fa-qr-fila" class="fa-qr-fila" hidden>
+        <div id="fa-qr" class="su-qr-img" role="img" aria-label="Código QR de facturación"></div>
+        <p class="ayuda">Así se verá el QR en el ticket (actívalo en Ajustes de caja → Vista previa de tickets). Escanéalo con tu celular para comprobar que abre tu portal de facturación.</p>
+      </div>
       <p id="fa-aviso" class="ayuda" hidden></p>
       <p id="fa-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="fa-cerrar" class="btn" type="button">Cerrar</button></div>
@@ -1111,14 +1119,14 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202611302320"></script>
+  <script src="../js/comun.js?v=202611302350"></script>
   <script src="../js/selectorMesa.js?v=1795557467"></script>
   <script src="../js/tablero.js?v=202611292015"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611302320"></script>
-  <script src="../js/ticketsVista.js?v=202611302320"></script>
+  <script src="../js/admin.js?v=202611302350"></script>
+  <script src="../js/ticketsVista.js?v=202611302350"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

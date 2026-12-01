@@ -4313,16 +4313,23 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
 /*  Detalles de facturación: datos fiscales de la empresa              */
 /* ------------------------------------------------------------------ */
 const dlgFactura = $('dlg-facturacion');
-const FA_CAMPOS = ['razon', 'rfc', 'cp', 'regimen', 'direccion', 'telefono', 'correo'];
+const FA_CAMPOS = ['razon', 'rfc', 'cp', 'regimen', 'direccion', 'telefono', 'correo', 'enlace'];
 let faBase = null, faPuede = true;
 const faLeer = () => Object.fromEntries(FA_CAMPOS.map((k) => [k, $('fa-' + k).value.trim()]));
 const faSnap = () => JSON.stringify(faLeer());
+function faQr() {
+  const url = $('fa-enlace').value.trim(), fila = $('fa-qr-fila');
+  const ok = /^https?:\/\/\S+\.\S{2,}$/i.test(url);
+  fila.hidden = !ok;
+  if (!ok) return;
+  try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('fa-qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch { fila.hidden = true; }
+}
 async function faCargar() {
   const r = await pedir(API + 'admin/facturacion-cfg.php');
   faPuede = r.puede_editar;
   for (const k of FA_CAMPOS) { $('fa-' + k).value = r.facturacion[k] || ''; $('fa-' + k).disabled = !faPuede; }
   $('fa-aviso').hidden = faPuede; $('fa-aviso').textContent = 'Solo el dueño puede cambiar estos datos.';
-  faBase = faSnap();
+  faBase = faSnap(); faQr();
 }
 async function guardarFactura() {
   $('fa-error').textContent = '';
@@ -4331,7 +4338,7 @@ async function guardarFactura() {
   catch (err) { $('fa-error').textContent = err.message; return false; }
 }
 PAG['dlg-facturacion'] = { sucio: () => faBase !== null && faPuede && faSnap() !== faBase, guardar: guardarFactura };
-for (const k of FA_CAMPOS) $('fa-' + k).addEventListener('input', () => { if (k === 'rfc') $('fa-rfc').value = $('fa-rfc').value.toUpperCase(); acActualizar(); });
+for (const k of FA_CAMPOS) $('fa-' + k).addEventListener('input', () => { if (k === 'rfc') $('fa-rfc').value = $('fa-rfc').value.toUpperCase(); if (k === 'enlace') faQr(); $('fa-error').textContent = ''; acActualizar(); });
 $('btn-facturacion').addEventListener('click', async () => {
   $('fa-error').textContent = '';
   try { await faCargar(); } catch (err) { avisar(err.message, true); return; }

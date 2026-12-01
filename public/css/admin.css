@@ -50,6 +50,8 @@ select:focus-visible { outline: 3px solid var(--color-vino); outline-offset: 2px
 
 input[type="text"],
 input[type="tel"],
+input[type="email"],
+input[type="url"],
 input[type="number"],
 input[type="password"],
 input[type="file"],
@@ -1068,3 +1070,9 @@ fieldset.extras-campo { position: relative; }
 .tk-grupo { border-bottom: 1px solid var(--color-borde, #e6dccf); padding: .5rem 0; }
 .tk-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 8px; margin-top: .5rem; }
 .i-factura { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 2h12v20l-3-2-3 2-3-2-3 2z%22/%3E%3Cpath d=%22M9 8h6M9 12h6%22/%3E%3C/svg%3E"); }
+.fa-sub { margin: 1rem 0 .3rem; font-size: 1rem; }
+.fa-qr-fila { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
+.fa-qr-fila .su-qr-img { width: 130px; flex: none; }
+.tk-qr.con-qr { border: 0; padding: 0; }
+.tk-qr svg { width: 100%; height: 100%; display: block; }
+.fa-et { display: flex; align-items: center; gap: 6px; }

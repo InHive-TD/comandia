@@ -12,7 +12,10 @@
     { n: 1, nombre: 'Quesadilla de arrachera', pu: 65, mods: ['Sin cebolla', 'Salsa aparte'] },
     { n: 1, nombre: 'Refresco', pu: 25, mods: [] },
   ];
-  let FAC = { razon: '', rfc: '', direccion: '', cp: '', telefono: '' };
+  let FAC = { razon: '', rfc: '', direccion: '', cp: '', telefono: '', enlace: '' };
+  const enlaceOk = () => /^https?:\/\/\S+\.\S{2,}$/i.test(FAC.enlace || '');
+  const qrSvg = (url) => { try { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch { return ''; } };
+  const trozos = (t, c) => { const o = []; for (let i = 0; i < t.length; i += c) o.push(centrar(t.slice(i, i + c), c)); return o; };
   let TK = { fiscal: { activo: false }, mensaje: { activo: true, texto: '¡Gracias por tu visita!' }, qr: { activo: false, leyenda: 'Escanea para facturar' } };
   let puedeEditar = true, ui = null;
   const centrarTexto = (t, c) => envolver(t, c, 0).map((l) => centrar(l, c));
@@ -42,7 +45,6 @@
   const nombreNegocio = () => ($('menu-negocio') && $('menu-negocio').textContent.trim()) || 'Tu negocio';
   const proveedorTexto = (t) => (t.tipo === 'conectada' ? ({ mercadopago: 'Mercado Pago', stripe: 'Stripe Terminal', clip: 'Clip' }[t.pasarela || 'mercadopago']) : (t.proveedor || ''));
 
-  const qrTexto = (c) => { const an = Math.min(18, c - 4), al = Math.round(an / 2); return [centrar('+' + '-'.repeat(an - 2) + '+', c), ...Array.from({ length: al - 2 }, () => centrar('|' + ' '.repeat(an - 2) + '|', c)), centrar('+' + '-'.repeat(an - 2) + '+', c)]; };
 
   // ---- los tickets
   function cobro(c) {
@@ -82,6 +84,7 @@
       // Espacio reservado para el QR de facturación: un cuadro tenue (de puntos) con su leyenda
       L.push(QR);
       if (TK.qr.leyenda) L.push(...centrarTexto(TK.qr.leyenda, c));
+      if (enlaceOk()) L.push(...trozos(FAC.enlace.replace(/^https?:\/\//i, ''), c));
       L.push('');
     }
     if (TK.mensaje.activo && TK.mensaje.texto) L.push(...centrarTexto(TK.mensaje.texto, c));
@@ -128,7 +131,7 @@
     cont.append(
       grupo(interruptor('fiscalOn', 'Datos fiscales en el encabezado', 'Razón social, RFC, dirección y teléfono, debajo del nombre del negocio. Se toman de «Facturación» en el menú.'), ui.fiscalCampos),
       grupo(interruptor('msgOn', 'Mensaje final', 'Una frase al pie del ticket (agradecimiento, redes sociales, Wi‑Fi…).'), ui.msgCampos),
-      grupo(interruptor('qrOn', 'Espacio para el QR de facturación', 'Deja un cuadro tenue en el ticket donde luego irá el QR para que el cliente facture. Por ahora solo reserva el espacio.'), ui.qrCampos));
+      grupo(interruptor('qrOn', 'Espacio para el QR de facturación', 'Cuadro con el QR para que el cliente facture. Usa el enlace de Facturación → «Facturación para clientes»; si todavía no hay enlace, queda un cuadro tenue vacío.'), ui.qrCampos));
     for (const x of Object.values(ui)) if (x instanceof HTMLElement && x.tagName === 'INPUT') x.addEventListener('input', () => { tkSincronizar(); pintar(); if (typeof acActualizar === 'function') acActualizar(); });
   }
   function tkSincronizar() {
@@ -186,21 +189,32 @@
     const papel = el('div', 'tk-papel');
     let tramo = [];
     const cerrar = () => { if (tramo.length) { const pr = el('pre', 'tk-texto'); pr.textContent = tramo.join('\n'); papel.append(pr); tramo = []; } };
-    for (const l of lineas) { if (l === QR) { cerrar(); papel.append(el('div', 'tk-qr')); } else tramo.push(l); }
+    for (const l of lineas) { if (l === QR) { cerrar(); const qd = el('div', 'tk-qr'); if (enlaceOk()) { qd.classList.add('con-qr'); qd.innerHTML = qrSvg(FAC.enlace); } papel.append(qd); } else tramo.push(l); }
     cerrar();
     const marco = el('div', 'tk-marco'); marco.append(papel); cont.append(marco);
     const pie = el('div', 'tk-pie');
     const imp = el('button', 'btn chico', '🖨 Imprimir prueba'); imp.type = 'button';
-    imp.addEventListener('click', () => imprimir(lineas.flatMap((l) => (l === QR ? qrTexto(c) : [l])).join('\n'), ESTADO.papel));
+    imp.addEventListener('click', () => imprimir(lineas, c, ESTADO.papel));
     pie.append(imp, el('span', 'ayuda', 'Datos de ejemplo. Propina, terminal y comisión del ticket de cobro salen de tu configuración.'));
     cont.append(pie);
   }
-  function imprimir(texto, mm) {
+  function imprimir(lineas, c, mm) {
     const w = window.open('', '_blank', 'width=420,height=640');
     if (!w) { avisar('Permite las ventanas emergentes para imprimir la prueba.', true); return; }
-    const pre = w.document.createElement('pre'); pre.textContent = texto;
-    pre.style.cssText = `font: 12px/1.35 "Courier New", monospace; width: ${mm}mm; margin: 0; white-space: pre;`;
-    w.document.title = 'Ticket de prueba'; w.document.body.style.margin = '0'; w.document.body.append(pre);
+    const d = w.document;
+    d.title = 'Ticket de prueba'; d.body.style.cssText = `margin:0; width:${mm}mm;`;
+    const estilo = 'font: 12px/1.35 "Courier New", monospace; margin: 0; white-space: pre;';
+    let tramo = [];
+    const cerrar = () => { if (tramo.length) { const pr = d.createElement('pre'); pr.style.cssText = estilo; pr.textContent = tramo.join('\n'); d.body.append(pr); tramo = []; } };
+    for (const l of lineas) {
+      if (l !== QR) { tramo.push(l); continue; }
+      cerrar();
+      const caja = d.createElement('div'); caja.style.cssText = 'width:26mm;height:26mm;margin:2mm auto;';
+      if (enlaceOk()) { caja.innerHTML = qrSvg(FAC.enlace); const sv = caja.querySelector('svg'); if (sv) { sv.setAttribute('width', '100%'); sv.setAttribute('height', '100%'); } }
+      else caja.style.border = '1px dashed #999';
+      d.body.append(caja);
+    }
+    cerrar();
     w.focus(); w.print();
   }
   document.addEventListener('DOMContentLoaded', () => { const d = $('tk-desp'); if (d) d.addEventListener('toggle', () => { if (d.open) pintar(); }); });
