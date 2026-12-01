@@ -341,6 +341,45 @@ async function actualizarV2(): Promise<void> {
     KEY ix_mp_estado (negocio_id, sucursal_id, estado)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await asegurarColumna('caja_mp_cobros', 'pasarela', "VARCHAR(12) NOT NULL DEFAULT 'mercadopago'");
+  // Control de descuentos, cortesías y cancelaciones (opcional, apagado por defecto): el total del pedido ya trae el descuento restado
+  await asegurarColumna('ordenes', 'descuento', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
+  await ejecutar(`CREATE TABLE IF NOT EXISTS orden_descuentos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    orden_id INT UNSIGNED NOT NULL,
+    item_id INT UNSIGNED NULL,
+    tipo VARCHAR(10) NOT NULL,
+    valor DECIMAL(10,2) NOT NULL DEFAULT 0,
+    monto DECIMAL(10,2) NOT NULL DEFAULT 0,
+    motivo VARCHAR(40) NOT NULL,
+    nota VARCHAR(200) NULL,
+    pidio VARCHAR(60) NULL,
+    usuario_id INT UNSIGNED NOT NULL,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    anulado TINYINT(1) NOT NULL DEFAULT 0,
+    anulado_por INT UNSIGNED NULL,
+    anulado_en DATETIME NULL,
+    KEY ix_desc_orden (orden_id, anulado)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS control_bitacora (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    tipo VARCHAR(20) NOT NULL,
+    orden_id INT UNSIGNED NOT NULL,
+    item_id INT UNSIGNED NULL,
+    monto DECIMAL(10,2) NOT NULL DEFAULT 0,
+    detalle VARCHAR(120) NULL,
+    motivo VARCHAR(40) NOT NULL,
+    nota VARCHAR(200) NULL,
+    pidio VARCHAR(60) NULL,
+    usuario_id INT UNSIGNED NOT NULL,
+    rol VARCHAR(12) NOT NULL,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_bit_fecha (negocio_id, creado_en),
+    KEY ix_bit_orden (orden_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS caja_turnos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

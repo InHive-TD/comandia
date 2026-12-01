@@ -15,6 +15,8 @@ import { prioridadDe } from '../prioridadCfg.js';
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
 import { fallo } from '../errores.js';
+import { cajaDe } from '../cajaCfg.js';
+import { anotarCancelacion, revisarCancelacion } from '../control.js';
 import {
   ESTADOS_ACTIVOS, actualizarEstadoOrden, activarAgendados, bonosModalidad, calcularHoraPrometida, cambiarCantidad, cancelarOrden, categoriasLote, cerrarOrden, productosLote,
   colaActiva, contexto, enTransaccion, hacerPrioritaria, leerMesa, leerModalidad, minutosPreparacion, quitarRenglon, reabrirEntregada, recalcularTotal, registrarEntrega, textoTurno,
@@ -323,7 +325,15 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
 
         case 'quitar_item':
           // Caso extraordinario: se acabó un producto y se quita del pedido.
-          return { ok: true, ...(await quitarRenglon(c, entero(datos['item_id']))) };
+          return enTransaccion(c, async (t) => {
+            const cfgC = await cajaDe(t.nid, t.sid);
+            const itemId = entero(datos['item_id']);
+            const m = await revisarCancelacion(t, yo, cfgC, datos);   // null = control apagado
+            const it = m ? (await t.filas('SELECT orden_id, nombre_producto, cantidad * (precio_unitario + extras_precio) AS linea FROM orden_items WHERE id = ?', [itemId]))[0] : undefined;
+            const r = await quitarRenglon(t, itemId);
+            if (m && it) await anotarCancelacion(t, yo, m, { orden_id: Number(it['orden_id']), item_id: itemId, monto: Number(it['linea']), detalle: String(it['nombre_producto']) });
+            return { ok: true, ...r };
+          });
 
         case 'mesa': {
           // Cambia (o quita) la mesa de un pedido que sigue en curso.
@@ -371,8 +381,14 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           return { ok: true, orden_estado: 'lista' };
 
         case 'cancelar':
-          await cancelarOrden(c, entero(datos['orden_id']));
-          return { ok: true, orden_estado: 'cancelada' };
+          return enTransaccion(c, async (t) => {
+            const m = await revisarCancelacion(t, yo, await cajaDe(t.nid, t.sid), datos);
+            const oid = entero(datos['orden_id']);
+            const tot = m ? Number((await t.filas('SELECT total FROM ordenes WHERE id = ? AND negocio_id = ?', [oid, t.nid]))[0]?.['total'] ?? 0) : 0;
+            await cancelarOrden(t, oid);
+            if (m) await anotarCancelacion(t, yo, m, { orden_id: oid, monto: tot, detalle: 'Pedido completo' });
+            return { ok: true, orden_estado: 'cancelada' };
+          });
 
         case 'cerrar':
           // La cocina olvidó marcar: se da por entregado todo el pedido.

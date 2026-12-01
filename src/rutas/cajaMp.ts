@@ -18,6 +18,7 @@ import { ErrorHttp, fallo } from '../errores.js';
 import { limpiarComision } from '../cajaCfg.js';
 import { esPas, estadoPublicoMp, firmaValida, guardarMp, leerMp, modosDe, NOMBRE_PAS, PASARELAS, type ModoMp, type Pas } from '../mercadoPago.js';
 import { listarTerminales, probarProveedor } from '../pasarelasApi.js';
+import { reporteControl } from '../control.js';
 import { contexto } from '../ordenes.js';
 import { ejecutar } from '../db.js';
 import { leerFacturacion, leerTicketCfg, limpiarFacturacion, limpiarTicketCfg } from '../ticketCfg.js';
@@ -98,6 +99,22 @@ export async function rutasCajaMp(app: FastifyInstance): Promise<void> {
         }
         default: throw fallo('Acción desconocida.');
       }
+    },
+  });
+
+  // ---------------------------------------------------------------- reporte de descuentos, cortesías y cancelaciones
+  app.route({
+    method: 'GET',
+    url: '/admin/control-reporte',
+    handler: async (req) => {
+      await requerirGestion(req);
+      const c = contexto(req);
+      const q = req.query as Record<string, unknown>;
+      const ok = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+      const hoy = String((await c.filas('SELECT CURDATE() AS f'))[0]?.['f']);
+      const hasta = ok(q['hasta']) ? q['hasta'] : hoy;
+      const desde = ok(q['desde']) ? q['desde'] : hasta;
+      return { ok: true, desde, hasta, activo: (await cajaDe(c.nid, c.sid)).control, ...(await reporteControl(c, desde, hasta)) };
     },
   });
 

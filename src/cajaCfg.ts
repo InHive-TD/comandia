@@ -42,12 +42,27 @@ export interface CajaCfg {
   propina: boolean;
   /** Porcentajes rápidos de propina que se muestran al cobrar (hasta 4). */
   propina_pct: number[];
+  /** Control de descuentos, cortesías y cancelaciones: apagado, todo funciona como antes. Encendido, cada acción exige permiso por rol y motivo, y queda en la bitácora. */
+  control: boolean;
+  /** Qué roles pueden hacer cada acción cuando el control está encendido. */
+  perm: PermControl;
 }
 
-export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no', propina: true, propina_pct: [5, 10, 15] };
+export const ROLES_CONTROL = ['admin', 'gerente', 'caja', 'mesero', 'taquero'] as const;
+export interface PermControl { descuento: string[]; cortesia: string[]; cancelar: string[] }
+export const PERM_DEFECTO: PermControl = { descuento: ['admin', 'gerente'], cortesia: ['admin', 'gerente'], cancelar: ['admin', 'gerente', 'caja'] };
+/** El dueño siempre puede; el resto sale de la lista (solo roles conocidos). */
+export function limpiarPerm(v: unknown): PermControl | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const lista = (x: unknown): string[] => [...new Set(['admin', ...(Array.isArray(x) ? x.filter((r): r is string => typeof r === 'string' && (ROLES_CONTROL as readonly string[]).includes(r)) : [])])];
+  return { descuento: lista(o['descuento']), cortesia: lista(o['cortesia']), cancelar: lista(o['cancelar']) };
+}
+
+export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no', propina: true, propina_pct: [5, 10, 15], control: false, perm: PERM_DEFECTO };
 
 const MODOS: readonly string[] = ['compartida', 'personal', 'cajas'];
-const BOOLS = ['turnos', 'ciego', 'pedir_fondo', 'mesero_cobra', 'terminales', 'terminal_propia'] as const;
+const BOOLS = ['turnos', 'ciego', 'pedir_fondo', 'mesero_cobra', 'terminales', 'terminal_propia', 'control'] as const;
 
 /** Porcentajes de propina: enteros 1–100, sin repetir, máximo 4, de menor a mayor; null si no es una lista válida. */
 export function limpiarPct(v: unknown): number[] | null {
@@ -66,6 +81,7 @@ export function limpiarCaja(v: unknown): Partial<CajaCfg> {
   if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) r.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
   if (typeof o['propina'] === 'boolean') r.propina = o['propina'];
   const pc = limpiarPct(o['propina_pct']); if (pc) r.propina_pct = pc;
+  const pm = limpiarPerm(o['perm']); if (pm) r.perm = pm;
   return r;
 }
 
@@ -78,6 +94,7 @@ export function validarCaja(v: unknown): CajaCfg {
   if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) cfg.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
   if (typeof o['propina'] === 'boolean') cfg.propina = o['propina'];
   const pc = limpiarPct(o['propina_pct']); if (pc) cfg.propina_pct = pc;
+  const pm = limpiarPerm(o['perm']); if (pm) cfg.perm = pm;
   return cfg;
 }
 

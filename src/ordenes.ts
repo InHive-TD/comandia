@@ -783,6 +783,29 @@ export async function cerrarOrden(c: Cx, ordenId: number): Promise<void> {
 
 // ------------------------------------------------------------------ totales y pagos
 
+/**
+ * Descuento vigente del pedido (control de descuentos). Tipos: pct = % del subtotal · monto = pesos fijos ·
+ * platillo = % de un renglón (item_id) · cortesia = 100 % de un renglón, o de todo el pedido si no trae renglón.
+ * Nunca pasa del subtotal (el envío no se descuenta). Si el renglón ya no existe, esa fila vale 0.
+ */
+export async function descuentoVigente(c: Cx, ordenId: number, subtotal: number): Promise<number> {
+  const fs = await c.filas(
+    `SELECT d.tipo, d.valor, d.item_id, i.cantidad * (i.precio_unitario + i.extras_precio) AS linea
+       FROM orden_descuentos d LEFT JOIN orden_items i ON i.id = d.item_id AND i.orden_id = d.orden_id
+      WHERE d.orden_id = ? AND d.negocio_id = ? AND d.anulado = 0`,
+    [ordenId, c.nid],
+  );
+  let suma = 0;
+  for (const f of fs) {
+    const tipo = String(f['tipo']), valor = Number(f['valor']);
+    if (tipo === 'pct') suma += (subtotal * valor) / 100;
+    else if (tipo === 'monto') suma += valor;
+    else if (f['item_id'] !== null) suma += f['linea'] === null ? 0 : (Number(f['linea']) * (tipo === 'cortesia' ? 100 : valor)) / 100;
+    else if (tipo === 'cortesia') suma += subtotal;
+  }
+  return Math.max(0, Math.min(redondear(suma), subtotal));
+}
+
 /** Recalcula el total del pedido a partir de sus renglones. */
 export async function recalcularTotal(c: Cx, ordenId: number): Promise<number> {
   const r = await una(c, 'SELECT COALESCE(SUM(cantidad * (precio_unitario + extras_precio)), 0) AS t FROM orden_items WHERE orden_id = ?', [ordenId]);
@@ -790,8 +813,9 @@ export async function recalcularTotal(c: Cx, ordenId: number): Promise<number> {
   // El envío a domicilio se queda en el total; si el subtotal cruza el monto de envío gratis, se recalcula
   const o = await una(c, 'SELECT modalidad, sucursal_id FROM ordenes WHERE id = ? AND negocio_id = ?', [ordenId, c.nid]);
   const envio = o && o['modalidad'] === 'domicilio' ? costoEnvioDe(await configClienteDe(c.nid, Number(o['sucursal_id'])), subtotal) : 0;
-  const total = subtotal + envio;
-  await c.ejecutar('UPDATE ordenes SET total = ?, costo_envio = ? WHERE id = ? AND negocio_id = ?', [total.toFixed(2), envio.toFixed(2), ordenId, c.nid]);
+  const descuento = await descuentoVigente(c, ordenId, subtotal);
+  const total = subtotal - descuento + envio;
+  await c.ejecutar('UPDATE ordenes SET total = ?, costo_envio = ?, descuento = ? WHERE id = ? AND negocio_id = ?', [total.toFixed(2), envio.toFixed(2), descuento.toFixed(2), ordenId, c.nid]);
   await actualizarPagado(c, ordenId);
   return total;
 }
