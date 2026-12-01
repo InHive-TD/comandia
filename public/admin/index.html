@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611302230">
+  <link rel="stylesheet" href="../css/admin.css?v=202611302300">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -124,6 +124,7 @@
           </div>
         </div>
         <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios</button>
+        <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación</button>
         <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia</button>
       </div>
         <div class="menu-usuario">
@@ -562,6 +563,27 @@
       </div>
       <p id="cj-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="caja-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-facturacion" class="pagina">
+    <div class="formulario dialogo">
+      <h2>Detalles de facturación</h2>
+      <p class="ayuda">Los datos fiscales de la empresa. Se usan en el ticket (si lo activas en Ajustes de caja → Vista previa de tickets) y servirán para la facturación.</p>
+      <label>Razón social <input id="fa-razon" type="text" maxlength="120" autocomplete="off"></label>
+      <div class="cj-com-campos">
+        <label class="cj-campo"><span>RFC</span><input id="fa-rfc" type="text" maxlength="13" autocomplete="off" spellcheck="false"></label>
+        <label class="cj-campo"><span>Código postal fiscal</span><input id="fa-cp" type="text" maxlength="5" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <label>Régimen fiscal <input id="fa-regimen" type="text" maxlength="80" placeholder="Ej. 601 · General de Ley Personas Morales" autocomplete="off"></label>
+      <label>Dirección fiscal <input id="fa-direccion" type="text" maxlength="160" autocomplete="off"></label>
+      <div class="cj-com-campos">
+        <label class="cj-campo"><span>Teléfono</span><input id="fa-telefono" type="text" maxlength="20" autocomplete="off"></label>
+        <label class="cj-campo"><span>Correo</span><input id="fa-correo" type="email" maxlength="120" autocomplete="off"></label>
+      </div>
+      <p id="fa-aviso" class="ayuda" hidden></p>
+      <p id="fa-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="fa-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1089,14 +1111,14 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202611302230"></script>
+  <script src="../js/comun.js?v=202611302300"></script>
   <script src="../js/selectorMesa.js?v=1795557467"></script>
   <script src="../js/tablero.js?v=202611292015"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611302230"></script>
-  <script src="../js/ticketsVista.js?v=202611302230"></script>
+  <script src="../js/admin.js?v=202611302300"></script>
+  <script src="../js/ticketsVista.js?v=202611302300"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

@@ -677,7 +677,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -4307,3 +4307,34 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
   setInterval(() => { document.querySelectorAll('details.desplegable').forEach((d) => { if (d._act && d.offsetParent !== null) d._act(); }); }, 700);
 })();
 
+
+
+/* ------------------------------------------------------------------ */
+/*  Detalles de facturación: datos fiscales de la empresa              */
+/* ------------------------------------------------------------------ */
+const dlgFactura = $('dlg-facturacion');
+const FA_CAMPOS = ['razon', 'rfc', 'cp', 'regimen', 'direccion', 'telefono', 'correo'];
+let faBase = null, faPuede = true;
+const faLeer = () => Object.fromEntries(FA_CAMPOS.map((k) => [k, $('fa-' + k).value.trim()]));
+const faSnap = () => JSON.stringify(faLeer());
+async function faCargar() {
+  const r = await pedir(API + 'admin/facturacion-cfg.php');
+  faPuede = r.puede_editar;
+  for (const k of FA_CAMPOS) { $('fa-' + k).value = r.facturacion[k] || ''; $('fa-' + k).disabled = !faPuede; }
+  $('fa-aviso').hidden = faPuede; $('fa-aviso').textContent = 'Solo el dueño puede cambiar estos datos.';
+  faBase = faSnap();
+}
+async function guardarFactura() {
+  $('fa-error').textContent = '';
+  if (!faPuede) return true;
+  try { await enviarJson(API + 'admin/facturacion-cfg.php', { facturacion: faLeer() }); avisar('Datos de facturación guardados'); await faCargar(); acActualizar(); return true; }
+  catch (err) { $('fa-error').textContent = err.message; return false; }
+}
+PAG['dlg-facturacion'] = { sucio: () => faBase !== null && faPuede && faSnap() !== faBase, guardar: guardarFactura };
+for (const k of FA_CAMPOS) $('fa-' + k).addEventListener('input', () => { if (k === 'rfc') $('fa-rfc').value = $('fa-rfc').value.toUpperCase(); acActualizar(); });
+$('btn-facturacion').addEventListener('click', async () => {
+  $('fa-error').textContent = '';
+  try { await faCargar(); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgFactura, 'btn-facturacion');
+});
+$('fa-cerrar').addEventListener('click', () => dlgFactura.close());

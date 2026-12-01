@@ -1065,3 +1065,4 @@ fieldset.extras-campo { position: relative; }
 #tk-config { margin-bottom: .6rem; }
 .tk-grupo { border-bottom: 1px solid var(--color-borde, #e6dccf); padding: .5rem 0; }
 .tk-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 8px; margin-top: .5rem; }
+.i-factura { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 2h12v20l-3-2-3 2-3-2-3 2z%22/%3E%3Cpath d=%22M9 8h6M9 12h6%22/%3E%3C/svg%3E"); }
