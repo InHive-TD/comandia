@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
 import { fallo } from '../errores.js';
 import { cajaDe } from '../cajaCfg.js';
-import { anotarCancelacion, revisarCancelacion } from '../control.js';
+import { MOTIVOS, anotarCancelacion, puede, revisarCancelacion } from '../control.js';
 import {
   ESTADOS_ACTIVOS, actualizarEstadoOrden, activarAgendados, bonosModalidad, calcularHoraPrometida, cambiarCantidad, cancelarOrden, categoriasLote, cerrarOrden, productosLote,
   colaActiva, contexto, enTransaccion, hacerPrioritaria, leerMesa, leerModalidad, minutosPreparacion, quitarRenglon, reabrirEntregada, recalcularTotal, registrarEntrega, textoTurno,
@@ -231,6 +231,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           lote_productos: await productosLote(c),   // platillos sueltos que también van al lote
           bonos: BONO_MINUTOS, bonos_modalidad: bonoModalidad,
           prioridad: { urgentes: pc.urgentes, urgente_min: pc.urgente_min, amarillo_min: pc.amarillo_min, naranja_min: pc.naranja_min },   // sección de prioridad y colores del tiempo que falta
+          control: await (async () => { const cf = await cajaDe(c.nid, c.sid); return { activo: cf.control, puede_cancelar: puede(cf, yo, 'cancelar'), motivos: cf.control ? MOTIVOS : {} }; })(),   // cancelar con permiso y motivo
           horizontal: await cocinaHorizontalEn(c.nid, c.sid),   // comandas en una fila con scroll lateral
           tipos_pedido: (await configClienteDe(c.nid, c.sid)).modalidades,   // tipos de pedido que esta sucursal ofrece (el carril de un tipo apagado se oculta)
           carriles: await carrilesEn(c.nid, c.sid),            // carriles configurables (por defecto: Comer aquí / Para llevar)

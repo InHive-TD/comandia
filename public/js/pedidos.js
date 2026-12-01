@@ -1370,7 +1370,9 @@ function pintarEditar() {
       menos.addEventListener('click', () => accionEditar({ accion: 'cantidad', item_id: i.id, cantidad: i.cantidad - 1 }));
       mas.addEventListener('click', () => accionEditar({ accion: 'cantidad', item_id: i.id, cantidad: i.cantidad + 1 }));
       quitar.addEventListener('click', async () => {
-        if (await confirmar(`¿Quitar ${i.cantidad}× ${i.nombre} del pedido?`, { si: 'Quitar', peligro: true })) accionEditar({ accion: 'quitar_item', item_id: i.id });
+        if (window.controlCocina && controlCocina.activo) {
+          try { const m = await pedirMotivoControl(controlCocina, `Quitar ${i.cantidad}× ${i.nombre} del pedido`); if (m) accionEditar({ accion: 'quitar_item', item_id: i.id, ...m }); } catch (e) { $('ed-error').textContent = e.message; }
+        } else if (await confirmar(`¿Quitar ${i.cantidad}× ${i.nombre} del pedido?`, { si: 'Quitar', peligro: true })) accionEditar({ accion: 'quitar_item', item_id: i.id });
       });
       ctl.append(menos, num, mas, quitar);
       if (i.estado !== 'listo') {
@@ -1417,7 +1419,10 @@ function pintarAccionesEditar(o) {
   cancelar.type = 'button';
   cancelar.addEventListener('click', async () => {
     if (!(await confirmar(`¿Cancelar el pedido #${o.turno.slice(-3)} de ${o.nombre_cliente}? La cocina recibirá un aviso.` + (o.pagado ? '\n\nYa estaba pagado: Caja lo mostrará para devolver el dinero.' : ''), { si: 'Cancelar pedido', no: 'Volver', peligro: true }))) return;
-    try { await enviarJson(API + 'cocina.php', { accion: 'cancelar', orden_id: o.id }); $('dlg-editar').close(); avisar(`Pedido #${o.turno.slice(-3)} cancelado`); }
+    let motivo = {};
+    try { motivo = await pedirMotivoControl(window.controlCocina, `Cancelar el pedido #${o.turno.slice(-3)}`); } catch (e) { $('ed-error').textContent = e.message; return; }
+    if (motivo === null) return;
+    try { await enviarJson(API + 'cocina.php', { accion: 'cancelar', orden_id: o.id, ...motivo }); $('dlg-editar').close(); avisar(`Pedido #${o.turno.slice(-3)} cancelado`); }
     catch (err) { $('ed-error').textContent = err.message; }
   });
   fila.append(cerrar, cancelar);
@@ -1506,7 +1511,7 @@ async function cargarSeguimiento() {
   segCargando = true;
   try {
     const r = await pedir(API + 'cocina.php?estacion=0');
-    segDatos = r; segRecibido = performance.now();
+    segDatos = r; segRecibido = performance.now(); window.controlCocina = r.control;
     fijarUmbralesRestante(r.prioridad);
     // aviso cuando un pedido pasa a "lista"
     for (const o of r.listas) {

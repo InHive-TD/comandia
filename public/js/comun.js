@@ -565,3 +565,43 @@ document.addEventListener('DOMContentLoaded', () => {
   foto.addEventListener('click', () => { if (!foto.getAttribute('src')) return; document.getElementById('fg-img').src = foto.src; dlg.showModal(); });
   dlg.addEventListener('click', () => dlg.close());
 });
+
+
+/**
+ * Control de cancelaciones: si el negocio lo encendió (`control` viene del tablero), pide el motivo antes de cancelar o quitar
+ * un platillo. Devuelve los campos extra que se mandan al servidor, `{}` si el control está apagado, o null si la persona se arrepintió.
+ * Lanza un Error si su rol no puede cancelar.
+ */
+async function pedirMotivoControl(control, titulo) {
+  if (!control || !control.activo) return {};
+  if (!control.puede_cancelar) throw new Error('Tu rol no tiene permiso para cancelar. Pídele a un encargado que lo autorice.');
+  return new Promise((resolver) => {
+    const d = document.createElement('dialog');
+    d.className = 'dlg-confirmar dlg-motivo';
+    const h = document.createElement('p'); h.className = 'confirmar-texto'; h.textContent = titulo;
+    const campo = (txt, nodo) => { const l = document.createElement('label'); l.textContent = txt; l.append(nodo); return l; };
+    const sel = document.createElement('select');
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Elige el motivo…'; sel.append(o0);
+    for (const [k, t] of Object.entries(control.motivos)) { const o = document.createElement('option'); o.value = k; o.textContent = t; sel.append(o); }
+    const pidio = document.createElement('input'); pidio.type = 'text'; pidio.maxLength = 60; pidio.autocomplete = 'off';
+    const nota = document.createElement('input'); nota.type = 'text'; nota.maxLength = 200; nota.autocomplete = 'off';
+    const err = document.createElement('p'); err.className = 'msg-error'; err.setAttribute('role', 'alert');
+    const fila = document.createElement('div'); fila.className = 'confirmar-botones';
+    const bNo = document.createElement('button'); bNo.type = 'button'; bNo.className = 'btn'; bNo.textContent = 'Volver';
+    const bSi = document.createElement('button'); bSi.type = 'button'; bSi.className = 'btn peligro'; bSi.textContent = 'Confirmar';
+    fila.append(bNo, bSi);
+    d.append(h, campo('Motivo', sel), campo('Quién lo pidió (cliente, mesero…)', pidio), campo('Nota (obligatoria con «Otro»)', nota), err, fila);
+    let respuesta = null;
+    bSi.addEventListener('click', () => {
+      if (!sel.value) { err.textContent = 'Elige el motivo.'; return; }
+      if (sel.value === 'otro' && !nota.value.trim()) { err.textContent = 'Explica el motivo en la nota.'; return; }
+      respuesta = { motivo: sel.value, nota: nota.value.trim(), pidio: pidio.value.trim() };
+      d.close();
+    });
+    bNo.addEventListener('click', () => d.close());
+    d.addEventListener('close', () => { d.remove(); resolver(respuesta); });
+    document.body.append(d);
+    d.showModal();
+    sel.focus();
+  });
+}

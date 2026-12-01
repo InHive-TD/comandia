@@ -910,10 +910,13 @@ async function cambiarCantidad(i, cantidad) {
 
 async function quitarItem(o, i) {
   if (!(await confirmar(`¿Quitar “${i.cantidad}× ${i.nombre}” del pedido #${o.turno.slice(-3)}? El total se recalcula.`, { si: 'Quitar', peligro: true }))) return;
-  propios.set(o.id, Date.now());
   $('dp-error').textContent = '';
+  let motivo = {};
+  try { motivo = await pedirMotivoControl(datos && datos.control, `Quitar ${i.cantidad}× ${i.nombre}`); } catch (e) { $('dp-error').textContent = e.message; return; }
+  if (motivo === null) return;
+  propios.set(o.id, Date.now());
   try {
-    const r = await enviarJson(API + 'cocina.php', { accion: 'quitar_item', item_id: i.id });
+    const r = await enviarJson(API + 'cocina.php', { accion: 'quitar_item', item_id: i.id, ...motivo });
     avisar(r.orden_estado === 'cancelada' ? 'Pedido cancelado: ya no quedaban productos' : 'Producto quitado');
   } catch (err) { $('dp-error').textContent = err.message; }
   await cargar(true);
