@@ -42,4 +42,4 @@ Comprobar enseguida que `https://automations.techinhive.com` sigue respondiendo.
 El hosting actual queda encendido unos días como vuelta atrás.
 
 ## Respaldos y actualizaciones
-Cron diario 03:15: `/opt/comandia/repo/deploy/respaldo-db.sh`. Actualizar staging: `cd /opt/comandia/repo && git pull && cd deploy && docker compose up -d --build staging`.
+Respaldos: `cd /opt/comandia/repo/deploy && ./instalar-respaldos.sh` (una sola vez: cron diario 03:15 y primer respaldo). Cubre la base de TODAS las empresas, las fotos y la llave de cifrado; guarda 14 días + 8 domingos en /opt/comandia/respaldos. `construir-prod.sh` hace antes un respaldo de producción. Probar que se puede restaurar: `./restaurar-prueba.sh`. Actualizar staging: `cd /opt/comandia/repo && git pull && cd deploy && docker compose up -d --build staging`.

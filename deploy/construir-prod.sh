@@ -3,6 +3,8 @@
 # Usa el Dockerfile de esta carpeta (develop) pero el código de main, en una copia aparte.
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+# Antes de promover: respaldo de producción. Si falla, no se continúa.
+"$RAIZ/deploy/respaldo-db.sh" prod
 DESTINO=/opt/comandia/main
 git -C "$RAIZ" fetch -q origin +refs/heads/main:refs/remotes/origin/main
 if [ -d "$DESTINO" ]; then git -C "$RAIZ" worktree remove --force "$DESTINO"; fi
