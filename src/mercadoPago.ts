@@ -12,33 +12,34 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ejecutar, filas } from './db.js';
 import { ErrorHttp, fallo } from './errores.js';
 import { cifrar, descifrar } from './secreto.js';
+import { limpiarComision, type Comision } from './cajaCfg.js';
 
 export type ModoMp = 'apagado' | 'simulacion' | 'prueba' | 'produccion';
 export const MODOS_MP: readonly string[] = ['apagado', 'simulacion', 'prueba', 'produccion'];
 
-export interface MpCfg { modo: ModoMp; token: string | null; secreto: string | null }
+export interface MpCfg { modo: ModoMp; token: string | null; secreto: string | null; /** Comisión propia de las terminales de Mercado Pago; null = usa la general de la caja. */ comision: Comision | null }
 
 const CLAVE = 'mp_cfg';
 const base = (): string => (process.env['MP_API_BASE'] ?? 'https://api.mercadopago.com').replace(/\/+$/, '');
 
 export async function leerMp(negocioId: number): Promise<MpCfg> {
   const f = (await filas('SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = ?', [negocioId, CLAVE]))[0];
-  const vacio: MpCfg = { modo: 'apagado', token: null, secreto: null };
+  const vacio: MpCfg = { modo: 'apagado', token: null, secreto: null, comision: null };
   if (!f || typeof f['valor'] !== 'string') return vacio;
   try {
     const o = JSON.parse(f['valor']) as Record<string, unknown>;
     const quitar = async (v: unknown): Promise<string | null> => { if (typeof v !== 'string' || v === '') return null; try { return await descifrar(v); } catch { return null; } };
-    return { modo: MODOS_MP.includes(String(o['modo'])) ? (o['modo'] as ModoMp) : 'apagado', token: await quitar(o['token']), secreto: await quitar(o['secreto']) };
+    return { modo: MODOS_MP.includes(String(o['modo'])) ? (o['modo'] as ModoMp) : 'apagado', token: await quitar(o['token']), secreto: await quitar(o['secreto']), comision: limpiarComision(o['comision']) };
   } catch { return vacio; }
 }
 
 /** Lo que se puede mostrar en pantalla: nunca el token ni el secreto completos. */
 export async function estadoPublicoMp(negocioId: number) {
   const c = await leerMp(negocioId);
-  return { modo: c.modo, tiene_token: c.token !== null, token_fin: c.token ? c.token.slice(-4) : null, tiene_secreto: c.secreto !== null };
+  return { modo: c.modo, tiene_token: c.token !== null, token_fin: c.token ? c.token.slice(-4) : null, tiene_secreto: c.secreto !== null, comision: c.comision };
 }
 
-export interface CambioMp { modo: ModoMp; token?: string; secreto?: string; quitar_token?: boolean }
+export interface CambioMp { modo: ModoMp; token?: string; secreto?: string; quitar_token?: boolean; comision?: Comision | null }
 
 export async function guardarMp(negocioId: number, cambio: CambioMp): Promise<void> {
   if (!MODOS_MP.includes(cambio.modo)) throw fallo('Elige el modo de Mercado Pago.');
@@ -58,7 +59,7 @@ export async function guardarMp(negocioId: number, cambio: CambioMp): Promise<vo
     secreto = s;
   }
   if ((cambio.modo === 'prueba' || cambio.modo === 'produccion') && token === null) throw fallo('Para usar los modos de prueba o producción pega primero tu Access Token.');
-  const valor = JSON.stringify({ modo: cambio.modo, token: token ? await cifrar(token) : '', secreto: secreto ? await cifrar(secreto) : '' });
+  const valor = JSON.stringify({ modo: cambio.modo, token: token ? await cifrar(token) : '', secreto: secreto ? await cifrar(secreto) : '', comision: cambio.comision === undefined ? actual.comision : cambio.comision });
   await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [negocioId, CLAVE, valor]);
 }
 

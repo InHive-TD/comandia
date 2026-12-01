@@ -447,8 +447,8 @@ function pedirTexto(mensaje, { si = 'Aceptar', no = 'Cancelar', tipo = 'text', m
 }
 
 /* Comisión de la terminal al pagar con tarjeta: $3 + 3.7 % del monto, redondeada al peso (misma regla que Caja) */
-const COMISION_FIJA = 3, COMISION_PCT = 3.7;
-const comisionTarjeta = (monto) => Math.round(monto * COMISION_PCT / 100 + COMISION_FIJA);
+let COMISION_CFG = { activa: true, fija: 3, pct: 3.7 };   // la configura el administrador (Ajustes de caja); el servidor manda la vigente
+const comisionTarjeta = (monto, cfg = COMISION_CFG) => (cfg.activa ? Math.round(monto * cfg.pct / 100 + cfg.fija) : 0);
 
 /**
  * Sucursal en el encabezado (cocina, caja y pedidos).

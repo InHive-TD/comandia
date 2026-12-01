@@ -10,6 +10,18 @@ export type ModoCaja = 'compartida' | 'personal' | 'cajas';
 export type RefTarjeta = 'no' | 'opcional' | 'obligatorio';
 const REFS: readonly string[] = ['no', 'opcional', 'obligatorio'];
 
+/** Comisión que se le suma al cliente al pagar con tarjeta: un monto fijo + un porcentaje del monto, redondeada al peso. */
+export interface Comision { activa: boolean; fija: number; pct: number }
+export const COMISION_DEFECTO: Comision = { activa: true, fija: 3, pct: 3.7 };
+export function limpiarComision(v: unknown): Comision | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const fija = Number(o['fija']), pct = Number(o['pct']);
+  if (!Number.isFinite(fija) || !Number.isFinite(pct) || fija < 0 || fija > 1000 || pct < 0 || pct > 30) return null;
+  return { activa: o['activa'] !== false, fija: Math.round(fija * 100) / 100, pct: Math.round(pct * 100) / 100 };
+}
+export const calcularComision = (monto: number, c: Comision): number => (c.activa ? Math.round((monto * c.pct) / 100 + c.fija) : 0);
+
 export interface CajaCfg {
   /** Usar turnos y corte de caja. */
   turnos: boolean;
@@ -31,9 +43,11 @@ export interface CajaCfg {
   propina: boolean;
   /** Porcentajes rápidos de propina que se muestran al cobrar (hasta 4). */
   propina_pct: number[];
+  /** Comisión de tarjeta que se suma al cliente (general; Mercado Pago puede tener la suya). */
+  comision: Comision;
 }
 
-export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no', propina: true, propina_pct: [5, 10, 15] };
+export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no', propina: true, propina_pct: [5, 10, 15], comision: COMISION_DEFECTO };
 
 const MODOS: readonly string[] = ['compartida', 'personal', 'cajas'];
 const BOOLS = ['turnos', 'ciego', 'pedir_fondo', 'mesero_cobra', 'terminales', 'terminal_propia'] as const;
@@ -55,6 +69,7 @@ export function limpiarCaja(v: unknown): Partial<CajaCfg> {
   if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) r.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
   if (typeof o['propina'] === 'boolean') r.propina = o['propina'];
   const pc = limpiarPct(o['propina_pct']); if (pc) r.propina_pct = pc;
+  const cm = limpiarComision(o['comision']); if (cm) r.comision = cm;
   return r;
 }
 
@@ -67,6 +82,7 @@ export function validarCaja(v: unknown): CajaCfg {
   if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) cfg.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
   if (typeof o['propina'] === 'boolean') cfg.propina = o['propina'];
   const pc = limpiarPct(o['propina_pct']); if (pc) cfg.propina_pct = pc;
+  const cm = limpiarComision(o['comision']); if (cm) cfg.comision = cm;
   return cfg;
 }
 

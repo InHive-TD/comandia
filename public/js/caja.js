@@ -384,7 +384,11 @@ function pintarCorte() {
 /* ------------------------------------------------------------------ */
 /*  Diálogo de cobro                                                   */
 /* ------------------------------------------------------------------ */
-/** Comisión de tarjeta que se suma al cliente: $3 + 3.7 % del monto, redondeada al peso (el servidor calcula lo mismo). */
+/** Comisión de tarjeta que se suma al cliente: la propia de Mercado Pago si se cobra en una terminal conectada y la tiene; si no, la general. El servidor calcula lo mismo. */
+function comisionVigente() {
+  const cfg = (turnoInfo && turnoInfo.cfg) || {};
+  return (terminalConectada() && cfg.comision_mp) || cfg.comision || { activa: true, fija: 3, pct: 3.7 };
+}
 let cobro = null;   // { orden, metodo, enviando, modo: 'plato'|'platillo'|'monto', sel: Map(item_id → piezas a cobrar ahora) }
 
 const MODOS_DIVISION = [['plato', 'Por plato'], ['platillo', 'Por platillo'], ['monto', 'Por monto']];
@@ -549,7 +553,7 @@ function pintarTerminales() {
   const grupos = [['conectada', '🌐 Conectadas'], ['manual', '📱 Manuales']].map(([tipo, txt]) => [tipo, txt, lista.filter((x) => (x.tipo === 'conectada' ? 'conectada' : 'manual') === tipo)]).filter((g) => g[2].length > 0);
   const actual = lista.find((x) => x.id === cobro.terminal);
   const tipoActual = actual ? (actual.tipo === 'conectada' ? 'conectada' : 'manual') : grupos[0][0];
-  const elegir = (id) => { cobro.terminal = id; pintarTerminales(); pintarOpciones(); };
+  const elegir = (id) => { cobro.terminal = id; pintarTerminales(); pintarOpciones(); recalcular(); };
   if (grupos.length > 1) {
     const fila = el('div', 'cb-opciones cb-tipos');
     for (const [tipo, txt, ts] of grupos) {
@@ -603,12 +607,14 @@ function pintarOpciones() {
 
 function recalcular() {
   pintarPropina();
-  const comision = cobro.metodo === 'tarjeta' ? comisionTarjeta(montoActual()) : 0;
-  $('cb-comision').hidden = cobro.metodo !== 'tarjeta';
+  const cv = comisionVigente();
+  const comision = cobro.metodo === 'tarjeta' ? comisionTarjeta(montoActual(), cv) : 0;
+  $('cb-comision').hidden = cobro.metodo !== 'tarjeta' || !cv.activa;
+  $('cb-comision-detalle').textContent = `(${cv.fija > 0 ? '$' + cv.fija + (cv.pct > 0 ? ' + ' : '') : ''}${cv.pct > 0 ? cv.pct + '%' : ''})`;
   $('cb-comision-monto').textContent = '+' + dinero.format(comision);
   const total = montoActual() + propinaActual() + comision;
   $('cb-total').textContent = dinero.format(total);
-  $('cb-confirmar').textContent = terminalConectada() ? `Enviar ${dinero.format(total)} a ${terminalElegida().nombre}` : `Cobrar ${dinero.format(total)}`;
+  $('cb-confirmar').textContent = terminalConectada() ? `Enviar ${dinero.format(total)} a terminal` : `Cobrar ${dinero.format(total)}`;
   const rec = parseFloat($('cb-recibido').value);
   const cambio = $('cb-cambio');
   if (cobro.metodo === 'efectivo' && Number.isFinite(rec) && rec > 0) {

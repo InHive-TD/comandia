@@ -7,21 +7,17 @@
  *        /caja { accion: 'anular', pago_id }
  *
  * Cobrar es independiente de entregar: se puede pagar antes de que esté listo o entregar sin haber cobrado todavía.
- * La propina se guarda aparte de la venta. Con tarjeta se suma una comisión al cliente ($3 + 3.7 % del monto).
+ * La propina se guarda aparte de la venta. Con tarjeta se suma una comisión al cliente (configurable en Ajustes de caja; por defecto $3 + 3.7 % del monto).
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol, type Usuario } from '../auth.js';
-import { cajaDe, type CajaCfg } from '../cajaCfg.js';
+import { cajaDe, calcularComision, type CajaCfg } from '../cajaCfg.js';
+import { leerMp } from '../mercadoPago.js';
 import { abrirTurno, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import { actualizarPagado, contexto, enTransaccion, montoPagado, redondear, textoTurno, type Cx } from '../ordenes.js';
 
 const METODOS = ['efectivo', 'tarjeta', 'transferencia'] as const;
-const COMISION_TARJETA_FIJA = 3.0; // pesos
-const COMISION_TARJETA_PCT = 3.7; // por ciento del monto
-
-/** Comisión que se le suma al cliente al pagar con tarjeta: $3 + 3.7 % del monto, redondeada al peso. */
-const comisionTarjeta = (monto: number): number => Math.round((monto * COMISION_TARJETA_PCT) / 100 + COMISION_TARJETA_FIJA);
 
 /** Lee un importe de dinero: vacío = 0; debe ser número entre 0 y `max`. */
 function dineroValido(v: unknown, nombre: string, max: number): number {
@@ -112,7 +108,6 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
       if (monto <= 0 || monto > saldo + 0.004) {
         throw fallo(`El monto debe ser mayor a cero y no pasar de lo que falta por pagar (${saldo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`);
       }
-      const comision = metodo === 'tarjeta' ? comisionTarjeta(monto) : 0;
       // Turnos de caja (si el negocio los usa): el cobro queda ligado al turno de quien cobra. Solo el efectivo exige tenerlo abierto.
       let turnoId: number | null = null;
       let miTurno: Record<string, unknown> | null = null;
@@ -142,6 +137,9 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
         }
       }
       if (terminalTipo === 'conectada' && !op.mp) throw fallo('Esa terminal es conectada: el cobro se envía a la terminal desde la pantalla de cobro.');
+      // Comisión de tarjeta: la de Mercado Pago si la terminal es conectada y tiene la suya; si no, la general de la caja
+      let comision = 0;
+      if (metodo === 'tarjeta') comision = calcularComision(monto, (terminalTipo === 'conectada' ? (await leerMp(t.nid)).comision : null) ?? cfgCaja.comision);
       if (op.soloCalcular) throw new CobroCalculado(monto, propina, comision, metodo, terminalId);
       // Últimos dígitos de la transacción con tarjeta (si el negocio los pide)
       let refTarjeta: string | null = null;

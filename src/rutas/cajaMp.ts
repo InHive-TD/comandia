@@ -15,6 +15,7 @@ import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../auth.
 import { cajaDe } from '../cajaCfg.js';
 import { avisoMp, cancelarCobroMp, consultarCobroMp, iniciarCobroMp, pendientesDe, recientesMp, simularCobroMp } from '../cobrosMp.js';
 import { ErrorHttp, fallo } from '../errores.js';
+import { limpiarComision } from '../cajaCfg.js';
 import { estadoPublicoMp, firmaValida, guardarMp, leerMp, listarTerminalesMp, MODOS_MP, probarMp, type ModoMp } from '../mercadoPago.js';
 import { contexto } from '../ordenes.js';
 
@@ -71,7 +72,7 @@ export async function rutasCajaMp(app: FastifyInstance): Promise<void> {
           if (u.rol !== 'admin') throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede cambiar la conexión con Mercado Pago.');
           const modo = String(datos['modo'] ?? '');
           if (!MODOS_MP.includes(modo)) throw fallo('Elige el modo de Mercado Pago.');
-          await guardarMp(c.nid, { modo: modo as ModoMp, token: typeof datos['token'] === 'string' ? datos['token'] : undefined, secreto: typeof datos['secreto'] === 'string' ? datos['secreto'] : undefined, quitar_token: datos['quitar_token'] === true });
+          await guardarMp(c.nid, { modo: modo as ModoMp, token: typeof datos['token'] === 'string' ? datos['token'] : undefined, secreto: typeof datos['secreto'] === 'string' ? datos['secreto'] : undefined, quitar_token: datos['quitar_token'] === true, ...(datos['comision'] === undefined ? {} : { comision: limpiarComision(datos['comision']) }) });
           return estado();
         }
         case 'probar': {

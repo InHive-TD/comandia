@@ -134,3 +134,4 @@
 #cb-terminales { display: grid; gap: 8px; }
 .cb-tipos .btn { min-height: 48px; }
 .cb-sel-terminal { width: 100%; min-height: 52px; font-size: 1.05rem; font-weight: 700; }
+.cb-et { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

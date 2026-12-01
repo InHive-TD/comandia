@@ -3277,9 +3277,9 @@ const dlgCaja = $('dlg-caja');
 let datosCaja = null, cjBase = null;
 const cjCajasEl = () => [...document.querySelectorAll('#cj-ambitos input[data-d]')];
 const cjSeleccion = () => cjCajasEl().filter((x) => x.checked).map((x) => x.dataset.d);
-const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100) });
+const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100), comision: { activa: $('cj-com-on').checked, fija: Number($('cj-com-fija').value) || 0, pct: Number($('cj-com-pct').value) || 0 } });
 let datosMp = null, mpHalladas = [];
-const mpLeer = () => (datosMp ? { modo: $('mp-modo').value, token: $('mp-token').value.trim(), secreto: $('mp-secreto').value.trim() } : null);
+const mpLeer = () => (datosMp ? { modo: $('mp-modo').value, token: $('mp-token').value.trim(), secreto: $('mp-secreto').value.trim(), comision: $('mp-com-propia').checked ? { activa: true, fija: Number($('mp-com-fija').value) || 0, pct: Number($('mp-com-pct').value) || 0 } : null } : null);
 const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer(), m: mpLeer() });
 const cjSucio = () => cjBase !== null && cjSnap() !== cjBase;
 function cjPonerValores(cfg) {
@@ -3287,6 +3287,8 @@ function cjPonerValores(cfg) {
   $('cj-fondo').checked = !!cfg.pedir_fondo; $('cj-mesero').checked = !!cfg.mesero_cobra;
   $('cj-terminales').checked = !!cfg.terminales; $('cj-propia').checked = !!cfg.terminal_propia;
   $('cj-ref').value = cfg.ref_tarjeta || 'no';
+  const cm = cfg.comision || { activa: true, fija: 3, pct: 3.7 };
+  $('cj-com-on').checked = !!cm.activa; $('cj-com-fija').value = cm.fija; $('cj-com-pct').value = cm.pct;
   $('cj-propina').checked = cfg.propina !== false; $('cj-pct').value = (cfg.propina_pct || [5, 10, 15]).join(', ');
 }
 function cjVista() {
@@ -3295,6 +3297,7 @@ function cjVista() {
   $('cj-cajas-desp').hidden = !on || $('cj-modo').value !== 'cajas';
   $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
   if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
+  $('cj-com-campos').hidden = !$('cj-com-on').checked;
   $('cj-pct-fila').hidden = !$('cj-propina').checked;
   $('cj-propia-fila').hidden = !$('cj-terminales').checked;
   $('cj-term-desp').hidden = !$('cj-terminales').checked;
@@ -3466,6 +3469,9 @@ function mpPintar() {
   if (!d) return;
   $('mp-modo').value = d.modo; $('mp-token').value = ''; $('mp-secreto').value = '';
   $('mp-webhook').value = d.webhook;
+  const mc = d.comision;
+  $('mp-com-propia').checked = !!mc; $('mp-com-fija').value = mc ? mc.fija : 3; $('mp-com-pct').value = mc ? mc.pct : 3.7; $('mp-com-campos').hidden = !mc;
+  $('mp-com-propia').disabled = !d.puede_editar;
   const editar = d.puede_editar;
   $('mp-modo').disabled = !editar; $('mp-campos').hidden = !editar;
   $('mp-token-estado').textContent = d.tiene_token ? `Token guardado (termina en …${d.token_fin}). Para cambiarlo, pega otro.` : 'Todavía no hay token guardado.';
@@ -3500,7 +3506,7 @@ async function guardarCaja() {
   try {
     const m = mpLeer(), m0 = cjBase ? JSON.parse(cjBase).m : null;
     if (m && datosMp.puede_editar && JSON.stringify(m) !== JSON.stringify(m0)) {
-      await enviarJson(API + 'admin/caja-mp.php', { accion: 'guardar', modo: m.modo, token: m.token, secreto: m.secreto });
+      await enviarJson(API + 'admin/caja-mp.php', { accion: 'guardar', modo: m.modo, token: m.token, secreto: m.secreto, comision: m.comision });
     }
     await enviarJson(API + 'admin/caja.php', { accion: 'caja_cfg', destinos: cjDestinos(), cfg: cjLeer(), todas: cjTodas() });
     avisar('Ajustes de caja guardados');
@@ -3515,8 +3521,8 @@ $('cj-ambitos').addEventListener('change', (ev) => {
   const sin = (j) => { const o = JSON.parse(j); return JSON.stringify(o.c); };
   if (sin(cjSnap()) === sin(cjBase)) cjMostrarDelPrimero(); else acActualizar();
 });
-$('cj-pct').addEventListener('input', () => acActualizar());
-for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref', 'cj-propina']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
+for (const id of ['cj-pct', 'cj-com-fija', 'cj-com-pct']) $(id).addEventListener('input', () => acActualizar());
+for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref', 'cj-propina', 'cj-com-on', 'cj-com-fija', 'cj-com-pct']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
 $('cj-fabrica').addEventListener('click', () => { cjPonerValores(datosCaja.defecto); cjVista(); acActualizar(); });
 $('cj-quitar').addEventListener('click', async () => {
   $('cj-error').textContent = '';
@@ -4141,7 +4147,7 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
 })();
 
 // Mercado Pago: probar la conexión, buscar terminales y quitar el token (el modo y el token se guardan con el «Guardar» de arriba)
-for (const id of ['mp-modo', 'mp-token', 'mp-secreto']) $(id).addEventListener('input', () => acActualizar());
+for (const id of ['mp-modo', 'mp-token', 'mp-secreto', 'mp-com-propia', 'mp-com-fija', 'mp-com-pct']) $(id).addEventListener('input', () => { $('mp-com-campos').hidden = !$('mp-com-propia').checked; acActualizar(); });
 $('mp-probar').addEventListener('click', async () => {
   $('cj-error').textContent = '';
   if (cjSucio()) { avisar('Guarda primero los cambios (botón Guardar de arriba) y luego prueba la conexión.', true); return; }

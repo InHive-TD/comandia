@@ -1047,3 +1047,6 @@ fieldset.extras-campo { position: relative; }
 #cj-terminales-lista .cj-defecto { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; gap: 8px; width: auto; justify-self: start; }
 #cj-terminales-lista .cj-defecto input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; }
 #cj-terminales-lista .cj-defecto .tip { flex: 0 0 auto; }
+.cj-com { display: grid; gap: 8px; margin: .5rem 0; }
+.cj-com-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 12rem)); gap: 10px; }
+.cj-com-campos[hidden] { display: none; }

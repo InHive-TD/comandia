@@ -206,6 +206,7 @@ async function cargarMenu() {
     // El dueño puede apagar el buscador por código rápido: se oculta toda la sección (campo, botón y mensajes)
     $('form-codigo').hidden = r.codigo_rapido === false;
     cajaEnPedidos = r.caja_en_pedidos !== false;
+    if (r.comision) COMISION_CFG = r.comision;
     if (cajaEnPedidos === false) $('btn-caja').hidden = true;
     pedirPorMesa = r.pedir_por_mesa === true;
     tiposOk = Array.isArray(r.tipos_pedido) && r.tipos_pedido.length ? r.tipos_pedido : ['aqui', 'llevar', 'recoger'];
@@ -1097,7 +1098,7 @@ function pintarPago() {
   d.replaceChildren();
   if (pagoPrevisto === 'tarjeta') {
     const c = comisionTarjeta(total);
-    d.append(el('p', 'pp-linea', `Pedido ${dinero.format(total)} + comisión de tarjeta ${dinero.format(c)}`), el('p', 'pp-total', `Total con tarjeta: ${dinero.format(total + c)}`));
+    d.append(...(c > 0 ? [el('p', 'pp-linea', `Pedido ${dinero.format(total)} + comisión de tarjeta ${dinero.format(c)}`)] : []), el('p', 'pp-total', `Total con tarjeta: ${dinero.format(total + c)}`));
   } else if (pagoPrevisto === 'transferencia') {
     d.append(el('p', 'pp-total', `Total a transferir: ${dinero.format(total)}`), el('p', 'pp-linea', 'Concepto: el nombre de quien pide · CLABE en la pantalla del cliente'));
   } else {
