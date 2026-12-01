@@ -29,6 +29,7 @@ const BONO_MINUTOS = [0, 10, 20]; // por nivel de prioridad
 const ESTADOS_ITEM = ['pendiente', 'preparando', 'listo'];
 
 interface ItemCocina {
+  combo: string | null;   // si la pieza viene de un combo, cuál
   id: number;
   cantidad: number;
   nombre: unknown;
@@ -88,7 +89,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
         if (ordenes.length > 0) {
           const ids = ordenes.map((o) => Number(o['id']));
           const items = await c.filas(
-            `SELECT i.id, i.orden_id, i.cantidad, i.nombre_producto, i.codigo, i.notas, i.estado, i.estacion_id, i.plato, i.llevar, i.categoria, i.producto_id,
+            `SELECT i.id, i.orden_id, i.cantidad, i.nombre_producto, i.codigo, i.notas, i.estado, i.estacion_id, i.plato, i.llevar, i.categoria, i.producto_id, i.combo_nombre, i.combo_grupo,
                     COALESCE(pr.nivel, 0) AS nivel
                FROM orden_items i
                LEFT JOIN prioridades pr ON pr.producto_id = i.producto_id AND pr.estacion_id = ?
@@ -108,6 +109,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           for (const i of items) {
             const k = Number(i['orden_id']);
             const it: ItemCocina = {
+              combo: i['combo_nombre'] === null ? null : String(i['combo_nombre']),
               id: Number(i['id']), cantidad: Number(i['cantidad']), nombre: i['nombre_producto'], codigo: i['codigo'], notas: i['notas'], estado: String(i['estado']),
               plato: Number(i['plato']), llevar: Boolean(Number(i['llevar'])), categoria: i['categoria'], producto_id: i['producto_id'] === null ? null : Number(i['producto_id']),
               estacion_id: i['estacion_id'] === null ? null : Number(i['estacion_id']), nivel: Math.min(2, Number(i['nivel'])), extras: extrasPorItem.get(Number(i['id'])) ?? [],

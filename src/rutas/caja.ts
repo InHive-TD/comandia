@@ -189,7 +189,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
         );
 
         const pagosPorOrden = new Map<number, Pago[]>();
-        const itemsPorOrden = new Map<number, { cantidad: number; nombre: unknown; id: number; plato: number; llevar: boolean; unitario: number; extras: string[]; pagadas: number }[]>();
+        const itemsPorOrden = new Map<number, { combo: string | null; cantidad: number; nombre: unknown; id: number; plato: number; llevar: boolean; unitario: number; extras: string[]; pagadas: number }[]>();
         const cambiosPorOrden = new Map<number, { detalle: unknown; hora: unknown; tras_entrega: boolean }[]>();
         const promosPorOrden = new Map<number, { nombre: string; ahorro: number }[]>();
         if (ordenes.length > 0) {
@@ -240,12 +240,12 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
             partesDe.set(pk, [...(partesDe.get(pk) ?? []), { item_id: k, unidades: Number(x['unidades']) }]);
           }
           const nombreItem = new Map<number, string>();
-          for (const i of await c.filas(`SELECT id, orden_id, plato, llevar, cantidad, nombre_producto, precio_unitario, extras_precio, desc_promo FROM orden_items WHERE orden_id IN (${marcas}) ORDER BY plato, id`, ids)) {
+          for (const i of await c.filas(`SELECT id, orden_id, plato, llevar, cantidad, nombre_producto, precio_unitario, extras_precio, desc_promo, combo_nombre FROM orden_items WHERE orden_id IN (${marcas}) ORDER BY plato, id`, ids)) {
             const k = Number(i['orden_id']);
             const iid = Number(i['id']);
             nombreItem.set(iid, String(i['nombre_producto']));
             itemsPorOrden.set(k, [...(itemsPorOrden.get(k) ?? []), {
-              cantidad: Number(i['cantidad']), nombre: i['nombre_producto'],
+              cantidad: Number(i['cantidad']), nombre: i['nombre_producto'], combo: i['combo_nombre'] === null ? null : String(i['combo_nombre']),
               id: iid, plato: Number(i['plato']), llevar: Boolean(Number(i['llevar'])), unitario: redondear(Number(i['precio_unitario']) + Number(i['extras_precio']) - Number(i['desc_promo']) / Number(i['cantidad'])),
               extras: extrasDe.get(iid) ?? [], pagadas: Math.min(Number(i['cantidad']), pagadasDe.get(iid) ?? 0),
             }]);

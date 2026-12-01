@@ -178,7 +178,7 @@ const expandidos = new Set();   // pedidos con el detalle abierto (se conserva a
 /** Platillos y nota de "pedido modificado" plegados tras un botón, para ocupar menos espacio */
 function lista(o) {
   const ul = el('ul', 'cobro-items');
-  for (const i of o.items) ul.append(el('li', '', `${i.cantidad}× ${i.nombre}`));
+  for (const i of o.items) ul.append(el('li', '', `${i.cantidad}× ${i.nombre}${i.combo ? ' · 🍱 ' + i.combo : ''}`));
   const detalle = el('div', 'cobro-detalle');
   detalle.append(ul);
   const modificado = !!(o.cambios && o.cambios.length);
@@ -619,7 +619,7 @@ function pintarDivision() {
       const quedan = restantes(i);
       const fila = el('div', 'cb-sel-fila' + (quedan ? '' : ' pagado'));
       const texto = el('div', 'cb-sel-texto');
-      texto.append(el('strong', '', i.nombre));
+      texto.append(el('strong', '', i.nombre + (i.combo ? ' · 🍱 ' + i.combo : '')));
       const extra = [i.extras && i.extras.length ? i.extras.join(', ') : '', `Plato ${i.plato}`, i.pagadas ? `ya pagó ${i.pagadas} de ${i.cantidad}` : ''].filter(Boolean).join(' · ');
       texto.append(el('small', '', extra));
       const cant = el('div', 'cb-sel-cant');
