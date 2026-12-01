@@ -759,6 +759,7 @@ $('form-cobro').addEventListener('submit', async (ev) => {
     const r = await enviarJson(API + 'caja.php', carga);
     $('dlg-cobro').close();
     avisar(r.pagado ? 'Pedido pagado ✓' : `Pago registrado. Faltan ${dinero.format(r.saldo)}.`);
+    if (!r.pagado && r.saldo > 0.004) abrirOrden = carga.orden_id;   // pago parcial: el cobro sigue abierto con lo que falta
     await cargar();
   } catch (err) {
     $('cb-error').textContent = err.message;
