@@ -343,6 +343,39 @@ async function actualizarV2(): Promise<void> {
   await asegurarColumna('caja_mp_cobros', 'pasarela', "VARCHAR(12) NOT NULL DEFAULT 'mercadopago'");
   // Control de descuentos, cortesías y cancelaciones (opcional, apagado por defecto): el total del pedido ya trae el descuento restado
   await asegurarColumna('ordenes', 'descuento', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
+  // Promociones automáticas (opcional, apagado por defecto): el descuento se reparte por renglón y se recalcula con cada cambio del pedido
+  await asegurarColumna('ordenes', 'desc_promo', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
+  await asegurarColumna('orden_items', 'desc_promo', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
+  await ejecutar(`CREATE TABLE IF NOT EXISTS promociones (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(60) NOT NULL,
+    tipo VARCHAR(5) NOT NULL,
+    n TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    m TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    pct DECIMAL(5,2) NOT NULL DEFAULT 0,
+    productos TEXT NULL,
+    categorias TEXT NULL,
+    dias VARCHAR(20) NOT NULL DEFAULT '',
+    hora_ini CHAR(5) NULL,
+    hora_fin CHAR(5) NULL,
+    sucursales TEXT NULL,
+    modalidades VARCHAR(60) NOT NULL DEFAULT '',
+    prioridad INT NOT NULL DEFAULT 0,
+    activa TINYINT(1) NOT NULL DEFAULT 1,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_promo_negocio (negocio_id, activa)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS orden_promos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    orden_id INT UNSIGNED NOT NULL,
+    item_id INT UNSIGNED NOT NULL,
+    promo_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(60) NOT NULL,
+    ahorro DECIMAL(10,2) NOT NULL,
+    KEY ix_op_orden (orden_id),
+    KEY ix_op_promo (promo_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS orden_descuentos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

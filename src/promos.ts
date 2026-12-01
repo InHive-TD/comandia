@@ -1,0 +1,161 @@
+/**
+ * Promociones automáticas (opcional, apagado por defecto). El administrador las define (2x1, 3x2, % en ciertos platillos, con horario);
+ * al levantar o editar un pedido se recalculan solas: no hay nada que «aplicar» a mano.
+ *
+ * El descuento se guarda POR RENGLÓN (orden_items.desc_promo) para que, al dividir la cuenta por platillo, cada quien pague lo que le tocó.
+ */
+import type { Cx } from './ordenes.js';
+import { redondear } from './ordenes.js';
+
+export type TipoPromo = 'nxm' | 'pct';
+export interface Promo {
+  id: number; nombre: string; tipo: TipoPromo; n: number; m: number; pct: number;
+  productos: number[]; categorias: number[];
+  dias: number[];            // 0 = domingo … 6 = sábado; vacío = todos
+  hora_ini: string | null; hora_fin: string | null;   // 'HH:MM'; sin horario = todo el día
+  sucursales: number[];      // vacío = todas
+  modalidades: string[];     // vacío = todas
+  prioridad: number; activa: boolean;
+}
+export interface Unidad { item_id: number; producto_id: number | null; categoria_id: number | null; precio: number }
+export interface Reparto { promo_id: number; nombre: string; item_id: number; ahorro: number }
+
+const aplicaA = (p: Promo, u: Unidad): boolean =>
+  (u.producto_id !== null && p.productos.includes(u.producto_id)) || (u.categoria_id !== null && p.categorias.includes(u.categoria_id));
+
+/**
+ * Cálculo puro (sin base de datos). Cada pieza entra a lo más en UNA promoción: se elige la que más ahorra al cliente
+ * (empata la de mayor prioridad) y se repite con las piezas que sobran.
+ *  · NxM: las piezas elegibles se ordenan de mayor a menor precio y se forman grupos de N; en cada grupo completo salen gratis las (N−M) más baratas.
+ *  · %: ese porcentaje sobre cada pieza elegible.
+ */
+export function calcularPromos(unidades: Unidad[], promos: Promo[]): Reparto[] {
+  let libres = unidades.map((u) => ({ ...u }));
+  const salida: Reparto[] = [];
+  const pendientes = promos.filter((p) => p.activa);
+  for (;;) {
+    let mejor: { p: Promo; ahorro: number; usadas: Set<number>; partes: { i: number; a: number }[] } | null = null;
+    for (const p of pendientes) {
+      const el = libres.map((u, i) => ({ u, i })).filter((x) => aplicaA(p, x.u)).sort((a, b) => b.u.precio - a.u.precio);
+      const usadas = new Set<number>(); const partes: { i: number; a: number }[] = [];
+      if (p.tipo === 'nxm') {
+        if (p.n < 2 || p.m < 1 || p.m >= p.n) continue;
+        for (let g = 0; g + p.n <= el.length; g += p.n) {
+          for (let k = 0; k < p.n; k++) {
+            const x = el[g + k]!; usadas.add(x.i);
+            if (k >= p.m) partes.push({ i: x.i, a: x.u.precio });
+          }
+        }
+      } else {
+        if (!(p.pct > 0)) continue;
+        for (const x of el) { usadas.add(x.i); partes.push({ i: x.i, a: redondear((x.u.precio * Math.min(100, p.pct)) / 100) }); }
+      }
+      const ahorro = partes.reduce((s, x) => s + x.a, 0);
+      if (ahorro <= 0.004) continue;
+      if (!mejor || ahorro > mejor.ahorro + 0.004 || (Math.abs(ahorro - mejor.ahorro) <= 0.004 && p.prioridad > mejor.p.prioridad)) mejor = { p, ahorro, usadas, partes };
+    }
+    if (!mejor) break;
+    for (const x of mejor.partes) {
+      const u = libres[x.i]!;
+      salida.push({ promo_id: mejor.p.id, nombre: mejor.p.nombre, item_id: u.item_id, ahorro: redondear(Math.min(x.a, u.precio)) });
+    }
+    libres = libres.filter((_, i) => !mejor!.usadas.has(i));
+    const idx = pendientes.indexOf(mejor.p); if (idx >= 0) pendientes.splice(idx, 1);   // una promoción se aplica en una sola pasada
+  }
+  return salida;
+}
+
+// ------------------------------------------------------------------ base de datos
+
+const lista = (v: unknown): number[] => {
+  try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.map(Number).filter((x) => Number.isFinite(x)) : []; } catch { return []; }
+};
+const csv = (v: unknown): string[] => String(v ?? '').split(',').map((x) => x.trim()).filter((x) => x !== '');
+
+export function filaAPromo(f: Record<string, unknown>): Promo {
+  return {
+    id: Number(f['id']), nombre: String(f['nombre']), tipo: f['tipo'] === 'pct' ? 'pct' : 'nxm', n: Number(f['n']), m: Number(f['m']), pct: Number(f['pct']),
+    productos: lista(f['productos']), categorias: lista(f['categorias']), dias: csv(f['dias']).map(Number).filter((x) => x >= 0 && x <= 6),
+    hora_ini: f['hora_ini'] ? String(f['hora_ini']) : null, hora_fin: f['hora_fin'] ? String(f['hora_fin']) : null,
+    sucursales: lista(f['sucursales']), modalidades: csv(f['modalidades']), prioridad: Number(f['prioridad']), activa: Number(f['activa']) === 1,
+  };
+}
+
+/** ¿El negocio tiene las promociones encendidas? (apagadas por defecto) */
+export async function promosEncendidas(c: Cx): Promise<boolean> {
+  const f = (await c.filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'promos_cfg'", [c.nid]))[0];
+  if (!f) return false;
+  try { return JSON.parse(String(f['valor']))?.activo === true; } catch { return false; }
+}
+
+/** Promociones que valen para este pedido: encendidas, activas, de esta sucursal y tipo de pedido, y dentro de su día y horario. `cuando` = 'AAAA-MM-DD HH:MM:SS'. */
+export async function promosVigentes(c: Cx, sucursal: number, modalidad: string, cuando: string): Promise<Promo[]> {
+  if (!(await promosEncendidas(c))) return [];
+  const fs = await c.filas('SELECT * FROM promociones WHERE negocio_id = ? AND activa = 1', [c.nid]);
+  const [fecha, hora] = [cuando.slice(0, 10), cuando.slice(11, 16)];
+  const dia = new Date(Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7)) - 1, Number(fecha.slice(8, 10))).getDay();
+  return fs.map(filaAPromo).filter((p) => {
+    if (p.sucursales.length && !p.sucursales.includes(sucursal)) return false;
+    if (p.modalidades.length && !p.modalidades.includes(modalidad)) return false;
+    if (p.dias.length && !p.dias.includes(dia)) return false;
+    if (p.hora_ini && p.hora_fin) {
+      // Horario que cruza la medianoche (ej. 22:00–02:00) también vale
+      const dentro = p.hora_ini <= p.hora_fin ? hora >= p.hora_ini && hora <= p.hora_fin : hora >= p.hora_ini || hora <= p.hora_fin;
+      if (!dentro) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Recalcula las promociones de un pedido: reescribe el descuento de cada renglón y el detalle (orden_promos). Devuelve el ahorro total.
+ * Se llama desde recalcularTotal, así que cualquier cambio del pedido (agregar, quitar, cantidad) las ajusta solo.
+ */
+export async function aplicarPromos(c: Cx, ordenId: number): Promise<number> {
+  const o = (await c.filas('SELECT sucursal_id, modalidad, creado_en FROM ordenes WHERE id = ? AND negocio_id = ?', [ordenId, c.nid]))[0];
+  if (!o) return 0;
+  const promos = await promosVigentes(c, Number(o['sucursal_id']), String(o['modalidad']), String(o['creado_en'] instanceof Date ? isoLocal(o['creado_en']) : o['creado_en']));
+  const items = await c.filas(
+    `SELECT i.id, i.producto_id, i.cantidad, i.precio_unitario, i.extras_precio, i.desc_promo, p.categoria_id
+       FROM orden_items i LEFT JOIN productos p ON p.id = i.producto_id WHERE i.orden_id = ?`, [ordenId]);
+  const unidades: Unidad[] = [];
+  for (const i of items) {
+    for (let k = 0; k < Number(i['cantidad']); k++) {
+      unidades.push({ item_id: Number(i['id']), producto_id: i['producto_id'] === null ? null : Number(i['producto_id']), categoria_id: i['categoria_id'] === null ? null : Number(i['categoria_id']), precio: Number(i['precio_unitario']) + Number(i['extras_precio']) });
+    }
+  }
+  const reparto = promos.length ? calcularPromos(unidades, promos) : [];
+  const porItem = new Map<number, number>();
+  for (const r of reparto) porItem.set(r.item_id, redondear((porItem.get(r.item_id) ?? 0) + r.ahorro));
+  for (const i of items) {
+    const nuevo = porItem.get(Number(i['id'])) ?? 0;
+    if (Math.abs(nuevo - Number(i['desc_promo'])) > 0.004) await c.ejecutar('UPDATE orden_items SET desc_promo = ? WHERE id = ?', [nuevo.toFixed(2), i['id']]);
+  }
+  await c.ejecutar('DELETE FROM orden_promos WHERE orden_id = ?', [ordenId]);
+  // Un renglón con la misma promoción varias veces se anota una sola vez (con la suma)
+  const agrup = new Map<string, Reparto>();
+  for (const r of reparto) { const k = `${r.item_id}:${r.promo_id}`; const x = agrup.get(k); if (x) x.ahorro = redondear(x.ahorro + r.ahorro); else agrup.set(k, { ...r }); }
+  for (const r of agrup.values()) await c.ejecutar('INSERT INTO orden_promos (orden_id, item_id, promo_id, nombre, ahorro) VALUES (?,?,?,?,?)', [ordenId, r.item_id, r.promo_id, r.nombre, r.ahorro.toFixed(2)]);
+  const total = redondear([...porItem.values()].reduce((s, v) => s + v, 0));
+  await c.ejecutar('UPDATE ordenes SET desc_promo = ? WHERE id = ?', [total.toFixed(2), ordenId]);
+  return total;
+}
+
+const dos = (v: number): string => String(v).padStart(2, '0');
+const isoLocal = (d: Date): string => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
+
+/** Cotiza un carrito que todavía no es pedido (para mostrar el ahorro mientras se arma). */
+export async function cotizarPromos(c: Cx, modalidad: string, lineas: { productoId: number; cantidad: number; precio: number }[]): Promise<{ ahorro: number; promos: { nombre: string; ahorro: number }[] }> {
+  const cuando = String((await c.filas('SELECT NOW() AS f'))[0]?.['f'] instanceof Date ? isoLocal((await c.filas('SELECT NOW() AS f'))[0]!['f'] as Date) : (await c.filas('SELECT NOW() AS f'))[0]?.['f']);
+  const promos = await promosVigentes(c, c.sid, modalidad, cuando);
+  if (!promos.length || !lineas.length) return { ahorro: 0, promos: [] };
+  const ids = [...new Set(lineas.map((l) => l.productoId))];
+  const cats = new Map<number, number>();
+  for (const f of await c.filas(`SELECT id, categoria_id FROM productos WHERE negocio_id = ? AND id IN (${ids.map(() => '?').join(',')})`, [c.nid, ...ids])) cats.set(Number(f['id']), Number(f['categoria_id']));
+  const unidades: Unidad[] = [];
+  lineas.forEach((l, idx) => { for (let k = 0; k < l.cantidad; k++) unidades.push({ item_id: idx, producto_id: l.productoId, categoria_id: cats.get(l.productoId) ?? null, precio: l.precio }); });
+  const por = new Map<string, number>();
+  for (const r of calcularPromos(unidades, promos)) por.set(r.nombre, redondear((por.get(r.nombre) ?? 0) + r.ahorro));
+  const lst = [...por.entries()].map(([nombre, ahorro]) => ({ nombre, ahorro }));
+  return { ahorro: redondear(lst.reduce((s, x) => s + x.ahorro, 0)), promos: lst };
+}

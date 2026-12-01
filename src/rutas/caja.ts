@@ -81,7 +81,7 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
       const partes: { item_id: number; unidades: number; monto: number }[] = [];
       let montoItems: number | null = null;
       if (Array.isArray(datos['items']) && datos['items'].length > 0) {
-        const renglones = await t.filas('SELECT id, cantidad, precio_unitario, extras_precio FROM orden_items WHERE orden_id = ? FOR UPDATE', [ordenId]);
+        const renglones = await t.filas('SELECT id, cantidad, precio_unitario, extras_precio, desc_promo FROM orden_items WHERE orden_id = ? FOR UPDATE', [ordenId]);
         const ya = new Map<number, number>();
         for (const x of await t.filas('SELECT pi.item_id, SUM(pi.unidades) AS u FROM pago_items pi JOIN pagos p ON p.id = pi.pago_id WHERE p.orden_id = ? AND p.anulado = 0 GROUP BY pi.item_id', [ordenId])) ya.set(Number(x['item_id']), Number(x['u']));
         const pedido = new Map<number, number>();
@@ -97,7 +97,7 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
           if (!r) throw fallo('Uno de los platillos ya no está en el pedido. Recarga la pantalla.', 409);
           const quedan = Number(r['cantidad']) - (ya.get(iid) ?? 0);
           if (u > quedan) throw fallo('Uno de los platillos ya se había cobrado. Recarga la pantalla.', 409);
-          const m = redondear(u * (Number(r['precio_unitario']) + Number(r['extras_precio'])));
+          const m = redondear(u * (Number(r['precio_unitario']) + Number(r['extras_precio']) - Number(r['desc_promo']) / Number(r['cantidad'])));   // precio ya con la promoción
           suma += m;
           partes.push({ item_id: iid, unidades: u, monto: m });
         }
@@ -183,7 +183,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
         else if (!fechaValida(fecha)) throw fallo('La fecha no es válida.');
 
         const ordenes = await c.filas(
-          `SELECT id, fecha_turno, turno, nombre_cliente, estado, total, modalidad, mesa, mesa_zona, origen, creado_en, telefono, pago_previsto, direccion, referencias, costo_envio, descuento
+          `SELECT id, fecha_turno, turno, nombre_cliente, estado, total, modalidad, mesa, mesa_zona, origen, creado_en, telefono, pago_previsto, direccion, referencias, costo_envio, descuento, desc_promo
              FROM ordenes WHERE negocio_id = ? AND sucursal_id = ? AND fecha_turno = ? ORDER BY turno DESC LIMIT 500`,
           [c.nid, c.sid, fecha],
         );
@@ -191,6 +191,13 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
         const pagosPorOrden = new Map<number, Pago[]>();
         const itemsPorOrden = new Map<number, { cantidad: number; nombre: unknown; id: number; plato: number; llevar: boolean; unitario: number; extras: string[]; pagadas: number }[]>();
         const cambiosPorOrden = new Map<number, { detalle: unknown; hora: unknown; tras_entrega: boolean }[]>();
+        const promosPorOrden = new Map<number, { nombre: string; ahorro: number }[]>();
+        if (ordenes.length > 0) {
+          const pids = ordenes.map((o) => Number(o['id']));
+          for (const x of await c.filas(`SELECT orden_id, nombre, SUM(ahorro) AS a FROM orden_promos WHERE orden_id IN (${pids.map(() => '?').join(',')}) GROUP BY orden_id, promo_id, nombre`, pids)) {
+            promosPorOrden.set(Number(x['orden_id']), [...(promosPorOrden.get(Number(x['orden_id'])) ?? []), { nombre: String(x['nombre']), ahorro: Number(x['a']) }]);
+          }
+        }
         const descPorOrden = new Map<number, Record<string, unknown>[]>();
         if (cfgCaja.control && ordenes.length > 0) {
           const dids = ordenes.map((o) => Number(o['id']));
@@ -233,13 +240,13 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
             partesDe.set(pk, [...(partesDe.get(pk) ?? []), { item_id: k, unidades: Number(x['unidades']) }]);
           }
           const nombreItem = new Map<number, string>();
-          for (const i of await c.filas(`SELECT id, orden_id, plato, llevar, cantidad, nombre_producto, precio_unitario, extras_precio FROM orden_items WHERE orden_id IN (${marcas}) ORDER BY plato, id`, ids)) {
+          for (const i of await c.filas(`SELECT id, orden_id, plato, llevar, cantidad, nombre_producto, precio_unitario, extras_precio, desc_promo FROM orden_items WHERE orden_id IN (${marcas}) ORDER BY plato, id`, ids)) {
             const k = Number(i['orden_id']);
             const iid = Number(i['id']);
             nombreItem.set(iid, String(i['nombre_producto']));
             itemsPorOrden.set(k, [...(itemsPorOrden.get(k) ?? []), {
               cantidad: Number(i['cantidad']), nombre: i['nombre_producto'],
-              id: iid, plato: Number(i['plato']), llevar: Boolean(Number(i['llevar'])), unitario: redondear(Number(i['precio_unitario']) + Number(i['extras_precio'])),
+              id: iid, plato: Number(i['plato']), llevar: Boolean(Number(i['llevar'])), unitario: redondear(Number(i['precio_unitario']) + Number(i['extras_precio']) - Number(i['desc_promo']) / Number(i['cantidad'])),
               extras: extrasDe.get(iid) ?? [], pagadas: Math.min(Number(i['cantidad']), pagadasDe.get(iid) ?? 0),
             }]);
           }
@@ -290,7 +297,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
           }
           return {
             id, turno: textoTurno(String(o['fecha_turno']), o['turno'] === null ? null : Number(o['turno'])), cliente: o['nombre_cliente'], estado: o['estado'],
-            modalidad: o['modalidad'], mesa: o['mesa'], mesa_zona: o['mesa_zona'], pago_previsto: o['pago_previsto'], telefono: o['modalidad'] === 'recoger' || o['modalidad'] === 'domicilio' ? o['telefono'] : null, direccion: o['modalidad'] === 'domicilio' ? o['direccion'] : null, referencias: o['modalidad'] === 'domicilio' ? o['referencias'] : null, costo_envio: Number(o['costo_envio'] ?? 0), descuento: Number(o['descuento'] ?? 0), descuentos: descPorOrden.get(id) ?? [], origen: o['origen'],
+            modalidad: o['modalidad'], mesa: o['mesa'], mesa_zona: o['mesa_zona'], pago_previsto: o['pago_previsto'], telefono: o['modalidad'] === 'recoger' || o['modalidad'] === 'domicilio' ? o['telefono'] : null, direccion: o['modalidad'] === 'domicilio' ? o['direccion'] : null, referencias: o['modalidad'] === 'domicilio' ? o['referencias'] : null, costo_envio: Number(o['costo_envio'] ?? 0), descuento: Number(o['descuento'] ?? 0), desc_promo: Number(o['desc_promo'] ?? 0), promos: promosPorOrden.get(id) ?? [], descuentos: descPorOrden.get(id) ?? [], origen: o['origen'],
             hora: String(o['creado_en']).slice(11, 16), total, pagado: pagadoMonto, propina, saldo, devolver: redondear(devolver),
             items: itemsPorOrden.get(id) ?? [], cambios: cambiosPorOrden.get(id) ?? [], // nota de "pedido modificado" (qué se cambió)
             pagos,

@@ -12,6 +12,7 @@
  * Así cada función sirve igual dentro y fuera de una transacción.
  */
 import type { FastifyRequest } from 'fastify';
+import { aplicarPromos, promosEncendidas } from './promos.js';
 import { type Fila, type Tx, ejecutar, filas, transaccion } from './db.js';
 import { ErrorHttp, fallo } from './errores.js';
 import { CARTA_AGOTADO, CARTA_PRECIO, cartaUnir, cartaVisible, extraVisible } from './carta.js';
@@ -573,7 +574,9 @@ export async function crearOrden(c: Cx, d: DatosOrden): Promise<OrdenCreada> {
            modalidad === 'domicilio' ? d.direccion ?? null : null, modalidad === 'domicilio' ? d.referencias ?? null : null, modalidad === 'domicilio' ? (d.costoEnvio ?? 0).toFixed(2) : '0.00'],
         );
         await insertarLineas(t, r.insertId, d.lineas);
-        return { id: r.insertId, turno: textoTurno(fecha, turno), nombre_cliente: d.cliente, total: d.total };
+        let totalFinal = d.total;
+        if (await promosEncendidas(t)) totalFinal = await recalcularTotal(t, r.insertId);   // con promociones, el total sale del cálculo del pedido
+        return { id: r.insertId, turno: textoTurno(fecha, turno), nombre_cliente: d.cliente, total: totalFinal };
       });
     } catch (e) {
       if (esDuplicado(e)) continue; // otro pedido tomó ese turno: se reintenta con el siguiente
@@ -598,9 +601,10 @@ export async function agregarAOrden(c: Cx, ordenId: number, lineas: Linea[], tot
       const ex = l.extras.map((x) => x.nombre).join(', ');
       await registrarCambio(t, ordenId, `Se agregó ${l.cantidad}× ${l.p.nombre}${ex !== '' ? ` (${ex})` : ''}`, prio || o['estado'] === 'lista');
     }
-    const nuevoTotal = redondear(Number(o['total']) + total);
+    let nuevoTotal = redondear(Number(o['total']) + total);
     const nuevoEstado = o['estado'] === 'lista' ? 'preparando' : String(o['estado']);
     await t.ejecutar('UPDATE ordenes SET total = ?, estado = ? WHERE id = ? AND negocio_id = ?', [nuevoTotal.toFixed(2), nuevoEstado, ordenId, t.nid]);
+    if (await promosEncendidas(t)) nuevoTotal = await recalcularTotal(t, ordenId);   // las promociones se recalculan con lo agregado
     await actualizarPagado(t, ordenId); // si ya estaba pagado, ahora queda saldo por cobrar
     await marcarEditado(t, ordenId);
     if (o['estado'] === 'lista') await hacerPrioritaria(t, ordenId); // "lista para entregar" y le agregan algo: reabierto con prioridad
@@ -809,10 +813,12 @@ export async function descuentoVigente(c: Cx, ordenId: number, subtotal: number)
 /** Recalcula el total del pedido a partir de sus renglones. */
 export async function recalcularTotal(c: Cx, ordenId: number): Promise<number> {
   const r = await una(c, 'SELECT COALESCE(SUM(cantidad * (precio_unitario + extras_precio)), 0) AS t FROM orden_items WHERE orden_id = ?', [ordenId]);
-  const subtotal = Number(r?.['t'] ?? 0);
+  const bruto = Number(r?.['t'] ?? 0);
+  const promo = await aplicarPromos(c, ordenId);   // promociones automáticas (0 si están apagadas)
+  const subtotal = bruto - promo;
   // El envío a domicilio se queda en el total; si el subtotal cruza el monto de envío gratis, se recalcula
   const o = await una(c, 'SELECT modalidad, sucursal_id FROM ordenes WHERE id = ? AND negocio_id = ?', [ordenId, c.nid]);
-  const envio = o && o['modalidad'] === 'domicilio' ? costoEnvioDe(await configClienteDe(c.nid, Number(o['sucursal_id'])), subtotal) : 0;
+  const envio = o && o['modalidad'] === 'domicilio' ? costoEnvioDe(await configClienteDe(c.nid, Number(o['sucursal_id'])), bruto) : 0;
   const descuento = await descuentoVigente(c, ordenId, subtotal);
   const total = subtotal - descuento + envio;
   await c.ejecutar('UPDATE ordenes SET total = ?, costo_envio = ?, descuento = ? WHERE id = ? AND negocio_id = ?', [total.toFixed(2), envio.toFixed(2), descuento.toFixed(2), ordenId, c.nid]);
