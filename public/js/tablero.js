@@ -301,6 +301,28 @@ const Tablero = (() => {
       const frag = document.createDocumentFragment();
       frag.append(grid);
 
+      // Aviso de caducidad (solo si el inventario está activo y hay lotes vencidos o por caducar)
+      const cad = tarjeta('⏳ Por caducar', 'Úsalo primero: lo que ya venció o caduca pronto en inventario.');
+      cad.hidden = true; frag.append(cad);
+      (async () => {
+        try {
+          const e = await pedir(API + 'admin/inventario/estado.php');
+          if (!e.activo) return;
+          const sid = D.sucursal || (D.sucursales[0] && D.sucursales[0].id);
+          if (!sid) return;
+          const r = await pedir(API + 'admin/inventario/caducidad.php?sucursal=' + sid);
+          if (!r.lotes.length) return;
+          const ul = el('ul', 'tb-insights');
+          for (const l of r.lotes.slice(0, 6)) {
+            const cuando = l.dias < 0 ? `venció hace ${-l.dias} d` : l.dias === 0 ? 'caduca hoy' : `caduca en ${l.dias} d`;
+            const li = el('li', ''); li.append(el('span', 'tb-ins-i', l.dias < 0 ? '🔴' : '🟠'), el('span', '', `${l.insumo}: ${Number(l.cantidad).toLocaleString('es-MX', { maximumFractionDigits: 3 })} ${l.unidad} · ${cuando}${l.platillos.length ? ' · úsalo en ' + l.platillos.slice(0, 3).join(', ') : ''}`));
+            ul.append(li);
+          }
+          if (r.lotes.length > 6) ul.append(el('li', '', `…y ${r.lotes.length - 6} más en Inventario → Existencias → Por caducar.`));
+          cad.append(ul); cad.hidden = false;
+        } catch { /* sin inventario o sin permiso: no se muestra */ }
+      })();
+
       const ins = tarjeta('💡 Lo que dicen tus números', 'Lectura automática del periodo; se actualiza con los filtros.');
       const ul = el('ul', 'tb-insights');
       for (const [i, t] of insights()) { const li = el('li', ''); li.append(el('span', 'tb-ins-i', i), el('span', '', t)); ul.append(li); }

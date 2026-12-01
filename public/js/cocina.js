@@ -333,7 +333,7 @@ function hora12(hhmm) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }
 const textoItem = (i) => [i.codigo || i.nombre, ...i.extras.map((x) => x.codigo || x.nombre)].join(' ');
-const detalleItem = (i) => i.nombre + (i.extras.length ? ' — ' + i.extras.map((x) => x.nombre).join(', ') : '') + (i.combo ? ' · 🍱 ' + i.combo : '');
+const detalleItem = (i) => i.nombre + (i.extras.length ? ' — ' + i.extras.map((x) => x.nombre).join(', ') : '') + (i.combo ? ' · 🍱 ' + i.combo : '') + (i.usar_primero ? ' · ⏳ usa insumo por caducar' : '');
 
 /* Las comandas se acomodan en el hueco más corto (como mosaico): una comanda larga ya no deja un espacio vacío
    debajo de las cortas; la siguiente sube a rellenarlo. Cada comanda ocupa tantas "filas finas" como mide de alto. */

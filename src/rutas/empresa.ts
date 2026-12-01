@@ -1,5 +1,6 @@
 import { rutasManifiesto } from './manifiesto.js';
 import { avisarAlGuardar, rutasEventos } from '../eventos.js';
+import { sincronizarTrasPeticion } from '../recetario.js';
 import bcrypt from 'bcryptjs';
 import type { FastifyInstance } from 'fastify';
 import { contextoNegocio, csrfToken, cuerpoJson, requerirRol, resolverSucursal, sesionDeNegocio, usuarioActual, verificarCsrf } from '../auth.js';
@@ -56,6 +57,7 @@ const esperar = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, 
 
 export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
   app.addHook('onResponse', avisarAlGuardar);
+  app.addHook('onResponse', sincronizarTrasPeticion);
   await app.register(rutasEventos);
   await app.register(rutasManifiesto);
   // Menú y administración del catálogo (cada archivo documenta sus reglas y permisos)

@@ -3,7 +3,7 @@ const dlgInventario = $('dlg-inventario');
 const inv = { datos: null, sucursal: null, tab: 'existencias', pagina: 'existencias', sucursales: [] };
 /* Cada página del grupo «Inventario» del menú muestra sus propias pestañas (si son más de una). */
 const INV_PAGINAS = {
-  existencias: { titulo: 'Existencias', boton: 'btn-inv-existencias', tabs: ['existencias'], kpi: true },
+  existencias: { titulo: 'Existencias', boton: 'btn-inv-existencias', tabs: ['existencias', 'caducidad'], kpi: true },
   insumos: { titulo: 'Insumos', boton: 'btn-inv-insumos', tabs: ['insumos'], kpi: false },
   proveedores: { titulo: 'Proveedores y compras', boton: 'btn-inv-proveedores', tabs: ['compras', 'proveedores'], kpi: false },
   mermas: { titulo: 'Mermas y movimientos', boton: 'btn-inv-mermas', tabs: ['mermas', 'movimientos'], kpi: true },
@@ -78,7 +78,7 @@ function pintarInventario() {
     const fb = el('div', 'inv-filtro'); fb.append(el('small', '', 'Categoría:'), fs); c.append(fb);
     if (inv.cat) dv = { ...d, insumos: d.insumos.filter((i) => (inv.cat === '__sin' ? !i.categoria : i.categoria === inv.cat)) };
   }
-  ({ existencias: tabExistencias, insumos: tabInsumos, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, movimientos: tabMovimientos })[inv.tab](c, dv);
+  ({ existencias: tabExistencias, insumos: tabInsumos, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, movimientos: tabMovimientos, caducidad: tabCaducidad })[inv.tab](c, dv);
 }
 
 /* Equivalencias dentro de una familia (peso, volumen, conteo). Una unidad propia no convierte con nada. */
@@ -199,13 +199,33 @@ function formInsumo(i) {
   f.append(campo('Nombre', nombre), campo('Categoría', cat), etqUni, etqCosto, campo('Mínimo (avisa al llegar a esta cantidad)', min), campo('Proveedor habitual', prov));
   const pres = editorPresentaciones(d, i, baseSel, costo);
   pres.nodo.style.gridColumn = '1 / -1'; f.append(pres.nodo);
+  // Caducidad, envase y preparación (desplegable; todo es opcional)
+  const vidaUtil = entrada('number', i?.vida_util ?? '', { min: 1, step: '1', placeholder: 'Días (opc.)' });
+  const vidaAb = entrada('number', i?.vida_abierto ?? '', { min: 1, step: '1', placeholder: 'Días (opc.)' });
+  const paquete = entrada('number', i?.paquete ?? '', { min: 0, step: 'any', placeholder: 'Ej. 400 (en la unidad madre)' });
+  const piezaG = entrada('number', i?.pieza_gramos ?? '', { min: 0, step: 'any', placeholder: 'Gramos por pieza (opc.)' });
+  const esPrep = el('input'); esPrep.type = 'checkbox'; esPrep.checked = !!i?.preparacion;
+  const rend = entrada('number', i?.rendimiento ?? '', { min: 0, step: 'any', placeholder: 'Cuánto rinde (en la unidad madre)' });
+  const lblRend = campo('Rinde una preparación completa', rend);
+  const sincPrep = () => { lblRend.hidden = !esPrep.checked; };
+  esPrep.addEventListener('change', sincPrep); sincPrep();
+  const det = el('details', 'inv-pres'); det.style.gridColumn = '1 / -1';
+  const sum = el('summary', ''); sum.textContent = 'Caducidad, envase y preparación'; det.append(sum);
+  const g = el('div', 'inv-form');
+  const etqPrep = el('label', 'inv-check'); etqPrep.append(esPrep, document.createTextNode(' Es una preparación (salsa, marinado…) '), tipInv('Una preparación se hace con otros insumos (su receta se arma en Recetas → Preparaciones) y luego los platillos la usan: 30 ml de salsa descuentan la parte proporcional de sus ingredientes.'));
+  g.append(
+    campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), campo('Peso de una pieza (g)', piezaG), etqPrep, lblRend);
+  const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto: con «contenido de un envase» cada envase se controla por separado y, al abrirlo, su caducidad pasa a hoy + esos días. Peso de una pieza: permite usar gramos en recetas de un insumo que compras por pieza (huevo 50 g) o piezas de uno que compras por peso.');
+  g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
+  det.append(g); f.append(det);
+  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.pieza_gramos || i.preparacion)) det.open = true;
   const fila = el('div', 'acciones-dialogo');
   fila.append(boton(i ? 'Guardar' : 'Agregar insumo', async () => {
     invError('');
     const lp = pres.leer();
     if (lp.some((x) => !x.ok)) { invError('Cada presentación necesita nombre y un contenido que se pueda convertir a la unidad madre (o bórrala).'); return; }
     try {
-      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: prov.value });
+      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: prov.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: lp.map((x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio })) });
       avisar(i ? 'Insumo actualizado' : 'Insumo agregado');
@@ -223,9 +243,9 @@ function tabExistencias(c, d) {
   const filas = d.insumos.map((i) => [
     i.nombre, i.categoria || '—',
     el('span', i.bajo ? 'inv-bajo' : '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]),
-    i.minimo ? num(i.minimo) : '—', dinero.format(i.costo), dinero.format(Math.max(i.existencia, 0) * i.costo),
+    i.minimo ? num(i.minimo) : '—', dinero.format(i.costo), dinero.format(Math.max(i.existencia, 0) * i.costo), i.proxima_caducidad ? new Date(i.proxima_caducidad + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—',
   ]);
-  c.append(filas.length ? tabla(['Insumo', 'Categoría', 'Existencia', 'Mínimo', 'Costo', 'Valor'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
+  c.append(filas.length ? tabla(['Insumo', 'Categoría', 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
   // Conteo físico
   const det = el('details', 'inv-nuevo'); det.append(el('summary', '', 'Conteo físico (corrige la existencia)'));
   det.append(el('p', 'ayuda', 'Escribe lo que realmente hay. Solo se registran los que cambian; la diferencia queda en el historial.'));
@@ -294,6 +314,7 @@ function tabCompras(c, d) {
     const cant = entrada('number', '', { min: 0, step: '0.001', placeholder: 'Cantidad' });
     const cos = entrada('number', '', { min: 0, step: '0.01', placeholder: 'Costo unitario' });
     const pres = el('select');
+    const cad = entrada('date', '', { title: 'Fecha de caducidad (opcional)' }); cad.setAttribute('aria-label', 'Fecha de caducidad');
     const sel = () => d.insumos.find((x) => String(x.id) === ins.value);
     // Opciones de compra: la unidad madre, otras unidades de su familia y las presentaciones (caja, costal…). Todo se convierte a unidad madre al guardar.
     const opciones = () => {
@@ -310,8 +331,8 @@ function tabCompras(c, d) {
     ins.addEventListener('change', () => { ops = opciones(); poner(); });
     pres.addEventListener('change', poner);
     poner();
-    const f = el('div', 'inv-linea'); f.append(ins, cant, pres, cos, boton('✕', () => f.remove()));
-    f._v = () => { const o = cur(); const k = o ? o.k : 1; return { insumo_id: ins.value, cantidad: cant.value === '' ? '' : r6(Number(cant.value) * k), costo: cos.value === '' ? '' : r6(Number(cos.value) / k) }; };
+    const f = el('div', 'inv-linea'); f.append(ins, cant, pres, cos, cad, boton('✕', () => f.remove()));
+    f._v = () => { const o = cur(); const k = o ? o.k : 1; return { insumo_id: ins.value, cantidad: cant.value === '' ? '' : r6(Number(cant.value) * k), costo: cos.value === '' ? '' : r6(Number(cos.value) / k), caduca: cad.value || '' }; };
     lineas.append(f);
   };
   if (d.insumos.length) agregarLinea(); else n.append(el('p', 'ayuda', 'Primero agrega insumos en Existencias.'));
@@ -395,3 +416,38 @@ for (const [k, p] of Object.entries(INV_PAGINAS)) $(p.boton).addEventListener('c
 $('inv-cerrar').addEventListener('click', () => dlgInventario.close());
 $('inv-sucursal').addEventListener('change', (e) => { inv.sucursal = e.target.value; cargarInventario().catch((x) => invError(x.message)); });
 $('inv-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; inv.tab = b.dataset.tab; if (inv.datos) pintarInventario(); });
+
+/* Por caducar: lotes vencidos (se dan de baja como merma con confirmación) y los que caducan pronto, con los platillos que los usan */
+async function tabCaducidad(c) {
+  c.append(el('p', 'ayuda', 'Lotes con fecha de caducidad (se capturan al registrar una compra o con la vida útil del insumo). El inventario gasta primero lo que caduca antes.'));
+  let r;
+  try { r = await pedir(API + 'admin/inventario/caducidad.php?sucursal=' + (inv.sucursal || '')); } catch (err) { invError(err.message); return; }
+  if (!r.lotes.length) { c.append(el('p', 'ayuda', `Nada vencido ni por caducar en los próximos ${r.dias_aviso} días. 👍`)); return; }
+  const fmt = (f) => new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  const txtDias = (n) => (n < 0 ? `Venció hace ${-n} día${n === -1 ? '' : 's'}` : n === 0 ? 'Caduca hoy' : `En ${n} día${n === 1 ? '' : 's'}`);
+  const vencidos = r.lotes.filter((l) => l.dias < 0), pronto = r.lotes.filter((l) => l.dias >= 0);
+  const bloque = (titulo, lotes, conBaja) => {
+    if (!lotes.length) return;
+    c.append(el('h3', '', titulo));
+    const marcas = [];
+    const filas = lotes.map((l) => {
+      const ch = el('input'); ch.type = 'checkbox'; ch.checked = false; marcas.push([ch, l.id]);
+      const f = [l.insumo, num(l.cantidad) + ' ' + UNIDAD_TXT[l.unidad], fmt(l.caduca), el('span', l.dias < 0 ? 'inv-bajo' : l.dias <= 1 ? 'inv-bajo' : '', txtDias(l.dias)), dinero.format(l.valor), l.platillos.length ? 'Úsalo en: ' + l.platillos.join(', ') : '—'];
+      if (conBaja) f.unshift(ch);
+      return f;
+    });
+    c.append(tabla((conBaja ? [''] : []).concat(['Insumo', 'Cantidad', 'Caduca', 'Estado', 'Valor', 'Platillos que lo usan']), filas));
+    if (conBaja) {
+      const todo = boton('Seleccionar todo', () => { const marcar = marcas.some(([ch]) => !ch.checked); for (const [ch] of marcas) ch.checked = marcar; });
+      const baja = boton('Dar de baja como merma', async () => {
+        const ids = marcas.filter(([ch]) => ch.checked).map(([, id]) => id);
+        if (!ids.length) { invError('Marca los lotes que ya se tiraron.'); return; }
+        if (!(await confirmar(`¿Dar de baja ${ids.length} lote${ids.length === 1 ? '' : 's'} vencido${ids.length === 1 ? '' : 's'} como merma «Caducó»?`, { si: 'Dar de baja', peligro: true }))) return;
+        await invEnviar({ accion: 'vencidos_confirmar', sucursal_id: inv.sucursal, lotes: ids }, 'Lotes dados de baja');
+      }, 'btn peligro');
+      const fila = el('div', 'acciones-dialogo'); fila.append(todo, baja); c.append(fila);
+    }
+  };
+  bloque('Vencidos', vencidos, true);
+  bloque(`Caducan en los próximos ${r.dias_aviso} días`, pronto, false);
+}

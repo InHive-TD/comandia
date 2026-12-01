@@ -850,7 +850,7 @@ body.menu-compacto .menu-desp-items { display: block; padding-left: 0; }
 .inv-nuevo { margin: .8rem 0; border: 1px solid #ddd; border-radius: 8px; padding: .6rem .8rem; }
 .inv-nuevo summary { cursor: pointer; font-weight: 600; }
 .inv-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .6rem; margin-top: .6rem; align-items: end; }
-.inv-linea { display: grid; grid-template-columns: 2fr 1fr 1.4fr 1fr auto; gap: .4rem; margin: .4rem 0; }
+.inv-linea { display: grid; grid-template-columns: 2fr 1fr 1.4fr 1fr 9rem auto; gap: .4rem; margin: .4rem 0; }
 .inv-editor { border: 1px solid #601020; border-radius: 8px; padding: .6rem .8rem; margin: .8rem 0; }
 
 /* Formulario de modificador */
@@ -904,14 +904,14 @@ body.menu-compacto .menu-desp-items { display: block; padding-left: 0; }
 
 /* Recetas */
 .rc-lineas { display: flex; flex-direction: column; gap: .4rem; margin: .5rem 0; }
-.rc-linea { display: grid; grid-template-columns: minmax(0, 2fr) 5.5rem 4.5rem auto; gap: .4rem; align-items: center; }
-.rc-linea.con-modo { grid-template-columns: 5.5rem minmax(0, 2fr) 5.5rem 4.5rem auto; }
+.rc-linea { display: grid; grid-template-columns: minmax(0, 2fr) 5rem 4.5rem 4.5rem auto; gap: .4rem; align-items: center; }
+.rc-linea.con-modo { grid-template-columns: 5.5rem minmax(0, 2fr) 5rem 4.5rem 4.5rem auto; }
 .rc-linea select, .rc-linea input { min-width: 0; width: 100%; box-sizing: border-box; }
 .rc-total { font-weight: 700; margin: .4rem 0; }
 .rc-fila { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .4rem .2rem; border-bottom: 1px solid #eee; }
 .rc-fila .rc-nombre { font-weight: 700; flex: 1 1 180px; }
 #dlg-receta-editor { width: min(640px, calc(100vw - 24px)); }
-@media (max-width: 520px) { .rc-linea, .rc-linea.con-modo { grid-template-columns: 1fr 5rem 4rem auto; } .rc-linea.con-modo select:first-child { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .rc-linea, .rc-linea.con-modo { grid-template-columns: 1fr 4.5rem 4rem 4rem auto; } .rc-linea.con-modo select:first-child { grid-column: 1 / -1; } }
 .menu-desp[hidden] { display: none !important; }
 
 .inv-filtro { display: flex; align-items: center; gap: .5rem; margin: .4rem 0; }
@@ -1134,3 +1134,6 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 
 .i-cupon { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 9a2 2 0 002-2h14a2 2 0 002 2v0a2 2 0 000 6v0a2 2 0 00-2 2H5a2 2 0 00-2-2v0a2 2 0 000-6z%22/%3E%3Cpath d=%22M13 7v10%22 stroke-dasharray=%222 2%22/%3E%3C/svg%3E"); }
 .cu-codigo { text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+
+.rc-suc { display: inline-flex; align-items: center; gap: .4rem; font-size: .9em; }
+.rc-suc select { width: auto; }

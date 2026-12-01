@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612011330">
+  <link rel="stylesheet" href="../css/admin.css?v=202612020100">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -705,6 +705,7 @@
       <p id="inv-catalogo-aviso" class="ayuda" hidden>Como gerente puedes registrar compras, mermas y conteos de tu sucursal. Los proveedores los edita el administrador de la empresa.</p>
       <div id="inv-tabs" class="inv-tabs">
         <button class="btn chico" data-tab="existencias" type="button">Existencias</button>
+        <button class="btn chico" data-tab="caducidad" type="button">Por caducar</button>
         <button class="btn chico" data-tab="compras" type="button">Compras</button>
         <button class="btn chico" data-tab="mermas" type="button">Mermas</button>
         <button class="btn chico" data-tab="proveedores" type="button">Proveedores</button>
@@ -1120,18 +1121,44 @@
       <p class="ayuda">Qué insumos gasta una porción de cada platillo. Con esto se calcula el costo y el margen, y el inventario se descuenta al vender.</p>
       <div class="ex-botones" role="tablist">
         <button id="rc-tab-platillos" class="btn principal" type="button" role="tab" aria-selected="true">Platillos</button>
+        <button id="rc-tab-preps" class="btn" type="button" role="tab" aria-selected="false" title="Salsas, marinados y bases que se preparan y luego se usan en varios platillos">Preparaciones</button>
         <button id="rc-tab-extras" class="btn" type="button" role="tab" aria-selected="false" title="Lo que suma o resta un modificador: «Con queso» suma queso; «Sin cebolla» resta cebolla">Modificadores</button>
+        <button id="rc-tab-ajustes" class="btn" type="button" role="tab" aria-selected="false">Ajustes</button>
       </div>
-      <div class="ex-barra"><span id="rc-resumen" class="ayuda"></span><span id="rc-expandir" class="cat-barra"></span><input id="rc-buscar" type="search" class="ex-buscar" placeholder="🔍 Buscar…" aria-label="Buscar" autocomplete="off"></div>
-      <div id="rc-lista"></div>
+      <div id="rc-vista-lista">
+        <div class="ex-barra"><span id="rc-resumen" class="ayuda"></span><span id="rc-expandir" class="cat-barra"></span><label id="rc-suc-caja" class="rc-suc" hidden>Receta de <select id="rc-sucursal" aria-label="Receta general o de una sucursal"></select></label><button id="rc-importar" class="btn chico" type="button">📥 Importar Excel</button><input id="rc-buscar" type="search" class="ex-buscar" placeholder="🔍 Buscar…" aria-label="Buscar" autocomplete="off"></div>
+        <div id="rc-lista"></div>
+      </div>
+      <div id="rc-vista-ajustes" hidden>
+        <p id="rc-aviso-sin" class="ayuda"></p>
+        <label class="promo-campo"><span class="fa-et">Descontar inventario <span class="tip" tabindex="0" data-tip="Apagado no descuenta nada (las recetas solo sirven para costos). Al enviar a cocina: en cuanto se levanta el pedido. Al marcar listo: cuando cocina termina cada platillo. Al cobrar: solo cuando se paga en Caja. Si el pedido se cancela, el inventario se repone solo.">i</span></span>
+          <select id="rc-cuando"><option value="apagado">No descontar</option><option value="enviar">Al enviar a cocina</option><option value="listo">Al marcar listo</option><option value="cobrar">Al cobrar</option></select></label>
+        <label class="promo-campo"><span class="fa-et">Si no alcanza el inventario <span class="tip" tabindex="0" data-tip="Permitir: la venta nunca se frena y la existencia puede quedar en negativo (avisa que falta registrar compras). Frenar: no deja levantar un pedido si algún insumo de su receta no alcanza.">i</span></span>
+          <select id="rc-sinstock"><option value="permitir">Permitir vender (existencia negativa)</option><option value="frenar">Frenar la venta</option></select></label>
+        <label class="switch"><input id="rc-oblig" type="checkbox"><span class="slider"></span><span>Recetas obligatorias <span class="tip" tabindex="0" data-tip="Encendido, todos los platillos deben tener receta para activar el descuento. Apagado, los platillos sin receta simplemente no descuentan nada (se avisa cuáles faltan).">i</span></span></label>
+        <label class="promo-campo"><span class="fa-et">Avisar caducidad con <span class="tip" tabindex="0" data-tip="Los lotes que caducan dentro de estos días aparecen en «Por caducar», en el tablero y marcan en cocina el platillo que los usa.">i</span></span>
+          <input id="rc-dias" type="number" min="1" max="60" step="1"> <span class="ayuda">días de anticipación</span></label>
+      </div>
       <p id="rc-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="rc-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+  <dialog id="dlg-rc-importar" class="dlg-ancho">
+    <div class="formulario dialogo">
+      <h2>Importar recetas desde Excel</h2>
+      <p class="ayuda">Una fila por ingrediente: Platillo, Insumo, Cantidad, Unidad (g, kg, ml, pza… o una presentación como «lata»), Merma % y Sucursal (opcional). Verás una vista previa antes de guardar; la receta que subas reemplaza a la que ya tenía ese platillo.</p>
+      <div><a class="btn chico" href="../api/admin/recetas-plantilla.php" download>📄 Descargar plantilla (Excel)</a></div>
+      <label>Planilla (.xlsx) <input id="rci-archivo" type="file" accept=".xlsx"></label>
+      <div id="rci-vista"></div>
+      <p id="rci-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="rci-cancelar" class="btn" type="button">Cerrar</button><button id="rci-confirmar" class="btn principal" type="button" hidden>Guardar recetas</button></div>
     </div>
   </dialog>
   <dialog id="dlg-receta-editor">
     <form id="form-receta" class="formulario dialogo" autocomplete="off">
       <h2 id="rc-ed-titulo">Receta</h2>
       <p id="rc-ed-sub" class="ayuda"></p>
+      <p id="rc-ed-suc" class="ayuda" hidden></p>
       <label id="rc-ed-copiar-caja">Copiar la receta de otro <select id="rc-ed-copiar"></select></label>
       <div id="rc-ed-lineas" class="rc-lineas"></div>
       <button id="rc-ed-mas" class="btn chico" type="button">＋ Ingrediente</button>
@@ -1139,6 +1166,7 @@
       <p id="rc-ed-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo">
         <button id="rc-ed-cancelar" class="btn" type="button">Cancelar</button>
+        <button id="rc-ed-general" class="btn" type="button" hidden>Usar la receta general</button>
         <button class="btn principal" type="submit">Guardar receta</button>
       </div>
     </form>
@@ -1224,13 +1252,13 @@
 
   <script src="../js/comun.js?v=202612010200"></script>
   <script src="../js/selectorMesa.js?v=202612011800"></script>
-  <script src="../js/tablero.js?v=202612011600"></script>
+  <script src="../js/tablero.js?v=202612020100"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/admin.js?v=202612012300"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
-  <script src="../js/inventario.js?v=202611271930"></script>
-  <script src="../js/recetas.js?v=202611271930"></script>
+  <script src="../js/inventario.js?v=202612020100"></script>
+  <script src="../js/recetas.js?v=202612020100"></script>
 </body>
 </html>

@@ -705,4 +705,61 @@ async function actualizarV2(): Promise<void> {
     INDEX idx_invrecx_insumo (insumo_id),
     CONSTRAINT fk_invrecx_extra FOREIGN KEY (extra_id) REFERENCES extras(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  // Recetas v2: unidad y % de merma por ingrediente, receta propia por sucursal, preparaciones (sub-recetas), lotes con caducidad y consumo por pedido
+  await asegurarColumna('inv_recetas', 'unidad', 'VARCHAR(20) NULL');
+  await asegurarColumna('inv_recetas', 'merma', 'DECIMAL(5,2) NOT NULL DEFAULT 0');
+  await asegurarColumna('inv_receta_extras', 'unidad', 'VARCHAR(20) NULL');
+  await asegurarColumna('inv_insumos', 'preparacion', 'TINYINT(1) NOT NULL DEFAULT 0');
+  await asegurarColumna('inv_insumos', 'rendimiento', 'DECIMAL(14,3) NULL');
+  await asegurarColumna('inv_insumos', 'vida_util', 'INT UNSIGNED NULL');
+  await asegurarColumna('inv_insumos', 'vida_abierto', 'INT UNSIGNED NULL');          // días de vida una vez abierto el envase
+  await asegurarColumna('inv_insumos', 'paquete', 'DECIMAL(14,3) NULL');              // contenido de un envase, en la unidad del insumo (lata 400 g → 0.4 kg)
+  await asegurarColumna('inv_insumos', 'pieza_gramos', 'DECIMAL(12,3) NULL');         // peso promedio de una pieza (1 pza ≈ X g)
+  await asegurarColumna('inv_lotes', 'abierto_en', 'DATE NULL');
+  await asegurarColumna('inv_compra_items', 'caduca', 'DATE NULL');
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_receta_sucursal (
+    producto_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    cantidad DECIMAL(14,3) NOT NULL,
+    unidad VARCHAR(20) NULL,
+    merma DECIMAL(5,2) NOT NULL DEFAULT 0,
+    PRIMARY KEY (producto_id, sucursal_id, insumo_id),
+    INDEX idx_invrecs_suc (sucursal_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_prep_lineas (
+    prep_id INT UNSIGNED NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    cantidad DECIMAL(14,3) NOT NULL,
+    unidad VARCHAR(20) NULL,
+    merma DECIMAL(5,2) NOT NULL DEFAULT 0,
+    PRIMARY KEY (prep_id, insumo_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_lotes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    cantidad_inicial DECIMAL(14,3) NOT NULL,
+    cantidad DECIMAL(14,3) NOT NULL,
+    costo DECIMAL(12,4) NOT NULL DEFAULT 0,
+    caduca DATE NULL,
+    compra_id INT UNSIGNED NULL,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_invlote_ins (negocio_id, sucursal_id, insumo_id, caduca),
+    INDEX idx_invlote_cad (negocio_id, sucursal_id, caduca)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_consumo (
+    orden_id INT UNSIGNED NOT NULL,
+    item_id INT UNSIGNED NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    cantidad DECIMAL(14,3) NOT NULL,
+    PRIMARY KEY (item_id, insumo_id),
+    INDEX idx_invcons_ord (orden_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_consumo_firma (
+    orden_id INT UNSIGNED NOT NULL PRIMARY KEY,
+    firma VARCHAR(2000) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }

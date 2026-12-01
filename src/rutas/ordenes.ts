@@ -11,6 +11,7 @@
  * El navegador NUNCA manda precios: se leen de la base de datos (carta de la sucursal) y el servidor calcula los totales.
  * `token` evita pedidos duplicados por doble toque: si el mismo token llega otra vez, se devuelve el pedido original.
  */
+import { verificarExistencias } from '../recetario.js';
 import { aplicarCupon, buscarCupon, cotizarCupon, cuponesEncendidos, revisarCupon } from '../cupones.js';
 import type { FastifyInstance } from 'fastify';
 import { cotizarPromos } from '../promos.js';
@@ -151,6 +152,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       }
 
       const [lineas, total] = await validarLineas(c, datos['items'], agregarA > 0 ? undefined : modalidadPedida);
+      await verificarExistencias(c, lineas.map((l) => ({ producto: l.p.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id) })));
       const modalidad = leerModalidad(datos['modalidad']);
       const cfgTipos = await configClienteDe(c.nid, c.sid);
       if (agregarA === 0 && !cfgTipos.modalidades.includes(modalidad)) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');

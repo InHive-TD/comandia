@@ -15,6 +15,7 @@
  * bajar ni quitar desde aquí (evita pedir de más y luego "arrepentirse"); solo cocina o caja.
  * Límites por dirección IP para evitar abuso (se guardan solo con un hash, nunca la IP).
  */
+import { verificarExistencias } from '../recetario.js';
 import { aplicarCupon, buscarCupon, cotizarCupon, cuponDeOrden, cuponesEncendidos, revisarCupon } from '../cupones.js';
 import { cotizarPromos } from '../promos.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
@@ -276,6 +277,7 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         }
         const horaPrometida = await calcularHoraPrometida(c, datos);
         const [lineas, total] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidad);
+        await verificarExistencias(c, lineas.map((l) => ({ producto: l.p.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id) })));
         const costoEnvio = modalidad === 'domicilio' ? costoEnvioDe(cfg, total) : 0;
         const creada = await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio });
         await ejecutar('INSERT INTO intentos_pedido (negocio_id, sucursal_id, ip_hash) VALUES (?, ?, ?)', [nid, c.sid, ip]);
@@ -310,6 +312,7 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         case 'agregar': {
           await exigirPedidosActivos(c);
           const [lineas, total] = await validarLineas(c, soloSiMixto(datos['items'], (await configClienteDe(nid, c.sid)).mixto));
+          await verificarExistencias(c, lineas.map((l) => ({ producto: l.p.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id) })));
           await agregarAOrden(c, ordenId, lineas, total);
           break;
         }

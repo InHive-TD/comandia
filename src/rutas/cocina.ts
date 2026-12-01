@@ -23,6 +23,7 @@ import {
 } from '../ordenes.js';
 import { entero } from '../util.js';
 import { carrilesEn, cocinaHorizontalEn } from './admin/prioridades.js';
+import { platillosUsarPrimero } from '../recetario.js';
 import { parrillaDeRenglon, parrillasActivas, parrillasDe, parrillasPermitidas } from './admin/parrillas.js';
 
 const BONO_MINUTOS = [0, 10, 20]; // por nivel de prioridad
@@ -30,6 +31,7 @@ const ESTADOS_ITEM = ['pendiente', 'preparando', 'listo'];
 
 interface ItemCocina {
   combo: string | null;   // si la pieza viene de un combo, cuál
+  usar_primero?: boolean;   // su receta usa un insumo vencido o por caducar
   id: number;
   cantidad: number;
   nombre: unknown;
@@ -106,9 +108,11 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
               extrasPorItem.set(k, [...(extrasPorItem.get(k) ?? []), { nombre: x['nombre'], codigo: x['codigo'] }]);
             }
           }
+          const usarPrimero = items.length ? await platillosUsarPrimero(c).catch(() => new Set<number>()) : new Set<number>();
           for (const i of items) {
             const k = Number(i['orden_id']);
             const it: ItemCocina = {
+              usar_primero: i['producto_id'] !== null && usarPrimero.has(Number(i['producto_id'])),
               combo: i['combo_nombre'] === null ? null : String(i['combo_nombre']),
               id: Number(i['id']), cantidad: Number(i['cantidad']), nombre: i['nombre_producto'], codigo: i['codigo'], notas: i['notas'], estado: String(i['estado']),
               plato: Number(i['plato']), llevar: Boolean(Number(i['llevar'])), categoria: i['categoria'], producto_id: i['producto_id'] === null ? null : Number(i['producto_id']),
