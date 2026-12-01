@@ -933,7 +933,8 @@ const clave = (l) => `${l.plato}|${l.producto.id}|${l.extras.map((x) => x.id).so
 const precioLinea = (l) => (l.producto.precio + l.extras.reduce((s, x) => s + x.precio, 0)) * l.cantidad;
 const subtotalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
 const envioAplicado = () => (envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde ? 0 : envioDom);
-const totalCarrito = () => subtotalCarrito() + (modalidad === 'domicilio' && !ordenDestino ? envioAplicado() : 0);
+let promoCarrito = { ahorro: 0, promos: [] };   // promociones automáticas del carrito (las calcula el servidor)
+const totalCarrito = () => subtotalCarrito() - promoCarrito.ahorro + (modalidad === 'domicilio' && !ordenDestino ? envioAplicado() : 0);
 
 let modalidad = 'aqui';
 const esTodo = (m) => m === 'recoger' || m === 'domicilio';   // se deciden para TODO el pedido (no por plato)
@@ -1076,15 +1077,41 @@ function pintarCarrito() {
     caja.append(fila);
   }
 
+  pintarTotales();
+  cotizarPromos();
+  actualizarEspera();
+  guardarCarrito();
+}
+
+function pintarTotales() {
   pintarNotaEnvio();
   const total = dinero.format(totalCarrito());
   const piezas = carrito.reduce((s, l) => s + l.cantidad, 0);
   $('total').textContent = total;
   $('barra-total').textContent = total;
   $('barra-texto').textContent = piezas ? `Ver pedido (${piezas})` : 'Ver pedido';
-  actualizarEspera();
+  const pl = $('promo-lineas'); pl.replaceChildren();
+  for (const p of promoCarrito.promos) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🎁 ' + p.nombre), el('strong', '', '−' + dinero.format(p.ahorro))); pl.append(f); }
+  pl.hidden = promoCarrito.promos.length === 0;
   pintarPago();
-  guardarCarrito();
+}
+
+/* Promociones automáticas: el servidor dice cuánto se ahorra con lo que hay en el carrito (si el pedido es nuevo; al agregar a uno existente las recalcula al guardar) */
+let promoTimer = null, promoSolicitud = 0;
+function cotizarPromos() {
+  clearTimeout(promoTimer);
+  if (!carrito.length || ordenDestino) {
+    if (promoCarrito.ahorro || promoCarrito.promos.length) { promoCarrito = { ahorro: 0, promos: [] }; pintarTotales(); }
+    return;
+  }
+  promoTimer = setTimeout(async () => {
+    const id = ++promoSolicitud;
+    let r = { ahorro: 0, promos: [] };
+    try { r = await enviarJson(API + 'ordenes-cotizar.php', { modalidad, items: carrito.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas, plato: l.plato, llevar: esLlevar(l.plato) })) }); } catch { /* sin promociones que mostrar */ }
+    if (id !== promoSolicitud) return;
+    promoCarrito = { ahorro: r.ahorro || 0, promos: r.promos || [] };
+    pintarTotales();
+  }, 250);
 }
 
 /* ¿Cómo pagará? Muestra cuánto es según el método (con comisión si es tarjeta) y el cambio si es efectivo */

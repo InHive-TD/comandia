@@ -15,6 +15,7 @@
  * bajar ni quitar desde aquí (evita pedir de más y luego "arrepentirse"); solo cocina o caja.
  * Límites por dirección IP para evitar abuso (se guardan solo con un hash, nunca la IP).
  */
+import { cotizarPromos } from '../promos.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
 import { prioridadDe } from '../prioridadCfg.js';
 import { createHash } from 'node:crypto';
@@ -126,6 +127,20 @@ const soloSiMixto = (items: unknown, permitido: boolean): unknown =>
   permitido || !Array.isArray(items) ? items : items.map((r) => (r && typeof r === 'object' ? { ...(r as object), llevar: false } : r));
 
 export async function rutasCliente(app: FastifyInstance): Promise<void> {
+  // ------------------------------------------------------------------ /cliente/cotizar: ahorro de las promociones del carrito (solo lectura)
+  app.route({
+    method: 'POST',
+    url: '/cliente/cotizar',
+    handler: async (req: FastifyRequest) => {
+      await fijarSucursalPublica(req);
+      const c = contexto(req);
+      const datos = cuerpoJson(req);
+      const cfg = await configClienteDe(c.nid, c.sid);
+      const [lineas] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto));
+      return { ok: true, ...(await cotizarPromos(c, leerModalidad(datos['modalidad']), lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })))) };
+    },
+  });
+
   // ------------------------------------------------------------------ /cliente/pedido
   app.route({
     method: ['GET', 'POST'],

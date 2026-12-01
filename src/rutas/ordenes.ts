@@ -12,6 +12,7 @@
  * `token` evita pedidos duplicados por doble toque: si el mismo token llega otra vez, se devuelve el pedido original.
  */
 import type { FastifyInstance } from 'fastify';
+import { cotizarPromos } from '../promos.js';
 import { cuerpoJson, exigirMetodo, requerirRol, sesionDeNegocio } from '../auth.js';
 import { ejecutar, fila, filas } from '../db.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
@@ -31,6 +32,19 @@ interface Enviado {
 }
 
 export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
+  // ------------------------------------------------------------------ /ordenes-cotizar: ahorro de las promociones del carrito (solo lectura)
+  app.route({
+    method: 'POST',
+    url: '/ordenes-cotizar',
+    handler: async (req) => {
+      await requerirRol(req, ...ROLES_PERSONAL);
+      const c = contexto(req);
+      const datos = cuerpoJson(req);
+      const [lineas] = await validarLineas(c, datos['items']);
+      return { ok: true, ...(await cotizarPromos(c, leerModalidad(datos['modalidad']), lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })))) };
+    },
+  });
+
   // ------------------------------------------------------------------ /ordenes
   app.route({
     method: ['GET', 'POST'],

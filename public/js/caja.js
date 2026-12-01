@@ -267,6 +267,18 @@ function quitarDescuentoUI(d) {
   });
 }
 
+/** Promociones automáticas que se aplicaron al pedido (solo informativas). */
+function bloquePromos(o) {
+  const g = el('div', 'cobro-descuentos');
+  for (const p of o.promos || []) {
+    const f = el('div', 'cobro-desc');
+    f.append(el('span', '', '🎁 ' + p.nombre), el('strong', '', '−' + dinero.format(p.ahorro)));
+    g.append(f);
+  }
+  g.hidden = g.childElementCount === 0;
+  return g;
+}
+
 /** Línea del descuento del pedido (con ✕ para quitarlo si tiene permiso) y botón para dar uno. */
 function bloqueDescuento(o, conBoton) {
   const g = el('div', 'cobro-descuentos');
@@ -319,6 +331,7 @@ function pintarPorCobrar() {
     const m = el('div', 'cobro-monto');
     m.append(el('span', '', o.pagado > 0 ? `Falta (de ${dinero.format(o.total)})` : 'Total'), el('strong', '', dinero.format(o.saldo)));
     t.append(m);
+    t.append(bloquePromos(o));
     if (datos.control) t.append(bloqueDescuento(o, true));
     for (const p of o.pagos.filter((x) => !x.anulado)) t.append(filaPago(p));
     const b = el('button', 'btn principal', '💵 Cobrar');
@@ -385,6 +398,7 @@ function pintarCobrados() {
     const m = el('div', 'cobro-monto');
     m.append(el('span', '', completo ? 'Pagado ✓' : `Pagado ${dinero.format(o.pagado)} de ${dinero.format(o.total)}`), el('strong', '', dinero.format(o.pagado)));
     t.append(m);
+    t.append(bloquePromos(o));
     if (datos.control) t.append(bloqueDescuento(o, false));
     if (o.propina > 0) t.append(el('p', '', `Propina: ${dinero.format(o.propina)}`));
     if (!completo && o.saldo > 0.004) {
@@ -537,6 +551,7 @@ function abrirCobro(o) {
   $('cb-sub').textContent = (o.pagado > 0 ? `Ya pagó ${dinero.format(o.pagado)} de ${dinero.format(o.total)}.` : 'Pedido ' + (ESTADO_TXT[o.estado] || o.estado).toLowerCase()) + (o.pago_previsto ? ` · Dijo que pagaría con ${NOMBRE_METODO[o.pago_previsto] || o.pago_previsto}.` : '');
   $('cb-saldo').textContent = dinero.format(o.saldo);
   const dz = $('cb-desc'); dz.replaceChildren();
+  for (const p of o.promos || []) dz.append(el('p', 'ayuda', `🎁 ${p.nombre}: −${dinero.format(p.ahorro)}`));
   if (datos.control) {
     for (const d of o.descuentos || []) dz.append(el('p', 'ayuda', `🏷️ ${d.tipo === 'cortesia' ? 'Cortesía' : d.tipo === 'monto' ? dinero.format(d.valor) : d.valor + ' %'}${d.platillo ? ' · ' + d.platillo : ''}: −${dinero.format(d.monto)}`));
     if (puedeControl('descuento') || puedeControl('cortesia')) {

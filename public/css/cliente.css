@@ -185,3 +185,7 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .dlg-foto-grande::backdrop { background: rgba(0,0,0,.88); }
 .dlg-foto-grande img { max-width: 96vw; max-height: 92vh; object-fit: contain; border-radius: 10px; }
 .fg-cerrar { position: fixed; top: 12px; right: 12px; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #fff; color: #111; font-size: 1.4rem; cursor: pointer; z-index: 2; }
+
+/* Promociones automáticas en el carrito */
+.promo-lineas { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 2px; }
+.promo-linea { display: flex; justify-content: space-between; color: var(--color-principal, #0a6b4e); font-weight: 600; }

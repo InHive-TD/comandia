@@ -548,13 +548,9 @@ function pintarCarrito() {
     fila.append(ctl);
     caja.append(fila);
   }
-  pintarNotaEnvio();
-  const total = dinero.format(subtotalCarrito() + (!destino && modalidad === 'domicilio' ? envioAplicado() : 0));
-  const piezas = carrito.reduce((s, l) => s + l.cantidad, 0);
-  $('total').textContent = total;
+  pintarTotales();
+  cotizarPromos();
   actualizarEspera();
-  $('barra-total').textContent = total;
-  $('barra-texto').textContent = piezas ? `Ver tu pedido (${piezas})` : 'Ver tu pedido';
   $('datos-pedido').hidden = !!destino;
   $('campos-cliente').hidden = !!destino;
   pintarTipo();
@@ -582,6 +578,34 @@ function verMisPedidos() {
   refrescar();
 }
 
+let promoCarrito = { ahorro: 0, promos: [] };   // promociones automáticas del carrito (las calcula el servidor)
+function pintarTotales() {
+  pintarNotaEnvio();
+  const total = dinero.format(subtotalCarrito() - promoCarrito.ahorro + (!destino && modalidad === 'domicilio' ? envioAplicado() : 0));
+  const piezas = carrito.reduce((s, l) => s + l.cantidad, 0);
+  $('total').textContent = total;
+  $('barra-total').textContent = total;
+  $('barra-texto').textContent = piezas ? `Ver tu pedido (${piezas})` : 'Ver tu pedido';
+  const pl = $('promo-lineas'); pl.replaceChildren();
+  for (const p of promoCarrito.promos) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🎁 ' + p.nombre), el('strong', '', '−' + dinero.format(p.ahorro))); pl.append(f); }
+  pl.hidden = promoCarrito.promos.length === 0;
+}
+let promoTimer = null, promoSolicitud = 0;
+function cotizarPromos() {
+  clearTimeout(promoTimer);
+  if (!carrito.length || destino) {
+    if (promoCarrito.ahorro || promoCarrito.promos.length) { promoCarrito = { ahorro: 0, promos: [] }; pintarTotales(); }
+    return;
+  }
+  promoTimer = setTimeout(async () => {
+    const id = ++promoSolicitud;
+    let r = { ahorro: 0, promos: [] };
+    try { r = await enviarJson(API + 'cliente/cotizar.php', { modalidad, items: itemsParaEnviar() }); } catch { /* sin promociones que mostrar */ }
+    if (id !== promoSolicitud) return;
+    promoCarrito = { ahorro: r.ahorro || 0, promos: r.promos || [] };
+    pintarTotales();
+  }, 250);
+}
 const itemsParaEnviar = () => carrito.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas, plato: l.plato, llevar: esLlevar(l.plato) }));
 
 $('btn-levantar').addEventListener('click', async () => {

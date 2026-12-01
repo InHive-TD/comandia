@@ -146,7 +146,8 @@ const isoLocal = (d: Date): string => `${d.getFullYear()}-${dos(d.getMonth() + 1
 
 /** Cotiza un carrito que todavía no es pedido (para mostrar el ahorro mientras se arma). */
 export async function cotizarPromos(c: Cx, modalidad: string, lineas: { productoId: number; cantidad: number; precio: number }[]): Promise<{ ahorro: number; promos: { nombre: string; ahorro: number }[] }> {
-  const cuando = String((await c.filas('SELECT NOW() AS f'))[0]?.['f'] instanceof Date ? isoLocal((await c.filas('SELECT NOW() AS f'))[0]!['f'] as Date) : (await c.filas('SELECT NOW() AS f'))[0]?.['f']);
+  const ahora = (await c.filas('SELECT NOW() AS f'))[0]?.['f'];
+  const cuando = String(ahora instanceof Date ? isoLocal(ahora) : ahora);
   const promos = await promosVigentes(c, c.sid, modalidad, cuando);
   if (!promos.length || !lineas.length) return { ahorro: 0, promos: [] };
   const ids = [...new Set(lineas.map((l) => l.productoId))];
