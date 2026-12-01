@@ -388,7 +388,7 @@ function pintarCorte() {
 function comisionVigente() {
   const cfg = (turnoInfo && turnoInfo.cfg) || {};
   const t = terminalElegida();
-  return (t && (t.tipo === 'conectada' ? cfg.comision_mp : t.comision)) || cfg.comision || { activa: true, fija: 3, pct: 3.7 };
+  return (t && (t.tipo === 'conectada' ? cfg.comision_mp : t.comision)) || { activa: false, fija: 0, pct: 0 };
 }
 let cobro = null;   // { orden, metodo, enviando, modo: 'plato'|'platillo'|'monto', sel: Map(item_id → piezas a cobrar ahora) }
 

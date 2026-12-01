@@ -447,7 +447,7 @@ function pedirTexto(mensaje, { si = 'Aceptar', no = 'Cancelar', tipo = 'text', m
 }
 
 /* Comisión de la terminal al pagar con tarjeta: $3 + 3.7 % del monto, redondeada al peso (misma regla que Caja) */
-let COMISION_CFG = { activa: true, fija: 3, pct: 3.7 };   // la configura el administrador (Ajustes de caja); el servidor manda la vigente
+let COMISION_CFG = { activa: false, fija: 0, pct: 0 };   // la define cada proveedor de terminales (Ajustes de caja); el servidor manda la vigente
 const comisionTarjeta = (monto, cfg = COMISION_CFG) => (cfg.activa ? Math.round(monto * cfg.pct / 100 + cfg.fija) : 0);
 
 /**

@@ -3277,7 +3277,7 @@ const dlgCaja = $('dlg-caja');
 let datosCaja = null, cjBase = null;
 const cjCajasEl = () => [...document.querySelectorAll('#cj-ambitos input[data-d]')];
 const cjSeleccion = () => cjCajasEl().filter((x) => x.checked).map((x) => x.dataset.d);
-const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100), comision: { activa: $('cj-com-on').checked, fija: Number($('cj-com-fija').value) || 0, pct: Number($('cj-com-pct').value) || 0 } });
+const cjLeer = () => ({ turnos: $('cj-turnos').checked, modo: $('cj-modo').value, ciego: $('cj-ciego').checked, pedir_fondo: $('cj-fondo').checked, mesero_cobra: $('cj-mesero').checked, terminales: $('cj-terminales').checked, terminal_propia: $('cj-propia').checked, ref_tarjeta: $('cj-ref').value, propina: $('cj-propina').checked, propina_pct: $('cj-pct').value.split(/[,\s]+/).map(Number).filter((n) => n >= 1 && n <= 100) });
 let datosMp = null, mpHalladas = [];
 const mpLeer = () => (datosMp ? { modo: $('mp-modo').value, token: $('mp-token').value.trim(), secreto: $('mp-secreto').value.trim(), comision: $('mp-com-propia').checked ? { activa: true, fija: Number($('mp-com-fija').value) || 0, pct: Number($('mp-com-pct').value) || 0 } : null } : null);
 const cjSnap = () => JSON.stringify({ s: cjSeleccion(), c: cjLeer(), m: mpLeer() });
@@ -3287,8 +3287,6 @@ function cjPonerValores(cfg) {
   $('cj-fondo').checked = !!cfg.pedir_fondo; $('cj-mesero').checked = !!cfg.mesero_cobra;
   $('cj-terminales').checked = !!cfg.terminales; $('cj-propia').checked = !!cfg.terminal_propia;
   $('cj-ref').value = cfg.ref_tarjeta || 'no';
-  const cm = cfg.comision || { activa: true, fija: 3, pct: 3.7 };
-  $('cj-com-on').checked = !!cm.activa; $('cj-com-fija').value = cm.fija; $('cj-com-pct').value = cm.pct;
   $('cj-propina').checked = cfg.propina !== false; $('cj-pct').value = (cfg.propina_pct || [5, 10, 15]).join(', ');
 }
 function cjVista() {
@@ -3297,7 +3295,6 @@ function cjVista() {
   $('cj-cajas-desp').hidden = !on || $('cj-modo').value !== 'cajas';
   $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
   if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
-  $('cj-com-campos').hidden = !$('cj-com-on').checked;
   $('cj-pct-fila').hidden = !$('cj-propina').checked;
   $('cj-propia-fila').hidden = !$('cj-terminales').checked;
   $('cj-term-desp').hidden = !$('cj-terminales').checked;
@@ -3396,8 +3393,8 @@ function cjPintarProveedores() {
     const err = el('p', 'msg-error cj-term-error'); err.setAttribute('role', 'alert');
     const nom = el('input'); nom.type = 'text'; nom.maxLength = 30; nom.value = esNuevo ? '' : p.nombre; nom.placeholder = 'Ej. Clip';
     const sw = el('label', 'switch cj-term-sw'); const on = el('input'); on.type = 'checkbox'; on.checked = !esNuevo && !!p.comision;
-    sw.append(on, el('span', 'slider'), el('span', '', 'Comisión propia'));
-    const tip = el('span', 'tip', 'i'); tip.tabIndex = 0; tip.dataset.tip = 'Apagado, usa la comisión general de la caja. Encendido, las terminales de este proveedor cobran esta. Pon 0 y 0 para no cobrar comisión.';
+    sw.append(on, el('span', 'slider'), el('span', '', 'Cobrar comisión por pagar con tarjeta'));
+    const tip = el('span', 'tip', 'i'); tip.tabIndex = 0; tip.dataset.tip = 'Se le suma al cliente cuando paga con una terminal de este proveedor (cubre lo que cobra el proveedor). Apagado, no se cobra comisión.';
     sw.lastChild.append(' ', tip);
     const fija = el('input'); fija.type = 'number'; fija.min = '0'; fija.max = '1000'; fija.step = '0.01'; fija.value = p && p.comision ? p.comision.fija : 3;
     const pct = el('input'); pct.type = 'number'; pct.min = '0'; pct.max = '30'; pct.step = '0.01'; pct.value = p && p.comision ? p.comision.pct : 3.7;
@@ -3564,8 +3561,8 @@ $('cj-ambitos').addEventListener('change', (ev) => {
   const sin = (j) => { const o = JSON.parse(j); return JSON.stringify(o.c); };
   if (sin(cjSnap()) === sin(cjBase)) cjMostrarDelPrimero(); else acActualizar();
 });
-for (const id of ['cj-pct', 'cj-com-fija', 'cj-com-pct']) $(id).addEventListener('input', () => acActualizar());
-for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref', 'cj-propina', 'cj-com-on', 'cj-com-fija', 'cj-com-pct']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
+for (const id of ['cj-pct']) $(id).addEventListener('input', () => acActualizar());
+for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref', 'cj-propina']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
 $('cj-fabrica').addEventListener('click', () => { cjPonerValores(datosCaja.defecto); cjVista(); acActualizar(); });
 $('cj-quitar').addEventListener('click', async () => {
   $('cj-error').textContent = '';

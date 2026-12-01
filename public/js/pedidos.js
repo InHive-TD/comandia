@@ -206,7 +206,7 @@ async function cargarMenu() {
     // El dueño puede apagar el buscador por código rápido: se oculta toda la sección (campo, botón y mensajes)
     $('form-codigo').hidden = r.codigo_rapido === false;
     cajaEnPedidos = r.caja_en_pedidos !== false;
-    if (r.comision) COMISION_CFG = r.comision;
+    COMISION_CFG = r.comision || { activa: false, fija: 0, pct: 0 };
     if (cajaEnPedidos === false) $('btn-caja').hidden = true;
     pedirPorMesa = r.pedir_por_mesa === true;
     tiposOk = Array.isArray(r.tipos_pedido) && r.tipos_pedido.length ? r.tipos_pedido : ['aqui', 'llevar', 'recoger'];

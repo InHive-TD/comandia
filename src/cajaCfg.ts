@@ -12,7 +12,6 @@ const REFS: readonly string[] = ['no', 'opcional', 'obligatorio'];
 
 /** Comisión que se le suma al cliente al pagar con tarjeta: un monto fijo + un porcentaje del monto, redondeada al peso. */
 export interface Comision { activa: boolean; fija: number; pct: number }
-export const COMISION_DEFECTO: Comision = { activa: true, fija: 3, pct: 3.7 };
 export function limpiarComision(v: unknown): Comision | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
@@ -43,11 +42,9 @@ export interface CajaCfg {
   propina: boolean;
   /** Porcentajes rápidos de propina que se muestran al cobrar (hasta 4). */
   propina_pct: number[];
-  /** Comisión de tarjeta que se suma al cliente (general; Mercado Pago puede tener la suya). */
-  comision: Comision;
 }
 
-export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no', propina: true, propina_pct: [5, 10, 15], comision: COMISION_DEFECTO };
+export const CAJA_DEFECTO: CajaCfg = { turnos: false, modo: 'compartida', ciego: true, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, ref_tarjeta: 'no', propina: true, propina_pct: [5, 10, 15] };
 
 const MODOS: readonly string[] = ['compartida', 'personal', 'cajas'];
 const BOOLS = ['turnos', 'ciego', 'pedir_fondo', 'mesero_cobra', 'terminales', 'terminal_propia'] as const;
@@ -69,7 +66,6 @@ export function limpiarCaja(v: unknown): Partial<CajaCfg> {
   if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) r.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
   if (typeof o['propina'] === 'boolean') r.propina = o['propina'];
   const pc = limpiarPct(o['propina_pct']); if (pc) r.propina_pct = pc;
-  const cm = limpiarComision(o['comision']); if (cm) r.comision = cm;
   return r;
 }
 
@@ -82,7 +78,6 @@ export function validarCaja(v: unknown): CajaCfg {
   if (typeof o['ref_tarjeta'] === 'string' && REFS.includes(o['ref_tarjeta'])) cfg.ref_tarjeta = o['ref_tarjeta'] as RefTarjeta;
   if (typeof o['propina'] === 'boolean') cfg.propina = o['propina'];
   const pc = limpiarPct(o['propina_pct']); if (pc) cfg.propina_pct = pc;
-  const cm = limpiarComision(o['comision']); if (cm) cfg.comision = cm;
   return cfg;
 }
 

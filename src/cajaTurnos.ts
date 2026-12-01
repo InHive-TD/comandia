@@ -9,6 +9,8 @@
  * Solo el efectivo necesita caja: con tarjeta o transferencia no hay dinero físico que custodiar.
  */
 import type { CajaCfg, Comision } from './cajaCfg.js';
+import { filas } from './db.js';
+import { leerMp } from './mercadoPago.js';
 import { fallo } from './errores.js';
 import { redondear, type Cx } from './ordenes.js';
 
@@ -101,4 +103,15 @@ export async function terminalesVisibles(c: Cx, cfg: CajaCfg, u: Quien, turno: F
 export async function tarjetaPorTerminal(c: Cx, turnoId: number) {
   return (await c.filas("SELECT ct.nombre AS nombre, SUM(p.monto) AS m, SUM(p.propina) AS pr, COUNT(*) AS n FROM pagos p LEFT JOIN caja_terminales ct ON ct.id = p.terminal_id WHERE p.negocio_id = ? AND p.turno_id = ? AND p.metodo = 'tarjeta' AND p.anulado = 0 GROUP BY p.terminal_id, ct.nombre ORDER BY ct.nombre", [c.nid, turnoId]))
     .map((f) => ({ terminal: f['nombre'] === null ? 'Sin terminal' : String(f['nombre']), n: Number(f['n']), monto: redondear(Number(f['m'])), propina: redondear(Number(f['pr'])) }));
+}
+
+/** Comisión de la terminal por defecto de una sucursal (la que vería Pedidos al estimar el total con tarjeta); null si no hay o no tiene. */
+export async function comisionPredeterminada(negocioId: number, sucursalId: number): Promise<Comision | null> {
+  const ts = await filas('SELECT tipo, proveedor, predeterminada FROM caja_terminales WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [negocioId, sucursalId]);
+  const t = ts.find((x) => Number(x['predeterminada']) === 1) ?? (ts.length === 1 ? ts[0] : undefined);
+  if (!t) return null;
+  if (String(t['tipo']) === 'conectada') return (await leerMp(negocioId)).comision;
+  if (t['proveedor'] === null) return null;
+  const f = (await filas('SELECT comision_fija, comision_pct FROM caja_proveedores WHERE negocio_id = ? AND nombre = ? AND comision_fija IS NOT NULL AND comision_pct IS NOT NULL', [negocioId, String(t['proveedor'])]))[0];
+  return f ? { activa: true, fija: Number(f['comision_fija']), pct: Number(f['comision_pct']) } : null;
 }
