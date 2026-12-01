@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="css/estilos.css?v=1795842000">
   <link rel="stylesheet" href="css/admin.css?v=202611292150">
   <link rel="stylesheet" href="css/pedidos.css?v=202611291800">
-  <link rel="stylesheet" href="css/cliente.css?v=202612010800">
+  <link rel="stylesheet" href="css/cliente.css?v=202612011430">
   <link rel="stylesheet" href="css/plano.css?v=1795557467">
   <link rel="stylesheet" href="api/tema.php">
 </head>
@@ -225,6 +225,28 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-combo">
+    <form id="form-combo" class="formulario dialogo">
+      <h2 id="cmb-titulo"></h2>
+      <p id="cmb-desc" class="ayuda" hidden></p>
+      <p id="cmb-precio" class="ayuda"></p>
+      <div id="cmb-espacios"></div>
+      <div class="cantidad" role="group" aria-label="Cantidad de combos">
+        <button id="cmb-menos" class="btn paso" type="button" aria-label="Menos">−</button>
+        <output id="cmb-cantidad">1</output>
+        <button id="cmb-mas" class="btn paso" type="button" aria-label="Más">＋</button>
+      </div>
+      <label>Nota para este combo (opcional)
+        <input id="cmb-notas" type="text" maxlength="255" autocomplete="off">
+      </label>
+      <p id="cmb-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo">
+        <button id="cmb-agregar" class="btn principal grande" type="submit">Agregar</button>
+        <button id="cmb-cancelar" class="btn" type="button">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-opciones">
     <form id="form-opciones" class="formulario dialogo">
       <!-- Lo ya agregado en esta ventana: va arriba (bajo la barra) para verlo sin hacer scroll -->
@@ -271,6 +293,6 @@
   <script src="js/comun.js?v=202611292240"></script>
   <script src="js/eventos.js?v=1795557467"></script>
   <script src="js/selectorMesa.js?v=1795557467"></script>
-  <script src="js/cliente.js?v=202612010800"></script>
+  <script src="js/cliente.js?v=202612011430"></script>
 </body>
 </html>

@@ -11,6 +11,7 @@ let menu = [];                 // [{categoria, productos:[...]}]
 let porId = new Map();         // id → producto
 let porCodigo = new Map();     // CÓDIGO → producto
 let categoriaActiva = 0;
+let combosMenu = [];            // combos que se pueden vender ahora en esta sucursal
 let carrito = [];              // [{producto, extras:[extra], cantidad, notas}]
 let tokenPedido = nuevoToken();
 let enviando = false;
@@ -203,6 +204,7 @@ async function cargarMenu() {
   try {
     const r = await pedir(API + 'productos.php');
     menu = r.menu;
+    combosMenu = r.combos || [];
     // El dueño puede apagar el buscador por código rápido: se oculta toda la sección (campo, botón y mensajes)
     $('form-codigo').hidden = r.codigo_rapido === false;
     cajaEnPedidos = r.caja_en_pedidos !== false;
@@ -220,9 +222,10 @@ async function cargarMenu() {
       porId.set(p.id, p);
       if (p.codigo) porCodigo.set(p.codigo.toUpperCase(), p);
     }
-    if (categoriaActiva >= menu.length) categoriaActiva = 0;
+    if (categoriaActiva > menu.length || (categoriaActiva === menu.length && !combosVisibles().length)) categoriaActiva = 0;
     // El carrito recuperado se reconstruye con datos frescos (precios, agotados)
     carrito = carrito.map((l) => {
+      if (l.combo) { const k = combosMenu.find((x) => x.id === l.combo.id); return k ? lineaCombo(k, l.elecciones, l.cantidad, l.notas, l.plato) : null; }
       const p = porId.get(l.producto.id);
       if (!p || p.agotado) return null;
       const extras = l.extras.map((x) => p.extras.find((e) => e.id === x.id)).filter(Boolean);
@@ -332,7 +335,7 @@ function aBase64(blob) {
 function vozActual() {
   if (vozPropuesta.lineas.length) return vozPropuesta.lineas.map((l) => ({ producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas || '', plato: l.plato || 1, llevar: !!l.llevar }));
   const llevarMix = modalidad === 'aqui' && !ordenDestino;
-  return carrito.map((l) => ({ producto_id: l.producto.id, nombre: l.producto.nombre, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas || '', plato: l.plato || 1, llevar: llevarMix && platosLlevar.has(l.plato) }));
+  return carrito.filter((l) => !l.combo).map((l) => ({ producto_id: l.producto.id, nombre: l.producto.nombre, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas || '', plato: l.plato || 1, llevar: llevarMix && platosLlevar.has(l.plato) }));
 }
 let vozAntes = [], vozDudasAntes = [];   // cómo estaba el pedido antes del último dictado (para volver a entenderlo si se corrige el texto)
 let vozBase = 0;   // renglones que había en el pedido al abrir la ventana (si hay, lo que se confirme los reemplaza ya con los cambios)
@@ -623,7 +626,7 @@ function vozAgregar() {
   // Si ya había platillos, lo que se confirma YA los trae con los cambios dictados: se reconstruye el pedido en curso (no se duplica ni se pierde nada)
   const reemplaza = vozBase > 0;
   if (reemplaza) {
-    carrito = [];
+    carrito = carrito.filter((l) => l.combo);   // los combos no se dictan por voz: se conservan
     const nums = [...new Set(vozPropuesta.lineas.map((l) => l.plato))].sort((a, b) => a - b);
     for (const l of vozPropuesta.lineas) l.plato = nums.indexOf(l.plato) + 1;   // platos seguidos: 1, 2, 3…
     platoActual = Math.min(platoActual, Math.max(1, nums.length));
@@ -717,16 +720,22 @@ function pintarCategorias() {
     });
     caja.append(b);
   });
+  if (combosVisibles().length) {
+    const b = el('button', 'cat', '🍱 Combos'); b.type = 'button'; b.setAttribute('aria-pressed', String(categoriaActiva === menu.length));
+    b.addEventListener('click', () => { categoriaActiva = menu.length; pintarCategorias(); pintarProductos(); });
+    caja.append(b);
+  }
 }
 
 function pintarProductos() {
   const caja = $('productos');
   caja.replaceChildren();
+  if (categoriaActiva === menu.length && combosVisibles().length) { pintarCombos(caja); return; }
   if (menu.length === 0) {
     caja.append(el('p', 'vacio', 'No hay productos disponibles. Agrégalos desde la administración.'));
     return;
   }
-  for (const p of menu[categoriaActiva].productos) {
+  for (const p of (menu[categoriaActiva] || { productos: [] }).productos) {
     const b = el('button', 'pr' + (p.agotado ? ' agotado' : ''));
     b.type = 'button';
 
@@ -929,7 +938,7 @@ $('form-opciones').addEventListener('submit', (ev) => {
 /*  Carrito                                                            */
 /* ------------------------------------------------------------------ */
 
-const clave = (l) => `${l.plato}|${l.producto.id}|${l.extras.map((x) => x.id).sort((a, b) => a - b).join(',')}|${l.notas}`;
+const clave = (l) => `${l.plato}|${l.producto.id}|${l.extras.map((x) => x.id).sort((a, b) => a - b).join(',')}|${l.notas}${l.combo ? '|' + JSON.stringify(l.elecciones) : ''}`;
 const precioLinea = (l) => (l.producto.precio + l.extras.reduce((s, x) => s + x.precio, 0)) * l.cantidad;
 const subtotalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
 const envioAplicado = () => (envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde ? 0 : envioDom);
@@ -966,6 +975,7 @@ function fijarModalidad(m) {
   if (typeof actualizarMesa === 'function') actualizarMesa();
   if (typeof actualizarEspera === 'function') actualizarEspera();
   try { pintarPlatos(); } catch { /* aún no inicia la pantalla */ }
+  if (typeof refrescarCombos === 'function') refrescarCombos();
 }
 document.querySelectorAll('#tipo-bloque .mod-btn').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.mod) { elegirTipo(b.dataset.mod); return; }
@@ -1054,7 +1064,7 @@ function pintarCarrito() {
     ultimo = l.plato;
     const fila = el('div', 'linea');
     fila.append(el('span', 'linea-nombre', l.producto.nombre), el('span', 'linea-precio', dinero.format(precioLinea(l))));
-    const detalle = [...l.extras.map(nombreExtra), ...(l.notas ? [`“${l.notas}”`] : [])].join(' · ');
+    const detalle = l.combo ? [l.resumen, ...(l.notas ? [`“${l.notas}”`] : [])].join(' · ') : [...l.extras.map(nombreExtra), ...(l.notas ? [`“${l.notas}”`] : [])].join(' · ');
     if (detalle) fila.append(el('span', 'linea-detalle', detalle));
 
     const ctl = el('div', 'linea-ctl');
@@ -1063,7 +1073,7 @@ function pintarCarrito() {
     const mas = el('button', 'btn', '＋'); mas.type = 'button'; mas.setAttribute('aria-label', 'Más');
     const quitar = el('button', 'btn peligro quitar', 'Quitar'); quitar.type = 'button';
     menos.addEventListener('click', () => { if (l.cantidad > 1) l.cantidad--; else carrito = carrito.filter((x) => x !== l); pintarCarrito(); });
-    mas.addEventListener('click', () => { l.cantidad = Math.min(50, l.cantidad + 1); pintarCarrito(); });
+    mas.addEventListener('click', () => { l.cantidad = Math.min(l.combo ? 20 : 50, l.cantidad + 1); pintarCarrito(); });
     quitar.addEventListener('click', () => { carrito = carrito.filter((x) => x !== l); pintarCarrito(); });
     ctl.append(menos, num, mas);
     // Editar: solo para platillos con opciones; reabre la hoja con lo elegido para cambiarlo sin quitar y volver a agregar
@@ -1107,7 +1117,7 @@ function cotizarPromos() {
   promoTimer = setTimeout(async () => {
     const id = ++promoSolicitud;
     let r = { ahorro: 0, promos: [] };
-    try { r = await enviarJson(API + 'ordenes-cotizar.php', { modalidad, items: carrito.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas, plato: l.plato, llevar: esLlevar(l.plato) })) }); } catch { /* sin promociones que mostrar */ }
+    try { r = await enviarJson(API + 'ordenes-cotizar.php', { modalidad, items: itemsParaServidor() }); } catch { /* sin promociones que mostrar */ }
     if (id !== promoSolicitud) return;
     promoCarrito = { ahorro: r.ahorro || 0, promos: r.promos || [] };
     pintarTotales();
@@ -1164,6 +1174,114 @@ function pintarPlatos() {
   }
 }
 
+
+/* ------------------------------------------------------------------ */
+/*  Combos: precio fijo con espacios a elegir                           */
+/* ------------------------------------------------------------------ */
+
+const combosVisibles = () => combosMenu.filter((k) => !k.modalidades.length || k.modalidades.includes(ordenDestino ? ordenDestino.modalidad : modalidad));
+function refrescarCombos() {
+  if (!Array.isArray(menu) || !combosMenu.length) return;
+  if (categoriaActiva === menu.length && !combosVisibles().length) categoriaActiva = 0;
+  pintarCategorias(); pintarProductos();
+}
+const itemsParaServidor = () => carrito.map((l) => (l.combo
+  ? { combo_id: l.combo.id, elecciones: l.elecciones, cantidad: l.cantidad, notas: l.notas, plato: l.plato, llevar: esLlevar(l.plato) }
+  : { producto_id: l.producto.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas, plato: l.plato, llevar: esLlevar(l.plato) }));
+
+function pintarCombos(caja) {
+  for (const k of combosVisibles()) {
+    const b = el('button', 'pr'); b.type = 'button';
+    const foto = el('div', 'pr-foto vacia'); foto.append(el('span', 'sin-foto', '🍱'));
+    const info = el('div', 'pr-info');
+    info.append(el('span', 'pr-nombre', k.nombre));
+    if (k.descripcion) info.append(el('span', 'pr-desc', k.descripcion));
+    info.append(el('span', 'pr-precio', dinero.format(k.precio)), el('span', 'pr-mas', 'armar combo ›'));
+    b.append(foto, info);
+    b.addEventListener('click', () => abrirCombo(k));
+    caja.append(b);
+  }
+}
+
+/** Arma la línea del carrito para un combo con lo elegido (o null si lo elegido ya no cuadra con el combo). */
+function lineaCombo(k, elecciones, cantidad, notas, plato) {
+  let unitario = k.precio; const partes = [];
+  for (const e of k.espacios) {
+    const dado = (elecciones || []).find((x) => x.espacio_id === e.id);
+    const ids = dado ? dado.productos : [];
+    if (ids.length !== e.cantidad) return null;
+    const cuenta = new Map();
+    for (const pid of ids) {
+      const o = e.opciones.find((x) => x.producto_id === pid);
+      const p = porId.get(pid);
+      if (!o || !p || p.agotado) return null;
+      unitario += o.extra; cuenta.set(pid, (cuenta.get(pid) || 0) + 1);
+    }
+    partes.push([...cuenta].map(([pid, n]) => `${n > 1 ? n + '× ' : ''}${porId.get(pid).nombre}`).join(', '));
+  }
+  return { combo: k, elecciones, producto: { id: -k.id, nombre: k.nombre, precio: unitario, extras: [] }, extras: [], resumen: partes.join(' + '), cantidad, notas: notas || '', plato: plato || 1 };
+}
+
+const dlgCombo = $('dlg-combo');
+let cmbActual = null, cmbCantidad = 1, cmbConteo = new Map();   // conteo: espacio_id → Map(producto_id → piezas)
+const cmbElecciones = (k) => k.espacios.map((e) => ({ espacio_id: e.id, productos: [...(cmbConteo.get(e.id) || new Map())].flatMap(([pid, n]) => Array(n).fill(pid)) }));
+function cmbPintar() {
+  const k = cmbActual, caja = $('cmb-espacios');
+  caja.replaceChildren();
+  let extra = 0;
+  for (const e of k.espacios) {
+    const mapa = cmbConteo.get(e.id) || new Map(); cmbConteo.set(e.id, mapa);
+    const elegidas = [...mapa.values()].reduce((s, v) => s + v, 0);
+    const sec = el('fieldset', 'extras-campo'); sec.append(el('legend', '', `${e.nombre} · elige ${e.cantidad} (${elegidas}/${e.cantidad})`));
+    for (const o of e.opciones) {
+      const p = porId.get(o.producto_id); const n = mapa.get(o.producto_id) || 0; extra += n * o.extra;
+      const f = el('div', 'cmb-fila' + (!p || p.agotado ? ' agotado' : ''));
+      f.append(el('span', 'cmb-nombre', p ? p.nombre : 'No disponible'));
+      if (o.extra) f.append(el('span', 'cmb-extra', '+' + dinero.format(o.extra)));
+      if (!p || p.agotado) f.append(el('span', 'pr-agotado', 'AGOTADO HOY'));
+      else {
+        const menos = el('button', 'btn paso chico', '−'); menos.type = 'button'; menos.disabled = n === 0;
+        const num = el('output', '', String(n));
+        const mas = el('button', 'btn paso chico', '＋'); mas.type = 'button'; mas.disabled = elegidas >= e.cantidad;
+        menos.addEventListener('click', () => { if (n > 1) mapa.set(o.producto_id, n - 1); else mapa.delete(o.producto_id); cmbPintar(); });
+        mas.addEventListener('click', () => { mapa.set(o.producto_id, n + 1); cmbPintar(); });
+        f.append(menos, num, mas);
+      }
+      sec.append(f);
+    }
+    caja.append(sec);
+  }
+  $('cmb-precio').textContent = `${dinero.format(k.precio + extra)} por combo`;
+  $('cmb-cantidad').textContent = String(cmbCantidad);
+}
+function abrirCombo(k) {
+  cmbActual = k; cmbCantidad = 1; cmbConteo = new Map();
+  // Un espacio con un solo platillo va fijo: ya viene elegido
+  for (const e of k.espacios) if (e.opciones.length === 1) cmbConteo.set(e.id, new Map([[e.opciones[0].producto_id, e.cantidad]]));
+  $('cmb-titulo').textContent = k.nombre;
+  $('cmb-desc').textContent = k.descripcion || ''; $('cmb-desc').hidden = !k.descripcion;
+  $('cmb-notas').value = ''; $('cmb-error').textContent = '';
+  cmbPintar();
+  dlgCombo.showModal();
+}
+$('cmb-menos').addEventListener('click', () => { cmbCantidad = Math.max(1, cmbCantidad - 1); cmbPintar(); });
+$('cmb-mas').addEventListener('click', () => { cmbCantidad = Math.min(20, cmbCantidad + 1); cmbPintar(); });
+$('cmb-cancelar').addEventListener('click', () => dlgCombo.close());
+$('form-combo').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const k = cmbActual, el_ = cmbElecciones(k);
+  for (const e of k.espacios) {
+    const dado = el_.find((x) => x.espacio_id === e.id);
+    if (dado.productos.length !== e.cantidad) { $('cmb-error').textContent = `Elige ${e.cantidad} en «${e.nombre}».`; return; }
+  }
+  const nueva = lineaCombo(k, el_, cmbCantidad, $('cmb-notas').value.trim(), platoActual);
+  if (!nueva) { $('cmb-error').textContent = 'Alguno de los platillos elegidos ya no está disponible.'; return; }
+  const igual = carrito.find((l) => clave(l) === clave(nueva));
+  if (igual) igual.cantidad = Math.min(20, igual.cantidad + nueva.cantidad); else carrito.push(nueva);
+  dlgCombo.close();
+  pintarCarrito();
+});
+
 /* El pedido en curso sobrevive a una recarga accidental de la página. */
 function guardarCarrito() {
   try {
@@ -1173,7 +1291,7 @@ function guardarCarrito() {
       llevar: [...platosLlevar],
       // "Agregando al pedido #…": se recuerda para que, si la página se recarga, no vuelva a pedir el nombre del cliente
       destino: ordenDestino ? { id: ordenDestino.id, turno: ordenDestino.turno, nombre_cliente: ordenDestino.nombre_cliente, modalidad: ordenDestino.modalidad, llevarPlatos: ordenDestino.llevarPlatos, platos: ordenDestino.platos, desdeCocina: venimosDeCocina } : null,
-      lineas: carrito.map((l) => ({ id: l.producto.id, extras: l.extras.map((x) => x.id), cantidad: l.cantidad, notas: l.notas, plato: l.plato })),
+      lineas: carrito.map((l) => (l.combo ? { combo_id: l.combo.id, elecciones: l.elecciones, cantidad: l.cantidad, notas: l.notas, plato: l.plato } : { id: l.producto.id, extras: l.extras.map((x) => x.id), cantidad: l.cantidad, notas: l.notas, plato: l.plato })),
     }));
   } catch { /* sin almacenamiento: no pasa nada */ }
 }
@@ -1184,7 +1302,7 @@ function restaurarCarrito() {
   $('cliente').value = pendiente.cliente || '';
   $('notas-orden').value = pendiente.notas || '';
   // se reconstruye en cargarMenu() con datos frescos
-  carrito = (pendiente.lineas || []).map((l) => ({ producto: { id: l.id }, extras: l.extras.map((id) => ({ id })), cantidad: l.cantidad, notas: l.notas || '', plato: l.plato || 1 }));
+  carrito = (pendiente.lineas || []).map((l) => (l.combo_id ? { combo: { id: l.combo_id }, elecciones: l.elecciones || [], producto: { id: -l.combo_id }, extras: [], cantidad: l.cantidad, notas: l.notas || '', plato: l.plato || 1 } : { producto: { id: l.id }, extras: l.extras.map((id) => ({ id })), cantidad: l.cantidad, notas: l.notas || '', plato: l.plato || 1 }));
   platoActual = pendiente.plato || 1;
   platosLlevar.clear(); (pendiente.llevar || []).forEach((n) => platosLlevar.add(n));
 }
@@ -1296,7 +1414,7 @@ async function levantar(pagarAhora = false) {
       referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined,
       ...cuando.datos(),
       notas: $('notas-orden').value.trim(),
-      items: carrito.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id), notas: l.notas, plato: l.plato, llevar: esLlevar(l.plato) })),
+      items: itemsParaServidor(),
     });
     $('listo-titulo').textContent = ordenDestino ? 'Productos agregados al pedido' : 'Pedido levantado';
     $('listo-turno').textContent = r.orden.turno;

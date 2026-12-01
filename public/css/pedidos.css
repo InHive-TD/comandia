@@ -507,3 +507,11 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 /* Promociones automáticas en el carrito */
 .promo-lineas { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 2px; }
 .promo-linea { display: flex; justify-content: space-between; color: var(--color-principal, #0a6b4e); font-weight: 600; }
+
+/* Combos */
+.cmb-fila { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.cmb-fila .cmb-nombre { flex: 1; font-weight: 600; }
+.cmb-fila .cmb-extra { color: var(--ok, #1b7f3b); font-size: .85rem; }
+.cmb-fila output { min-width: 1.5em; text-align: center; font-weight: 700; }
+.cmb-fila .btn.paso { min-width: 38px; min-height: 38px; padding: 0; }
+.cmb-fila.agotado { opacity: .55; }
