@@ -14,6 +14,7 @@ import { combosEncendidos, leerCombos } from '../../combos.js';
 import { ejecutar } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto, enTransaccion } from '../../ordenes.js';
+import { leerConjuntos } from '../../conjuntos.js';
 
 const MODALIDADES = ['aqui', 'llevar', 'recoger', 'domicilio'];
 const hhmm = (v: unknown): string | null => {
@@ -43,6 +44,7 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
         if (!esDueno) combos = combos.filter((k) => k.sucursales.some((s) => s.sucursal_id === yo.alcance)).map((k) => ({ ...k, sucursales: k.sucursales.filter((s) => s.sucursal_id === yo.alcance) }));
         return {
           ok: true, puede_editar: esDueno, activo: await combosEncendidos(c), combos, sucursales,
+          conjuntos: (await leerConjuntos(c)).map((k) => ({ id: k.id, nombre: k.nombre })),
           productos: (await c.filas('SELECT id, nombre, precio FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), precio: Number(p['precio']) })),
         };
       }
@@ -90,6 +92,7 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
       const prods = await c.filas('SELECT id, nombre, opciones_obligatorias FROM productos WHERE negocio_id = ?', [c.nid]);
       const validos = new Set(prods.map((p) => Number(p['id'])));
       const conObligatorias = new Map(prods.filter((p) => Number(p['opciones_obligatorias']) === 1).map((p) => [Number(p['id']), String(p['nombre'])]));
+      const conjuntosValidos = new Set((await c.filas('SELECT id FROM conjuntos WHERE negocio_id = ?', [c.nid])).map((f) => Number(f['id'])));
       const espLimpios = espacios.map((e: unknown, i: number) => {
         const o = (e ?? {}) as Record<string, unknown>;
         const en = [...String(o['nombre'] ?? '').trim()].slice(0, 40).join('');
@@ -104,8 +107,10 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
           if (conObligatorias.has(pid)) throw fallo(`«${conObligatorias.get(pid)}» exige elegir opciones y todavía no puede ir dentro de un combo. Quítalo de «${en}».`);
           return { producto_id: pid, extra: dinero(p['extra'] ?? 0, `El cargo extra en «${en}»`, true) };
         }).filter((p) => (vistos.has(p.producto_id) ? false : (vistos.add(p.producto_id), true)));
-        if (opciones.length < 1 || opciones.length > 40) throw fallo(`«${en}» necesita al menos un platillo a elegir.`);
-        return { nombre: en, cantidad, opciones };
+        const conjuntos = [...new Set((Array.isArray(o['conjuntos']) ? o['conjuntos'] : []).map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => Number.isFinite(x) && x > 0))] as number[];
+        if (conjuntos.some((x) => !conjuntosValidos.has(x))) throw fallo(`En «${en}», algún conjunto ya no existe.`);
+        if ((opciones.length < 1 && conjuntos.length < 1) || opciones.length > 40) throw fallo(`«${en}» necesita al menos un platillo o un conjunto a elegir.`);
+        return { nombre: en, cantidad, opciones, conjuntos };
       });
       const dias = [...new Set((Array.isArray(d['dias']) ? d['dias'] : []).map((x) => Math.trunc(Number(x))).filter((x) => x >= 0 && x <= 6))].sort();
       const ini = hhmm(d['hora_ini']), fin = hhmm(d['hora_fin']);
@@ -136,7 +141,7 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
         }
         let orden = 0;
         for (const e of espLimpios) {
-          const re = await t.ejecutar('INSERT INTO combo_espacios (combo_id, nombre, cantidad, orden) VALUES (?,?,?,?)', [kid, e.nombre, e.cantidad, orden++]);
+          const re = await t.ejecutar('INSERT INTO combo_espacios (combo_id, nombre, cantidad, orden, conjuntos) VALUES (?,?,?,?,?)', [kid, e.nombre, e.cantidad, orden++, JSON.stringify(e.conjuntos)]);
           for (const o of e.opciones) await t.ejecutar('INSERT INTO combo_opciones (espacio_id, producto_id, extra) VALUES (?,?,?)', [re.insertId, o.producto_id, o.extra.toFixed(2)]);
         }
         for (const [sid, v] of asignadas) await t.ejecutar('INSERT INTO combo_sucursales (combo_id, sucursal_id, precio, activo) VALUES (?,?,?,?)', [kid, sid, v.precio === null ? null : v.precio.toFixed(2), v.activo ? 1 : 0]);

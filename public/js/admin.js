@@ -4617,10 +4617,13 @@ function comboEspacio(e, cambio, quitar) {
   const campo = (txt, nodo, tip) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (tip) { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = tip; t.append(i); } l.append(t, nodo); return l; };
   const cab = el('div', 'cb-espacio-cab'); cab.append(campo('Espacio', nombre, 'El nombre que verá quien arma el combo. Con un solo platillo a elegir, ese platillo va fijo.'), campo('Piezas', cant, 'Cuántas piezas elige el cliente en este espacio (ej. 3 tacos).'), quita);
   const plat = comboPlatillos(comboDatos.productos, e.opciones || [], cambio);
-  caja.append(cab, plat.el);
+  const hayConj = (comboDatos.conjuntos || []).length > 0;
+  const conj = promoLista('Conjuntos a elegir', (comboDatos.conjuntos || []).map((x) => [x.id, x.nombre]), e.conjuntos || [], hayConj ? 'Ninguno' : 'Aún no hay conjuntos (menú Conjuntos)', cambio);
+  const tipC = el('span', 'tip', 'i'); tipC.tabIndex = 0; tipC.dataset.tip = 'Se suman los platillos del conjunto (con la lista que tenga en cada sucursal). Útil para que «Tacos» o «Bebidas» se actualicen solos en todos los combos.'; conj.el.querySelector('.desp-titulo').append(tipC);
+  caja.append(cab, plat.el, conj.el);
   for (const x of [nombre, cant]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
   quita.addEventListener('click', () => { caja.remove(); quitar(t); cambio(); });
-  const t = { el: caja, leer: () => ({ nombre: nombre.value.trim(), cantidad: Number(cant.value) || 1, opciones: plat.leer() }) };
+  const t = { el: caja, leer: () => ({ nombre: nombre.value.trim(), cantidad: Number(cant.value) || 1, opciones: plat.leer(), conjuntos: conj.leer() }) };
   return t;
 }
 
