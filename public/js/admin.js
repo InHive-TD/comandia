@@ -3728,6 +3728,7 @@ $('cj-ambitos').addEventListener('change', (ev) => {
 });
 for (const id of ['cj-pct']) $(id).addEventListener('input', () => acActualizar());
 for (const id of ['cj-turnos', 'cj-modo', 'cj-ciego', 'cj-fondo', 'cj-mesero', 'cj-terminales', 'cj-propia', 'cj-ref', 'cj-propina', 'cj-control']) $(id).addEventListener('change', () => { cjVista(); acActualizar(); });
+$('cj-control').addEventListener('change', () => { if (window.tkPintar) window.tkPintar(); });
 $('cj-fabrica').addEventListener('click', () => { cjPonerValores(datosCaja.defecto); cjVista(); acActualizar(); });
 $('cj-quitar').addEventListener('click', async () => {
   $('cj-error').textContent = '';

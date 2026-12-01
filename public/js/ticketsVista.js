@@ -49,7 +49,11 @@
   // ---- los tickets
   function cobro(c) {
     const L = [];
-    const subt = sub();
+    const bruto = sub();
+    // Con el control de descuentos encendido el ticket muestra el descuento aplicado (aquí, un 10 % de ejemplo)
+    const ctl = document.getElementById('cj-control');
+    const desc = ctl && ctl.checked ? Math.round(bruto * 10) / 100 : 0;
+    const subt = bruto - desc;
     const prop = ESTADO.propina > 0 ? Math.round(subt * ESTADO.propina) / 100 : 0;
     const t = ESTADO.metodo === 'tarjeta' ? (terminales().find((x) => String(x.id) === ESTADO.terminal) || terminales()[0] || null) : null;
     const com = ESTADO.metodo === 'tarjeta' ? comisionDe(t, subt) : { monto: 0, texto: '' };
@@ -67,7 +71,9 @@
       L.push(par(`${p.n} ${p.nombre}`, m2(p.n * p.pu), c));
       for (const m of p.mods) L.push(...envolver('· ' + m, c, 3));
     }
-    L.push(raya(c), par('Subtotal', m2(subt), c));
+    L.push(raya(c));
+    if (desc > 0) L.push(par('Subtotal', m2(bruto), c), par('Descuento 10%', '-' + m2(desc), c));
+    else L.push(par('Subtotal', m2(subt), c));
     if (prop > 0) L.push(par(`Propina ${ESTADO.propina}%`, m2(prop), c));
     if (com.monto > 0) { L.push(par('Comisión por tarjeta', m2(com.monto), c)); }
     L.push(raya(c, '='), par('TOTAL', m2(total), c), raya(c, '='));
