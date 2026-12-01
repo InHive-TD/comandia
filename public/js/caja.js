@@ -229,7 +229,7 @@ function camposMotivo() {
   return { nodos: [motivo.fila, pidio.fila, nota.fila], leer: () => ({ motivo: motivo.input.value, nota: nota.input.value.trim(), pidio: pidio.input.value.trim() }) };
 }
 
-function abrirDescuento(o) {
+function abrirDescuento(o, volverACobrar = false) {
   const tipos = [];
   if (puedeControl('descuento')) tipos.push(['pct', 'Porcentaje del pedido'], ['monto', 'Monto fijo'], ['platillo', 'Descuento a un platillo']);
   if (puedeControl('cortesia')) tipos.push(['cortesia', 'Cortesía (100 %)']);
@@ -252,6 +252,7 @@ function abrirDescuento(o) {
     const t = tipo.input.value;
     const r = await enviarJson(API + 'caja.php', { accion: 'descuento', orden_id: o.id, tipo: t, valor: Number(valor.input.value), item_id: (t === 'platillo' || t === 'cortesia') && platillo.input.value ? Number(platillo.input.value) : null, ...m.leer() });
     avisar('Descuento aplicado');
+    if (volverACobrar) abrirOrden = o.id;   // vuelve a abrir el cobro con el total nuevo
     await cargar();
     return r && true;
   });
@@ -535,6 +536,16 @@ function abrirCobro(o) {
   $('cb-titulo').textContent = `${o.cliente} · #${o.turno.slice(-3)}`;
   $('cb-sub').textContent = (o.pagado > 0 ? `Ya pagó ${dinero.format(o.pagado)} de ${dinero.format(o.total)}.` : 'Pedido ' + (ESTADO_TXT[o.estado] || o.estado).toLowerCase()) + (o.pago_previsto ? ` · Dijo que pagaría con ${NOMBRE_METODO[o.pago_previsto] || o.pago_previsto}.` : '');
   $('cb-saldo').textContent = dinero.format(o.saldo);
+  const dz = $('cb-desc'); dz.replaceChildren();
+  if (datos.control) {
+    for (const d of o.descuentos || []) dz.append(el('p', 'ayuda', `🏷️ ${d.tipo === 'cortesia' ? 'Cortesía' : d.tipo === 'monto' ? dinero.format(d.valor) : d.valor + ' %'}${d.platillo ? ' · ' + d.platillo : ''}: −${dinero.format(d.monto)}`));
+    if (puedeControl('descuento') || puedeControl('cortesia')) {
+      const b = el('button', 'btn chico', '🏷️ Descuento o cortesía'); b.type = 'button';
+      b.addEventListener('click', () => { $('dlg-cobro').close(); abrirDescuento(o, true); });
+      dz.append(b);
+    }
+  }
+  dz.hidden = dz.childElementCount === 0;
   $('cb-monto').value = '';
   $('cb-monto').max = String(o.saldo);
   $('cb-parte').open = false;
