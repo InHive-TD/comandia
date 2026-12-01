@@ -34,8 +34,10 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
       const puedeEditar = yo.rol === 'admin';
       if (req.method === 'GET') {
         const promos = (await c.filas('SELECT * FROM promociones WHERE negocio_id = ? ORDER BY activa DESC, id DESC', [c.nid])).map(filaAPromo);
+        const ps = await c.filas(`SELECT ps.promo_id, ps.sucursal_id, ps.activa, ps.pct, ps.n, ps.m FROM promo_sucursales ps JOIN promociones p ON p.id = ps.promo_id WHERE p.negocio_id = ?${yo.alcance === null ? '' : ` AND ps.sucursal_id = ${Math.trunc(Number(yo.alcance))}`}`, [c.nid]);
+        const conAjustes = promos.map((p) => ({ ...p, por_sucursal: Object.fromEntries(ps.filter((x) => Number(x['promo_id']) === p.id).map((x) => [Number(x['sucursal_id']), { activa: x['activa'] === null ? null : Number(x['activa']) === 1, pct: x['pct'] === null ? null : Number(x['pct']), n: x['n'] === null ? null : Number(x['n']), m: x['m'] === null ? null : Number(x['m']) }])) }));
         return {
-          ok: true, puede_editar: puedeEditar, activo: await promosEncendidas(c), promos,
+          ok: true, puede_editar: puedeEditar, alcance: yo.alcance, activo: await promosEncendidas(c), promos: conAjustes,
           productos: (await c.filas('SELECT id, nombre, categoria_id, precio FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), precio: Number(p['precio']) })),
           categorias: (await c.filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, nombre', [c.nid])).map((k) => ({ id: Number(k['id']), nombre: String(k['nombre']) })),
           conjuntos: (await leerConjuntos(c)).map((k) => ({ id: k.id, nombre: k.nombre })),
@@ -43,9 +45,18 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
         };
       }
       exigirMetodo(req, 'POST');
-      if (!puedeEditar) throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede cambiar las promociones.');
       const d = cuerpoJson(req);
       const accion = String(d['accion'] ?? '');
+      // El gerente (y el dueño) pausan o reactivan una promoción solo en su sucursal; lo demás es del dueño
+      if (accion === 'sucursal') {
+        const sid = yo.alcance ?? Math.trunc(Number(d['sucursal_id']));
+        if (!(sid > 0) || (await c.filas('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [sid, c.nid])).length === 0) throw fallo('Esa sucursal no existe.');
+        const pid = Math.trunc(Number(d['promo_id']));
+        if ((await c.filas('SELECT id FROM promociones WHERE id = ? AND negocio_id = ?', [pid, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa promoción ya no existe.');
+        await ejecutar('INSERT INTO promo_sucursales (promo_id, sucursal_id, activa) VALUES (?,?,?) ON DUPLICATE KEY UPDATE activa = VALUES(activa)', [pid, sid, d['activa'] === true ? 1 : 0]);
+        return { ok: true };
+      }
+      if (!puedeEditar) throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede cambiar las promociones.');
 
       if (accion === 'activo') {
         await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, 'promos_cfg', JSON.stringify({ activo: d['activo'] === true })]);
@@ -56,6 +67,7 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
         return { ok: true };
       }
       if (accion === 'borrar') {
+        await ejecutar('DELETE ps FROM promo_sucursales ps JOIN promociones p ON p.id = ps.promo_id WHERE p.id = ? AND p.negocio_id = ?', [Number(d['id'] ?? 0) || 0, c.nid]);
         await ejecutar('DELETE FROM promociones WHERE id = ? AND negocio_id = ?', [Number(d['id'] ?? 0) || 0, c.nid]);   // los pedidos ya hechos conservan su descuento y nombre
         return { ok: true };
       }
@@ -98,12 +110,36 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
         const prioridad = Math.max(-100, Math.min(100, Math.trunc(Number(d['prioridad'] ?? 0)) || 0));
         const campos = [nombre, tipo, n, m, pct.toFixed(2), JSON.stringify(productos), JSON.stringify(categorias), dias.join(','), ini, fin, JSON.stringify(sucursales), modalidades.join(','), prioridad, JSON.stringify(conjuntos)];
         const id = Number(d['id'] ?? 0) || 0;
+        // Ajustes por sucursal: { [sucursalId]: { activa: bool|null, pct?, n?, m? } }; lo vacío usa el valor general
+        const ps = (d['por_sucursal'] && typeof d['por_sucursal'] === 'object' ? d['por_sucursal'] : {}) as Record<string, Record<string, unknown>>;
+        const propios: { sid: number; activa: number | null; pct: string | null; n: number | null; m: number | null }[] = [];
+        if (Object.keys(ps).length) {
+          const existentes = new Set((await c.filas('SELECT id FROM sucursales WHERE negocio_id = ?', [c.nid])).map((x) => Number(x['id'])));
+          for (const [k, v] of Object.entries(ps)) {
+            const sid = Number(k); if (!existentes.has(sid)) throw fallo('Alguna sucursal no existe.');
+            const vacio = (x: unknown): boolean => x === null || x === undefined || x === '';
+            let pc: string | null = null, nn: number | null = null, mm: number | null = null;
+            if (tipo === 'pct' && !vacio(v['pct'])) { const q = Math.round(Number(v['pct']) * 100) / 100; if (!(q > 0 && q <= 100)) throw fallo('El porcentaje de una sucursal debe ser mayor a 0 y no pasar de 100.'); pc = q.toFixed(2); }
+            if (tipo === 'nxm' && (!vacio(v['n']) || !vacio(v['m']))) {
+              nn = vacio(v['n']) ? n : Math.trunc(Number(v['n'])); mm = vacio(v['m']) ? m : Math.trunc(Number(v['m']));
+              if (!(nn >= 2 && nn <= 9) || !(mm >= 1 && mm < nn)) throw fallo('En una sucursal, «llevas N, pagas M» debe tener N de 2 a 9 y M menor que N.');
+            }
+            const activa = v['activa'] === true ? 1 : v['activa'] === false ? 0 : null;
+            if (activa !== null || pc !== null || nn !== null) propios.push({ sid, activa, pct: pc, n: nn, m: mm });
+          }
+        }
+        const guardarPropios = async (pid: number): Promise<void> => {
+          await ejecutar('DELETE FROM promo_sucursales WHERE promo_id = ?', [pid]);
+          for (const x of propios) await ejecutar('INSERT INTO promo_sucursales (promo_id, sucursal_id, activa, pct, n, m) VALUES (?,?,?,?,?,?)', [pid, x.sid, x.activa, x.pct, x.n, x.m]);
+        };
         if (id > 0) {
           const r = await ejecutar('UPDATE promociones SET nombre=?, tipo=?, n=?, m=?, pct=?, productos=?, categorias=?, dias=?, hora_ini=?, hora_fin=?, sucursales=?, modalidades=?, prioridad=?, conjuntos=? WHERE id = ? AND negocio_id = ?', [...campos, id, c.nid]);
-          if (r.affectedRows === 0) throw new ErrorHttp(404, 'validacion', 'Esa promoción ya no existe.');
+          if (r.affectedRows === 0 && (await c.filas('SELECT id FROM promociones WHERE id = ? AND negocio_id = ?', [id, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa promoción ya no existe.');
+          if (d['por_sucursal'] !== undefined) await guardarPropios(id);
           return { ok: true, id };
         }
         const r = await ejecutar('INSERT INTO promociones (negocio_id, nombre, tipo, n, m, pct, productos, categorias, dias, hora_ini, hora_fin, sucursales, modalidades, prioridad, conjuntos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [c.nid, ...campos]);
+        if (propios.length) await guardarPropios(r.insertId);
         return { ok: true, id: r.insertId };
       }
       throw fallo('Acción no válida.');

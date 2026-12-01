@@ -96,7 +96,13 @@ export async function promosVigentes(c: Cx, sucursal: number, modalidad: string,
   const fs = await c.filas('SELECT * FROM promociones WHERE negocio_id = ? AND activa = 1', [c.nid]);
   const [fecha, hora] = [cuando.slice(0, 10), cuando.slice(11, 16)];
   const dia = new Date(Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7)) - 1, Number(fecha.slice(8, 10))).getDay();
-  const promos = fs.map(filaAPromo);
+  let promos = fs.map(filaAPromo);
+  // Ajustes de esta sucursal: pausada ahí, o con su propio descuento
+  const propios = new Map((await c.filas('SELECT promo_id, activa, pct, n, m FROM promo_sucursales WHERE sucursal_id = ?', [sucursal])).map((f) => [Number(f['promo_id']), f]));
+  promos = promos.filter((p) => propios.get(p.id)?.['activa'] !== 0 && propios.get(p.id)?.['activa'] !== false).map((p) => {
+    const o = propios.get(p.id); if (!o) return p;
+    return { ...p, pct: o['pct'] === null ? p.pct : Number(o['pct']), n: o['n'] === null ? p.n : Number(o['n']), m: o['m'] === null ? p.m : Number(o['m']) };
+  });
   // Se suma lo de cada conjunto (en esta sucursal) a los platillos y categorías de la promoción
   const usados = [...new Set(promos.flatMap((p) => p.conjuntos))];
   if (usados.length) {

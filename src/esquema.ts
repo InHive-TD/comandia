@@ -391,6 +391,16 @@ async function actualizarV2(): Promise<void> {
     KEY ix_reserva_codigo (negocio_id, codigo)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await asegurarColumna('combo_espacios', 'conjuntos', 'TEXT NULL');   // conjuntos cuyos platillos también se pueden elegir en el espacio
+  // Promociones: ajustes propios por sucursal (pausarla ahí o cambiar su descuento); lo que esté vacío usa el valor general de la promoción
+  await ejecutar(`CREATE TABLE IF NOT EXISTS promo_sucursales (
+    promo_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    activa TINYINT(1) NULL,
+    pct DECIMAL(5,2) NULL,
+    n TINYINT UNSIGNED NULL,
+    m TINYINT UNSIGNED NULL,
+    PRIMARY KEY (promo_id, sucursal_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   // Conjuntos: listas reutilizables de platillos y categorías (las usan las promociones). Valor global y, opcionalmente, otra lista por sucursal
   await asegurarColumna('promociones', 'conjuntos', 'TEXT NULL');
   await ejecutar(`CREATE TABLE IF NOT EXISTS conjuntos (

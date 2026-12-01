@@ -4500,11 +4500,40 @@ function promoTarjeta(p) {
   const sucs = promoLista('Sucursales', promoDatos.sucursales.map((s) => [s.id, s.nombre]), p.sucursales || [], 'Todas', cambio);
   const mods = promoLista('Tipos de pedido', PROMO_MODS, p.modalidades || [], 'Todos', cambio);
   const prio = num(p.prioridad || 0, -100, 100);
+  // Ajustes por sucursal: pausarla ahí o cambiar su descuento (vacío = el general). El gerente solo pausa/reactiva la suya, al momento.
+  const dueno = promoDatos.alcance === null || promoDatos.alcance === undefined;
+  const sucsVer = promoDatos.sucursales.filter((s) => dueno || s.id === promoDatos.alcance);
+  const ajSuc = [];
+  const dsuc = el('details', 'desplegable'); const smS = el('summary'); const rsS = el('span', 'desp-resumen ayuda');
+  const tipS = el('span', 'tip', 'i'); tipS.tabIndex = 0; tipS.dataset.tip = 'Cada sucursal puede pausar esta promoción o tener su propio descuento. Lo que dejes vacío usa el valor general de arriba.';
+  const tS = el('span', 'desp-titulo', 'Ajustes por sucursal'); tS.append(tipS); smS.append(tS, rsS); dsuc.append(smS);
+  const cuS = el('div', 'desp-cuerpo');
+  for (const s of sucsVer) {
+    const a = (p.por_sucursal || {})[s.id] || {};
+    const fila = el('div', 'cb-fila cb-suc' + (dueno ? '' : ' ps-gerente'));
+    const on = document.createElement('input'); on.type = 'checkbox'; on.checked = a.activa !== false;
+    const sw = el('label', 'switch'); sw.append(on, el('span', 'slider'), el('span', '', s.nombre + ' · activa'));
+    const vN = num(a.n ?? '', 2, 9), vM = num(a.m ?? '', 1, 8), vP = num(a.pct ?? '', 1, 100, '0.01');
+    vN.placeholder = 'N'; vM.placeholder = 'M'; vP.placeholder = '% propio';
+    vN.title = 'Llevas N en esta sucursal (vacío = el general)'; vM.title = 'Pagas M en esta sucursal (vacío = el general)'; vP.title = 'Porcentaje en esta sucursal (vacío = el general)';
+    const valores = el('span', 'cb-activa'); valores.append(vN, vM, vP);
+    fila.append(sw); if (dueno) fila.append(valores); cuS.append(fila);
+    ajSuc.push({ id: s.id, on, vN, vM, vP });
+    if (!dueno) on.addEventListener('change', async () => {
+      if (!p.id) return;
+      try { await enviarJson(API + 'admin/promociones.php', { accion: 'sucursal', promo_id: p.id, sucursal_id: s.id, activa: on.checked }); avisar(on.checked ? 'Promoción reactivada en tu sucursal' : 'Promoción pausada en tu sucursal'); }
+      catch (err) { on.checked = !on.checked; avisar(err.message, true); }
+    });
+  }
+  dsuc.append(cuS);
+  const verValores = () => { for (const x of ajSuc) { x.vN.hidden = x.vM.hidden = tipo.value !== 'nxm'; x.vP.hidden = tipo.value !== 'pct'; } const pausadas = ajSuc.filter((x) => !x.on.checked).length; rsS.textContent = pausadas ? `${pausadas} pausada${pausadas > 1 ? 's' : ''}` : 'Igual en todas'; };
+  for (const x of ajSuc) for (const q of [x.on, x.vN, x.vM, x.vP]) { q.addEventListener('input', () => { verValores(); cambio(); }); q.addEventListener('change', () => { verValores(); cambio(); }); }
+  tipo.addEventListener('change', verValores);
   const activa = document.createElement('input'); activa.type = 'checkbox'; activa.checked = p.activa !== false;
   const sw = el('label', 'switch'); sw.append(activa, el('span', 'slider'), el('span', '', 'Promoción activa'));
   const borrar = el('button', 'btn peligro chico', 'Eliminar promoción'); borrar.type = 'button';
   const conTip = (txt) => { const s = el('span', '', ''); return s; };
-  cuerpo.append(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo), filaNxM, filaPct, conj.el, cats.el, prods.el, dias.el, horario, sucs.el, mods.el,
+  cuerpo.append(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo), filaNxM, filaPct, conj.el, cats.el, prods.el, dias.el, horario, sucs.el, mods.el, dsuc,
     campo('Prioridad', prio, 'Si dos promociones aplican a lo mismo gana la que más le ahorra al cliente; con el mismo ahorro, la de mayor prioridad.'), sw, borrar);
   d.append(cuerpo);
   const resumen = () => {
@@ -4517,14 +4546,15 @@ function promoTarjeta(p) {
   for (const x of [nombre, tipo, n, m, pct, ini, fin, prio, activa]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
   const t = {
     id: p.id || null, el: d,
-    leer: () => ({ id: t.id, nombre: nombre.value.trim(), tipo: tipo.value, n: Number(n.value), m: Number(m.value), pct: Number(pct.value), productos: prods.leer(), categorias: cats.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked }),
+    leer: () => ({ id: t.id, nombre: nombre.value.trim(), tipo: tipo.value, n: Number(n.value), m: Number(m.value), pct: Number(pct.value), productos: prods.leer(), categorias: cats.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked,
+      por_sucursal: dueno ? Object.fromEntries(ajSuc.map((x) => [x.id, { activa: x.on.checked ? null : false, n: x.vN.value === '' ? null : Number(x.vN.value), m: x.vM.value === '' ? null : Number(x.vM.value), pct: x.vP.value === '' ? null : Number(x.vP.value) }])) : undefined }),
   };
   borrar.addEventListener('click', async () => {
     if (!(await confirmar(`¿Eliminar la promoción «${nombre.value.trim() || 'sin nombre'}»? Los pedidos ya hechos conservan su descuento.`, { si: 'Eliminar', peligro: true }))) return;
     if (t.id) promoBorrados.push(t.id);
     promoTarjetas = promoTarjetas.filter((x) => x !== t); d.remove(); acActualizar();
   });
-  resumen();
+  verValores(); resumen();
   return t;
 }
 const promoSnap = () => JSON.stringify({ a: $('promo-activo').checked, p: promoTarjetas.map((t) => t.leer()), b: promoBorrados });
@@ -4536,6 +4566,7 @@ function promoPintar() {
   if (!promoDatos.promos.length) cont.append(el('p', 'ayuda', 'Todavía no hay promociones. Crea la primera con «Nueva promoción».'));
   const edita = promoDatos.puede_editar;
   for (const x of dlgPromos.querySelectorAll('input, select, button.peligro, #promo-nueva')) if (x.id !== 'promo-cerrar') x.disabled = !edita;
+  for (const x of dlgPromos.querySelectorAll('.ps-gerente input')) x.disabled = false;
   promoBase = promoSnap();
 }
 async function promoCargar() { promoDatos = await pedir(API + 'admin/promociones.php'); promoPintar(); }
