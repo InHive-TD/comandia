@@ -366,6 +366,43 @@ async function actualizarV2(): Promise<void> {
     creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY ix_promo_negocio (negocio_id, activa)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Combos: precio fijo con espacios a elegir; precio base y, opcionalmente, otro por sucursal
+  await ejecutar(`CREATE TABLE IF NOT EXISTS combos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(60) NOT NULL,
+    descripcion VARCHAR(200) NULL,
+    precio DECIMAL(10,2) NOT NULL,
+    dias VARCHAR(20) NOT NULL DEFAULT '',
+    hora_ini CHAR(5) NULL,
+    hora_fin CHAR(5) NULL,
+    modalidades VARCHAR(60) NOT NULL DEFAULT '',
+    activo TINYINT(1) NOT NULL DEFAULT 1,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_combo_negocio (negocio_id, activo)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS combo_espacios (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    combo_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(40) NOT NULL,
+    cantidad TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    orden SMALLINT NOT NULL DEFAULT 0,
+    KEY ix_ce_combo (combo_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS combo_opciones (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    espacio_id INT UNSIGNED NOT NULL,
+    producto_id INT UNSIGNED NOT NULL,
+    extra DECIMAL(10,2) NOT NULL DEFAULT 0,
+    KEY ix_co_espacio (espacio_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS combo_sucursales (
+    combo_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    precio DECIMAL(10,2) NULL,
+    activo TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (combo_id, sucursal_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS orden_promos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     orden_id INT UNSIGNED NOT NULL,

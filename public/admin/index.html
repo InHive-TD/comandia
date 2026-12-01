@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202612010710">
+  <link rel="stylesheet" href="../css/admin.css?v=202612011330">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -126,6 +126,7 @@
         <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios</button>
         <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación</button>
         <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones</button>
+        <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos</button>
         <button id="btn-control" data-titulo="Descuentos y cancelaciones" class="btn nav-ico i-control" type="button">Descuentos</button>
         <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia</button>
       </div>
@@ -592,6 +593,18 @@
       <div id="promo-uso" class="ctr-tabla"></div>
       <p id="promo-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="promo-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-combos" class="dlg-ancho pagina">
+    <div class="formulario dialogo">
+      <h2>Combos</h2>
+      <p class="ayuda">Un precio fijo con espacios a elegir (ej. 3 tacos + 1 refresco). Tú pones el precio base y los asignas a las sucursales donde se venden; cada sucursal puede tener su propio precio.</p>
+      <label class="switch"><input id="cb-activo" type="checkbox"><span class="slider"></span><span>🍱 Combos activados <span class="tip" tabindex="0" data-tip="Apagado, ningún combo se vende aunque estén creados. Encendido, se venden los que estén activos, asignados a la sucursal y dentro de su día y horario.">i</span></span></label>
+      <div id="cb-lista"></div>
+      <div class="ex-botones"><button id="cb-nuevo" class="btn" type="button">＋ Nuevo combo</button></div>
+      <p id="cb-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="cb-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1177,7 +1190,7 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202612010700"></script>
+  <script src="../js/admin.js?v=202612011330"></script>
   <script src="../js/ticketsVista.js?v=202612010400"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>

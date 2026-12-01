@@ -677,7 +677,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -4579,3 +4579,159 @@ $('btn-promos').addEventListener('click', async () => {
   abrirPagina(dlgPromos, 'btn-promos'); promoUso('hoy');
 });
 $('promo-cerrar').addEventListener('click', () => dlgPromos.close());
+
+
+/* ------------------------------------------------------------------ */
+/*  Combos (precio fijo con espacios a elegir; precio por sucursal)     */
+/* ------------------------------------------------------------------ */
+const dlgCombos = $('dlg-combos');
+let comboDatos = null, comboTarjetas = [], comboBorrados = [], comboBase = null;
+
+/** Platillos a elegir en un espacio: casilla + cargo extra opcional, con «Seleccionar todo» y resumen. */
+function comboPlatillos(productos, elegidas, cambio) {
+  const d = el('details', 'desplegable');
+  const sm = el('summary'); const rs = el('span', 'desp-resumen ayuda'); sm.append(el('span', 'desp-titulo', 'Platillos a elegir'), rs); d.append(sm);
+  const cuerpo = el('div', 'desp-cuerpo');
+  const todo = el('button', 'btn chico', 'Seleccionar todo'); todo.type = 'button';
+  const caja = el('div', 'cb-lista-scroll');
+  const filas = productos.map((p) => {
+    const antes = elegidas.find((o) => o.producto_id === p.id);
+    const f = el('label', 'cb-fila'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!antes;
+    const ex = document.createElement('input'); ex.type = 'number'; ex.min = '0'; ex.step = '0.01'; ex.inputMode = 'decimal'; ex.placeholder = '+ $0'; ex.title = 'Cargo extra por elegir este platillo (opcional)'; ex.value = antes && antes.extra ? antes.extra : '';
+    f.append(i, el('span', '', `${p.nombre} · ${dinero.format(p.precio)}`), ex); caja.append(f);
+    return { p, i, ex };
+  });
+  const resumen = () => { const n = filas.filter((x) => x.i.checked).length; rs.textContent = n === 0 ? 'Ninguno' : n === 1 ? filas.find((x) => x.i.checked).p.nombre : n + ' platillos'; };
+  todo.addEventListener('click', () => { const on = filas.some((x) => !x.i.checked); filas.forEach((x) => { x.i.checked = on; }); resumen(); cambio(); });
+  caja.addEventListener('input', () => { resumen(); cambio(); }); caja.addEventListener('change', () => { resumen(); cambio(); });
+  cuerpo.append(el('p', 'ayuda', 'Marca los platillos que el cliente puede elegir aquí. Si pones un cargo extra, se suma al precio del combo cuando elige ese platillo.'), todo, caja); d.append(cuerpo); resumen();
+  return { el: d, leer: () => filas.filter((x) => x.i.checked).map((x) => ({ producto_id: x.p.id, extra: Number(x.ex.value) || 0 })) };
+}
+
+function comboEspacio(e, cambio, quitar) {
+  const caja = el('div', 'cb-espacio');
+  const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 40; nombre.value = e.nombre || ''; nombre.placeholder = 'Ej. Tacos, Bebida';
+  const cant = document.createElement('input'); cant.type = 'number'; cant.min = '1'; cant.max = '9'; cant.step = '1'; cant.value = e.cantidad || 1;
+  const quita = el('button', 'btn peligro chico', 'Quitar'); quita.type = 'button';
+  const campo = (txt, nodo, tip) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (tip) { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = tip; t.append(i); } l.append(t, nodo); return l; };
+  const cab = el('div', 'cb-espacio-cab'); cab.append(campo('Espacio', nombre, 'El nombre que verá quien arma el combo. Con un solo platillo a elegir, ese platillo va fijo.'), campo('Piezas', cant, 'Cuántas piezas elige el cliente en este espacio (ej. 3 tacos).'), quita);
+  const plat = comboPlatillos(comboDatos.productos, e.opciones || [], cambio);
+  caja.append(cab, plat.el);
+  for (const x of [nombre, cant]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
+  quita.addEventListener('click', () => { caja.remove(); quitar(t); cambio(); });
+  const t = { el: caja, leer: () => ({ nombre: nombre.value.trim(), cantidad: Number(cant.value) || 1, opciones: plat.leer() }) };
+  return t;
+}
+
+function comboTarjeta(k) {
+  const cambio = () => { resumen(); acActualizar(); };
+  const edita = comboDatos.puede_editar;
+  const d = el('details', 'desplegable cb-tarjeta');
+  const sm = el('summary'); const tt = el('span', 'desp-titulo'); const rs = el('span', 'desp-resumen ayuda'); sm.append(tt, rs); d.append(sm);
+  const cuerpo = el('div', 'desp-cuerpo');
+  const campo = (txt, nodo, tip) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (tip) { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = tip; t.append(i); } l.append(t, nodo); return l; };
+  const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = k.nombre || ''; nombre.placeholder = 'Ej. Combo 3 tacos + refresco';
+  const desc = document.createElement('input'); desc.type = 'text'; desc.maxLength = 200; desc.value = k.descripcion || ''; desc.placeholder = 'Opcional';
+  const precio = document.createElement('input'); precio.type = 'number'; precio.min = '0'; precio.step = '0.01'; precio.inputMode = 'decimal'; precio.value = k.precio ?? '';
+  const espCont = el('div'); let espacios = [];
+  const quitarEsp = (t) => { espacios = espacios.filter((x) => x !== t); };
+  const agregarEsp = (e) => { const t = comboEspacio(e, cambio, quitarEsp); espacios.push(t); espCont.append(t.el); return t; };
+  (k.espacios && k.espacios.length ? k.espacios : [{ nombre: '', cantidad: 1, opciones: [] }]).forEach(agregarEsp);
+  const masEsp = el('button', 'btn chico', '＋ Agregar espacio'); masEsp.type = 'button';
+  masEsp.addEventListener('click', () => { if (espacios.length >= 8) { avisar('Máximo 8 espacios por combo', true); return; } const t = agregarEsp({ nombre: '', cantidad: 1, opciones: [] }); t.el.querySelector('details').open = true; cambio(); });
+  const dias = promoLista('Días', PROMO_DIAS, k.dias || [], 'Todos los días', cambio);
+  const ini = document.createElement('input'); ini.type = 'time'; ini.value = k.hora_ini || ''; const fin = document.createElement('input'); fin.type = 'time'; fin.value = k.hora_fin || '';
+  const horario = el('div', 'cj-com-campos'); horario.append(campo('Desde', ini, 'Déjalo vacío (las dos horas) para que valga todo el día. Si la hora final es menor, cruza la medianoche.'), campo('Hasta', fin));
+  const mods = promoLista('Tipos de pedido', PROMO_MODS, k.modalidades || [], 'Todos', cambio);
+
+  // Sucursales: asignación + precio propio (vacío = precio base) + interruptor por sucursal
+  const ds = el('details', 'desplegable');
+  const sms = el('summary'); const rss = el('span', 'desp-resumen ayuda'); sms.append(el('span', 'desp-titulo', 'Sucursales y precio'), rss); ds.append(sms);
+  const cs = el('div', 'desp-cuerpo'); const todoS = el('button', 'btn chico', 'Seleccionar todo'); todoS.type = 'button';
+  const filasS = comboDatos.sucursales.map((s) => {
+    const a = (k.sucursales || []).find((x) => x.sucursal_id === s.id);
+    const f = el('label', 'cb-fila cb-suc'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!a;
+    const pr = document.createElement('input'); pr.type = 'number'; pr.min = '0'; pr.step = '0.01'; pr.inputMode = 'decimal'; pr.title = 'Precio en esta sucursal; vacío = precio base'; pr.value = a && a.precio !== null ? a.precio : '';
+    const ac = document.createElement('input'); ac.type = 'checkbox'; ac.checked = a ? a.activo : true;
+    const lac = el('span', 'cb-activa'); lac.append(ac, el('span', '', 'Activo'));
+    f.append(i, el('span', '', s.nombre), pr, lac); cs.append(f);
+    if (!edita) { i.disabled = true; pr.disabled = true; ac.disabled = !a; }
+    ac.addEventListener('change', async () => {   // el gerente (y el dueño) pausan o reactivan en su sucursal al momento
+      if (edita) return;
+      try { await enviarJson(API + 'admin/combos.php', { accion: 'sucursal', id: k.id, sucursal_id: s.id, activo: ac.checked }); avisar(ac.checked ? 'Combo activado en tu sucursal' : 'Combo pausado en tu sucursal'); } catch (err) { ac.checked = !ac.checked; avisar(err.message, true); }
+    });
+    return { s, i, pr, ac };
+  });
+  const resumenS = () => { const n = filasS.filter((x) => x.i.checked).length; rss.textContent = n === 0 ? 'Sin asignar (no se vende en ninguna)' : n === filasS.length ? 'Todas' : n === 1 ? filasS.find((x) => x.i.checked).s.nombre : n + ' sucursales'; };
+  todoS.addEventListener('click', () => { const on = filasS.some((x) => !x.i.checked); filasS.forEach((x) => { x.i.checked = on; }); resumenS(); cambio(); });
+  cs.addEventListener('input', () => { resumenS(); cambio(); }); cs.addEventListener('change', () => { resumenS(); cambio(); });
+  cs.prepend(el('p', 'ayuda', 'Marca dónde se vende. El precio de cada sucursal es opcional: vacío usa el precio base.'), todoS); ds.append(cs); resumenS();
+
+  const activo = document.createElement('input'); activo.type = 'checkbox'; activo.checked = k.activo !== false;
+  const sw = el('label', 'switch'); sw.append(activo, el('span', 'slider'), el('span', '', 'Combo activo'));
+  const borrar = el('button', 'btn peligro chico', 'Eliminar combo'); borrar.type = 'button';
+  cuerpo.append(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Descripción', desc), campo('Precio base ($)', precio, 'Precio del combo en las sucursales que no tengan precio propio.'), el('h4', 'fa-sub', 'Qué incluye'), espCont, masEsp, ds, dias.el, horario, mods.el, sw, borrar);
+  d.append(cuerpo);
+  const resumen = () => {
+    tt.textContent = nombre.value.trim() || 'Nuevo combo';
+    const n = filasS.filter((x) => x.i.checked).length;
+    rs.textContent = `${precio.value ? dinero.format(Number(precio.value)) : 'Sin precio'} · ${n ? n + (n === 1 ? ' sucursal' : ' sucursales') : 'sin sucursales'}${activo.checked ? '' : ' · en pausa'}`;
+    d.classList.toggle('cb-pausa', !activo.checked);
+  };
+  for (const x of [nombre, desc, precio, ini, fin, activo]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
+  const t = {
+    id: k.id || null, el: d,
+    leer: () => ({ id: t.id, nombre: nombre.value.trim(), descripcion: desc.value.trim(), precio: Number(precio.value), espacios: espacios.map((e) => e.leer()), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, modalidades: mods.leer(),
+      sucursales: filasS.filter((x) => x.i.checked).map((x) => ({ sucursal_id: x.s.id, precio: x.pr.value === '' ? null : Number(x.pr.value), activo: x.ac.checked })), activo: activo.checked }),
+  };
+  borrar.addEventListener('click', async () => {
+    if (!(await confirmar(`¿Eliminar el combo «${nombre.value.trim() || 'sin nombre'}»? Los pedidos ya hechos lo conservan.`, { si: 'Eliminar', peligro: true }))) return;
+    if (t.id) comboBorrados.push(t.id);
+    comboTarjetas = comboTarjetas.filter((x) => x !== t); d.remove(); acActualizar();
+  });
+  if (!edita) for (const x of cuerpo.querySelectorAll('input, select, button')) if (!x.closest('.cb-suc')) x.disabled = true;
+  resumen();
+  return t;
+}
+const comboSnap = () => JSON.stringify({ a: $('cb-activo').checked, p: comboTarjetas.map((t) => t.leer()), b: comboBorrados });
+const comboSucio = () => comboBase !== null && comboDatos && comboDatos.puede_editar && comboSnap() !== comboBase;
+function comboPintar() {
+  const cont = $('cb-lista'); cont.replaceChildren(); comboTarjetas = []; comboBorrados = [];
+  $('cb-activo').checked = comboDatos.activo;
+  for (const k of comboDatos.combos) { const t = comboTarjeta(k); comboTarjetas.push(t); cont.append(t.el); }
+  if (!comboDatos.combos.length) cont.append(el('p', 'ayuda', comboDatos.puede_editar ? 'Todavía no hay combos. Crea el primero con «Nuevo combo».' : 'Todavía no hay combos asignados a tu sucursal.'));
+  const edita = comboDatos.puede_editar;
+  $('cb-activo').disabled = !edita; $('cb-nuevo').disabled = !edita;
+  comboBase = comboSnap();
+}
+async function comboCargar() { comboDatos = await pedir(API + 'admin/combos.php'); comboPintar(); }
+async function comboGuardar() {
+  $('cb-error').textContent = '';
+  try {
+    const base = JSON.parse(comboBase);
+    for (const id of comboBorrados) await enviarJson(API + 'admin/combos.php', { accion: 'borrar', id });
+    for (const t of comboTarjetas) {
+      const x = t.leer(), antes = base.p.find((b) => b.id === t.id);
+      if (t.id && antes && JSON.stringify(antes) === JSON.stringify(x)) continue;
+      const r = await enviarJson(API + 'admin/combos.php', { accion: 'guardar', ...x });
+      if (!x.activo || (antes && antes.activo !== x.activo)) await enviarJson(API + 'admin/combos.php', { accion: 'pausar', id: r.id, activo: x.activo });
+    }
+    if ($('cb-activo').checked !== base.a) await enviarJson(API + 'admin/combos.php', { accion: 'activo', activo: $('cb-activo').checked });
+    avisar('Combos guardados');
+    await comboCargar();
+    return true;
+  } catch (err) { $('cb-error').textContent = err.message; return false; }
+}
+PAG['dlg-combos'] = { sucio: comboSucio, guardar: comboGuardar };
+$('cb-activo').addEventListener('change', () => acActualizar());
+$('cb-nuevo').addEventListener('click', () => {
+  const t = comboTarjeta({ nombre: '', precio: '', activo: true }); comboTarjetas.push(t);
+  const cont = $('cb-lista'); if (cont.querySelector('p.ayuda')) cont.replaceChildren();
+  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); acActualizar();
+});
+$('btn-combos').addEventListener('click', async () => {
+  $('cb-error').textContent = '';
+  try { await comboCargar(); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgCombos, 'btn-combos');
+});
+$('cb-cerrar').addEventListener('click', () => dlgCombos.close());

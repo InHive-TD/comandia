@@ -1,0 +1,146 @@
+/**
+ * Combos: administración (apagados por defecto).
+ *
+ *   GET  /admin/combos → { activo, combos, productos, sucursales, puede_editar }
+ *   POST { accion: 'activo', activo }                      enciende o apaga todos los combos (solo dueño)
+ *        { accion: 'guardar', id?, nombre, descripcion, precio, espacios:[{nombre,cantidad,opciones:[{producto_id,extra}]}],
+ *          dias[], hora_ini?, hora_fin?, modalidades[], sucursales:[{sucursal_id, precio|null, activo}] }   (solo dueño)
+ *        { accion: 'pausar', id, activo } · { accion: 'borrar', id }                                      (solo dueño)
+ *        { accion: 'sucursal', id, sucursal_id, activo }   el gerente pausa o reactiva un combo en SU sucursal
+ */
+import type { FastifyInstance } from 'fastify';
+import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
+import { combosEncendidos, leerCombos } from '../../combos.js';
+import { ejecutar } from '../../db.js';
+import { ErrorHttp, fallo } from '../../errores.js';
+import { contexto, enTransaccion } from '../../ordenes.js';
+
+const MODALIDADES = ['aqui', 'llevar', 'recoger', 'domicilio'];
+const hhmm = (v: unknown): string | null => {
+  const t = String(v ?? '').trim();
+  if (t === '') return null;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) throw fallo('La hora debe ser como 18:30.');
+  return t;
+};
+const dinero = (v: unknown, que: string, permiteCero = false): number => {
+  const n = Math.round(Number(v) * 100) / 100;
+  if (!Number.isFinite(n) || n < 0 || n > 99999 || (!permiteCero && n === 0)) throw fallo(`${que} no es válido.`);
+  return n;
+};
+
+export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/admin/combos',
+    handler: async (req) => {
+      const yo = await requerirGestion(req);
+      const c = contexto(req);
+      const esDueno = yo.alcance === null;
+      if (req.method === 'GET') {
+        const sucursales = (await c.filas(`SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1${esDueno ? '' : ` AND id = ${Math.trunc(Number(yo.alcance))}`} ORDER BY orden, id`, [c.nid]))
+          .map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']) }));
+        let combos = await leerCombos(c);
+        if (!esDueno) combos = combos.filter((k) => k.sucursales.some((s) => s.sucursal_id === yo.alcance)).map((k) => ({ ...k, sucursales: k.sucursales.filter((s) => s.sucursal_id === yo.alcance) }));
+        return {
+          ok: true, puede_editar: esDueno, activo: await combosEncendidos(c), combos, sucursales,
+          productos: (await c.filas('SELECT id, nombre, precio FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), precio: Number(p['precio']) })),
+        };
+      }
+      exigirMetodo(req, 'POST');
+      const d = cuerpoJson(req);
+      const accion = String(d['accion'] ?? '');
+      const id = Math.trunc(Number(d['id'] ?? 0)) || 0;
+
+      if (accion === 'sucursal') {   // el gerente (o el dueño) pausa o reactiva un combo en una sucursal
+        const sid = Math.trunc(Number(d['sucursal_id'] ?? 0)) || 0;
+        if (!esDueno && sid !== yo.alcance) throw new ErrorHttp(403, 'sin_permiso', 'Solo puedes cambiar los combos de tu sucursal.');
+        const r = await ejecutar('UPDATE combo_sucursales cs JOIN combos k ON k.id = cs.combo_id SET cs.activo = ? WHERE cs.combo_id = ? AND cs.sucursal_id = ? AND k.negocio_id = ?', [d['activo'] === true ? 1 : 0, id, sid, c.nid]);
+        if (r.affectedRows === 0) throw new ErrorHttp(404, 'validacion', 'Ese combo no está asignado a la sucursal.');
+        return { ok: true };
+      }
+      if (!esDueno) throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede configurar los combos.');
+
+      if (accion === 'activo') {
+        await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, 'combos_cfg', JSON.stringify({ activo: d['activo'] === true })]);
+        return { ok: true, activo: d['activo'] === true };
+      }
+      if (accion === 'pausar') {
+        await ejecutar('UPDATE combos SET activo = ? WHERE id = ? AND negocio_id = ?', [d['activo'] === true ? 1 : 0, id, c.nid]);
+        return { ok: true };
+      }
+      if (accion === 'borrar') {   // los pedidos ya hechos conservan el nombre y el precio del combo
+        await enTransaccion(c, async (t) => {
+          const k = (await t.filas('SELECT id FROM combos WHERE id = ? AND negocio_id = ?', [id, c.nid]))[0];
+          if (!k) return;
+          await t.ejecutar('DELETE o FROM combo_opciones o JOIN combo_espacios e ON e.id = o.espacio_id WHERE e.combo_id = ?', [id]);
+          await t.ejecutar('DELETE FROM combo_espacios WHERE combo_id = ?', [id]);
+          await t.ejecutar('DELETE FROM combo_sucursales WHERE combo_id = ?', [id]);
+          await t.ejecutar('DELETE FROM combos WHERE id = ?', [id]);
+        });
+        return { ok: true };
+      }
+      if (accion !== 'guardar') throw fallo('Acción no válida.');
+
+      const nombre = [...String(d['nombre'] ?? '').trim()].slice(0, 60).join('');
+      if (nombre === '') throw fallo('Ponle un nombre al combo (ej. Combo 3 tacos + refresco).');
+      const descripcion = [...String(d['descripcion'] ?? '').trim()].slice(0, 200).join('');
+      const precio = dinero(d['precio'], 'El precio del combo');
+      const espacios = Array.isArray(d['espacios']) ? d['espacios'] : [];
+      if (espacios.length < 1 || espacios.length > 8) throw fallo('El combo necesita de 1 a 8 espacios (ej. «Tacos», «Bebida»).');
+      const prods = await c.filas('SELECT id FROM productos WHERE negocio_id = ?', [c.nid]);
+      const validos = new Set(prods.map((p) => Number(p['id'])));
+      const espLimpios = espacios.map((e: unknown, i: number) => {
+        const o = (e ?? {}) as Record<string, unknown>;
+        const en = [...String(o['nombre'] ?? '').trim()].slice(0, 40).join('');
+        if (en === '') throw fallo(`Ponle nombre al espacio ${i + 1} (ej. Tacos, Bebida).`);
+        const cantidad = Math.trunc(Number(o['cantidad']));
+        if (!(cantidad >= 1 && cantidad <= 9)) throw fallo(`En «${en}», las piezas a elegir deben ser de 1 a 9.`);
+        const vistos = new Set<number>();
+        const opciones = (Array.isArray(o['opciones']) ? o['opciones'] : []).map((x: unknown) => {
+          const p = (x ?? {}) as Record<string, unknown>;
+          const pid = Math.trunc(Number(p['producto_id']));
+          if (!validos.has(pid)) throw fallo(`En «${en}», algún platillo ya no existe.`);
+          return { producto_id: pid, extra: dinero(p['extra'] ?? 0, `El cargo extra en «${en}»`, true) };
+        }).filter((p) => (vistos.has(p.producto_id) ? false : (vistos.add(p.producto_id), true)));
+        if (opciones.length < 1 || opciones.length > 40) throw fallo(`«${en}» necesita al menos un platillo a elegir.`);
+        return { nombre: en, cantidad, opciones };
+      });
+      const dias = [...new Set((Array.isArray(d['dias']) ? d['dias'] : []).map((x) => Math.trunc(Number(x))).filter((x) => x >= 0 && x <= 6))].sort();
+      const ini = hhmm(d['hora_ini']), fin = hhmm(d['hora_fin']);
+      if ((ini === null) !== (fin === null)) throw fallo('Pon la hora de inicio y la de fin, o deja las dos vacías para todo el día.');
+      const modalidades = [...new Set((Array.isArray(d['modalidades']) ? d['modalidades'] : []).map(String).filter((x) => MODALIDADES.includes(x)))];
+      const sucs = await c.filas('SELECT id FROM sucursales WHERE negocio_id = ?', [c.nid]);
+      const sucValidas = new Set(sucs.map((s) => Number(s['id'])));
+      const asignadas = new Map<number, { precio: number | null; activo: boolean }>();
+      for (const x of Array.isArray(d['sucursales']) ? d['sucursales'] : []) {
+        const o = (x ?? {}) as Record<string, unknown>;
+        const sid = Math.trunc(Number(o['sucursal_id']));
+        if (!sucValidas.has(sid)) throw fallo('Alguna sucursal no existe.');
+        const pr = o['precio'] === null || o['precio'] === '' || o['precio'] === undefined ? null : dinero(o['precio'], 'El precio de la sucursal');
+        asignadas.set(sid, { precio: pr, activo: o['activo'] !== false });
+      }
+
+      const idFinal = await enTransaccion(c, async (t) => {
+        let kid = id;
+        if (kid > 0) {
+          const r = await t.ejecutar('UPDATE combos SET nombre=?, descripcion=?, precio=?, dias=?, hora_ini=?, hora_fin=?, modalidades=? WHERE id = ? AND negocio_id = ?', [nombre, descripcion || null, precio.toFixed(2), dias.join(','), ini, fin, modalidades.join(','), kid, c.nid]);
+          if (r.affectedRows === 0) throw new ErrorHttp(404, 'validacion', 'Ese combo ya no existe.');
+          await t.ejecutar('DELETE o FROM combo_opciones o JOIN combo_espacios e ON e.id = o.espacio_id WHERE e.combo_id = ?', [kid]);
+          await t.ejecutar('DELETE FROM combo_espacios WHERE combo_id = ?', [kid]);
+          await t.ejecutar('DELETE FROM combo_sucursales WHERE combo_id = ?', [kid]);
+        } else {
+          const r = await t.ejecutar('INSERT INTO combos (negocio_id, nombre, descripcion, precio, dias, hora_ini, hora_fin, modalidades) VALUES (?,?,?,?,?,?,?,?)', [c.nid, nombre, descripcion || null, precio.toFixed(2), dias.join(','), ini, fin, modalidades.join(',')]);
+          kid = r.insertId;
+        }
+        let orden = 0;
+        for (const e of espLimpios) {
+          const re = await t.ejecutar('INSERT INTO combo_espacios (combo_id, nombre, cantidad, orden) VALUES (?,?,?,?)', [kid, e.nombre, e.cantidad, orden++]);
+          for (const o of e.opciones) await t.ejecutar('INSERT INTO combo_opciones (espacio_id, producto_id, extra) VALUES (?,?,?)', [re.insertId, o.producto_id, o.extra.toFixed(2)]);
+        }
+        for (const [sid, v] of asignadas) await t.ejecutar('INSERT INTO combo_sucursales (combo_id, sucursal_id, precio, activo) VALUES (?,?,?,?)', [kid, sid, v.precio === null ? null : v.precio.toFixed(2), v.activo ? 1 : 0]);
+        return kid;
+      });
+      return { ok: true, id: idFinal };
+    },
+  });
+}

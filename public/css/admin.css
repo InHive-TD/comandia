@@ -1103,3 +1103,15 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .promo-casillas { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; max-height: 220px; overflow: auto; }
 .promo-casillas label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; width: auto; }
 .promo-casillas input { width: auto; min-height: 0; }
+
+.i-combo { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 9h18l-1.5 11h-15z%22/%3E%3Cpath d=%22M5 9a7 7 0 0114 0%22/%3E%3C/svg%3E"); }
+.cb-tarjeta .desp-cuerpo { display: flex; flex-direction: column; gap: 10px; }
+.cb-tarjeta.cb-pausa > summary { opacity: .6; }
+.cb-espacio { border: 1px solid var(--borde, #ddd); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.cb-espacio-cab { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; align-items: end; }
+.cb-fila { display: grid; grid-template-columns: auto 1fr 90px; gap: 8px; align-items: center; padding: 2px 0; }
+.cb-fila input[type=number] { width: 100%; min-height: 0; }
+.cb-fila input[type=checkbox] { width: auto; min-height: 0; }
+.cb-fila.cb-suc { grid-template-columns: auto 1fr 100px auto; }
+.cb-fila.cb-suc .cb-activa { display: inline-flex; gap: 4px; align-items: center; font-size: .8rem; white-space: nowrap; }
+.cb-lista-scroll { max-height: 260px; overflow: auto; }
