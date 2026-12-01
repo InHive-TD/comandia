@@ -71,3 +71,18 @@
 .tb-tip-t { display: block; margin-bottom: 4px; }
 .tb-tip-f { display: flex; justify-content: space-between; gap: 14px; }
 @media (max-width: 600px) { .tb-hb { grid-template-columns: minmax(70px, 40%) 1fr auto; } .tb-dos { grid-template-columns: 1fr; } }
+
+/* Pestaña Descuentos */
+.tb-desc-fila { cursor: pointer; }
+.tb-desc-fila:hover { background: var(--surf-2, rgba(0,0,0,.04)); }
+.tb-desc-fila.cancelada td { text-decoration: line-through; opacity: .6; }
+.tb-desc-det { background: var(--surf-2, rgba(0,0,0,.03)); font-size: .85rem; text-align: left !important; }
+.tb-desc-lista { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.tb-desc-lista .ok { color: var(--ok); }
+.tb-desc-lista .mal { color: var(--mal); }
+.tb-desc-lista .anulado { opacity: .55; text-decoration: line-through; }
+.tb-desc-caja { max-height: 480px; }
+.tb-desc-pie { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 8px; font-size: .85rem; }
+.tb-desc-filtros { gap: 6px 8px; align-items: end; }
+.tb-desc-filtros .tb-sel { min-width: 120px; flex: 1 1 120px; }
+.tb-desc-filtros select, .tb-desc-filtros input { padding: 6px 8px; min-height: 0; font-size: .85rem; }

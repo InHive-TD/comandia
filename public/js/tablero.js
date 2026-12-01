@@ -221,12 +221,12 @@ const Tablero = (() => {
 
   /* ---------- el tablero ---------- */
   function montar(raiz, { alCargar } = {}) {
-    const estado = { tab: 'resumen', metDia: 'vendido', comparar: true, metCalor: 'pedidos', ordenProd: 'unidades', prodSel: null, dia: null, busca: '', expl: { fuente: 'ordenes', dimension: 'dia', metrica: 'vendido', vista: 'barras', datos: null, cargando: false } };
+    const estado = { desc: { f: { modalidad: '', origen: '', estado: 'activas', descuento: 'todos', promo: '', motivo: '', metodo: '', q: '' }, ordenar: 'fecha', pagina: 1, datos: null, cargando: false, error: '', abiertos: new Set(), detalle: {} }, tab: 'resumen', metDia: 'vendido', comparar: true, metCalor: 'pedidos', ordenProd: 'unidades', prodSel: null, dia: null, busca: '', expl: { fuente: 'ordenes', dimension: 'dia', metrica: 'vendido', vista: 'barras', datos: null, cargando: false } };
     let D = null;
     const cabecera = el('div', 'tb-cab'), tabs = el('div', 'tb-tabs'), cuerpo = el('div', 'tb-cuerpo');
     tabs.setAttribute('role', 'tablist');
     raiz.replaceChildren(cabecera, tabs, cuerpo);
-    const TABS = [['resumen', '📊 Resumen'], ['ventas', '💰 Ventas'], ['productos', '🌮 Productos'], ['operacion', '⏱ Operación'], ['clientes', '👥 Clientes'], ['explorar', '🔎 Explorar']];
+    const TABS = [['resumen', '📊 Resumen'], ['ventas', '💰 Ventas'], ['productos', '🌮 Productos'], ['operacion', '⏱ Operación'], ['clientes', '👥 Clientes'], ['descuentos', '🏷 Descuentos'], ['explorar', '🔎 Explorar']];
 
     function pintarTabs() {
       tabs.replaceChildren();
@@ -538,7 +538,136 @@ const Tablero = (() => {
       return frag;
     }
 
-    const VISTAS = { resumen: tabResumen, ventas: tabVentas, productos: tabProductos, operacion: tabOperacion, clientes: tabClientes, explorar: tabExplorar };
+
+    /* ----- Descuentos: lista, promociones, descuentos manuales y cobrado ----- */
+    function consultaDesc(extra) {
+      const d = estado.desc, q = new URLSearchParams({ desde: D.desde, hasta: D.hasta, ordenar: d.ordenar, pagina: d.pagina, ...extra });
+      if (D.sucursal) q.set('sucursal', D.sucursal);
+      for (const [k, v] of Object.entries(d.f)) if (v !== '') q.set(k, v);
+      return q;
+    }
+    async function cargarDesc() {
+      const d = estado.desc; d.cargando = true;
+      try { d.datos = await pedir(API + 'admin/ventas-detalle.php?' + consultaDesc({})); d.error = ''; } catch (err) { d.datos = null; d.error = err.message; }
+      d.cargando = false;
+      if (estado.tab === 'descuentos') pintar();
+    }
+    async function cargarDetalleDesc(id) {
+      const d = estado.desc;
+      try { d.detalle[id] = await pedir(API + 'admin/ventas-detalle.php?orden=' + id); } catch (err) { d.detalle[id] = { error: err.message }; }
+      if (estado.tab === 'descuentos') pintar();
+    }
+    function tabDescuentos() {
+      const frag = document.createDocumentFragment(), d = estado.desc, f = d.f;
+      const cambia = () => { d.pagina = 1; d.datos = null; d.abiertos.clear(); d.detalle = {}; pintar(); };
+      const sel = (rotulo, opciones, clave) => {
+        const l = el('label', 'tb-sel'); l.append(el('span', '', rotulo));
+        const s = document.createElement('select');
+        for (const [v, t] of opciones) { const o = document.createElement('option'); o.value = v; o.textContent = t; s.append(o); }
+        s.value = f[clave]; s.addEventListener('change', () => { f[clave] = s.value; cambia(); }); l.append(s); return l;
+      };
+      const O = d.datos ? d.datos.opciones : { promos: [], motivos: [] };
+      const barra = el('div', 'tb-expl-barra tb-desc-filtros');
+      barra.append(
+        sel('Descuentos', [['todos', 'Todos los pedidos'], ['cualquiera', 'Con cualquier descuento'], ['promo', 'Con promoción'], ['manual', 'Con descuento o cortesía manual'], ['ninguno', 'Sin descuento']], 'descuento'),
+        sel('Promoción', [['', 'Cualquiera'], ...O.promos.map((p) => [String(p.id), p.nombre])], 'promo'),
+        sel('Motivo del descuento manual', [['', 'Cualquiera'], ...O.motivos.map((m) => [m.id, m.etiqueta])], 'motivo'),
+        sel('Tipo de pedido', [['', 'Todos'], ['aqui', 'Comer aquí'], ['llevar', 'Llevar'], ['recoger', 'Recoger'], ['domicilio', 'A domicilio']], 'modalidad'),
+        sel('Origen', [['', 'Todos'], ['mostrador', 'Mostrador'], ['qr', 'QR del cliente'], ['pickup', 'Recoger (pickup)']], 'origen'),
+        sel('Método de pago', [['', 'Cualquiera'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['transferencia', 'Transferencia']], 'metodo'),
+        sel('Estado', [['activas', 'Sin cancelados'], ['todas', 'Con cancelados'], ['canceladas', 'Solo cancelados']], 'estado'),
+      );
+      const busca = el('label', 'tb-sel'); busca.append(el('span', '', 'Buscar # o nombre'));
+      const inp = document.createElement('input'); inp.type = 'search'; inp.maxLength = 40; inp.value = f.q; inp.placeholder = '# de pedido o cliente';
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { f.q = inp.value.trim(); cambia(); } });
+      inp.addEventListener('change', () => { f.q = inp.value.trim(); cambia(); });
+      busca.append(inp); barra.append(busca);
+      const limpiar = el('button', 'btn chico', 'Quitar filtros'); limpiar.type = 'button';
+      limpiar.addEventListener('click', () => { Object.assign(f, { modalidad: '', origen: '', estado: 'activas', descuento: 'todos', promo: '', motivo: '', metodo: '', q: '' }); cambia(); });
+      barra.append(limpiar);
+      frag.append(tarjeta('Filtros', 'Combínalos como quieras: el periodo y la sucursal son los de arriba. Todo lo de esta pestaña respeta estos filtros.', barra));
+
+      if (!d.datos && !d.cargando && !d.error) cargarDesc();
+      if (d.cargando) { frag.append(el('p', 'tb-vacio', 'Calculando…')); return frag; }
+      if (d.error) { frag.append(el('p', 'msg-error', d.error)); return frag; }
+      if (!d.datos) return frag;
+      const R = d.datos.resumen;
+      const grid = el('div', 'tb-kpis');
+      const sinDesc = R.lista - R.promo - R.manual;
+      grid.append(
+        kpi({ titulo: 'Precio de lista', valor: dinero.format(R.lista), nota: `${n0.format(R.pedidos)} pedidos · lo que habrían costado` }),
+        kpi({ titulo: 'Promociones', valor: '−' + dinero.format(R.promo), color: 'var(--ok)', nota: `${n0.format(R.con_promo)} pedidos con promoción` }),
+        kpi({ titulo: 'Descuentos y cortesías', valor: '−' + dinero.format(R.manual), color: 'var(--mal)', nota: `${n0.format(R.con_manual)} pedidos` }),
+        kpi({ titulo: 'Envío', valor: dinero.format(R.envio) }),
+        kpi({ titulo: 'Total cobrable', valor: dinero.format(R.total), nota: R.envio ? `Incluye ${dinero.format(R.envio)} de envío` : 'Lista − descuentos' }),
+        kpi({ titulo: '% rebajado', valor: n1.format(R.pct) + '%', nota: `${dinero.format(R.promo + R.manual)} de ${dinero.format(R.lista)}` }),
+      );
+      void sinDesc;
+      frag.append(grid);
+
+      const dos = el('div', 'tb-dos');
+      const gp = el('div'), gm = el('div');
+      dos.append(tarjeta('Ahorro por promoción', 'Lo que se rebajó con cada promoción en los pedidos filtrados.', gp), tarjeta('Descuentos manuales por motivo', 'Descuentos y cortesías autorizados por el personal (los anulados no cuentan).', gm));
+      frag.append(dos);
+      hbarras(gp, { filas: d.datos.por_promo.map((x) => ({ clave: String(x.id), etiqueta: x.nombre, v: x.ahorro, color: 'var(--ok)', nombreV: 'Ahorro', extra: [['Pedidos', String(x.pedidos)]] })), formato: 'dinero', vacio: 'Ninguna promoción aplicada con estos filtros.' });
+      hbarras(gm, { filas: d.datos.por_motivo.map((x) => ({ clave: x.clave, etiqueta: x.etiqueta, v: x.monto, color: 'var(--mal)', nombreV: 'Descontado', extra: [['Veces', String(x.n)]] })), formato: 'dinero', vacio: 'Sin descuentos manuales con estos filtros.' });
+
+      const dias = d.datos.por_dia;
+      if (dias.length > 1) {
+        const g = el('div', 'tb-graf');
+        frag.append(tarjeta('Lista contra cobrable por día', 'Cada barra es el precio de lista del día; pasa el cursor para ver cuánto se rebajó.', g));
+        requestAnimationFrame(() => barras(g, { datos: dias.map((x) => ({ k: x.fecha, etiqueta: fechaCorta(x.fecha), v: x.lista, nombreV: 'Precio de lista', extra: [['Promociones', '−' + dinero.format(x.promo)], ['Descuentos manuales', '−' + dinero.format(x.manual)], ['Total', dinero.format(x.total)], ['Pedidos', String(x.pedidos)]] })), formato: 'dinero', alto: 200, colorVar: 'var(--s2)' }));
+      }
+      if (d.datos.por_modalidad.length) {
+        const caja = el('div', 'tb-tabla-caja');
+        caja.append(tablaHtml(['Tipo de pedido', 'Pedidos', 'Lista', 'Promociones', 'Manuales', 'Total'], d.datos.por_modalidad.map((x) => [nom(x.clave), x.pedidos, dinero.format(x.lista), '−' + dinero.format(x.promo), '−' + dinero.format(x.manual), dinero.format(x.total)])));
+        frag.append(tarjeta('Por tipo de pedido', '', caja));
+      }
+
+      // Pedidos uno por uno
+      const cab = el('div', 'tb-expl-barra');
+      cab.append(interruptor([['fecha', 'Más recientes'], ['lista', 'Mayor lista'], ['descuento', 'Mayor descuento'], ['total', 'Mayor total']], d.ordenar, (k) => { d.ordenar = k; d.pagina = 1; d.datos = null; pintar(); }));
+      const tabla = document.createElement('table'); tabla.className = 'rep-tabla tb-tabla tb-desc-tabla';
+      const th = document.createElement('tr');
+      ['Pedido', 'Cuándo', 'Tipo', 'Lista', 'Promoción', 'Manual', 'Envío', 'Total'].forEach((c, i) => { const h = document.createElement('th'); h.textContent = c; if (i > 2) h.className = 'num'; th.append(h); });
+      tabla.append(th);
+      for (const x of d.datos.filas) {
+        const tr = document.createElement('tr'); tr.className = 'tb-desc-fila' + (x.estado === 'cancelada' ? ' cancelada' : ''); tr.tabIndex = 0;
+        const celdas = [`#${String(x.turno).padStart(3, '0')}${x.nombre ? ' · ' + x.nombre : ''}${x.estado === 'cancelada' ? ' (cancelado)' : ''}`, `${fechaCorta(x.fecha)} ${x.hora}`, nom(x.modalidad), dinero.format(x.lista), x.promo ? '−' + dinero.format(x.promo) : '—', x.manual ? '−' + dinero.format(x.manual) : '—', x.envio ? dinero.format(x.envio) : '—', dinero.format(x.total)];
+        celdas.forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i > 2) td.className = 'num'; tr.append(td); });
+        const alternar = () => { if (d.abiertos.has(x.id)) d.abiertos.delete(x.id); else { d.abiertos.add(x.id); if (!d.detalle[x.id]) cargarDetalleDesc(x.id); } pintar(); };
+        tr.addEventListener('click', alternar); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+        tabla.append(tr);
+        if (d.abiertos.has(x.id)) {
+          const fila = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 8; td.className = 'tb-desc-det';
+          const det = d.detalle[x.id];
+          if (!det) td.textContent = 'Cargando…';
+          else if (det.error) td.textContent = det.error;
+          else {
+            const u = el('ul', 'tb-desc-lista');
+            for (const i of det.items) u.append(el('li', '', `${i.cantidad} × ${i.nombre} — ${dinero.format(i.lista)}${i.promo ? ` (promoción −${dinero.format(i.promo)})` : ''}`));
+            for (const p of det.promos) u.append(el('li', 'ok', `🎁 ${p.nombre}: −${dinero.format(p.ahorro)}`));
+            for (const m of det.manuales) u.append(el('li', m.anulado ? 'anulado' : 'mal', `${m.anulado ? '(anulado) ' : ''}${m.tipo === 'cortesia' ? 'Cortesía' : 'Descuento'}: −${dinero.format(m.monto)} · ${m.motivo}${m.nota ? ' — ' + m.nota : ''}${m.pidio ? ' · lo pidió ' + m.pidio : ''}${m.quien ? ' · autorizó ' + m.quien : ''}`));
+            if (det.envio) u.append(el('li', '', `Envío: ${dinero.format(det.envio)}`));
+            td.append(u);
+          }
+          fila.append(td); tabla.append(fila);
+        }
+      }
+      const caja = el('div', 'tb-tabla-caja tb-desc-caja'); caja.append(tabla);
+      if (!d.datos.filas.length) caja.replaceChildren(el('p', 'tb-vacio', 'No hay pedidos con estos filtros.'));
+      const pie = el('div', 'tb-desc-pie');
+      if (d.datos.paginas > 1) {
+        const ant = el('button', 'btn chico', '‹ Anterior'), sig = el('button', 'btn chico', 'Siguiente ›'); ant.type = sig.type = 'button';
+        ant.disabled = d.pagina <= 1; sig.disabled = d.pagina >= d.datos.paginas;
+        ant.addEventListener('click', () => { d.pagina--; d.datos = null; pintar(); }); sig.addEventListener('click', () => { d.pagina++; d.datos = null; pintar(); });
+        pie.append(ant, el('span', '', `Página ${d.pagina} de ${d.datos.paginas}`), sig);
+      }
+      frag.append(tarjeta('Pedidos uno por uno', 'Toca un pedido para ver sus renglones, la promoción aplicada y los descuentos manuales.', cab, caja, pie));
+      return frag;
+    }
+
+    const VISTAS = { resumen: tabResumen, ventas: tabVentas, productos: tabProductos, operacion: tabOperacion, clientes: tabClientes, descuentos: tabDescuentos, explorar: tabExplorar };
     function pintar() {
       pintarTabs(); pintarCab(); ocultarTip();
       cuerpo.replaceChildren();
@@ -548,7 +677,7 @@ const Tablero = (() => {
     let tamano = 0;
     new ResizeObserver(() => { const w = raiz.clientWidth; if (D && Math.abs(w - tamano) > 40) { tamano = w; pintar(); } }).observe(raiz);
     return {
-      poner(datos) { D = datos; estado.expl.datos = null; estado.expl.error = ''; cuerpo.classList.remove('cargando'); pintar(); },
+      poner(datos) { D = datos; estado.desc.datos = null; estado.desc.pagina = 1; estado.desc.abiertos.clear(); estado.desc.detalle = {}; estado.expl.datos = null; estado.expl.error = ''; cuerpo.classList.remove('cargando'); pintar(); },
       cargando() { cuerpo.classList.add('cargando'); },
       marcarDia(d) { estado.dia = d; },
     };
