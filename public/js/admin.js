@@ -3353,7 +3353,7 @@ function cjPintarCajas() {
 }
 async function cjAccion(cuerpo, errEl) {
   $('cj-error').textContent = ''; if (errEl) errEl.textContent = '';
-  try { const r = await enviarJson(API + 'admin/caja.php', cuerpo); datosCaja = r.caja; cjPintarCajas(); cjCajasResumen(); cjPintarTerminales(); avisar('Listo'); }
+  try { const r = await enviarJson(API + 'admin/caja.php', cuerpo); datosCaja = r.caja; cjPintarCajas(); cjCajasResumen(); cjPintarProveedores(); cjPintarTerminales(); avisar('Listo'); }
   catch (err) { (errEl || $('cj-error')).textContent = err.message; if (errEl) errEl.scrollIntoView({ block: 'nearest' }); }
 }
 /** Terminales de tarjeta por sucursal: nombre, proveedor (opcional) y a quién se asignan (libre, una caja o una persona). Los cambios se aplican al momento. */
@@ -3385,6 +3385,42 @@ function cjDefecto(casilla) {
   l.append(casilla, el('span', '', 'Terminal por defecto'), tip);
   return l;
 }
+/** Proveedores manuales (Clip, Getnet…): nombre y comisión propia opcional; se guardan al momento. */
+function cjPintarProveedores() {
+  const cont = $('pm-lista'); cont.replaceChildren();
+  const lista = datosCaja.proveedores || [];
+  $('pm-resumen').textContent = lista.length ? lista.map((p) => p.nombre).join(', ') : 'Ninguno todavía';
+  const tarjeta = (p) => {
+    const esNuevo = !p;
+    const fila = el('div', 'cj-term' + (esNuevo ? ' nueva' : ''));
+    const err = el('p', 'msg-error cj-term-error'); err.setAttribute('role', 'alert');
+    const nom = el('input'); nom.type = 'text'; nom.maxLength = 30; nom.value = esNuevo ? '' : p.nombre; nom.placeholder = 'Ej. Clip';
+    const sw = el('label', 'switch cj-term-sw'); const on = el('input'); on.type = 'checkbox'; on.checked = !esNuevo && !!p.comision;
+    sw.append(on, el('span', 'slider'), el('span', '', 'Comisión propia'));
+    const tip = el('span', 'tip', 'i'); tip.tabIndex = 0; tip.dataset.tip = 'Apagado, usa la comisión general de la caja. Encendido, las terminales de este proveedor cobran esta. Pon 0 y 0 para no cobrar comisión.';
+    sw.lastChild.append(' ', tip);
+    const fija = el('input'); fija.type = 'number'; fija.min = '0'; fija.max = '1000'; fija.step = '0.01'; fija.value = p && p.comision ? p.comision.fija : 3;
+    const pct = el('input'); pct.type = 'number'; pct.min = '0'; pct.max = '30'; pct.step = '0.01'; pct.value = p && p.comision ? p.comision.pct : 3.7;
+    const campos = el('div', 'cj-com-campos'); campos.append(cjCampo('Monto fijo ($)', fija), cjCampo('Porcentaje (%)', pct)); campos.hidden = !on.checked;
+    const com = () => (on.checked ? { activa: true, fija: Number(fija.value) || 0, pct: Number(pct.value) || 0 } : null);
+    const cab = el('div', 'cj-term-cab'); cab.append(cjCampo('Proveedor', nom, 'cj-grande'));
+    on.addEventListener('change', () => { campos.hidden = !on.checked; if (!esNuevo) cjAccion({ accion: 'proveedor_editar', id: p.id, nombre: nom.value.trim(), comision: com() }, err); });
+    if (esNuevo) {
+      const bag = el('button', 'btn chico principal', 'Agregar proveedor'); bag.type = 'button';
+      bag.addEventListener('click', () => cjAccion({ accion: 'proveedor_crear', nombre: nom.value.trim(), comision: com() }, err));
+      fila.append(cab, sw, campos, bag, err);
+    } else {
+      for (const x of [nom, fija, pct]) x.addEventListener('change', () => cjAccion({ accion: 'proveedor_editar', id: p.id, nombre: nom.value.trim(), comision: com() }, err));
+      const del = el('button', 'btn chico peligro', 'Quitar'); del.type = 'button';
+      del.addEventListener('click', async () => { if (await confirmar(`¿Quitar el proveedor «${p.nombre}»? Sus terminales se quedan sin proveedor.`, { si: 'Quitar', peligro: true })) cjAccion({ accion: 'proveedor_borrar', id: p.id }, err); });
+      cab.append(del);
+      fila.append(cab, sw, campos, err);
+    }
+    return fila;
+  };
+  for (const p of lista) cont.append(tarjeta(p));
+  cont.append(tarjeta(null));
+}
 function cjPintarTerminales() {
   const cont = $('cj-terminales-lista');
   cont.replaceChildren(el('p', 'ayuda', 'Cada sucursal tiene sus terminales. La casilla «Terminal por defecto» marca la que viene elegida al cobrar con tarjeta (solo una). Los cambios en una terminal se guardan al momento.'));
@@ -3408,7 +3444,13 @@ function cjPintarTerminales() {
       const fila = el('div', 'cj-term' + (esNueva ? ' nueva' : t.activa ? '' : ' apagada'));
       const err = el('p', 'msg-error cj-term-error'); err.setAttribute('role', 'alert');
       const nom = el('input'); nom.type = 'text'; nom.maxLength = 40; nom.value = esNueva ? '' : t.nombre; nom.placeholder = esNueva ? `Terminal ${s.terminales.length + 1}` : 'Nombre';
-      const prov = el('input'); prov.type = 'text'; prov.maxLength = 30; prov.value = esNueva ? '' : t.proveedor; prov.placeholder = 'Opcional';
+      const prov = el('select');   // proveedor: los manuales dados de alta arriba (cada uno con su comisión)
+      { const o0 = el('option', '', 'Ninguno'); o0.value = ''; prov.append(o0);
+        const nombres = (datosCaja.proveedores || []).map((x) => x.nombre);
+        const actual = esNueva ? '' : (t.proveedor || '');
+        if (actual && !nombres.includes(actual)) nombres.push(actual);
+        for (const n of nombres) { const o = el('option', '', n); o.value = n; prov.append(o); }
+        prov.value = actual; }
       const asig = el('select'); opcionesAsignar(asig, esNueva ? '' : t.caja_id ? 'c:' + t.caja_id : t.usuario_id ? 'u:' + t.usuario_id : '');
       const tipo = cjSelTipo(esNueva ? 'manual' : t.tipo);
       const mpin = cjInputMp(esNueva ? '' : t.mp_terminal_id);
@@ -3460,7 +3502,8 @@ function cjPoblar() {
   const quedan = previas.filter((v) => opciones.some(([o]) => o === v));
   const marcar = quedan.length ? quedan : opciones.map(([o]) => o);
   for (const [x] of cajas) x.checked = marcar.includes(x.dataset.d);
-  cjMostrarDelPrimero(); cjPintarCajas(); cjCajasResumen(); cjPintarTerminales();
+  $('prov-desp').hidden = !datosCaja.puede_general;
+  cjMostrarDelPrimero(); cjPintarCajas(); cjCajasResumen(); cjPintarProveedores(); cjPintarTerminales();
 }
 const MP_ESTADOS = { creado: 'enviando', en_terminal: 'en la terminal', cancelando: 'cancelando', pagado: 'pagado ✓', rechazado: 'rechazado', cancelado: 'cancelado', expirado: 'expirado', sin_registrar: '⚠ cobrado en la terminal, sin anotar' };
 function mpPintar() {

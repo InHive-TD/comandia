@@ -307,6 +307,15 @@ async function actualizarV2(): Promise<void> {
     orden INT NOT NULL DEFAULT 0,
     UNIQUE KEY uq_terminal_nombre (negocio_id, sucursal_id, nombre)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Proveedores de terminales manuales (Clip, Getnet, el banco…): cada uno con su comisión (NULL = usa la general de la caja)
+  await ejecutar(`CREATE TABLE IF NOT EXISTS caja_proveedores (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(30) NOT NULL,
+    comision_fija DECIMAL(8,2) NULL,
+    comision_pct DECIMAL(5,2) NULL,
+    UNIQUE KEY uq_proveedor_nombre (negocio_id, nombre)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   // Cobros enviados a una terminal conectada (Mercado Pago): uno por intento; al aprobarse se registra el pago con las mismas reglas de siempre
   await ejecutar(`CREATE TABLE IF NOT EXISTS caja_mp_cobros (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

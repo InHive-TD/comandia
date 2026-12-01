@@ -8,7 +8,7 @@
  *
  * Solo el efectivo necesita caja: con tarjeta o transferencia no hay dinero físico que custodiar.
  */
-import type { CajaCfg } from './cajaCfg.js';
+import type { CajaCfg, Comision } from './cajaCfg.js';
 import { fallo } from './errores.js';
 import { redondear, type Cx } from './ordenes.js';
 
@@ -71,7 +71,7 @@ export async function sumasTurno(c: Cx, turnoId: number, fondo: number) {
   return { por_metodo: por, entradas, salidas, esperado: redondear(fondo + efectivo.monto + efectivo.propina + entradas - salidas) };
 }
 
-export interface TerminalVisible { id: number; nombre: string; proveedor: string | null; tipo: string; sugerida: boolean }
+export interface TerminalVisible { id: number; nombre: string; proveedor: string | null; tipo: string; comision: Comision | null; sugerida: boolean }
 
 /** Terminales que esta persona puede usar ahora (activas, de la sucursal; con «propia», solo las suyas y las libres) y cuál se sugiere. */
 export async function terminalesVisibles(c: Cx, cfg: CajaCfg, u: Quien, turno: Fila | null): Promise<TerminalVisible[]> {
@@ -91,7 +91,10 @@ export async function terminalesVisibles(c: Cx, cfg: CajaCfg, u: Quien, turno: F
     const ult = (await c.filas('SELECT terminal_id FROM pagos WHERE negocio_id = ? AND creado_por = ? AND terminal_id IS NOT NULL ORDER BY id DESC LIMIT 1', [c.nid, u.id]))[0];
     if (ult && vis.some((t) => Number(t['id']) === Number(ult['terminal_id']))) sug = Number(ult['terminal_id']);
   }
-  return vis.map((t) => ({ id: Number(t['id']), nombre: String(t['nombre']), proveedor: t['proveedor'] === null ? null : String(t['proveedor']), tipo: String(t['tipo']), sugerida: Number(t['id']) === sug }));
+  // Comisión del proveedor de cada terminal manual (si el proveedor tiene la suya)
+  const provs = new Map<string, Comision>();
+  for (const x of await c.filas('SELECT nombre, comision_fija, comision_pct FROM caja_proveedores WHERE negocio_id = ? AND comision_fija IS NOT NULL AND comision_pct IS NOT NULL', [c.nid])) provs.set(String(x['nombre']).toLowerCase(), { activa: true, fija: Number(x['comision_fija']), pct: Number(x['comision_pct']) });
+  return vis.map((t) => ({ id: Number(t['id']), nombre: String(t['nombre']), proveedor: t['proveedor'] === null ? null : String(t['proveedor']), tipo: String(t['tipo']), comision: t['proveedor'] === null ? null : provs.get(String(t['proveedor']).toLowerCase()) ?? null, sugerida: Number(t['id']) === sug }));
 }
 
 /** Tarjeta cobrada por terminal en un turno (para conciliar con cada aparato). */

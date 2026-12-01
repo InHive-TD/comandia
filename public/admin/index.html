@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=1795557467">
-  <link rel="stylesheet" href="../css/admin.css?v=202611301940">
+  <link rel="stylesheet" href="../css/admin.css?v=202611301950">
   <link rel="stylesheet" href="../css/tablero.css?v=1795557101">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -544,6 +544,10 @@
         <summary><span class="desp-titulo">💳 Terminales</span><span id="cj-term-resumen" class="desp-resumen ayuda"></span></summary>
         <div id="cj-terminales-lista" class="desp-cuerpo"></div>
       </details>
+      <details id="prov-desp" class="desplegable" hidden>
+        <summary><span class="desp-titulo">🔌 Proveedores de terminales</span><span id="prov-resumen" class="desp-resumen ayuda"></span></summary>
+        <div class="desp-cuerpo">
+          <p class="ayuda">Cada proveedor tiene su propia configuración y su comisión. Los conectados (como Mercado Pago) envían el cobro a la terminal por internet; los manuales (Clip, Getnet, tu banco…) solo llevan nombre y comisión.</p>
       <details id="mp-desp" class="desplegable" hidden>
         <summary><span class="desp-titulo">🌐 Mercado Pago (terminales conectadas)</span><span id="mp-resumen" class="desp-resumen ayuda"></span></summary>
         <div class="desp-cuerpo">
@@ -576,6 +580,15 @@
             <div id="mp-lista" class="ayuda"></div>
           </div>
           <div id="mp-recientes"></div>
+        </div>
+      </details>
+      <details id="pm-desp" class="desplegable">
+        <summary><span class="desp-titulo">📱 Proveedores manuales</span><span id="pm-resumen" class="desp-resumen ayuda"></span></summary>
+        <div class="desp-cuerpo">
+          <p class="ayuda">Al crear una terminal manual eliges su proveedor; el cobro con esa terminal usa la comisión de su proveedor. Si el proveedor no tiene comisión propia, usa la general de la caja. Los cambios se aplican al momento.</p>
+          <div id="pm-lista"></div>
+        </div>
+      </details>
         </div>
       </details>
       <p id="cj-nota" class="ayuda" hidden></p>
@@ -1118,7 +1131,7 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202611301940"></script>
+  <script src="../js/admin.js?v=202611301950"></script>
   <script src="../js/inventario.js?v=202611271930"></script>
   <script src="../js/recetas.js?v=202611271930"></script>
 </body>

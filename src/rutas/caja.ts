@@ -11,7 +11,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol, type Usuario } from '../auth.js';
-import { cajaDe, calcularComision, type CajaCfg } from '../cajaCfg.js';
+import { cajaDe, calcularComision, type CajaCfg, type Comision } from '../cajaCfg.js';
 import { leerMp } from '../mercadoPago.js';
 import { abrirTurno, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
 import { ErrorHttp, fallo } from '../errores.js';
@@ -124,6 +124,7 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
       // Terminal de tarjeta (si el negocio las registra): se elige entre las que esta persona puede usar
       let terminalId: number | null = null;
       let terminalTipo = 'manual';
+      let comProveedor: Comision | null = null;
       if (cfgCaja.terminales && metodo === 'tarjeta') {
         const vis = await terminalesVisibles(t, cfgCaja, usuario, miTurno);
         if (vis.length > 0) {
@@ -133,13 +134,15 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
             terminalId = pedida;
           } else if (vis.length === 1) terminalId = vis[0]!.id;
           else throw fallo('Elige la terminal con la que se cobró.');
-          terminalTipo = vis.find((x) => x.id === terminalId)?.tipo ?? 'manual';
+          const tv = vis.find((x) => x.id === terminalId);
+          terminalTipo = tv?.tipo ?? 'manual';
+          comProveedor = tv?.comision ?? null;
         }
       }
       if (terminalTipo === 'conectada' && !op.mp) throw fallo('Esa terminal es conectada: el cobro se envía a la terminal desde la pantalla de cobro.');
       // Comisión de tarjeta: la de Mercado Pago si la terminal es conectada y tiene la suya; si no, la general de la caja
       let comision = 0;
-      if (metodo === 'tarjeta') comision = calcularComision(monto, (terminalTipo === 'conectada' ? (await leerMp(t.nid)).comision : null) ?? cfgCaja.comision);
+      if (metodo === 'tarjeta') comision = calcularComision(monto, (terminalTipo === 'conectada' ? (await leerMp(t.nid)).comision : comProveedor) ?? cfgCaja.comision);
       if (op.soloCalcular) throw new CobroCalculado(monto, propina, comision, metodo, terminalId);
       // Últimos dígitos de la transacción con tarjeta (si el negocio los pide)
       let refTarjeta: string | null = null;

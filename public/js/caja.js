@@ -387,7 +387,8 @@ function pintarCorte() {
 /** Comisión de tarjeta que se suma al cliente: la propia de Mercado Pago si se cobra en una terminal conectada y la tiene; si no, la general. El servidor calcula lo mismo. */
 function comisionVigente() {
   const cfg = (turnoInfo && turnoInfo.cfg) || {};
-  return (terminalConectada() && cfg.comision_mp) || cfg.comision || { activa: true, fija: 3, pct: 3.7 };
+  const t = terminalElegida();
+  return (t && (t.tipo === 'conectada' ? cfg.comision_mp : t.comision)) || cfg.comision || { activa: true, fija: 3, pct: 3.7 };
 }
 let cobro = null;   // { orden, metodo, enviando, modo: 'plato'|'platillo'|'monto', sel: Map(item_id → piezas a cobrar ahora) }
 

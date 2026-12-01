@@ -11,7 +11,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
-import { CAJA_DEFECTO, efectivaCaja, nivelesCaja, validarCaja } from '../../cajaCfg.js';
+import { CAJA_DEFECTO, efectivaCaja, limpiarComision, nivelesCaja, validarCaja } from '../../cajaCfg.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto } from '../../ordenes.js';
 import { leerMp } from '../../mercadoPago.js';
@@ -24,7 +24,9 @@ async function estado(c: ReturnType<typeof contexto>, alcance: number | null) {
   const terms = await c.filas('SELECT id, sucursal_id, nombre, proveedor, tipo, mp_terminal_id, predeterminada, caja_id, usuario_id, activa FROM caja_terminales WHERE negocio_id = ? ORDER BY orden, id', [c.nid]);
   const cobradores = (await c.filas("SELECT id, nombre, rol, sucursal_id FROM usuarios WHERE negocio_id = ? AND activo = 1 AND rol IN ('caja','mesero','gerente','admin') ORDER BY nombre", [c.nid])).map((u) => ({ id: Number(u['id']), nombre: String(u['nombre']), rol: String(u['rol']) }));
   const abiertos = await c.filas("SELECT sucursal_id, COUNT(*) AS n FROM caja_turnos WHERE negocio_id = ? AND estado = 'abierto' GROUP BY sucursal_id", [c.nid]);
+  const proveedores = (await c.filas('SELECT id, nombre, comision_fija, comision_pct FROM caja_proveedores WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), comision: x['comision_fija'] === null || x['comision_pct'] === null ? null : { activa: true, fija: Number(x['comision_fija']), pct: Number(x['comision_pct']) } }));
   return {
+    proveedores,
     defecto: CAJA_DEFECTO,
     cobradores,
     puede_general: alcance === null,
@@ -143,6 +145,33 @@ export async function rutasAdminCaja(app: FastifyInstance): Promise<void> {
           await c.ejecutar('UPDATE caja_terminales SET nombre = ?, proveedor = ?, tipo = ?, mp_terminal_id = ?, predeterminada = ?, caja_id = ?, usuario_id = ?, activa = ? WHERE id = ?', [nombre, proveedor, tipo, mpTerminal, predet ? 1 : 0, cajaId, usuarioId, datos['activa'] === false ? 0 : 1, id]);
         }
         if (predet) await c.ejecutar('UPDATE caja_terminales SET predeterminada = 0 WHERE negocio_id = ? AND sucursal_id = ? AND id <> ?', [c.nid, sid, id]);   // solo una por sucursal
+        return { ok: true, caja: await estado(c, alcance) };
+      }
+
+      if (accion === 'proveedor_crear' || accion === 'proveedor_editar' || accion === 'proveedor_borrar') {
+        if (alcance !== null) throw new ErrorHttp(403, 'validacion', 'Solo el dueño puede cambiar los proveedores de terminales.');
+        const id = accion === 'proveedor_crear' ? 0 : entero(datos['id']);
+        let anterior: string | null = null;
+        if (id > 0) {
+          const f = (await c.filas('SELECT nombre FROM caja_proveedores WHERE id = ? AND negocio_id = ?', [id, c.nid]))[0];
+          if (!f) throw new ErrorHttp(404, 'validacion', 'Ese proveedor no existe.');
+          anterior = String(f['nombre']);
+        }
+        if (accion === 'proveedor_borrar') {
+          await c.ejecutar('UPDATE caja_terminales SET proveedor = NULL WHERE negocio_id = ? AND proveedor = ?', [c.nid, anterior]);
+          await c.ejecutar('DELETE FROM caja_proveedores WHERE id = ? AND negocio_id = ?', [id, c.nid]);
+          return { ok: true, caja: await estado(c, alcance) };
+        }
+        const nombre = String(datos['nombre'] ?? '').trim().slice(0, 30);
+        if (nombre === '') throw fallo('Escribe el nombre del proveedor (por ejemplo: Clip).');
+        if ((await c.filas('SELECT id FROM caja_proveedores WHERE negocio_id = ? AND nombre = ? AND id <> ?', [c.nid, nombre, id])).length > 0) throw fallo('Ya hay un proveedor con ese nombre.');
+        const com = datos['comision'] === null || datos['comision'] === undefined ? null : limpiarComision(datos['comision']);
+        if (datos['comision'] !== null && datos['comision'] !== undefined && com === null) throw fallo('La comisión no es válida: el monto fijo va de 0 a 1000 y el porcentaje de 0 a 30.');
+        if (accion === 'proveedor_crear') await c.ejecutar('INSERT INTO caja_proveedores (negocio_id, nombre, comision_fija, comision_pct) VALUES (?, ?, ?, ?)', [c.nid, nombre, com ? com.fija : null, com ? com.pct : null]);
+        else {
+          await c.ejecutar('UPDATE caja_proveedores SET nombre = ?, comision_fija = ?, comision_pct = ? WHERE id = ? AND negocio_id = ?', [nombre, com ? com.fija : null, com ? com.pct : null, id, c.nid]);
+          if (anterior !== null && anterior !== nombre) await c.ejecutar('UPDATE caja_terminales SET proveedor = ? WHERE negocio_id = ? AND proveedor = ?', [nombre, c.nid, anterior]);   // las terminales siguen ligadas al renombrarlo
+        }
         return { ok: true, caja: await estado(c, alcance) };
       }
 
