@@ -645,7 +645,7 @@ const PAG = {};
 const regAbierto = () => { const d = paginasPortal.find((o) => o.open && PAG[o.id]); return d ? PAG[d.id] : null; };
 for (const d of paginasPortal) $('panel-contenido').append(d);   // dentro del área de contenido, junto a la lista
 
-/* Grupos desplegables del menú (Cliente / Pedidos / Cocina): se recuerda cuáles están abiertos y el de la sección activa se abre solo */
+/* Grupos desplegables del menú (Cliente / Tomar pedidos / Cocina): se recuerda cuáles están abiertos y el de la sección activa se abre solo */
 const CLAVE_DESP = 'comandia_menu_desp';
 const despAbiertos = (() => { try { return new Set(JSON.parse(localStorage.getItem(CLAVE_DESP) || '[]')); } catch { return new Set(); } })();
 function pintarDesp(g) {
@@ -2090,7 +2090,7 @@ let tpOrig = null; let tpEstado = new Map(); let tpSucursales = [];
 let tmOrig = null; let tmEstado = new Map();
 let ceOrig = null; let ceEstado = new Map(); let ceSucursales = [];
 
-/** Botón «Caja» en Pedidos: interruptor general y una casilla por sucursal (mismo esquema que el código rápido). */
+/** Botón «Caja» en Tomar pedidos: interruptor general y una casilla por sucursal (mismo esquema que el código rápido). */
 function pintarCajaEnPedidos(cp) {
   ceOrig = { general: cp.general, puede_general: cp.puede_general, sucursales: cp.sucursales.map((s) => ({ id: s.id, activo: s.activo })) };
   ceEstado = new Map(cp.sucursales.map((s) => [s.id, s.activo]));
@@ -2167,7 +2167,7 @@ function tmCambios() {
   for (const s of tmOrig.sucursales) if (tmEstado.get(s.id) !== s.activo) c.push({ ambito: 'sucursal', sucursal_id: s.id, activo: tmEstado.get(s.id) });
   return c;
 }
-/** Guarda lo pendiente de Ajustes de pedidos (pedir por mesa y código rápido). Devuelve true si salió bien. */
+/** Guarda lo pendiente de Ajustes de Tomar pedidos (pedir por mesa y código rápido). Devuelve true si salió bien. */
 async function guardarTomaPedidos() {
   $('tp-error').textContent = ''; $('ce-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = '';
   try {
@@ -2175,7 +2175,7 @@ async function guardarTomaPedidos() {
     for (const c of tmCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'pedir_por_mesa', ...c });
     for (const c of tpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'codigo_rapido', ...c });
     for (const c of ceCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'caja_en_pedidos', ...c });
-    avisar('Ajustes de pedidos guardados');
+    avisar('Ajustes de Tomar pedidos guardados');
     await cargarCfgCliente();
     const ap = await pedir(API + 'admin/prioridades.php');
     pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar();
@@ -2222,7 +2222,7 @@ function selTodoJerarquico(contenedor, cajas) {
   sincronizar();
   return l;
 }
-const RAZON_OFF = 'Deshabilitado por el administrador (se activa en Ajustes de pedidos)';
+const RAZON_OFF = 'Deshabilitado por el administrador (se activa en Ajustes de Tomar pedidos)';
 /** Todos los tipos; el tercer valor es true si el administrador lo tiene apagado (se muestra deshabilitado). */
 const tiposConEstado = (habilitados) => TIPOS_CR.map(([v, tx]) => [v, tx, Array.isArray(habilitados) && !habilitados.includes(v)]);
 const copiaCarriles = (l) => l.map((c) => ({ ...c, tipos: [...c.tipos], estaciones: [...c.estaciones], categorias: [...c.categorias], productos: [...(c.productos || [])] }));
