@@ -715,7 +715,6 @@ async function actualizarV2(): Promise<void> {
   await asegurarColumna('inv_insumos', 'vida_abierto', 'INT UNSIGNED NULL');          // días de vida una vez abierto el envase
   await asegurarColumna('inv_insumos', 'paquete', 'DECIMAL(14,3) NULL');              // contenido de un envase, en la unidad del insumo (lata 400 g → 0.4 kg)
   await asegurarColumna('inv_insumos', 'pieza_gramos', 'DECIMAL(12,3) NULL');         // peso promedio de una pieza (1 pza ≈ X g)
-  await asegurarColumna('inv_lotes', 'abierto_en', 'DATE NULL');
   await asegurarColumna('inv_compra_items', 'caduca', 'DATE NULL');
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_receta_sucursal (
     producto_id INT UNSIGNED NOT NULL,
@@ -749,6 +748,7 @@ async function actualizarV2(): Promise<void> {
     INDEX idx_invlote_ins (negocio_id, sucursal_id, insumo_id, caduca),
     INDEX idx_invlote_cad (negocio_id, sucursal_id, caduca)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await asegurarColumna('inv_lotes', 'abierto_en', 'DATE NULL');   // después del CREATE: en bases sin la tabla fallaba el arranque
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_consumo (
     orden_id INT UNSIGNED NOT NULL,
     item_id INT UNSIGNED NOT NULL,
