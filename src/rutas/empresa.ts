@@ -41,6 +41,7 @@ import { rutasAdminPlano } from './admin/plano.js';
 import { cargarAjustesCliente, configEfectiva } from '../clienteConfig.js';
 import { rutasMarca } from './admin/marca.js';
 import { rutasReportes } from './admin/reportes.js';
+import { rutasReportesExtra } from './admin/reportesExtra.js';
 import { rutasVentasDescuentos } from './admin/ventasDescuentos.js';
 import { rutasCliente } from './cliente.js';
 import { rutasTema } from './tema.js';
@@ -61,7 +62,7 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
   await app.register(rutasEventos);
   await app.register(rutasManifiesto);
   // Menú y administración del catálogo (cada archivo documenta sus reglas y permisos)
-  for (const grupo of [rutasPerfil, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminRecetas, rutasAcceso]) {
+  for (const grupo of [rutasPerfil, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminRecetas, rutasAcceso]) {
     await app.register(grupo);
   }
 

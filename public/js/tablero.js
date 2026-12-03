@@ -221,12 +221,12 @@ const Tablero = (() => {
 
   /* ---------- el tablero ---------- */
   function montar(raiz, { alCargar } = {}) {
-    const estado = { desc: { f: { modalidad: '', origen: '', estado: 'activas', descuento: 'todos', promo: '', motivo: '', metodo: '', q: '' }, ordenar: 'fecha', pagina: 1, datos: null, cargando: false, error: '', abiertos: new Set(), detalle: {} }, tab: 'resumen', metDia: 'vendido', comparar: true, metCalor: 'pedidos', ordenProd: 'unidades', prodSel: null, dia: null, busca: '', expl: { fuente: 'ordenes', dimension: 'dia', metrica: 'vendido', vista: 'barras', datos: null, cargando: false } };
+    const estado = { desc: { f: { modalidad: '', origen: '', estado: 'activas', descuento: 'todos', promo: '', motivo: '', metodo: '', q: '' }, ordenar: 'fecha', pagina: 1, datos: null, cargando: false, error: '', abiertos: new Set(), detalle: {} }, extra: { personal: { f: { persona: '', tipo: '' }, datos: null, cargando: false, error: '' }, control: { datos: null, cargando: false, error: '' }, inventario: { datos: null, cargando: false, error: '' }, reservas: { datos: null, cargando: false, error: '' } }, tab: 'resumen', metDia: 'vendido', comparar: true, metCalor: 'pedidos', ordenProd: 'unidades', prodSel: null, dia: null, busca: '', expl: { fuente: 'ordenes', dimension: 'dia', metrica: 'vendido', vista: 'barras', datos: null, cargando: false } };
     let D = null;
     const cabecera = el('div', 'tb-cab'), tabs = el('div', 'tb-tabs'), cuerpo = el('div', 'tb-cuerpo');
     tabs.setAttribute('role', 'tablist');
     raiz.replaceChildren(cabecera, tabs, cuerpo);
-    const TABS = [['resumen', '📊 Resumen'], ['ventas', '💰 Ventas'], ['productos', '🌮 Productos'], ['operacion', '⏱ Operación'], ['clientes', '👥 Clientes'], ['descuentos', '🏷 Descuentos'], ['explorar', '🔎 Explorar']];
+    const TABS = [['resumen', '📊 Resumen'], ['ventas', '💰 Ventas'], ['productos', '🌮 Productos'], ['operacion', '⏱ Operación'], ['clientes', '👥 Clientes'], ['descuentos', '🏷 Descuentos'], ['personal', '💵 Caja y personal'], ['control', '🛡 Control'], ['inventario', '📦 Inventario'], ['reservas', '📅 Reservas'], ['explorar', '🔎 Explorar']];
 
     function pintarTabs() {
       tabs.replaceChildren();
@@ -694,7 +694,173 @@ const Tablero = (() => {
       return frag;
     }
 
-    const VISTAS = { resumen: tabResumen, ventas: tabVentas, productos: tabProductos, operacion: tabOperacion, clientes: tabClientes, descuentos: tabDescuentos, explorar: tabExplorar };
+    /* ----- Personal, control, inventario y reservas: cada pestaña pide lo suyo a /admin/reportes-extra ----- */
+    const TIPO_CAJA = { entrada: 'Entrada de efectivo', salida: 'Salida (gasto o pago)', retiro: 'Retiro de efectivo', entrega: 'Entrega al encargado', recepcion: 'Recepción de entrega', devolucion: 'Devolución de pago anulado' };
+    const TIPO_CTRL = { cancel_pedido: 'Pedido cancelado', cancel_platillo: 'Platillo cancelado', descuento: 'Descuento', cortesia: 'Cortesía', descuento_quitado: 'Descuento quitado' };
+    const TIPO_INV = { compra: 'Compras', merma: 'Mermas', conteo: 'Conteos', ajuste: 'Ajustes', traspaso_entra: 'Traspasos que entran', traspaso_sale: 'Traspasos que salen', consumo: 'Consumo por ventas' };
+    const ROL_TXT = { admin: 'Dueño', gerente: 'Gerente', caja: 'Cajero', mesero: 'Mesero', taquero: 'Cocina' };
+    const ESTADO_RES = { activa: 'Pendientes', sentada: 'Se sentaron', no_llego: 'No llegaron', cancelada: 'Canceladas' };
+    const ORIGEN_RES = { qr: 'QR del cliente', personal: 'Personal', mostrador: 'Mostrador' };
+    const con0 = (v) => (v === null || v === undefined ? '—' : dinero.format(v));
+    const dia10 = (s) => String(s).slice(0, 10);
+
+    async function cargarExtra(sec) {
+      const e = estado.extra[sec]; e.cargando = true; e.error = '';
+      const q = new URLSearchParams({ seccion: sec, desde: D.desde, hasta: D.hasta });
+      if (D.sucursal) q.set('sucursal', D.sucursal);
+      for (const [k, v] of Object.entries(e.f || {})) if (v !== '') q.set(k, v);
+      try { e.datos = await pedir(API + 'admin/reportes-extra.php?' + q); } catch (err) { e.datos = null; e.error = err.message; }
+      e.cargando = false;
+      if (estado.tab === sec) pintar();
+    }
+    /** Devuelve los datos de la sección o un aviso (cargando / error); null si hay datos listos. */
+    function esperar(sec, frag) {
+      const e = estado.extra[sec];
+      if (!e.datos && !e.cargando && !e.error) cargarExtra(sec);
+      if (e.cargando) { frag.append(el('p', 'tb-vacio', 'Calculando…')); return null; }
+      if (e.error) { frag.append(el('p', 'msg-error', e.error)); return null; }
+      return e.datos;
+    }
+    function selFiltro(rotulo, opciones, valor, alCambiar) {
+      const l = el('label', 'tb-sel'); l.append(el('span', '', rotulo));
+      const s = document.createElement('select');
+      for (const [v, t] of opciones) { const o = document.createElement('option'); o.value = v; o.textContent = t; s.append(o); }
+      s.value = valor; s.addEventListener('change', () => alCambiar(s.value)); l.append(s); return l;
+    }
+    const tablaScroll = (cols, filas) => { const c = el('div', 'tb-tabla-caja'); c.append(tablaHtml(cols, filas)); return c; };
+
+    function tabPersonal() {
+      const frag = document.createDocumentFragment(), e = estado.extra.personal;
+      const barra = el('div', 'tb-expl-barra tb-desc-filtros');
+      const cambia = () => { e.datos = null; pintar(); };
+      const O = e.datos ? e.datos.opciones : { personas: [], tipos: [] };
+      barra.append(
+        selFiltro('Persona', [['', 'Todas'], ...O.personas.map((p) => [String(p.id), `${p.nombre} · ${ROL_TXT[p.rol] || p.rol}`])], e.f.persona, (v) => { e.f.persona = v; cambia(); }),
+        selFiltro('Movimiento de caja', [['', 'Todos'], ...Object.entries(TIPO_CAJA)], e.f.tipo, (v) => { e.f.tipo = v; cambia(); }),
+      );
+      frag.append(tarjeta('Filtros', 'El periodo y la sucursal son los de arriba. «Persona» y «Movimiento» filtran las listas de abajo.', barra));
+      const d = esperar('personal', frag); if (!d) return frag;
+      const R = d.resumen;
+      const grid = el('div', 'tb-kpis');
+      grid.append(
+        kpi({ titulo: 'Cobrado', valor: dinero.format(R.cobrado), nota: `Vendido por el personal: ${dinero.format(R.vendido)}` }),
+        kpi({ titulo: 'Propinas', valor: dinero.format(R.propinas) }),
+        kpi({ titulo: 'Turnos de caja', valor: n0.format(R.turnos) }),
+        kpi({ titulo: 'Diferencia de cortes', valor: dinero.format(R.diferencia), color: R.diferencia < 0 ? 'var(--mal)' : R.diferencia > 0 ? 'var(--ok)' : undefined, nota: `Faltó ${dinero.format(-R.faltante)} · sobró ${dinero.format(R.sobrante)}` }),
+        kpi({ titulo: 'Pagos anulados', valor: dinero.format(R.anulado) }),
+      );
+      frag.append(grid);
+
+      const filasP = d.personas.map((p) => [`${p.nombre} · ${ROL_TXT[p.rol] || p.rol || '—'}`, n0.format(p.pedidos), dinero.format(p.vendido), dinero.format(p.efectivo + p.tarjeta + p.transferencia), dinero.format(p.propinas),
+        dinero.format(p.mov.entrada + p.mov.recepcion), dinero.format(p.mov.salida + p.mov.retiro), dinero.format(p.mov.entrega), dinero.format(p.mov.devolucion), n0.format(p.turnos), dinero.format(p.diferencia)]);
+      frag.append(tarjeta('Por persona', 'Lo que cada quien tomó y cobró, y lo que metió o sacó de su caja. Entradas = efectivo que entró y entregas recibidas; Salidas = gastos y retiros.',
+        d.personas.length ? tablaScroll(['Persona', 'Pedidos', 'Vendido', 'Cobrado', 'Propinas', 'Entradas', 'Salidas', 'Entregas', 'Devol.', 'Turnos', 'Dif. cortes'], filasP) : el('p', 'tb-vacio', 'Sin actividad de personal en este periodo.')));
+
+      const dos = el('div', 'tb-dos'), gm = el('div'), gt = el('div');
+      dos.append(tarjeta('Motivos de las salidas y retiros', 'Para qué se sacó efectivo de las cajas.', gm), tarjeta('Movimientos por tipo', 'Cuántos hubo y cuánto sumaron.', gt));
+      frag.append(dos);
+      hbarras(gm, { filas: d.motivos_salida.map((x) => ({ clave: x.clave, etiqueta: x.clave, v: x.monto, color: 'var(--mal)', nombreV: 'Sacado', extra: [['Veces', String(x.n)]] })), formato: 'dinero', vacio: 'Sin salidas ni retiros.' });
+      hbarras(gt, { filas: d.totales_mov.map((x) => ({ clave: x.tipo, etiqueta: TIPO_CAJA[x.tipo] || x.tipo, v: x.monto, color: ['entrada', 'recepcion'].includes(x.tipo) ? 'var(--ok)' : 'var(--mal)', nombreV: 'Monto', extra: [['Veces', String(x.n)]] })), formato: 'dinero', vacio: 'Sin movimientos de caja.' });
+
+      frag.append(tarjeta('Movimientos de caja', `Cada vez que alguien metió o sacó efectivo (${d.movimientos.length >= 400 ? 'últimos 400' : d.movimientos.length}).`,
+        d.movimientos.length ? tablaScroll(['Cuándo', 'Persona', 'Movimiento', 'Monto', 'Motivo', 'Caja o turno'], d.movimientos.map((m) => [`${fechaCorta(m.fecha)} ${m.hora}`, m.quien, TIPO_CAJA[m.tipo] || m.tipo, dinero.format(m.monto), m.motivo || '—', `${m.caja || 'Turno'} #${m.turno}${m.sucursal ? ' · ' + m.sucursal : ''}`])) : el('p', 'tb-vacio', 'Sin movimientos con estos filtros.')));
+      frag.append(tarjeta('Turnos de caja y cortes', 'Cada turno con lo que debía haber, lo que se contó y la diferencia.',
+        d.turnos.length ? tablaScroll(['Turno', 'Abrió', 'Persona', 'Fondo', 'Esperado', 'Contado', 'Diferencia', 'Cerró', 'Nota'], d.turnos.map((t) => [`#${t.id}${t.caja ? ' · ' + t.caja : ''}`, t.abierto, t.quien, dinero.format(t.fondo), con0(t.esperado), con0(t.contado), t.estado === 'abierto' ? 'Abierto' : con0(t.diferencia), t.cerrado ? `${t.cerrado}${t.cerro && t.cerro !== t.quien ? ' · ' + t.cerro : ''}` : '—', t.nota || '—'])) : el('p', 'tb-vacio', 'Sin turnos en este periodo.')));
+      return frag;
+    }
+
+    function tabControl() {
+      const frag = document.createDocumentFragment();
+      const d = esperar('control', frag); if (!d) return frag;
+      const por = Object.fromEntries(d.por_tipo.map((x) => [x.tipo, x]));
+      const grid = el('div', 'tb-kpis');
+      for (const k of Object.keys(TIPO_CTRL)) {
+        const x = por[k] || { n: 0, monto: 0 };
+        grid.append(kpi({ titulo: TIPO_CTRL[k], valor: n0.format(x.n), nota: x.monto ? dinero.format(x.monto) : undefined, color: x.n && k !== 'descuento_quitado' ? 'var(--mal)' : undefined }));
+      }
+      const an = d.pagos_anulados.reduce((a, x) => a + x.monto, 0);
+      grid.append(kpi({ titulo: 'Pagos anulados', valor: n0.format(d.pagos_anulados.length), nota: an ? dinero.format(an) : undefined, color: d.pagos_anulados.length ? 'var(--mal)' : undefined }));
+      frag.append(grid);
+      if (!d.por_tipo.length && !d.pagos_anulados.length) frag.append(el('p', 'tb-ayuda', 'Aquí aparecen las cancelaciones, descuentos y cortesías cuando el control está encendido en Ajustes de caja.'));
+
+      const cols = ['Persona', ...Object.values(TIPO_CTRL)];
+      frag.append(tarjeta('Por persona', 'Quién autorizó cada cosa, con cuántas veces y cuánto sumó.',
+        d.por_persona.length ? tablaScroll(cols, d.por_persona.map((p) => [`${p.nombre} · ${ROL_TXT[p.rol] || p.rol || '—'}`, ...Object.keys(TIPO_CTRL).map((k) => { const x = p.tipos[k]; return x ? `${x.n} · ${dinero.format(x.monto)}` : '—'; })])) : el('p', 'tb-vacio', 'Sin registros en este periodo.')));
+      const gm = el('div');
+      frag.append(tarjeta('Por motivo', 'Por qué se canceló o se descontó.', gm));
+      hbarras(gm, { filas: d.por_motivo.map((x) => ({ clave: x.clave, etiqueta: x.etiqueta, v: x.monto, color: 'var(--mal)', nombreV: 'Monto', extra: [['Veces', String(x.n)]] })), formato: 'dinero', vacio: 'Sin registros.' });
+      frag.append(tarjeta('Detalle', `Cada cancelación, descuento o cortesía (${d.lista.length >= 300 ? 'últimas 300' : d.lista.length}).`,
+        d.lista.length ? tablaScroll(['Cuándo', 'Qué', 'Pedido', 'Monto', 'Motivo', 'Autorizó', 'Lo pidió', 'Nota'], d.lista.map((x) => [`${fechaCorta(x.fecha)} ${x.hora}`, `${TIPO_CTRL[x.tipo] || x.tipo}${x.detalle ? ' · ' + x.detalle : ''}`, x.pedido === null ? '—' : '#' + String(x.pedido).padStart(3, '0'), dinero.format(x.monto), x.motivo, x.quien, x.pidio || '—', x.nota || '—'])) : el('p', 'tb-vacio', 'Sin registros.')));
+      if (d.pagos_anulados.length) frag.append(tarjeta('Pagos anulados', 'Cobros que se anularon después de hacerse.',
+        tablaScroll(['Cuándo', 'Pedido', 'Método', 'Monto', 'Anuló', 'Motivo'], d.pagos_anulados.map((x) => [x.cuando, x.pedido === null ? '—' : '#' + String(x.pedido).padStart(3, '0'), nom(x.metodo), dinero.format(x.monto), x.quien || '—', x.motivo || '—']))));
+      return frag;
+    }
+
+    function tabInventario() {
+      const frag = document.createDocumentFragment();
+      const d = esperar('inventario', frag); if (!d) return frag;
+      if (!d.activo) { frag.append(el('p', 'tb-vacio', 'El inventario no está activo en esta empresa.')); return frag; }
+      const por = Object.fromEntries(d.por_tipo.map((x) => [x.tipo, x]));
+      const compras = d.compras.reduce((a, x) => a + x.total, 0);
+      const grid = el('div', 'tb-kpis');
+      grid.append(
+        kpi({ titulo: 'Compras recibidas', valor: dinero.format(compras), nota: `${n0.format(d.compras.reduce((a, x) => a + x.n, 0))} compras` }),
+        kpi({ titulo: 'Consumo por ventas', valor: dinero.format((por.consumo || {}).valor || 0), nota: 'Lo que gastaron las recetas vendidas' }),
+        kpi({ titulo: 'Mermas', valor: dinero.format((por.merma || {}).valor || 0), color: (por.merma || {}).valor ? 'var(--mal)' : undefined, nota: `${n0.format((por.merma || {}).n || 0)} registros` }),
+        kpi({ titulo: 'Por caducar (7 días)', valor: n0.format(d.caducidad.por_caducar), nota: d.caducidad.valor ? dinero.format(d.caducidad.valor) + ' en riesgo' : undefined }),
+        kpi({ titulo: 'Vencidos sin confirmar', valor: n0.format(d.caducidad.vencidos), color: d.caducidad.vencidos ? 'var(--mal)' : undefined }),
+      );
+      frag.append(grid);
+      const dos = el('div', 'tb-dos'), gm = el('div'), gp = el('div');
+      dos.append(tarjeta('Mermas por motivo', 'Qué se perdió y por qué (valor al costo).', gm), tarjeta('Mermas por persona', 'Quién las registró.', gp));
+      frag.append(dos);
+      hbarras(gm, { filas: d.merma_motivo.map((x) => ({ clave: x.clave, etiqueta: x.clave, v: x.valor, color: 'var(--mal)', nombreV: 'Valor', extra: [['Registros', String(x.n)]] })), formato: 'dinero', vacio: 'Sin mermas.' });
+      hbarras(gp, { filas: d.merma_persona.map((x) => ({ clave: x.clave, etiqueta: x.clave, v: x.valor, color: 'var(--mal)', nombreV: 'Valor', extra: [['Registros', String(x.n)]] })), formato: 'dinero', vacio: 'Sin mermas.' });
+      const dos2 = el('div', 'tb-dos');
+      dos2.append(
+        tarjeta('Insumos que más se gastan', 'Por valor, según las recetas de lo vendido.', d.top_consumo.length ? tablaScroll(['Insumo', 'Cantidad', 'Valor'], d.top_consumo.map((x) => [x.nombre, `${n1.format(x.cantidad)} ${x.unidad}`, dinero.format(x.valor)])) : el('p', 'tb-vacio', 'Sin consumo por recetas.')),
+        tarjeta('Insumos que más se pierden', 'Por valor de merma.', d.top_merma.length ? tablaScroll(['Insumo', 'Cantidad', 'Valor'], d.top_merma.map((x) => [x.nombre, `${n1.format(x.cantidad)} ${x.unidad}`, dinero.format(x.valor)])) : el('p', 'tb-vacio', 'Sin mermas.')),
+      );
+      frag.append(dos2);
+      frag.append(tarjeta('Compras por proveedor', '', d.compras.length ? tablaScroll(['Proveedor', 'Compras', 'Total'], d.compras.map((x) => [x.clave, n0.format(x.n), dinero.format(x.total)])) : el('p', 'tb-vacio', 'Sin compras en este periodo.')));
+      frag.append(tarjeta('Movimientos de inventario', `Compras, mermas, conteos y ajustes (${d.lista.length >= 300 ? 'últimos 300' : d.lista.length}).`,
+        d.lista.length ? tablaScroll(['Cuándo', 'Insumo', 'Movimiento', 'Cantidad', 'Valor', 'Quién', 'Motivo'], d.lista.map((x) => [`${fechaCorta(x.fecha)} ${x.hora}`, x.nombre, TIPO_INV[x.tipo] || x.tipo, `${n1.format(x.cantidad)} ${x.unidad}`, dinero.format(x.valor), x.quien, x.motivo || x.nota || '—'])) : el('p', 'tb-vacio', 'Sin movimientos.')));
+      return frag;
+    }
+
+    function tabReservas() {
+      const frag = document.createDocumentFragment();
+      const d = esperar('reservas', frag); if (!d) return frag;
+      const n = (k) => (d.por_estado.find((x) => x.clave === k) || { n: 0 }).n;
+      const cerradas = n('sentada') + n('no_llego');
+      const grid = el('div', 'tb-kpis');
+      grid.append(
+        kpi({ titulo: 'Reservaciones', valor: n0.format(d.total), nota: `${n0.format(d.personas)} personas` }),
+        kpi({ titulo: 'Personas por reservación', valor: n1.format(d.promedio) }),
+        kpi({ titulo: 'Se sentaron', valor: n0.format(n('sentada')) }),
+        kpi({ titulo: 'No llegaron', valor: n0.format(n('no_llego')), color: n('no_llego') ? 'var(--mal)' : undefined, nota: cerradas ? `${n0.format((n('no_llego') / cerradas) * 100)}% de las atendidas` : undefined }),
+        kpi({ titulo: 'Canceladas', valor: n0.format(n('cancelada')) }),
+      );
+      frag.append(grid);
+      if (d.por_dia.length > 1) {
+        const g = el('div', 'tb-graf');
+        frag.append(tarjeta('Reservaciones por día', 'Cada barra es un día; pasa el cursor para ver las personas.', g));
+        requestAnimationFrame(() => barras(g, { datos: d.por_dia.map((x) => ({ k: dia10(x.clave), etiqueta: fechaCorta(dia10(x.clave)), v: x.n, nombreV: 'Reservaciones', extra: [['Personas', String(x.personas)]] })), formato: 'numero' }));
+      }
+      const dos = el('div', 'tb-dos'), ge = el('div'), go = el('div');
+      dos.append(tarjeta('Por estado', '', ge), tarjeta('Por origen', 'Quién las hizo.', go));
+      frag.append(dos);
+      hbarras(ge, { filas: d.por_estado.map((x) => ({ clave: x.clave, etiqueta: ESTADO_RES[x.clave] || x.clave, v: x.n, color: x.clave === 'no_llego' || x.clave === 'cancelada' ? 'var(--mal)' : 'var(--ok)', nombreV: 'Reservaciones', extra: [['Personas', String(x.personas)]] })), vacio: 'Sin reservaciones.' });
+      hbarras(go, { filas: d.por_origen.map((x) => ({ clave: x.clave, etiqueta: ORIGEN_RES[x.clave] || x.clave, v: x.n, nombreV: 'Reservaciones', extra: [['Personas', String(x.personas)]] })), vacio: 'Sin reservaciones.' });
+      const dos2 = el('div', 'tb-dos'), gh = el('div'), gmz = el('div');
+      dos2.append(tarjeta('A qué hora', 'Hora de la reservación.', gh), tarjeta('Mesas más reservadas', '', gmz));
+      frag.append(dos2);
+      hbarras(gh, { filas: d.por_hora.map((x) => ({ clave: x.clave, etiqueta: horaTxt(Number(x.clave)), v: x.n, nombreV: 'Reservaciones', extra: [['Personas', String(x.personas)]] })), vacio: 'Sin reservaciones.' });
+      hbarras(gmz, { filas: d.por_mesa.map((x) => ({ clave: x.clave, etiqueta: 'Mesa ' + x.clave, v: x.n, nombreV: 'Reservaciones', extra: [['Personas', String(x.personas)]] })), vacio: 'Sin reservaciones.' });
+      return frag;
+    }
+
+    const VISTAS = { resumen: tabResumen, ventas: tabVentas, productos: tabProductos, operacion: tabOperacion, clientes: tabClientes, descuentos: tabDescuentos, personal: tabPersonal, control: tabControl, inventario: tabInventario, reservas: tabReservas, explorar: tabExplorar };
     function pintar() {
       pintarTabs(); pintarCab(); ocultarTip();
       cuerpo.replaceChildren();
@@ -704,7 +870,7 @@ const Tablero = (() => {
     let tamano = 0;
     new ResizeObserver(() => { const w = raiz.clientWidth; if (D && Math.abs(w - tamano) > 40) { tamano = w; pintar(); } }).observe(raiz);
     return {
-      poner(datos) { D = datos; estado.desc.datos = null; estado.desc.pagina = 1; estado.desc.abiertos.clear(); estado.desc.detalle = {}; estado.expl.datos = null; estado.expl.error = ''; cuerpo.classList.remove('cargando'); pintar(); },
+      poner(datos) { D = datos; for (const k of Object.keys(estado.extra)) { estado.extra[k].datos = null; estado.extra[k].error = ''; } estado.desc.datos = null; estado.desc.pagina = 1; estado.desc.abiertos.clear(); estado.desc.detalle = {}; estado.expl.datos = null; estado.expl.error = ''; cuerpo.classList.remove('cargando'); pintar(); },
       cargando() { cuerpo.classList.add('cargando'); },
       marcarDia(d) { estado.dia = d; },
     };
