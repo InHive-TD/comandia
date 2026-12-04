@@ -45,6 +45,24 @@ async function cargarInventario() {
 
 function campo(etiqueta, nodo) { const l = el('label', '', etiqueta); l.append(nodo); return l; }
 function entrada(tipo, valor, extra = {}) { const i = el('input'); i.type = tipo; i.value = valor ?? ''; Object.assign(i, extra); return i; }
+/** Selector de proveedor con «＋ Nuevo proveedor…» (solo el administrador de la empresa): se crea al guardar, sin salir de la pantalla. */
+function selectorProveedor(d, valor) {
+  const sel = selector([['', 'Sin proveedor'], ...d.proveedores.map((p) => [p.id, p.nombre])], valor);
+  const caja = el('div', 'inv-unidad'); caja.append(sel);
+  if (!d.puede_editar_catalogo) { caja.resolver = async () => sel.value; Object.defineProperty(caja, 'value', { get: () => sel.value }); return caja; }
+  sel.append(new Option('＋ Nuevo proveedor…', '__nuevo'));
+  const nombre = entrada('text', '', { maxLength: 80, placeholder: 'Nombre del proveedor' }); nombre.hidden = true;
+  sel.addEventListener('change', () => { nombre.hidden = sel.value !== '__nuevo'; if (!nombre.hidden) nombre.focus(); });
+  caja.append(nombre);
+  Object.defineProperty(caja, 'value', { get: () => sel.value });
+  caja.resolver = async () => {
+    if (sel.value !== '__nuevo') return sel.value;
+    if (!nombre.value.trim()) return '';
+    const r = await enviarJson(API + 'admin/inventario.php', { accion: 'proveedor_crear', nombre: nombre.value.trim() });
+    return String(r.id);
+  };
+  return caja;
+}
 function selector(opciones, valor) { const s = el('select'); for (const [v, t] of opciones) s.append(new Option(t, String(v))); s.value = String(valor ?? ''); return s; }
 function tabla(cabeceras, filas) {
   const t = el('table', 'tabla-inv'); const th = el('tr');
@@ -192,11 +210,16 @@ function formInsumo(i) {
   });
   uniNueva.addEventListener('input', () => { for (const fn of baseSel.cambios) fn(); });
   const uni = el('div', 'inv-unidad'); uni.append(uniSel, uniNueva);
-  const prov = selector([['', 'Sin proveedor'], ...d.proveedores.map((p) => [p.id, p.nombre])], i?.proveedor_id ?? '');
+  const prov = selectorProveedor(d, i?.proveedor_id ?? '');
   const etqUni = el('label', ''); etqUni.append(document.createTextNode('Unidad madre '), tipInv('Es la unidad en la que se guarda todo: existencias, costo y recetas (por ejemplo gramos para la carne, ml para líquidos, pza para piezas). Cambiarla convierte lo ya guardado si son del mismo tipo (kg ↔ g).'), uni);
   const etqCosto = el('label', ''); const costoTxt = document.createTextNode('Costo por unidad madre '); etqCosto.append(costoTxt, tipInv('Lo que cuesta UNA unidad madre (un gramo, un ml, una pieza). Puedes calcularlo con una presentación de compra más abajo.'), costo);
+  const etqMin = el('label', ''); const minTxt = document.createTextNode('Mínimo '); etqMin.append(minTxt, tipInv('Cantidad de existencia a partir de la cual el sistema lo marca como «bajo» en Existencias y lo sugiere en las compras. Va en la misma unidad madre (por ejemplo 2000 = 2 kg si la unidad es gramos). 0 = sin aviso.'), min);
+  const pintaMin = () => { minTxt.textContent = `Mínimo (en ${UNIDAD_TXT[baseSel()] || baseSel()}) `; };
+  baseSel.cambios.push(pintaMin); pintaMin();
+  const ayudaUni = el('small', 'ef-nota', 'Mejor controla este insumo en g, ml o pza, y registra la caja, lata o costal como «Presentación de compra» (abajo): ahí dices cuántas piezas o gramos trae y cuánto cuesta. Así el costo y las recetas quedan bien definidos.'); ayudaUni.style.gridColumn = '1 / -1'; ayudaUni.hidden = true;
+  baseSel.cambios.push(() => { ayudaUni.hidden = uniSel.value !== '__otra'; });
   const f = el('div', 'inv-form');
-  f.append(campo('Nombre', nombre), campo('Categoría', cat), etqUni, etqCosto, campo('Mínimo (avisa al llegar a esta cantidad)', min), campo('Proveedor habitual', prov));
+  f.append(campo('Nombre', nombre), campo('Categoría', cat), etqUni, etqCosto, etqMin, campo('Proveedor habitual', prov), ayudaUni);
   const pres = editorPresentaciones(d, i, baseSel, costo);
   pres.nodo.style.gridColumn = '1 / -1'; f.append(pres.nodo);
   // Caducidad, envase y preparación (desplegable; todo es opcional)
@@ -225,7 +248,7 @@ function formInsumo(i) {
     const lp = pres.leer();
     if (lp.some((x) => !x.ok)) { invError('Cada presentación necesita nombre y un contenido que se pueda convertir a la unidad madre (o bórrala).'); return; }
     try {
-      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: prov.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value });
+      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: lp.map((x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio })) });
       avisar(i ? 'Insumo actualizado' : 'Insumo agregado');
@@ -305,7 +328,7 @@ function panelCategorias(d) {
 
 function tabCompras(c, d) {
   const n = el('details', 'inv-nuevo'); n.open = !d.compras.length; n.append(el('summary', '', '+ Registrar compra'));
-  const prov = selector([['', 'Sin proveedor'], ...d.proveedores.map((p) => [p.id, p.nombre])], '');
+  const prov = selectorProveedor(d, '');
   const ref = entrada('text', '', { maxLength: 60, placeholder: 'Folio o nota del proveedor' });
   const rec = entrada('checkbox', ''); rec.checked = true;
   const lineas = el('div', 'inv-lineas');
@@ -338,10 +361,11 @@ function tabCompras(c, d) {
   if (d.insumos.length) agregarLinea(); else n.append(el('p', 'ayuda', 'Primero agrega insumos en Existencias.'));
   n.append(campo('Proveedor', prov), campo('Referencia', ref), lineas, boton('+ Otra línea', agregarLinea), el('label', 'casilla-int', ''));
   n.lastChild.append(rec, document.createTextNode(' Ya llegó (sumar al inventario ahora)'));
-  n.append(boton('Guardar compra', () => {
+  n.append(boton('Guardar compra', async () => {
     const items = [...lineas.children].map((f) => f._v()).filter((x) => x.cantidad !== '');
     if (!items.length) { invError('Agrega cantidades a la compra.'); return; }
-    invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: prov.value, referencia: ref.value, recibir: rec.checked, items }, 'Compra registrada');
+    let provId; try { provId = await prov.resolver(); } catch (err) { invError(err.message); return; }
+    invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: provId, referencia: ref.value, recibir: rec.checked, items }, 'Compra registrada');
   }, 'btn primario'));
   c.append(n);
   const ETQ = { pedida: 'Pendiente', recibida: 'Recibida', cancelada: 'Cancelada' };
