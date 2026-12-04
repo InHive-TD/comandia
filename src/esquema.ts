@@ -753,7 +753,10 @@ async function actualizarV2(): Promise<void> {
   // Control por envase (beta): se activa por insumo. Lo que ya tenía envase y vida «una vez abierto» sigue funcionando, así que se enciende solo la primera vez.
   const yaHabiaEnvases = Number((await fila("SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'inv_insumos' AND COLUMN_NAME = 'envases'", []))?.['n']) > 0;
   await asegurarColumna('inv_insumos', 'envases', 'TINYINT(1) NOT NULL DEFAULT 0');
-  if (!yaHabiaEnvases) await ejecutar('UPDATE inv_insumos SET envases = 1 WHERE paquete > 0 AND vida_abierto > 0');
+  if (!yaHabiaEnvases) {
+    await ejecutar('UPDATE inv_insumos SET envases = 1 WHERE paquete > 0 AND vida_abierto > 0');
+    await ejecutar("INSERT IGNORE INTO ajustes (negocio_id, clave, valor) SELECT DISTINCT negocio_id, 'inventario_envases', '1' FROM inv_insumos WHERE envases = 1");
+  }
   await asegurarColumna('inv_insumos', 'sku', 'VARCHAR(40) NULL');
   await asegurarColumna('inv_insumos', 'ubicacion', 'VARCHAR(40) NULL');
   await asegurarColumna('inv_insumos', 'temp_ini', 'TINYINT UNSIGNED NULL');       // mes (1-12) en que empieza la temporada; NULL = todo el año

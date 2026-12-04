@@ -28,7 +28,7 @@ import { FACTOR, UNIDADES, estandarDe } from '../../unidades.js';
 import { drenarLotes, fechaMasDias, nuevoLote } from '../../lotes.js';
 import { recetasActivasDe } from '../../recetario.js';
 import { combinarInsumos, gruposSimilares, similaresA } from '../../insumosCombinar.js';
-import { diasAvisoDe, lotesUrgentes } from '../../insumosUrgentes.js';
+import { diasAvisoDe, envasesEstado, lotesUrgentes } from '../../insumosUrgentes.js';
 const MOTIVOS_MERMA: Record<string, string> = {
   caducado: 'Caducó',
   danado: 'Dañado o se cayó',
@@ -118,7 +118,7 @@ async function lotePorCompra(tx: Tx, nid: number, sid: number, insumo: number, c
   if (!fecha && ins?.['vida_util'] !== null && ins?.['vida_util'] !== undefined) fecha = fechaMasDias(Number(ins['vida_util']));
   // Con envase y vida «una vez abierto» el lote se reparte envase por envase: cada uno se abre (y empieza a contar) por separado
   const paquete = Number(ins?.['paquete'] ?? 0);
-  if (Number(ins?.['envases'] ?? 0) === 1 && Number(ins?.['vida_abierto'] ?? 0) > 0 && paquete > 0 && cantidad / paquete <= 300) {
+  if (Number(ins?.['envases'] ?? 0) === 1 && (await envasesEstado(nid)).activo && Number(ins?.['vida_abierto'] ?? 0) > 0 && paquete > 0 && cantidad / paquete <= 300) {
     let resta = cantidad;
     while (resta > 1e-9) { const parte = Math.min(paquete, resta); await nuevoLote(tx, { nid, sid, insumo, cantidad: Math.round(parte * 1000) / 1000, costo, caduca: fecha, compra }); resta -= parte; }
     return;
@@ -305,6 +305,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           motivos_conteo: Object.entries(MOTIVOS_CONTEO).map(([id, nombre]) => ({ id, nombre })),
           ubicaciones: (await filas('SELECT nombre FROM inv_ubicaciones WHERE negocio_id = ? ORDER BY nombre', [nid])).map((u) => String(u['nombre'])),
           costeo: (await ajuste(nid, 'inv_costeo')) === 'ultimo' ? 'ultimo' : 'promedio',
+          envases_estado: await envasesEstado(nid),
           unidades: UNIDADES,
           categorias: await listarCategorias(nid),
           unidades_propias: (await filas('SELECT nombre FROM inv_unidades WHERE negocio_id = ? ORDER BY nombre', [nid])).map((u) => String(u['nombre'])),
@@ -494,6 +495,11 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const nombre = texto(d['nombre'], 'La ubicación', 40, true) as string;
           await ejecutar('INSERT IGNORE INTO inv_ubicaciones (negocio_id, nombre) VALUES (?, ?)', [nid, nombre]);
           return { ok: true, nombre };
+        }
+        case 'envases_guardar': {
+          soloDueno();
+          await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'inventario_envases', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, d['activo'] === true ? '1' : '0']);
+          return { ok: true };
         }
         case 'costeo_guardar': {
           soloDueno();

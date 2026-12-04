@@ -48,6 +48,7 @@ export const COLUMNAS: Columna[] = [
   { clave: 'temp_ini', titulo: 'Temporada desde (mes)', ayuda: 'Solo si no hay todo el año: mes en que empieza (1 a 12). Vacío = todo el año. Va junto con «hasta».', ancho: 12, tipo: 'int', min: 1, sql: 'temp_ini' },
   { clave: 'temp_fin', titulo: 'Temporada hasta (mes)', ayuda: 'Mes en que termina la temporada (1 a 12). Puede cruzar el año: desde 11 hasta 2.', ancho: 12, tipo: 'int', min: 1, sql: 'temp_fin' },
   { clave: 'basico', titulo: 'Control básico', ayuda: 'Sí si solo lo compras y no se descuenta con recetas ni se cuenta (sal, aceite de freír). Vacío o No = control normal.', ancho: 12, tipo: 'sino', sql: 'control', lista: 'sino' },
+  { clave: 'envases', titulo: 'Controlar envases (beta)', ayuda: 'Sí para llevar cada envase por separado (se abre con el primer uso y cuenta su vida «una vez abierto»). Vacío o No = solo el total. Necesita «Contenido de un envase» y vida abierto.', ancho: 14, tipo: 'sino', sql: 'envases', lista: 'sino' },
   { clave: 'merma_pct', titulo: 'Merma de limpieza (%)', ayuda: 'Lo que pierdes al limpiarlo (cáscara, hueso). Se propone al usarlo en una receta. 0 a 90.', ancho: 12, tipo: 'num', min: 0, sql: 'merma_pct' },
   { clave: 'pres_nombre', titulo: 'Se compra en', ayuda: 'Presentación de compra: Caja, Costal, Lata… Para varias presentaciones repite el Nombre en otra fila.', ancho: 14, tipo: 'texto', pres: true },
   { clave: 'pres_trae', titulo: 'Trae', ayuda: 'Cuánto trae la presentación (ej. 12).', ancho: 8, tipo: 'num', min: 0, pres: true },

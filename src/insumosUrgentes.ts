@@ -50,3 +50,15 @@ export async function lotesUrgentes(nid: number, sid: number, dias: number): Pro
     valor: Math.round(Number(l['cantidad']) * Number(l['costo']) * 100) / 100, platillos: usos.get(Number(l['insumo_id'])) ?? [],
   }));
 }
+
+/**
+ * Control por envase (beta): lo apaga la plataforma para todos (negocio 0, clave inventario_envases = '0')
+ * y cada empresa lo enciende para sí (apagado por defecto). Además se activa insumo por insumo.
+ */
+export async function envasesEstado(nid: number): Promise<{ global: boolean; empresa: boolean; activo: boolean }> {
+  const fs = await filas("SELECT negocio_id, valor FROM ajustes WHERE clave = 'inventario_envases' AND negocio_id IN (0, ?)", [nid]);
+  const v = (id: number) => fs.find((f) => Number(f['negocio_id']) === id)?.['valor'];
+  const global = v(0) === undefined || String(v(0)) !== '0';
+  const empresa = v(nid) !== undefined && String(v(nid)) === '1';
+  return { global, empresa, activo: global && empresa };
+}

@@ -15,6 +15,7 @@ export async function nuevoLote(t: Pick<Tx, 'ejecutar'>, o: { nid: number; sid: 
 }
 
 /** Gasta `cantidad` de los lotes del insumo: primero el que caduca antes, al final los que no caducan. Lo que no alcance a cubrir los lotes se ignora. */
+import { envasesEstado } from './insumosUrgentes.js';
 export async function drenarLotes(t: Pick<Tx, 'ejecutar' | 'filas'>, nid: number, sid: number, insumo: number, cantidad: number): Promise<void> {
   let falta = cantidad;
   if (!(falta > 0)) return;
@@ -23,7 +24,7 @@ export async function drenarLotes(t: Pick<Tx, 'ejecutar' | 'filas'>, nid: number
     [nid, sid, insumo],
   );
   const info = lotes.length ? (await t.filas('SELECT vida_abierto, envases FROM inv_insumos WHERE id = ?', [insumo]))[0] : undefined;
-  const vidaAbierto = Number(info?.['envases'] ?? 0) === 1 ? Number(info?.['vida_abierto'] ?? 0) : 0;   // control por envase (beta): solo si el insumo lo tiene activo
+  const vidaAbierto = Number(info?.['envases'] ?? 0) === 1 && (await envasesEstado(nid)).activo ? Number(info?.['vida_abierto'] ?? 0) : 0;   // control por envase (beta): solo si el insumo lo tiene activo
   for (const l of lotes) {
     if (falta <= 0) break;
     const hay = Number(l['cantidad']);

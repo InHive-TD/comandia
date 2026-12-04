@@ -73,6 +73,7 @@ export async function rutasPlataformaNegocios(app: FastifyInstance): Promise<voi
         const vozDe = (id: number, clave: string): string | undefined => voz.find((x) => Number(x['negocio_id']) === id && x['clave'] === clave)?.['valor'] as string | undefined;
         return {
           ok: true,
+          envases_global: (await fila("SELECT valor FROM ajustes WHERE negocio_id = 0 AND clave = 'inventario_envases'", []))?.['valor'] !== '0',
           negocios: r.map((f) => ({
             ...f,
             voz_activa: vozDe(Number(f['id']), 'voz_activa') === '1',
@@ -92,6 +93,10 @@ export async function rutasPlataformaNegocios(app: FastifyInstance): Promise<voi
       const d = cuerpoJson(req);
       const accion = String(d['accion'] ?? '');
 
+      if (accion === 'envases_global') {
+        await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (0, 'inventario_envases', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [d['activo'] === true ? '1' : '0']);
+        return { ok: true };
+      }
       if (accion === 'crear') {
         const nombre = String(d['nombre'] ?? '').trim();
         const slug = String(d['slug'] ?? '').trim().toLowerCase();

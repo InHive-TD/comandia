@@ -341,7 +341,8 @@ function formInsumo(i) {
   g.append(etq('SKU del insumo', 'Tu clave interna. También puedes poner códigos de barras por presentación (en «Cómo lo compras»). Se puede buscar por él en las listas.', sku), etq('Ubicación', 'Dónde se guarda: bodega, refri, congelador… El conteo físico se ordena por ubicación para recorrerlo más rápido.', ubic), (() => { const t = etq('Temporada', 'Si solo hay en ciertos meses (por ejemplo, de noviembre a febrero), se marca «fuera de temporada» el resto del año.', tempo); t.style.gridColumn = 'span 2'; return t; })(), etq('Control', 'Básico: no se descuenta con las recetas ni se cuenta; sirve para lo que solo compras (sal, aceite de freír, servilletas).', control), etq('Merma de limpieza (%)', 'Lo que pierdes al limpiarlo (cáscara, hueso). Se propone como merma al usarlo en una receta.', mermaPct));
   const envases = el('input'); envases.type = 'checkbox'; envases.checked = !!i?.envases;
   const etqEnv = el('label', 'inv-check'); etqEnv.append(envases, document.createTextNode(' Controlar envases (beta) '), tipInv('Beta. Cada envase se controla por separado: se abre con el primer uso y desde entonces cuenta su vida «una vez abierto». Con esto apagado (lo normal) solo se lleva el total y la caducidad por compra. Actívalo solo en los insumos donde de verdad importa, como atún, salsas o lácteos.'));
-  const sincEnv = () => { vidaAb.disabled = paquete.disabled = !envases.checked; }; envases.addEventListener('change', sincEnv); sincEnv();
+  const envOff = inv.datos && inv.datos.envases_estado && !inv.datos.envases_estado.activo; if (envOff) { envases.disabled = true; etqEnv.title = 'Desactivado: el administrador de la empresa (o la plataforma) no tiene encendido el control por envase.'; }
+  const sincEnv = () => { vidaAb.disabled = paquete.disabled = !envases.checked || envOff; }; envases.addEventListener('change', sincEnv); sincEnv();
   g.append(campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), etqEnv, etqPrep, lblRend);
   const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto y contenido del envase solo aplican con «Controlar envases (beta)» activado.');
   g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
@@ -428,6 +429,13 @@ function tabInsumos(c, d) {
     enlace('📤 Exportar insumos', API + 'admin/insumos-plantilla.php?datos=1', 'Descarga tus insumos actuales en Excel: edítalos y vuelve a subirlos para actualizarlos'),
     boton('📥 Importar Excel', abrirImportarInsumos, 'btn chico'));
   if (dueno) barra.append(boton('🔍 Revisar duplicados', abrirDuplicados, 'btn chico'));
+  if (dueno) {
+    const es = d.envases_estado || {};
+    const lb = el('label', 'inv-check'); const ch = el('input'); ch.type = 'checkbox'; ch.checked = !!es.empresa; ch.disabled = es.global === false;
+    lb.append(ch, document.createTextNode(' Control por envase (beta) '), tipInv(es.global === false ? 'La plataforma desactivó esta función para todas las empresas.' : 'Beta. Habilita controlar envases por insumo (casilla en cada insumo) y la lista «Ingredientes por usar primero» en cocina. Apagado, todo sigue con el total y la caducidad por compra.'));
+    ch.addEventListener('change', () => invEnviar({ accion: 'envases_guardar', activo: ch.checked }, ch.checked ? 'Control por envase activado' : 'Control por envase desactivado'));
+    barra.append(lb);
+  }
   c.append(barra);
   const busca = entrada('search', '', { placeholder: 'Buscar por nombre, SKU o ubicación…' }); busca.className = 'inv-busca';
   const costeo = selector([['promedio', 'Costo: promedio de compras'], ['ultimo', 'Costo: último precio pagado']], d.costeo || 'promedio'); costeo.className = 'inv-costeo';

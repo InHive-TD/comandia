@@ -175,7 +175,7 @@ function estadoDe(n) {
 
 async function cargar() {
   try {
-    negocios = (await pedir(API + 'negocios.php')).negocios;
+    const rn = await pedir(API + 'negocios.php'); negocios = rn.negocios; $('g-envases').checked = rn.envases_global !== false;
   } catch (err) {
     avisar(err.message, true);
     return;
@@ -461,3 +461,5 @@ $('usuario-ini-movil').addEventListener('click', () => menuAbierto(true));
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') menuAbierto(false); });
 
 iniciar();
+
+$('g-envases').addEventListener('change', async (e) => { try { await enviarJson(API + 'negocios.php', { accion: 'envases_global', activo: e.target.checked }); } catch (err) { e.target.checked = !e.target.checked; alert(err.message); } });
