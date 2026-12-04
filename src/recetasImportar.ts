@@ -13,8 +13,6 @@ import { fallo } from './errores.js';
 import { normalizar } from './importacion.js';
 import { UNIDADES, convertirInsumo, estandarDe } from './unidades.js';
 
-export const MAX_FILAS_RECETAS = 3000;
-
 const ALIAS_UNIDAD: Record<string, string> = {
   g: 'g', gr: 'g', grs: 'g', gramo: 'g', gramos: 'g', kg: 'kg', kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogramo: 'kg', kilogramos: 'kg',
   mg: 'mg', oz: 'oz', onza: 'oz', onzas: 'oz', lb: 'lb', lbs: 'lb', libra: 'lb', libras: 'lb',
@@ -157,8 +155,6 @@ async function leerFilas(planilla: Buffer, propias: Set<string>, errores: { fila
   });
   for (const k of ['platillo', 'insumo', 'cantidad']) if (!col.has(k)) throw fallo(`Falta la columna “${k[0]!.toUpperCase() + k.slice(1)}” en la fila 1 de la hoja “${hoja.name}”. Descarga la plantilla otra vez.`);
   const out: FilaLeida[] = [];
-  const total = hoja.actualRowCount;
-  if (total > MAX_FILAS_RECETAS + 1) throw fallo(`La planilla tiene más de ${MAX_FILAS_RECETAS} filas. Divide la carga en varias.`);
   hoja.eachRow((row, n) => {
     if (n === 1) return;
     const g = (k: string): string => (col.has(k) ? textoCelda(row.getCell(col.get(k)!).value) : '');

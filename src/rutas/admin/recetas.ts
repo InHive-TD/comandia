@@ -191,10 +191,10 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
     if (!req.isMultipart()) throw fallo('Sube la planilla de Excel.');
     let planilla: Buffer | null = null, confirmar = false, decisiones: Decisiones = {};
     try {
-      for await (const parte of req.parts({ limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 4 } })) {
+      for await (const parte of req.parts({ limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 4 } })) {
         if (parte.type === 'file') {
           const buf = await parte.toBuffer();
-          if (parte.file.truncated) throw fallo('La planilla es demasiado pesada (máximo 5 MB).');
+          if (parte.file.truncated) throw fallo('La planilla es demasiado pesada (máximo 50 MB).');
           if (buf.length) planilla = buf;
         } else if (parte.fieldname === 'confirmar') confirmar = String(parte.value) === '1';
         else if (parte.fieldname === 'decisiones') { try { decisiones = JSON.parse(String(parte.value)) as Decisiones; } catch { decisiones = {}; } }
