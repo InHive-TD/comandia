@@ -1137,3 +1137,8 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 
 .rc-suc { display: inline-flex; align-items: center; gap: .4rem; font-size: .9em; }
 .rc-suc select { width: auto; }
+
+/* ⓘ dentro de los grupos del menú lateral */
+.nav-sum .info-i { color: rgba(255,255,255,.55); margin-left: .35rem; cursor: help; }
+.nav-sum .info-i:hover { color: #fff; }
+.menu-lateral .nav-ico { white-space: normal; }
