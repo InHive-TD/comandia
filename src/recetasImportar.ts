@@ -83,7 +83,7 @@ export async function plantillaRecetas(nid: number, precargar = false): Promise<
     'Platillo*: nombre del platillo tal como está en tu carta (no importan mayúsculas ni acentos). También puede ser una preparación (ej. Salsa roja).',
     'Insumo*: nombre del insumo de tu inventario. Si no existe, la vista previa te deja crearlo.',
     'Cantidad*: cuánto gasta UNA porción (ej. 30).',
-    'Unidad: g, kg, ml, l, pza, cda, cdta, taza… cualquiera compatible con la del insumo (30 g aunque el insumo esté en kg). Vacío = la unidad del insumo.',
+    'Unidad: elígela de la lista (g, kg, ml, l, pza, cda, cdta, taza…). Puede ser cualquiera compatible con la del insumo (30 g aunque el insumo esté en kg). Vacío = la unidad del insumo.',
     'Merma %: opcional. Si el insumo rinde 90 % al limpiarlo, escribe 10.',
     'Sucursal: opcional. Vacío = receta general; con el nombre de una sucursal, esa receta reemplaza a la general solo ahí.',
     '',
@@ -126,6 +126,19 @@ export async function plantillaRecetas(nid: number, precargar = false): Promise<
   insumos.filter((i) => Number(i['preparacion']) === 1).forEach((p, i) => { hl.getCell(i + 2, 2).value = String(p['nombre']); });
   insumos.forEach((p, i) => { hl.getCell(i + 2, 3).value = String(p['nombre']); hl.getCell(i + 2, 4).value = String(p['unidad']); });
   (await filas('SELECT nombre FROM sucursales WHERE negocio_id = ? ORDER BY id', [nid])).forEach((p, i) => { hl.getCell(i + 2, 5).value = String(p['nombre']); });
+  // Unidad estándar y listas desplegables: se elige de una lista en vez de escribir (Insumo y Platillo avisan pero dejan escribir uno nuevo)
+  hl.getCell(1, 6).value = 'Unidades'; hl.getCell(1, 6).font = { bold: true }; hl.getColumn(6).width = 14;
+  const unidades = [...UNIDADES, ...(await filas('SELECT nombre FROM inv_unidades WHERE negocio_id = ?', [nid])).map((u) => String(u['nombre']))];
+  unidades.forEach((u, i) => { hl.getCell(i + 2, 6).value = u; });
+  const rango = (col: string, n: number): string => `Listas!$${col}$2:$${col}$${Math.max(2, n + 1)}`;
+  const nProd = (await filas('SELECT COUNT(*) AS n FROM productos WHERE negocio_id = ?', [nid]))[0]?.['n'];
+  const nSuc = (await filas('SELECT COUNT(*) AS n FROM sucursales WHERE negocio_id = ?', [nid]))[0]?.['n'];
+  for (let r = 2; r <= 3000; r++) {
+    hr.getCell(r, 1).dataValidation = { type: 'list', allowBlank: true, formulae: [rango('A', Number(nProd))], showErrorMessage: true, errorStyle: 'warning', errorTitle: 'Platillo', error: 'Ese nombre no está en tu carta (puede ser una preparación). ¿Continuar?' };
+    hr.getCell(r, 2).dataValidation = { type: 'list', allowBlank: true, formulae: [rango('C', insumos.length)], showErrorMessage: true, errorStyle: 'warning', errorTitle: 'Insumo nuevo', error: 'Ese insumo aún no existe. Al importar podrás crearlo o ligarlo a uno existente. ¿Continuar?' };
+    hr.getCell(r, 4).dataValidation = { type: 'list', allowBlank: true, formulae: [rango('F', unidades.length)], showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Unidad', error: 'Elige una unidad de la lista (g, kg, ml, l, pza…).' };
+    hr.getCell(r, 6).dataValidation = { type: 'list', allowBlank: true, formulae: [rango('E', Number(nSuc))], showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Sucursal', error: 'Elige una sucursal de la lista o deja vacío.' };
+  }
   libro.views = [{ x: 0, y: 0, width: 20000, height: 12000, firstSheet: 0, activeTab: 1, visibility: 'visible' }];
   return Buffer.from(await libro.xlsx.writeBuffer());
 }
@@ -139,6 +152,9 @@ export interface Vista {
   platillos: { clave: string; nombre: string; sucursal: string | null; ingredientes: number; estado: 'ok' | 'dudoso' | 'no_encontrado' | 'repetido'; destino: { tipo: 'platillo' | 'preparacion'; id: number; nombre: string } | null; opciones: Opcion[] }[];
   insumos: { clave: string; nombre: string; unidad: string; estado: 'ok' | 'falta'; id: number | null; opciones: Opcion[] }[];
   errores: { fila: number; mensaje: string }[];
+  /** Para elegir al crear/ligar insumos nuevos: unidades válidas y todos los insumos existentes. */
+  unidades: string[];
+  catalogo: Opcion[];
 }
 
 async function leerFilas(planilla: Buffer, propias: Set<string>, errores: { fila: number; mensaje: string }[]): Promise<FilaLeida[]> {
@@ -236,7 +252,7 @@ export async function vistaPrevia(nid: number, planilla: Buffer): Promise<Vista>
       if (!resolverUnidad(f, base, cat.pres)) errores.push({ fila: f.fila, mensaje: `“${f.insumo}” está en ${iv.unidad}; “${f.unidadCruda || f.unidad}” no es una unidad compatible ni una presentación suya.` });
     } else if (f.unidadCruda) errores.push({ fila: f.fila, mensaje: `No reconozco la unidad “${f.unidadCruda}”.` });
   }
-  return { filas: leidas.length, platillos: [...grupos.values()], insumos: [...insumosVistos.values()], errores };
+  return { filas: leidas.length, platillos: [...grupos.values()], insumos: [...insumosVistos.values()], errores, unidades: [...UNIDADES, ...cat.propias], catalogo: cat.insumos.filter((i) => !i.preparacion).map((i) => ({ id: i.id, nombre: i.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) };
 }
 
 /* ---------------- Aplicar ---------------- */
@@ -260,8 +276,9 @@ export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisio
     for (const iv of vista.insumos) {
       if (iv.estado === 'ok' && iv.id !== null) { insMapa.set(iv.clave, { id: iv.id, unidad: iv.unidad, gramos: cat.insumos.find((x) => x.id === iv.id)?.gramos ?? null }); continue; }
       const dcs = dec.insumos?.[iv.clave];
-      if (dcs === undefined || dcs === 'crear') {
-        const u = UNIDADES.includes(iv.unidad) || cat.propias.has(iv.unidad) ? iv.unidad : 'pza';
+      if (dcs === undefined || String(dcs).startsWith('crear')) {
+        const elegida = typeof dcs === 'string' && dcs.startsWith('crear:') ? dcs.slice(6) : iv.unidad;   // «crear:kg» = el usuario escogió la unidad
+        const u = UNIDADES.includes(elegida) || cat.propias.has(elegida) ? elegida : 'pza';
         const [est, fe] = estandarDe(u);
         const r = await tx.ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, unidad, estandar, factor_estandar) VALUES (?, ?, ?, ?, ?)', [nid, iv.nombre.slice(0, 80), u, est, fe]);
         insMapa.set(iv.clave, { id: r.insertId, unidad: u, gramos: null }); creados++;

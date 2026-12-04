@@ -319,11 +319,21 @@ function rciPintar(v) {
   c.append(el('h3', '', `Insumos (${v.insumos.length - faltan.length} encontrados${faltan.length ? `, ${faltan.length} nuevos` : ''})`));
   for (const i of faltan) {
     const f = el('div', 'rc-fila'); f.append(el('span', 'rc-nombre', i.nombre));
-    const s = el('select'); s.append(new Option(`Crear «${i.nombre}» (${RC_TXT[i.unidad] || i.unidad})`, 'crear'), new Option('Omitir este ingrediente', '0'));
-    for (const o of i.opciones) s.append(new Option('Es el insumo «' + o.nombre + '»', String(o.id)));
-    rciDecisiones.insumos[i.clave] = 'crear';
-    s.addEventListener('change', () => { rciDecisiones.insumos[i.clave] = s.value === 'crear' ? 'crear' : Number(s.value); });
-    f.append(s); c.append(f);
+    // Una sola decisión por insumo nuevo: crearlo (escogiendo su unidad), ligarlo a uno que ya existe u omitirlo
+    const s = el('select'); s.setAttribute('aria-label', `Qué hacer con ${i.nombre}`);
+    s.append(new Option('Crear como insumo nuevo', 'crear'), new Option('Omitir este ingrediente', '0'));
+    const og1 = document.createElement('optgroup'); og1.label = 'Es uno que ya tengo (parecidos)';
+    for (const o of i.opciones) og1.append(new Option(o.nombre, String(o.id)));
+    if (og1.children.length) s.append(og1);
+    const og2 = document.createElement('optgroup'); og2.label = 'Es uno que ya tengo (todos)';
+    for (const o of v.catalogo) og2.append(new Option(o.nombre, String(o.id)));
+    s.append(og2);
+    const u = el('select'); u.setAttribute('aria-label', `Unidad de ${i.nombre}`); u.title = 'Unidad en la que se controla este insumo (las recetas pueden usar otras de su misma familia)';
+    for (const x of v.unidades) u.append(new Option(RC_TXT[x] || x, x));
+    u.value = v.unidades.includes(i.unidad) ? i.unidad : 'pza';
+    const dec = () => { rciDecisiones.insumos[i.clave] = s.value === 'crear' ? `crear:${u.value}` : Number(s.value); u.hidden = s.value !== 'crear'; };
+    s.addEventListener('change', dec); u.addEventListener('change', dec); dec();
+    f.append(s, u); c.append(f);
   }
   $('rci-confirmar').hidden = v.platillos.length === 0;
 }
