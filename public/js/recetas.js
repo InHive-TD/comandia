@@ -240,6 +240,7 @@ function rcAbrirEditor(x) {
   for (const l of x.lineas) cont.append(rcFila(l));
   if (!x.lineas.length) cont.append(rcFila(null));
   $('rc-ed-error').textContent = '';
+  $('rc-ed-sin-insumos').hidden = rc.datos.insumos.some((i) => !(rc.tab === 'preps' && x.id === i.id));
   rcTotal();
   dlgRecetaEd.showModal();
 }
@@ -253,6 +254,7 @@ $('rc-ed-copiar').addEventListener('change', () => {
 });
 $('rc-ed-mas').addEventListener('click', () => { $('rc-ed-lineas').append(rcFila(null)); });
 $('rc-ed-cancelar').addEventListener('click', () => dlgRecetaEd.close());
+$('rc-ed-ir-insumos').addEventListener('click', () => { dlgRecetaEd.close(); $('btn-inv-insumos').click(); });
 $('rc-ed-general').addEventListener('click', async () => {
   if (!(await confirmar('¿Quitar la receta propia de esta sucursal y usar la general?', { si: 'Usar la general' }))) return;
   try { await enviarJson(API + 'admin/recetas.php', { accion: 'receta_platillo', producto_id: rc.editando.id, sucursal_id: rc.suc, lineas: [] }); dlgRecetaEd.close(); await rcCargar(); rcPintar(); avisar('Ahora usa la receta general'); }
