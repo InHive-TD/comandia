@@ -1144,3 +1144,26 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .menu-lateral .nav-ico { white-space: normal; }
 
 .promo-campo.desactivado, .switch.desactivado { opacity: .5; }
+
+/* Formulario de insumo por pasos */
+.ins-form { display: grid; gap: .6rem; margin-top: .6rem; }
+.ins-paso { margin: .8rem 0 .1rem; font-weight: 700; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.ins-paso small { font-weight: 400; }
+.ins-n { width: 1.4rem; height: 1.4rem; border-radius: 50%; background: #efe6dc; display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; }
+.ins-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem; align-items: start; }
+.ins-fila-chips { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.ins-c { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; color: #6a5a4d; }
+.ins-c > input, .ins-c > select, .ins-c > .inv-unidad { font-size: 1rem; color: inherit; }
+.ins-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ins-chip { border: 1px solid #d9cdbf; background: #fff; border-radius: 10px; padding: .5rem .8rem; cursor: pointer; font: inherit; }
+.ins-chip.on { background: #fbeaec; border-color: #7a1f2b; color: #601020; font-weight: 600; }
+.ins-pres-fila { display: grid; grid-template-columns: 1fr 1.9fr 1.9fr .8fr auto; gap: .5rem; align-items: end; border: 1px solid #e5ddd5; border-radius: 10px; padding: .6rem; margin: 0 0 .5rem; }
+.ins-doble { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
+.ins-res { grid-column: 1 / -1; background: #f6f1ec; border-radius: 8px; padding: .4rem .6rem; font-size: .85rem; color: #601020; }
+.ins-res:empty { display: none; }
+.ins-sep { border-top: 1px solid #e5ddd5; margin: .4rem 0; }
+.ins-fila-chips .ins-fam { width: auto; min-width: 14rem; }
+.ins-fila-chips input[type="text"] { width: auto; flex: 1; min-width: 12rem; }
+.ins-pres-fila > button { align-self: end; min-height: 48px; }
+@media (max-width: 760px) { .ins-pres-fila { grid-template-columns: 1fr 1fr; } }
+.ins-cab { display: inline-flex; align-items: center; gap: .3rem; }

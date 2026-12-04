@@ -133,120 +133,174 @@ function presFactor(r, base) {
 }
 const presTexto = (r) => (Number(r.m) > 0 ? `${r.n} ${UNIDAD_TXT[r.u]} de ${r.m} ${UNIDAD_TXT[r.u2]}` : `${r.n} ${UNIDAD_TXT[r.u]}`);
 
-/** Editor de presentaciones de compra (caja, costal…) de un insumo; devuelve { nodo, leer(base) }. */
+/** Selector con «＋ Agregar…» al final: al elegirlo aparece un campo para escribir el valor nuevo (se usa al guardar). */
+function selectorAgregable(opciones, valor, { agregar, placeholder, max = 40, permitir = true }) {
+  const sel = selector(opciones, valor);
+  const caja = el('div', 'inv-unidad'); caja.append(sel);
+  if (!permitir) { Object.defineProperty(caja, 'value', { get: () => sel.value }); return caja; }
+  sel.append(new Option(agregar, '__nuevo'));
+  const nuevo = entrada('text', '', { maxLength: max, placeholder }); nuevo.hidden = true;
+  sel.addEventListener('change', () => { nuevo.hidden = sel.value !== '__nuevo'; if (!nuevo.hidden) nuevo.focus(); });
+  caja.append(nuevo);
+  Object.defineProperty(caja, 'value', { get: () => (sel.value === '__nuevo' ? nuevo.value.trim() : sel.value) });
+  return caja;
+}
+const FAMILIAS = [
+  { id: 'peso', txt: 'Por peso', base: 'g', unidades: ['mg', 'g', 'kg', 'oz', 'lb'] },
+  { id: 'vol', txt: 'Por líquido', base: 'ml', unidades: ['ml', 'cl', 'l', 'cdta', 'cda', 'taza'] },
+  { id: 'cont', txt: 'Por pieza', base: 'pza', unidades: ['pza', 'docena'] },
+  { id: 'otra', txt: 'Otra medida', base: null, unidades: [] },
+];
+const PRES_BASE = ['Caja', 'Costal', 'Bolsa', 'Paquete', 'Lata', 'Botella', 'Bote', 'Charola', 'Garrafa', 'Cubeta', 'Unidad suelta'];
+
+/** Presentaciones de compra (caja, costal, lata…): cuánto trae y cuánto cuesta; el costo por unidad se calcula solo. */
 function editorPresentaciones(d, i, baseSel, costoInput) {
-  const caja = el('div', 'inv-pres');
-  caja.append(el('h4', '', 'Presentaciones de compra'));
-  const ayuda = el('small', 'ef-nota', 'Cómo lo compras (caja, costal, paquete…). Con el precio se calcula solo el costo por unidad madre.');
-  caja.append(ayuda);
-  const filas = el('div', 'inv-pres-filas'); caja.append(filas);
+  const caja = el('div', 'ins-pres');
+  const filas = el('div', 'ins-pres-filas'); caja.append(filas);
   const base = () => baseSel();
+  const nombres = new Set(PRES_BASE);
+  for (const x of d.insumos) for (const p of x.presentaciones || []) nombres.add(p.nombre);
+  const autoCosto = () => {
+    if (costoInput.dataset.manual === '1') return;
+    const f = [...filas.children].find((x) => x.costoUnit > 0);
+    if (f) costoInput.value = String(r6(f.costoUnit));
+  };
   const nuevaFila = (p) => {
-    const dat = (() => { try { return JSON.parse(p?.detalle || ''); } catch { return null; } })() || { n: p ? p.factor : '', u: baseSel(), m: '', u2: 'ml' };
-    const nombre = entrada('text', p?.nombre || '', { maxLength: 40, placeholder: 'Ej. Caja, Costal' });
-    const n = entrada('number', dat.n, { min: 0, step: 'any', placeholder: 'Trae' });
+    const dat = (() => { try { return JSON.parse(p?.detalle || ''); } catch { return null; } })() || { n: p ? p.factor : '', u: base(), m: '', u2: 'g' };
+    if (p && !nombres.has(p.nombre)) nombres.add(p.nombre);
+    const nombre = selectorAgregable([['', 'Elige…'], ...[...nombres].map((x) => [x, x])], p?.nombre || '', { agregar: '＋ Agregar…', placeholder: 'Ej. Tarima, Charola', max: 40 });
+    const n = entrada('number', dat.n, { min: 0, step: 'any', placeholder: 'Ej. 12' });
     const u = el('select'); llenarUnidades(u, d, { extra: dat.u }); u.value = dat.u;
-    const m = entrada('number', dat.m || '', { min: 0, step: 'any', placeholder: 'de c/u (opc.)' });
-    const u2 = el('select'); llenarUnidades(u2, d, { extra: dat.u2 }); u2.value = dat.u2 || 'ml';
-    const precio = entrada('number', p?.precio ?? '', { min: 0, step: '0.01', placeholder: 'Precio $' });
-    const res = el('small', 'inv-pres-res');
-    const f = el('div', 'inv-pres-fila');
-    const usar = boton('Usar como costo', () => { const fa = presFactor({ n: n.value, u: u.value, m: m.value, u2: u2.value }, base()); if (Number.isFinite(fa) && fa > 0 && Number(precio.value) > 0) costoInput.value = String(r6(Number(precio.value) / fa)); });
+    const m = entrada('number', dat.m || '', { min: 0, step: 'any', placeholder: 'Ej. 200' });
+    const u2 = el('select'); llenarUnidades(u2, d, { extra: dat.u2 }); u2.value = dat.u2 || 'g';
+    const precio = entrada('number', p?.precio ?? '', { min: 0, step: '0.01', placeholder: '$' });
+    const res = el('div', 'ins-res');
+    const f = el('div', 'ins-pres-fila');
     const calc = () => {
       const fa = presFactor({ n: n.value, u: u.value, m: m.value, u2: u2.value }, base());
-      const pr = Number(precio.value); const piezas = Number(n.value) * (u.value === 'docena' ? 12 : 1);
+      const pr = Number(precio.value);
       const mon = (x) => r6(x).toLocaleString('es-MX', { maximumFractionDigits: 4 });
-      const porPieza = Number(m.value) > 0 && pr > 0 && piezas > 0 ? ` · $${mon(pr / piezas)} por ${UNIDAD_TXT[u.value] === 'docena' ? 'pieza' : UNIDAD_TXT[u.value]}` : '';
-      const unit = pr > 0 && fa > 0 ? `${porPieza} · $${mon(pr / fa)} por ${UNIDAD_TXT[base()]}` : '';
-      res.textContent = Number.isFinite(fa) && fa > 0 ? `= ${num(fa)} ${UNIDAD_TXT[base()]}${unit}` : (n.value ? 'No se puede convertir a la unidad madre' : '');
-      usar.hidden = !(Number.isFinite(fa) && fa > 0 && Number(precio.value) > 0);
+      f.costoUnit = Number.isFinite(fa) && fa > 0 && pr > 0 ? pr / fa : 0;
+      const piezas = Number(n.value) * (u.value === 'docena' ? 12 : 1);
+      const porPieza = Number(m.value) > 0 && pr > 0 && piezas > 0 ? ` · $${mon(pr / piezas)} cada ${UNIDAD_TXT[u.value] === 'docena' ? 'pieza' : UNIDAD_TXT[u.value]}` : '';
+      res.textContent = Number.isFinite(fa) && fa > 0 ? `= ${num(fa)} ${UNIDAD_TXT[base()]}${f.costoUnit ? `${porPieza} · $${mon(f.costoUnit)} por ${UNIDAD_TXT[base()]}` : ''}` : (n.value ? 'No se puede convertir a la unidad del insumo: elige una unidad de su mismo tipo.' : '');
+      autoCosto();
     };
-    for (const x of [nombre, n, u, m, u2, precio]) x.addEventListener('input', calc);
+    for (const x of [n, u, m, u2, precio]) x.addEventListener('input', calc);
     baseSel.cambios.push(calc);
-    f.append(nombre, n, u, el('span', 'inv-de', 'de'), m, u2, precio, boton('✕', () => f.remove()), res, usar);
+    const c = (t, nodo) => { const l = el('label', 'ins-c', t); l.append(nodo); return l; };
+    const trae = el('div', 'ins-doble'); trae.append(n, u);
+    const cadaUna = el('div', 'ins-doble'); cadaUna.append(m, u2);
+    f.append(c('Se compra en', nombre), c('Trae', trae), c('De cada una (opcional)', cadaUna), c('Precio', precio), boton('✕', () => { f.remove(); }), res);
     f.leer = () => {
-      if (!nombre.value.trim() && !n.value) return null;
+      const nom = nombre.value;
+      if (!nom && !n.value) return null;
       const fa = presFactor({ n: n.value, u: u.value, m: m.value, u2: u2.value }, base());
-      return { ok: !!nombre.value.trim() && Number.isFinite(fa) && fa > 0, nombre: nombre.value.trim(), factor: fa, detalle: JSON.stringify({ n: Number(n.value), u: u.value, m: Number(m.value) || '', u2: u2.value }), precio: precio.value };
+      return { ok: !!nom && Number.isFinite(fa) && fa > 0, nombre: nom, factor: fa, detalle: JSON.stringify({ n: Number(n.value), u: u.value, m: Number(m.value) || '', u2: u2.value }), precio: precio.value };
     };
     filas.append(f); calc();
   };
   for (const p of (i?.presentaciones || [])) nuevaFila(p);
-  caja.append(boton('＋ Presentación', () => nuevaFila(null)));
-  return { nodo: caja, leer: () => [...filas.children].map((f) => f.leer()).filter(Boolean) };
+  caja.append(boton('＋ Presentación (otra marca, lata suelta…)', () => nuevaFila(null)));
+  return { nodo: caja, leer: () => [...filas.children].map((f) => f.leer()).filter(Boolean), vacia: () => filas.children.length === 0, agregar: () => nuevaFila(null) };
 }
 
 function formInsumo(i) {
   const d = inv.datos;
+  const cabeza = (txt, tip) => { const h = el('span', 'ins-cab'); h.append(txt, tip); return h; };
+  const paso = (n, titulo, nota) => { const h = el('p', 'ins-paso'); h.append(el('span', 'ins-n', String(n)), document.createTextNode(titulo)); if (nota) h.append(el('small', 'ayuda', nota)); return h; };
   const nombre = entrada('text', i?.nombre, { maxLength: 80, placeholder: 'Ej. Tortilla de maíz' });
-  // Categoría: las de la empresa + «Nueva categoría…»
-  const catSel = el('select');
-  catSel.append(new Option('Sin categoría', ''));
-  for (const c of d.categorias) catSel.append(new Option(c, c));
-  if (d.puede_editar_catalogo) catSel.append(new Option('＋ Nueva categoría…', '__nueva'));
-  catSel.value = i?.categoria || '';
-  const catNueva = entrada('text', '', { maxLength: 40, placeholder: 'Ej. Carnes, Abarrotes, Lácteos' }); catNueva.hidden = true;
-  catSel.addEventListener('change', () => { catNueva.hidden = catSel.value !== '__nueva'; if (!catNueva.hidden) catNueva.focus(); });
-  const cat = el('div', 'inv-unidad'); cat.append(catSel, catNueva);
-  Object.defineProperty(cat, 'value', { get: () => (catSel.value === '__nueva' ? catNueva.value.trim() : catSel.value) });
-  // Unidad madre: en ella se guarda todo (existencias, costo, recetas). Al cambiarla dentro de la misma familia se convierte lo escrito.
+  const cat = selectorAgregable([['', 'Sin categoría'], ...d.categorias.map((c) => [c, c])], i?.categoria || '', { agregar: '＋ Agregar categoría…', placeholder: 'Ej. Carnes, Abarrotes, Lácteos', permitir: d.puede_editar_catalogo });
+
+  /* Unidad: se guarda todo en ella (existencias, costo, recetas). Se elige por tipo de medida; el selector interno conserva toda la lógica de conversión. */
   const uniSel = el('select'); llenarUnidades(uniSel, d, { otra: true, extra: i?.unidad });
-  uniSel.value = i?.unidad || 'g';
-  const uniNueva = entrada('text', '', { maxLength: 20, placeholder: 'Ej. caja, bolsa, manojo, lata' }); uniNueva.hidden = true;
+  const uniNueva = entrada('text', '', { maxLength: 20, placeholder: 'Ej. manojo, rebanada, bolsa' });
+  const estandar = (u) => FAMILIAS.find((x) => x.unidades.includes(u));
+  const unidadIni = i?.unidad || 'g';
+  if (estandar(unidadIni)) uniSel.value = unidadIni; else { uniSel.value = '__otra'; uniNueva.value = unidadIni; }
   const costo = entrada('number', i?.costo ?? 0, { min: 0, step: 'any' });
+  costo.dataset.manual = Number(i?.costo) > 0 ? '1' : '0';
+  costo.addEventListener('input', () => { costo.dataset.manual = '1'; });
   const min = entrada('number', i?.minimo ?? 0, { min: 0, step: 'any' });
   const valorUni = () => (uniSel.value === '__otra' ? uniNueva.value.trim() : uniSel.value);
   let uniPrevia = uniSel.value;
   const baseSel = () => valorUni() || 'pza'; baseSel.cambios = [];
-  uniSel.addEventListener('change', () => {
-    uniNueva.hidden = uniSel.value !== '__otra'; if (!uniNueva.hidden) uniNueva.focus();
-    const k = uConv(uniPrevia, uniSel.value);   // cuántas unidades nuevas vale una vieja
+  const piezaG = entrada('number', i?.pieza_gramos ?? '', { min: 0, step: 'any', placeholder: 'Ej. 60' });
+
+  const chips = el('div', 'ins-chips'); const famSel = el('select'); famSel.className = 'ins-fam'; famSel.setAttribute('aria-label', 'Unidad');
+  const ayudaOtra = el('small', 'ef-nota', 'Una medida propia no se convierte a gramos ni a mililitros. Si puedes, mejor elige peso, líquido o pieza, y registra la caja o el manojo como presentación de compra (paso 3).'); ayudaOtra.hidden = true;
+  const bloquePieza = el('label', 'ins-c'); bloquePieza.append(cabeza(document.createTextNode('Peso de una pieza en gramos (opcional) '), tipInv('Si lo escribes, las recetas pueden pedir este insumo en gramos aunque lo controles por pieza (por ejemplo, 80 g de jitomate).')), piezaG); bloquePieza.hidden = true;
+  const sincFamilia = () => {
+    const fam = uniSel.value === '__otra' ? FAMILIAS[3] : estandar(uniSel.value);
+    for (const b of chips.children) b.classList.toggle('on', b.dataset.fam === fam.id);
+    famSel.replaceChildren(); for (const u of fam.unidades) famSel.append(new Option(UNIDAD_TXT[u] === u ? (UNIDAD_GRUPOS.flatMap((g) => g[1]).find((x) => x[0] === u)?.[1] ?? u) : u, u));
+    if (fam.unidades.length) famSel.value = uniSel.value;
+    famSel.hidden = !fam.unidades.length; uniNueva.hidden = fam.id !== 'otra'; ayudaOtra.hidden = fam.id !== 'otra'; bloquePieza.hidden = fam.id !== 'cont';
+  };
+  const cambiaUnidad = () => {
+    const k = uniSel.value === '__otra' ? NaN : uConv(uniPrevia, uniSel.value);   // cuántas unidades nuevas vale una vieja
     if (Number.isFinite(k) && k !== 1) {
       if (Number(costo.value) > 0) costo.value = String(r6(Number(costo.value) / k));
       if (Number(min.value) > 0) min.value = String(r6(Number(min.value) * k));
     }
     if (uniSel.value !== '__otra') uniPrevia = uniSel.value;
-    for (const fn of baseSel.cambios) fn();
-  });
+    sincFamilia(); for (const fn of baseSel.cambios) fn();
+  };
+  for (const fam of FAMILIAS) {
+    const b = el('button', 'ins-chip', fam.txt); b.type = 'button'; b.dataset.fam = fam.id;
+    b.addEventListener('click', () => {
+      const actual = uniSel.value === '__otra' ? 'otra' : estandar(uniSel.value).id;
+      if (actual === fam.id) return;
+      if (fam.id === 'otra') { uniSel.value = '__otra'; uniNueva.focus(); } else uniSel.value = fam.base;
+      cambiaUnidad();
+    });
+    chips.append(b);
+  }
+  famSel.addEventListener('change', () => { uniSel.value = famSel.value; cambiaUnidad(); });
   uniNueva.addEventListener('input', () => { for (const fn of baseSel.cambios) fn(); });
-  const uni = el('div', 'inv-unidad'); uni.append(uniSel, uniNueva);
   const prov = selectorProveedor(d, i?.proveedor_id ?? '');
-  const etqUni = el('label', ''); etqUni.append(document.createTextNode('Unidad madre '), tipInv('Es la unidad en la que se guarda todo: existencias, costo y recetas (por ejemplo gramos para la carne, ml para líquidos, pza para piezas). Cambiarla convierte lo ya guardado si son del mismo tipo (kg ↔ g).'), uni);
-  const etqCosto = el('label', ''); const costoTxt = document.createTextNode('Costo por unidad madre '); etqCosto.append(costoTxt, tipInv('Lo que cuesta UNA unidad madre (un gramo, un ml, una pieza). Puedes calcularlo con una presentación de compra más abajo.'), costo);
-  const etqMin = el('label', ''); const minTxt = document.createTextNode('Mínimo '); etqMin.append(minTxt, tipInv('Cantidad de existencia a partir de la cual el sistema lo marca como «bajo» en Existencias y lo sugiere en las compras. Va en la misma unidad madre (por ejemplo 2000 = 2 kg si la unidad es gramos). 0 = sin aviso.'), min);
-  const pintaMin = () => { minTxt.textContent = `Mínimo (en ${UNIDAD_TXT[baseSel()] || baseSel()}) `; };
-  baseSel.cambios.push(pintaMin); pintaMin();
-  const ayudaUni = el('small', 'ef-nota', 'Mejor controla este insumo en g, ml o pza, y registra la caja, lata o costal como «Presentación de compra» (abajo): ahí dices cuántas piezas o gramos trae y cuánto cuesta. Así el costo y las recetas quedan bien definidos.'); ayudaUni.style.gridColumn = '1 / -1'; ayudaUni.hidden = true;
-  baseSel.cambios.push(() => { ayudaUni.hidden = uniSel.value !== '__otra'; });
-  const f = el('div', 'inv-form');
-  f.append(campo('Nombre', nombre), campo('Categoría', cat), etqUni, etqCosto, etqMin, campo('Proveedor habitual', prov), ayudaUni);
   const pres = editorPresentaciones(d, i, baseSel, costo);
-  pres.nodo.style.gridColumn = '1 / -1'; f.append(pres.nodo);
-  // Caducidad, envase y preparación (desplegable; todo es opcional)
+  const etqCosto = el('label', 'ins-c'); const costoTxt = document.createTextNode(''); etqCosto.append(cabeza(costoTxt, tipInv('Lo que cuesta UNA unidad (un gramo, un ml, una pieza). Se calcula solo con el precio de la presentación; también puedes escribirlo tú.')), costo);
+  const etqMin = el('label', 'ins-c'); const minTxt = document.createTextNode(''); etqMin.append(cabeza(minTxt, tipInv('Cuando la existencia baje de esta cantidad, el insumo sale como «bajo» en Existencias y se sugiere comprarlo. Va en la unidad del insumo. 0 = sin aviso.')), min);
+  const pinta = () => { const u = UNIDAD_TXT[baseSel()] || baseSel(); costoTxt.textContent = `Costo por ${u} `; minTxt.textContent = `Avísame cuando queden menos de (${u}) `; };
+  baseSel.cambios.push(pinta);
+
+  const f = el('div', 'ins-form');
+  const fila1 = el('div', 'ins-fila'); const c1 = el('label', 'ins-c', 'Nombre'); c1.append(nombre); const c2 = el('label', 'ins-c', 'Categoría'); c2.append(cat); fila1.append(c1, c2);
+  const fila2 = el('div', 'ins-fila ins-fila-chips'); fila2.append(chips, famSel, uniNueva);
+  const fila4 = el('div', 'ins-fila'); const c4 = el('label', 'ins-c', 'Proveedor habitual'); c4.append(prov); fila4.append(c4, etqMin);
+  f.append(
+    paso(1, '¿Qué es?'), fila1,
+    paso(2, '¿Cómo lo usas en tus recetas?'), fila2, ayudaOtra, bloquePieza,
+    paso(3, '¿Cómo lo compras?', 'Cada presentación calcula sola el costo.'), pres.nodo, etqCosto,
+    el('div', 'ins-sep'), fila4);
+  if (!i && pres.vacia()) pres.agregar();
+
+  // Más opciones (todo opcional)
   const vidaUtil = entrada('number', i?.vida_util ?? '', { min: 1, step: '1', placeholder: 'Días (opc.)' });
   const vidaAb = entrada('number', i?.vida_abierto ?? '', { min: 1, step: '1', placeholder: 'Días (opc.)' });
-  const paquete = entrada('number', i?.paquete ?? '', { min: 0, step: 'any', placeholder: 'Ej. 400 (en la unidad madre)' });
-  const piezaG = entrada('number', i?.pieza_gramos ?? '', { min: 0, step: 'any', placeholder: 'Gramos por pieza (opc.)' });
+  const paquete = entrada('number', i?.paquete ?? '', { min: 0, step: 'any', placeholder: 'Ej. 400 (en la unidad del insumo)' });
   const esPrep = el('input'); esPrep.type = 'checkbox'; esPrep.checked = !!i?.preparacion;
-  const rend = entrada('number', i?.rendimiento ?? '', { min: 0, step: 'any', placeholder: 'Cuánto rinde (en la unidad madre)' });
+  const rend = entrada('number', i?.rendimiento ?? '', { min: 0, step: 'any', placeholder: 'Cuánto rinde (en la unidad del insumo)' });
   const lblRend = campo('Rinde una preparación completa', rend);
   const sincPrep = () => { lblRend.hidden = !esPrep.checked; };
   esPrep.addEventListener('change', sincPrep); sincPrep();
   const det = el('details', 'inv-pres'); det.style.gridColumn = '1 / -1';
-  const sum = el('summary', ''); sum.textContent = 'Caducidad, envase y preparación'; det.append(sum);
+  det.append(el('summary', '', 'Más opciones: caducidad, envase abierto y preparación'));
   const g = el('div', 'inv-form');
   const etqPrep = el('label', 'inv-check'); etqPrep.append(esPrep, document.createTextNode(' Es una preparación (salsa, marinado…) '), tipInv('Una preparación se hace con otros insumos (su receta se arma en Recetas → Preparaciones) y luego los platillos la usan: 30 ml de salsa descuentan la parte proporcional de sus ingredientes.'));
-  g.append(
-    campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), campo('Peso de una pieza (g)', piezaG), etqPrep, lblRend);
-  const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto: con «contenido de un envase» cada envase se controla por separado y, al abrirlo, su caducidad pasa a hoy + esos días. Peso de una pieza: permite usar gramos en recetas de un insumo que compras por pieza (huevo 50 g) o piezas de uno que compras por peso.');
+  g.append(campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), etqPrep, lblRend);
+  const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto: con «contenido de un envase» cada envase se controla por separado y, al abrirlo, su caducidad pasa a hoy + esos días.');
   g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
   det.append(g); f.append(det);
-  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.pieza_gramos || i.preparacion)) det.open = true;
+  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion)) det.open = true;
+  sincFamilia(); pinta();
+
   const fila = el('div', 'acciones-dialogo');
   fila.append(boton(i ? 'Guardar' : 'Agregar insumo', async () => {
     invError('');
     const lp = pres.leer();
-    if (lp.some((x) => !x.ok)) { invError('Cada presentación necesita nombre y un contenido que se pueda convertir a la unidad madre (o bórrala).'); return; }
+    if (lp.some((x) => !x.ok)) { invError('Cada presentación necesita en qué se compra y cuánto trae, en una unidad que se pueda convertir a la del insumo (o quítala).'); return; }
     try {
       const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value });
       const idIns = i ? i.id : r.id;
