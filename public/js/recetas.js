@@ -59,6 +59,7 @@ $('btn-inv-recetas').addEventListener('click', async () => {
   $('rc-error').textContent = '';
   try { await rcCargar(); } catch (err) { avisar(err.message, true); return; }
   rc.q = ''; $('rc-buscar').value = ''; rc.suc = 0;
+  if (!rc.datos.cfg.activo) rc.tab = 'ajustes';
   rcPintar();
   abrirPagina(dlgRecetas, 'btn-inv-recetas');
 });
@@ -70,21 +71,34 @@ $('rc-buscar').addEventListener('input', () => { rc.q = rcSin($('rc-buscar').val
 $('rc-sucursal').addEventListener('change', () => { rc.suc = Number($('rc-sucursal').value) || 0; rcPintar(); });
 
 /* ---- Ajustes (con el «Guardar» fijo de la página) ---- */
-const rcCfgSnap = () => JSON.stringify([$('rc-cuando').value, $('rc-sinstock').value, $('rc-oblig').checked, Number($('rc-dias').value) || 3]);
+const rcCfgSnap = () => JSON.stringify([$('rc-activo').checked, $('rc-cuando').value, $('rc-sinstock').value, $('rc-oblig').checked, Number($('rc-dias').value) || 3]);
 function rcCfgPintar() {
   const c = rc.datos.cfg;
+  $('rc-activo').checked = c.activo;
   $('rc-cuando').value = c.cuando; $('rc-sinstock').value = c.sin_stock; $('rc-oblig').checked = c.obligatorias; $('rc-dias').value = c.dias_aviso;
   const sin = rc.datos.platillos.filter((p) => !p.lineas.length && !Object.keys(p.por_sucursal).length).length;
   $('rc-aviso-sin').textContent = sin ? `⚠ ${sin} platillo${sin === 1 ? '' : 's'} sin receta: ${c.obligatorias ? 'con recetas obligatorias hay que completarlos' : 'no descontarán inventario hasta que tengan receta'}.` : '✓ Todos los platillos tienen receta.';
+  rcDepPintar();
   rc.base = rcCfgSnap();
 }
+/** Lo que depende de Recetas queda visible pero deshabilitado (con aviso al pasar el cursor) mientras Recetas esté apagado. */
+function rcDepPintar() {
+  const on = $('rc-activo').checked;
+  for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig', 'rc-dias']) {
+    const campo = $(id); campo.disabled = !on;
+    const caja = campo.closest('label'); if (caja) { caja.classList.toggle('desactivado', !on); caja.title = on ? '' : 'Requiere activar Recetas'; }
+  }
+  $('rc-aviso-off').hidden = on;
+}
+$('rc-activo').addEventListener('change', () => { rcDepPintar(); acActualizar(); });
 for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig', 'rc-dias']) { $(id).addEventListener('input', () => acActualizar()); $(id).addEventListener('change', () => acActualizar()); }
 PAG['dlg-recetas'] = {
   sucio: () => rc.base !== null && rcCfgSnap() !== rc.base,
   guardar: async () => {
     $('rc-error').textContent = '';
     try {
-      await enviarJson(API + 'admin/recetas.php', { accion: 'config', cuando: $('rc-cuando').value, sin_stock: $('rc-sinstock').value, obligatorias: $('rc-oblig').checked, dias_aviso: Number($('rc-dias').value) || 3 });
+      if (rc.datos.cfg.activo && !$('rc-activo').checked && !(await confirmar('¿Apagar Recetas? Se detiene el descuento automático de inventario, el frenar la venta sin existencias, las recetas obligatorias, el costo por platillo y el aviso de qué platillos usar primero. Tus recetas y ajustes se conservan; lo que se venda mientras esté apagado no se descuenta después.', { si: 'Apagar Recetas', peligro: true }))) return false;
+      await enviarJson(API + 'admin/recetas.php', { accion: 'config', activo: $('rc-activo').checked, cuando: $('rc-cuando').value, sin_stock: $('rc-sinstock').value, obligatorias: $('rc-oblig').checked, dias_aviso: Number($('rc-dias').value) || 3 });
       avisar('Ajustes guardados');
       await rcCargar(); rcPintar();
       return true;
@@ -106,7 +120,11 @@ function rcLista() {
 function rcPintar() {
   const d = rc.datos;
   const tabs = { platillos: 'rc-tab-platillos', preps: 'rc-tab-preps', extras: 'rc-tab-extras', ajustes: 'rc-tab-ajustes' };
-  for (const [t, id] of Object.entries(tabs)) { $(id).classList.toggle('principal', rc.tab === t); $(id).setAttribute('aria-selected', String(rc.tab === t)); }
+  if (!d.cfg.activo) rc.tab = 'ajustes';   // apagado: solo Ajustes (ahí se enciende)
+  for (const [t, id] of Object.entries(tabs)) {
+    $(id).classList.toggle('principal', rc.tab === t); $(id).setAttribute('aria-selected', String(rc.tab === t));
+    const bloqueada = !d.cfg.activo && t !== 'ajustes'; $(id).disabled = bloqueada; $(id).title = bloqueada ? 'Requiere activar Recetas (en Ajustes)' : '';
+  }
   $('rc-vista-lista').hidden = rc.tab === 'ajustes'; $('rc-vista-ajustes').hidden = rc.tab !== 'ajustes';
   acActualizar();
   if (rc.tab === 'ajustes') return;

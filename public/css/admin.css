@@ -1142,3 +1142,5 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .nav-sum .info-i { color: rgba(255,255,255,.55); margin-left: .35rem; cursor: help; }
 .nav-sum .info-i:hover { color: #fff; }
 .menu-lateral .nav-ico { white-space: normal; }
+
+.promo-campo.desactivado, .switch.desactivado { opacity: .5; }

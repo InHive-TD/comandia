@@ -73,6 +73,8 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
       exigirMetodo(req, 'POST');
       const d = cuerpoJson(req);
       const accion = String(d['accion'] ?? '');
+      // Con Recetas apagado por la empresa solo se puede tocar el interruptor y sus ajustes: lo demás (editar, importar) queda detenido, pero lo guardado se conserva.
+      if (accion !== 'config' && !(await leerCfgInv(c)).activo) throw new ErrorHttp(409, 'recetas_apagadas', 'Recetas está apagado. Actívalo en Ajustes para editar recetas.');
       const insumosMapa = new Map((await filas('SELECT id, unidad, preparacion, pieza_gramos FROM inv_insumos WHERE negocio_id = ? AND activo = 1', [nid])).map((i) => [Number(i['id']), { unidad: String(i['unidad']), preparacion: Number(i['preparacion']) === 1, gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']) }]));
       const leerLineas = (conModo: boolean): Linea[] => {
         const crudas = Array.isArray(d['lineas']) ? (d['lineas'] as Record<string, unknown>[]).slice(0, 80) : [];
@@ -148,6 +150,10 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
       }
       if (accion === 'config') {
         const previa = await leerCfgInv(c);
+        if (d['activo'] !== true) {   // apagar: se detiene todo lo que depende de Recetas y se CONSERVA su configuración para cuando se vuelva a encender
+          await guardarCfgInv(c, { ...previa, activo: false });
+          return { ok: true };
+        }
         const cuando = (['apagado', 'enviar', 'listo', 'cobrar'] as const).find((x) => x === d['cuando']) ?? 'apagado';
         const obligatorias = d['obligatorias'] === true;
         const dias = Math.round(Number(d['dias_aviso']));
@@ -155,9 +161,9 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
           const sin = await filas('SELECT p.nombre FROM productos p WHERE p.negocio_id = ? AND NOT EXISTS (SELECT 1 FROM inv_recetas r WHERE r.producto_id = p.id) AND NOT EXISTS (SELECT 1 FROM inv_receta_sucursal r WHERE r.producto_id = p.id) ORDER BY p.nombre LIMIT 6', [nid]);
           if (sin.length) throw fallo(`Con recetas obligatorias todos los platillos necesitan receta. Faltan, por ejemplo: ${sin.slice(0, 5).map((x) => x['nombre']).join(', ')}${sin.length > 5 ? '…' : ''}.`, 409);
         }
-        const prendiendo = cuando !== 'apagado' && (previa.cuando === 'apagado' || previa.desde === null);
+        const prendiendo = cuando !== 'apagado' && (!previa.activo || previa.cuando === 'apagado' || previa.desde === null);   // al volver a encender, lo vendido mientras estuvo apagado no se descuenta después
         const desde = prendiendo ? String((await fila("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS n"))?.['n']) : previa.desde;
-        await guardarCfgInv(c, { ...CFG_DEFECTO, cuando, sin_stock: d['sin_stock'] === 'frenar' ? 'frenar' : 'permitir', obligatorias, dias_aviso: Number.isFinite(dias) && dias >= 1 && dias <= 60 ? dias : 3, desde });
+        await guardarCfgInv(c, { ...CFG_DEFECTO, activo: true, cuando, sin_stock: d['sin_stock'] === 'frenar' ? 'frenar' : 'permitir', obligatorias, dias_aviso: Number.isFinite(dias) && dias >= 1 && dias <= 60 ? dias : 3, desde });
         return { ok: true };
       }
       throw fallo('Acción no válida.');
@@ -170,6 +176,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
     if (yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Las recetas las edita el administrador de la empresa.');
     const f = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND clave IN ('inventario_activo','inventario_recetas')", [req.negocio.id]);
     if (f.filter((x) => String(x['valor']) === '1').length !== 2) throw new ErrorHttp(403, 'modulo_apagado', 'Las recetas no están activadas para esta empresa.');
+    if (!(await leerCfgInv(contexto(req))).activo) throw new ErrorHttp(409, 'recetas_apagadas', 'Recetas está apagado. Actívalo en Ajustes de Recetas.');
   };
   app.get('/admin/recetas-plantilla', async (req, reply) => {
     await exigirDueno(req);

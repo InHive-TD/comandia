@@ -26,6 +26,7 @@ import { entero, esDuplicado, largo } from '../../util.js';
 
 import { FACTOR, UNIDADES, estandarDe } from '../../unidades.js';
 import { drenarLotes, fechaMasDias, nuevoLote } from '../../lotes.js';
+import { recetasActivasDe } from '../../recetario.js';
 const MOTIVOS_MERMA: Record<string, string> = {
   caducado: 'Caducó',
   danado: 'Dañado o se cayó',
@@ -151,7 +152,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
     );
     const ids = [...new Set(r.map((l) => Number(l['insumo_id'])))];
     const usos = new Map<number, string[]>();
-    if (ids.length) {
+    if (ids.length && (await recetasActivasDe(nid))) {   // «qué platillos lo usan» depende de Recetas
       const ph = ids.map(() => '?').join(',');
       const directos = await filas(`SELECT DISTINCT r.insumo_id AS k, p.nombre FROM inv_recetas r JOIN productos p ON p.id = r.producto_id WHERE p.negocio_id = ? AND r.insumo_id IN (${ph})`, [nid, ...ids]);
       const viaPrep = await filas(`SELECT DISTINCT pl.insumo_id AS k, p.nombre FROM inv_prep_lineas pl JOIN inv_recetas r ON r.insumo_id = pl.prep_id JOIN productos p ON p.id = r.producto_id WHERE p.negocio_id = ? AND pl.insumo_id IN (${ph})`, [nid, ...ids]);

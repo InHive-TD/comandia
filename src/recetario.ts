@@ -18,8 +18,8 @@ import { devolverLotes, drenarLotes } from './lotes.js';
 import { fallo } from './errores.js';
 
 export type Cuando = 'apagado' | 'enviar' | 'listo' | 'cobrar';
-export interface CfgInv { cuando: Cuando; sin_stock: 'permitir' | 'frenar'; obligatorias: boolean; dias_aviso: number; desde: string | null }
-export const CFG_DEFECTO: CfgInv = { cuando: 'apagado', sin_stock: 'permitir', obligatorias: false, dias_aviso: 3, desde: null };
+export interface CfgInv { activo: boolean; cuando: Cuando; sin_stock: 'permitir' | 'frenar'; obligatorias: boolean; dias_aviso: number; desde: string | null }
+export const CFG_DEFECTO: CfgInv = { activo: false, cuando: 'apagado', sin_stock: 'permitir', obligatorias: false, dias_aviso: 3, desde: null };
 
 export async function leerCfgInv(c: Cx): Promise<CfgInv> {
   const f = (await c.filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'inv_cfg'", [c.nid]))[0];
@@ -27,6 +27,8 @@ export async function leerCfgInv(c: Cx): Promise<CfgInv> {
   try { j = f ? JSON.parse(String(f['valor'])) : {}; } catch { /* valor dañado: defaults */ }
   const cuando = (['apagado', 'enviar', 'listo', 'cobrar'] as const).find((x) => x === j.cuando) ?? 'apagado';
   return {
+    // Interruptor de la empresa: lo que ya tenía el descuento encendido antes de que existiera el interruptor sigue encendido; lo demás llega apagado.
+    activo: typeof j.activo === 'boolean' ? j.activo : cuando !== 'apagado',
     cuando,
     sin_stock: j.sin_stock === 'frenar' ? 'frenar' : 'permitir',
     obligatorias: j.obligatorias === true,
@@ -36,6 +38,10 @@ export async function leerCfgInv(c: Cx): Promise<CfgInv> {
 }
 export async function guardarCfgInv(c: Cx, cfg: CfgInv): Promise<void> {
   await c.ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'inv_cfg', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [c.nid, JSON.stringify(cfg)]);
+}
+/** ¿La empresa tiene Recetas encendido? (para rutas que no traen el contexto de pedidos) */
+export async function recetasActivasDe(nid: number): Promise<boolean> {
+  return (await leerCfgInv({ nid, filas } as unknown as Cx)).activo;
 }
 /** ¿El módulo (inventario + recetas) está encendido por la plataforma para esta empresa? */
 export async function recetasEncendidas(c: Cx): Promise<boolean> {
@@ -198,7 +204,7 @@ export function sincronizarConsumo(c: Cx): Promise<void> {
 }
 async function trabajo(c: Cx): Promise<void> {
   const cfg = await leerCfgInv(c);
-  const encendido = cfg.cuando !== 'apagado' && cfg.desde !== null && (await recetasEncendidas(c));
+  const encendido = cfg.activo && cfg.cuando !== 'apagado' && cfg.desde !== null && (await recetasEncendidas(c));
   if (!encendido) return;
   const rows = await c.filas(
     `SELECT o.id, CONCAT(o.estado, '|', o.pagado, '|', ${cfg.cuando === 'cobrar' ? "'-'" : "'x'"}, '|', COALESCE((SELECT GROUP_CONCAT(CONCAT(i.id, ':', i.producto_id, ':', i.cantidad, ':', i.estado, ':', (SELECT COUNT(*) FROM orden_item_extras e WHERE e.item_id = i.id)) ORDER BY i.id SEPARATOR ',') FROM orden_items i WHERE i.orden_id = o.id), '')) AS firma, f.firma AS previa
@@ -220,7 +226,7 @@ async function trabajo(c: Cx): Promise<void> {
 /** Si la empresa eligió frenar la venta sin existencias, revisa que lo que se pide alcance. `lineas`: platillo, cantidad y modificadores. */
 export async function verificarExistencias(c: Cx, lineas: { producto: number; cantidad: number; extras: number[] }[]): Promise<void> {
   const cfg = await leerCfgInv(c);
-  if (cfg.cuando === 'apagado' || cfg.sin_stock !== 'frenar' || !(await recetasEncendidas(c))) return;
+  if (!cfg.activo || cfg.cuando === 'apagado' || cfg.sin_stock !== 'frenar' || !(await recetasEncendidas(c))) return;
   const ins = await cargarInsumos(c); const prep = await cargarPreps(c);
   const items: ItemC[] = lineas.map((l, i) => ({ id: -(i + 1), producto: l.producto, cantidad: l.cantidad, estado: 'pendiente' }));
   const recetas = await recetasDe(c, [...new Set(items.map((i) => i.producto))], c.sid);
@@ -253,7 +259,7 @@ export async function sincronizarTrasPeticion(req: FastifyRequest, reply: Fastif
 /** Platillos cuya receta usa algo que ya venció o caduca pronto en la sucursal (para marcarlos en cocina: «úsalo primero»). */
 export async function platillosUsarPrimero(c: Cx): Promise<Set<number>> {
   const cfg = await leerCfgInv(c);
-  if (cfg.cuando === 'apagado' || !(await recetasEncendidas(c))) return new Set();
+  if (!cfg.activo || cfg.cuando === 'apagado' || !(await recetasEncendidas(c))) return new Set();
   const ins = (await c.filas('SELECT DISTINCT insumo_id FROM inv_lotes WHERE negocio_id = ? AND sucursal_id = ? AND cantidad > 0 AND caduca IS NOT NULL AND caduca <= CURDATE() + INTERVAL ? DAY', [c.nid, c.sid, cfg.dias_aviso])).map((r) => Number(r['insumo_id']));
   if (!ins.length) return new Set();
   const ph = ins.map(() => '?').join(',');
