@@ -43,12 +43,22 @@ export const COLUMNAS: Columna[] = [
   { clave: 'pieza_gramos', titulo: 'Peso de una pieza (g)', ayuda: 'Si lo controlas por pieza, cuántos gramos pesa una: permite usar gramos en las recetas.', ancho: 14, tipo: 'num', min: 0, sql: 'pieza_gramos' },
   { clave: 'preparacion', titulo: 'Es preparación', ayuda: 'Sí si se elabora con otros insumos (salsa, marinado); su receta se arma en Recetas → Preparaciones.', ancho: 12, tipo: 'sino', sql: 'preparacion', lista: 'sino' },
   { clave: 'rendimiento', titulo: 'Rinde', ayuda: 'Solo para preparaciones: cuánto rinde una tanda completa, en la unidad del insumo (ej. 2000 ml).', ancho: 10, tipo: 'num', min: 0, sql: 'rendimiento' },
+  { clave: 'sku', titulo: 'SKU', ayuda: 'Tu clave interna o código del insumo (opcional). Sirve para buscarlo.', ancho: 14, tipo: 'texto', sql: 'sku' },
+  { clave: 'ubicacion', titulo: 'Ubicación', ayuda: 'Dónde se guarda: Bodega, Refri, Congelador… Si no existe se crea.', ancho: 14, tipo: 'texto', sql: 'ubicacion' },
+  { clave: 'temp_ini', titulo: 'Temporada desde (mes)', ayuda: 'Solo si no hay todo el año: mes en que empieza (1 a 12). Vacío = todo el año. Va junto con «hasta».', ancho: 12, tipo: 'int', min: 1, sql: 'temp_ini' },
+  { clave: 'temp_fin', titulo: 'Temporada hasta (mes)', ayuda: 'Mes en que termina la temporada (1 a 12). Puede cruzar el año: desde 11 hasta 2.', ancho: 12, tipo: 'int', min: 1, sql: 'temp_fin' },
+  { clave: 'basico', titulo: 'Control básico', ayuda: 'Sí si solo lo compras y no se descuenta con recetas ni se cuenta (sal, aceite de freír). Vacío o No = control normal.', ancho: 12, tipo: 'sino', sql: 'control', lista: 'sino' },
+  { clave: 'merma_pct', titulo: 'Merma de limpieza (%)', ayuda: 'Lo que pierdes al limpiarlo (cáscara, hueso). Se propone al usarlo en una receta. 0 a 90.', ancho: 12, tipo: 'num', min: 0, sql: 'merma_pct' },
   { clave: 'pres_nombre', titulo: 'Se compra en', ayuda: 'Presentación de compra: Caja, Costal, Lata… Para varias presentaciones repite el Nombre en otra fila.', ancho: 14, tipo: 'texto', pres: true },
   { clave: 'pres_trae', titulo: 'Trae', ayuda: 'Cuánto trae la presentación (ej. 12).', ancho: 8, tipo: 'num', min: 0, pres: true },
   { clave: 'pres_unidad', titulo: 'Unidad de lo que trae', ayuda: 'En qué viene lo que trae (pza, kg, g…). Vacío = la unidad del insumo.', ancho: 14, tipo: 'texto', lista: 'unidades', pres: true },
   { clave: 'pres_cada', titulo: 'De cada una', ayuda: 'Opcional: tamaño de cada pieza (ej. 200 en una caja de 12 latas de 200 g).', ancho: 10, tipo: 'num', min: 0, pres: true },
   { clave: 'pres_cada_unidad', titulo: 'Unidad de cada una', ayuda: 'Unidad del tamaño de cada pieza (g, ml…).', ancho: 12, tipo: 'texto', lista: 'unidades', pres: true },
   { clave: 'pres_precio', titulo: 'Precio', ayuda: 'Cuánto cuesta la presentación completa (ej. 360 la caja).', ancho: 10, tipo: 'num', min: 0, pres: true },
+  { clave: 'pres_proveedor', titulo: 'Proveedor de la presentación', ayuda: 'Quién vende esta presentación (para comparar precios entre proveedores). Si no existe se crea (solo el administrador de la empresa).', ancho: 20, tipo: 'texto', lista: 'proveedores', pres: true },
+  { clave: 'pres_marca', titulo: 'Marca', ayuda: 'Marca de esta presentación (Dolores, Tuny…).', ancho: 14, tipo: 'texto', pres: true },
+  { clave: 'pres_sku', titulo: 'SKU o código de barras', ayuda: 'Código de esta presentación; sirve para encontrarla al registrar una compra.', ancho: 18, tipo: 'texto', pres: true },
+  { clave: 'pres_util', titulo: '% aprovechable', ayuda: 'Lo que realmente usas de lo que trae (lata con 72 % escurrido → 72). Sirve para comparar el costo real.', ancho: 12, tipo: 'num', min: 1, pres: true },
 ];
 
 const claveDe = (c: Columna): string => normalizar(c.titulo.replace(/\*/g, ''));
@@ -121,17 +131,17 @@ export async function plantillaInsumos(nid: number, alcance: number | null, conD
   if (conDatos) {
     // Exporta lo que esta persona gestiona (el administrador de sucursal, solo lo de su sucursal)
     const ins = await filas(`SELECT i.*, p.nombre AS proveedor_nombre, s.nombre AS sucursal_nombre FROM inv_insumos i LEFT JOIN inv_proveedores p ON p.id = i.proveedor_id LEFT JOIN sucursales s ON s.id = i.sucursal_id WHERE i.negocio_id = ? AND i.activo = 1 ${alcance === null ? '' : 'AND i.sucursal_id = ?'} ORDER BY i.nombre`, alcance === null ? [nid] : [nid, alcance]);
-    const pres = await filas('SELECT insumo_id, nombre, detalle, precio, factor FROM inv_presentaciones WHERE negocio_id = ? ORDER BY id', [nid]);
+    const pres = await filas('SELECT p.insumo_id, p.nombre, p.detalle, p.precio, p.factor, p.marca, p.sku, p.util_pct, pv.nombre AS proveedor_nombre FROM inv_presentaciones p LEFT JOIN inv_proveedores pv ON pv.id = p.proveedor_id WHERE p.negocio_id = ? ORDER BY p.id', [nid]);
     let fila = 2;
     const poner = (vals: Record<string, string | number | null>): void => { cols.forEach((c, i) => { const v = vals[c.clave]; hh.getCell(fila, i + 1).value = v === undefined || v === '' ? null : v; }); fila++; };
     for (const i of ins) {
       const base: Record<string, string | number | null> = { unidad: String(i['unidad']), proveedor: (i['proveedor_nombre'] as string | null) ?? null, sucursal: (i['sucursal_nombre'] as string | null) ?? null };
-      for (const c of COLUMNAS) if (c.sql) { const v = i[c.sql]; base[c.clave] = c.tipo === 'sino' ? (Number(v) === 1 ? 'Sí' : 'No') : v === null || v === undefined ? null : c.tipo === 'texto' ? String(v) : Number(v); }
+      for (const c of COLUMNAS) if (c.sql) { const v = i[c.sql]; base[c.clave] = c.sql === 'control' ? (v === 'basico' ? 'Sí' : 'No') : c.tipo === 'sino' ? (Number(v) === 1 ? 'Sí' : 'No') : v === null || v === undefined ? null : c.tipo === 'texto' ? String(v) : Number(v); }
       const ps = pres.filter((p) => Number(p['insumo_id']) === Number(i['id']));
       if (!ps.length) { poner(base); continue; }
       ps.forEach((p, k) => {
         let d: { n?: number; u?: string; m?: number | ''; u2?: string } | null = null; try { d = JSON.parse(String(p['detalle'] ?? '')); } catch { d = null; }
-        const fp: Record<string, string | number | null> = { pres_nombre: String(p['nombre']), pres_trae: d?.n ?? Number(p['factor']), pres_unidad: d?.u ?? String(i['unidad']), pres_cada: d?.m ? Number(d.m) : null, pres_cada_unidad: d?.m ? (d.u2 ?? null) : null, pres_precio: p['precio'] === null ? null : Number(p['precio']) };
+        const fp: Record<string, string | number | null> = { pres_nombre: String(p['nombre']), pres_trae: d?.n ?? Number(p['factor']), pres_unidad: d?.u ?? String(i['unidad']), pres_cada: d?.m ? Number(d.m) : null, pres_cada_unidad: d?.m ? (d.u2 ?? null) : null, pres_precio: p['precio'] === null ? null : Number(p['precio']), pres_proveedor: (p['proveedor_nombre'] as string | null) ?? null, pres_marca: (p['marca'] as string | null) ?? null, pres_sku: (p['sku'] as string | null) ?? null, pres_util: p['util_pct'] === null ? null : Number(p['util_pct']) };
         poner(k === 0 ? { ...base, ...fp } : { nombre: String(i['nombre']), ...fp });
       });
     }
@@ -178,7 +188,7 @@ async function leerFilas(planilla: Buffer, ctx: Ctx, avisos: string[]): Promise<
 }
 
 /* ---------------- Plan (vista previa y aplicación) ---------------- */
-interface Pres { nombre: string; n: number; u: string; m: number | null; u2: string; precio: number | null; factor: number }
+interface Pres { nombre: string; n: number; u: string; m: number | null; u2: string; precio: number | null; factor: number; proveedor: string | null; marca: string | null; sku: string | null; util: number | null }
 interface Item {
   fila: number; accion: 'crear' | 'actualizar'; nombre: string; existente: Ctx['existentes'] extends Map<string, infer T> ? T | null : never;
   campos: Record<string, string | number | null>;      // columnas directas de inv_insumos
@@ -200,6 +210,9 @@ function valorColumna(c: Columna, t: string): string | number | null {
   if (!Number.isFinite(n)) throw new Error(`«${c.titulo}» debe ser un número.`);
   if (c.min !== undefined && n < c.min) throw new Error(`«${c.titulo}» no puede ser menor a ${c.min}.`);
   if (c.sql && (c.sql === 'vida_util' || c.sql === 'vida_abierto') && (n < 1 || n > 3650)) throw new Error(`«${c.titulo}» va de 1 a 3650 días.`);
+  if ((c.sql === 'temp_ini' || c.sql === 'temp_fin') && n > 12) throw new Error(`«${c.titulo}» va de 1 a 12 (el mes).`);
+  if (c.sql === 'merma_pct' && n > 90) throw new Error(`«${c.titulo}» va de 0 a 90.`);
+  if (c.clave === 'pres_util' && n > 100) throw new Error(`«${c.titulo}» va de 1 a 100.`);
   return c.tipo === 'int' ? Math.round(n) : Math.round(n * 10000) / 10000;
 }
 const convertir = (cant: number, de: string, a: string): number => { if (de === a) return cant; const x = FACTOR[de], y = FACTOR[a]; return x && y && x[0] === y[0] ? (cant * x[1]) / y[1] : NaN; };
@@ -237,8 +250,9 @@ async function armarPlan(ctx: Ctx, planilla: Buffer): Promise<{ items: Item[]; v
     const campos: Record<string, string | number | null> = {};
     for (const c of COLUMNAS) {
       if (!c.sql || c.sql === 'nombre') continue;
-      try { const val = valorColumna(c, f0.v[c.clave] ?? ''); if (val !== null) campos[c.sql] = val; } catch (e) { fallar((e as Error).message); }
+      try { const val = valorColumna(c, f0.v[c.clave] ?? ''); if (val !== null) campos[c.sql] = c.sql === 'control' ? (val === 1 ? 'basico' : 'exacto') : val; } catch (e) { fallar((e as Error).message); }
     }
+    if ((campos['temp_ini'] === undefined) !== (campos['temp_fin'] === undefined)) fallar('la temporada necesita mes de inicio y de fin, o déjala vacía.');
     // Unidad
     let unidad: string | null = null;
     const ut = (f0.v['unidad'] ?? '').trim();
@@ -294,7 +308,11 @@ async function armarPlan(ctx: Ctx, planilla: Buffer): Promise<{ items: Item[]; v
         const u = ub ? unidadDe(ub, ctx.propias) : base; const u2 = u2t ? unidadDe(u2t, ctx.propias) : mv ? base : '';
         if (!u || u2 === null) throw new Error(`«${n}»: unidad no reconocida.`);
         if (!base) throw new Error('falta la unidad del insumo.');
-        const p: Pres = { nombre: n.slice(0, 40), n: Number(tv), u, m: mv === null ? null : Number(mv), u2: u2 ?? base, precio: pv === null ? null : Number(pv), factor: 0 };
+        let provP: string | null = null;
+        const ppt = (f.v['pres_proveedor'] ?? '').trim();
+        if (ppt) { const e = ctx.proveedores.find((q) => normalizar(q.nombre) === normalizar(ppt)); if (e) provP = e.nombre; else if (dueno) { provP = ppt.slice(0, 80); provNuevos.add(provP); } else throw new Error(`el proveedor «${ppt}» no existe; el administrador lo crea.`); }
+        const uv = valorColumna(COLUMNAS.find((c) => c.clave === 'pres_util')!, f.v['pres_util'] ?? '');
+        const p: Pres = { nombre: n.slice(0, 40), n: Number(tv), u, m: mv === null ? null : Number(mv), u2: u2 ?? base, precio: pv === null ? null : Number(pv), factor: 0, proveedor: provP, marca: (f.v['pres_marca'] ?? '').trim().slice(0, 60) || null, sku: (f.v['pres_sku'] ?? '').trim().slice(0, 40) || null, util: uv === null ? null : Number(uv) };
         p.factor = factorPres(p, base);
         if (!Number.isFinite(p.factor) || p.factor <= 0) throw new Error(`«${n}»: sus unidades no se pueden convertir a ${base}.`);
         presentaciones.push(p);
@@ -325,6 +343,7 @@ export async function aplicarInsumos(nid: number, alcance: number | null, creado
     const provId = new Map(ctx.proveedores.map((p) => [normalizar(p.nombre), p.id]));
     for (const p of vista.proveedores_nuevos) { const r = await tx.ejecutar('INSERT INTO inv_proveedores (negocio_id, nombre) VALUES (?, ?)', [nid, p]); provId.set(normalizar(p), r.insertId); }
     for (const it of items) {
+      if (typeof it.campos['ubicacion'] === 'string') await tx.ejecutar('INSERT IGNORE INTO inv_ubicaciones (negocio_id, nombre) VALUES (?, ?)', [nid, String(it.campos['ubicacion']).slice(0, 40)]);
       const cols = Object.keys(it.campos); const vals = cols.map((c) => it.campos[c]!);
       const prov = it.proveedor ? provId.get(normalizar(it.proveedor)) ?? null : undefined;
       let id: number;
@@ -343,7 +362,7 @@ export async function aplicarInsumos(nid: number, alcance: number | null, creado
       }
       if (it.presentaciones) {
         await tx.ejecutar('DELETE FROM inv_presentaciones WHERE insumo_id = ? AND negocio_id = ?', [id, nid]);
-        for (const p of it.presentaciones) await tx.ejecutar('INSERT INTO inv_presentaciones (negocio_id, insumo_id, nombre, factor, detalle, precio) VALUES (?, ?, ?, ?, ?, ?)', [nid, id, p.nombre, Math.round(p.factor * 10000) / 10000, JSON.stringify({ n: p.n, u: p.u, m: p.m ?? '', u2: p.u2 }), p.precio]);
+        for (const p of it.presentaciones) await tx.ejecutar('INSERT INTO inv_presentaciones (negocio_id, insumo_id, nombre, factor, detalle, precio, proveedor_id, marca, sku, util_pct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, id, p.nombre, Math.round(p.factor * 10000) / 10000, JSON.stringify({ n: p.n, u: p.u, m: p.m ?? '', u2: p.u2 }), p.precio, p.proveedor ? provId.get(normalizar(p.proveedor)) ?? null : null, p.marca, p.sku, p.util]);
         // Si el insumo no tenía costo y la presentación trae precio, se calcula el costo por unidad (sin pisar un costo ya escrito)
         const p0 = it.presentaciones.find((p) => p.precio && p.precio > 0);
         if (p0 && it.campos['costo'] === undefined) await tx.ejecutar('UPDATE inv_insumos SET costo = ? WHERE id = ? AND negocio_id = ? AND costo = 0', [Math.round((p0.precio! / p0.factor) * 10000) / 10000, id, nid]);

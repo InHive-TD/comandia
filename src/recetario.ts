@@ -50,12 +50,12 @@ export async function recetasEncendidas(c: Cx): Promise<boolean> {
 }
 
 export interface LineaReceta { insumo: number; cantidad: number; unidad: string | null; merma: number }
-interface InsumoInfo { id: number; nombre: string; unidad: string; costo: number; preparacion: boolean; rendimiento: number | null; gramos: number | null }
+interface InsumoInfo { id: number; nombre: string; unidad: string; costo: number; basico?: boolean; preparacion: boolean; rendimiento: number | null; gramos: number | null }
 
 async function cargarInsumos(c: Cx): Promise<Map<number, InsumoInfo>> {
   const m = new Map<number, InsumoInfo>();
-  for (const i of await c.filas('SELECT id, nombre, unidad, costo, preparacion, rendimiento, pieza_gramos FROM inv_insumos WHERE negocio_id = ?', [c.nid])) {
-    m.set(Number(i['id']), { id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']) });
+  for (const i of await c.filas('SELECT id, nombre, unidad, costo, preparacion, rendimiento, pieza_gramos, control FROM inv_insumos WHERE negocio_id = ?', [c.nid])) {
+    m.set(Number(i['id']), { basico: String(i['control']) === 'basico', id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']) });
   }
   return m;
 }
@@ -174,6 +174,7 @@ async function reconciliarOrden(c: Cx, ordenId: number, cfg: CfgInv): Promise<vo
       const delta = r3(quiere - tiene);
       if (delta === 0) continue;
       const i = ins.get(insumo);
+      if (i?.basico) continue;   // control básico: se compra pero no se descuenta por receta
       await t.ejecutar(
         'INSERT INTO inv_existencias (insumo_id, sucursal_id, negocio_id, cantidad) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE cantidad = cantidad + VALUES(cantidad)',
         [insumo, sid, t.nid, -delta],

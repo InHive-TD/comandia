@@ -131,7 +131,7 @@ function presFactor(r, base) {
   }
   return n * uConv(r.u, base);
 }
-const presTexto = (r) => (Number(r.m) > 0 ? `${r.n} ${UNIDAD_TXT[r.u]} de ${r.m} ${UNIDAD_TXT[r.u2]}` : `${r.n} ${UNIDAD_TXT[r.u]}`);
+const presTexto = (r) => (r.hijo ? `${r.hn} ${r.hijo}` : Number(r.m) > 0 ? `${r.n} ${UNIDAD_TXT[r.u]} de ${r.m} ${UNIDAD_TXT[r.u2]}` : `${r.n} ${UNIDAD_TXT[r.u]}`);
 
 /** Selector con «＋ Agregar…» al final: al elegirlo aparece un campo para escribir el valor nuevo (se usa al guardar). */
 function selectorAgregable(opciones, valor, { agregar, placeholder, max = 40, permitir = true }) {
@@ -176,31 +176,63 @@ function editorPresentaciones(d, i, baseSel, costoInput) {
     const precio = entrada('number', p?.precio ?? '', { min: 0, step: '0.01', placeholder: '$' });
     const res = el('div', 'ins-res');
     const f = el('div', 'ins-pres-fila');
+    // Detalles opcionales de esta presentación: quién la vende, marca, código, % aprovechable y si se arma con otras presentaciones
+    const dMas = el('details', 'ins-mas');
+    const prov = selectorProveedor(d, p?.proveedor_id ?? '');
+    const marca = entrada('text', p?.marca ?? '', { maxLength: 60, placeholder: 'Ej. Dolores' });
+    const sku = entrada('text', p?.sku ?? '', { maxLength: 40, placeholder: 'Código de barras o clave' });
+    const util = entrada('number', p?.util_pct ?? '', { min: 1, max: 100, step: 'any', placeholder: 'Ej. 72' });
+    const hijo = el('select'); const hn = entrada('number', dat.hn || '', { min: 0, step: 'any', placeholder: 'Cuántas' });
+    const llenarHijo = () => { const v = hijo.value || dat.hijo || ''; hijo.replaceChildren(new Option('Ninguna', '')); for (const x of filas.children) { const nm = x.nombreV && x.nombreV(); if (nm && x !== f) hijo.append(new Option(nm, nm)); } hijo.value = [...hijo.options].some((o) => o.value === v) ? v : ''; };
+    hijo.addEventListener('focus', llenarHijo);
+    const cm = (t, nodo, tip) => { const l = el('label', 'ins-c'); const h = el('span', 'ins-cab'); h.append(t); if (tip) h.append(tipInv(tip)); l.append(h, nodo); return l; };
+    const mas = el('div', 'ins-mas-grid');
+    const armada = el('div', 'ins-doble'); armada.append(hn, hijo);
+    mas.append(cm('Proveedor', prov, 'Quién vende esta presentación. Así puedes comparar el mismo insumo entre proveedores.'), cm('Marca', marca), cm('SKU o código de barras', sku, 'Sirve para encontrarla al registrar una compra: escribe o escanea el código.'), cm('% aprovechable', util, 'Lo que realmente usas: una lata de 250 g con 72 % escurrido rinde 180 g útiles. Se usa para comparar el costo real.'), cm('Se arma con otras presentaciones', armada, 'Para una tarima de 40 cajas: elige Caja y escribe 40. El contenido se calcula solo.'));
+    dMas.append(el('summary', '', '＋ Proveedor, marca, código y más'), mas);
+    if (p && (p.proveedor_id || p.marca || p.sku || p.util_pct || dat.hijo)) dMas.open = true;
     const calc = () => {
-      const fa = presFactor({ n: n.value, u: u.value, m: m.value, u2: u2.value }, base());
+      const hijoF = hijo.value && Number(hn.value) > 0 ? (() => { const o = [...filas.children].find((x) => x !== f && x.nombreV && x.nombreV() === hijo.value); return o && o.fa > 0 ? Number(hn.value) * o.fa : NaN; })() : null;
+      const fa = hijoF !== null ? hijoF : presFactor({ n: n.value, u: u.value, m: m.value, u2: u2.value }, base());
+      f.fa = fa;
+      n.disabled = u.disabled = m.disabled = u2.disabled = hijoF !== null;
       const pr = Number(precio.value);
       const mon = (x) => r6(x).toLocaleString('es-MX', { maximumFractionDigits: 4 });
       f.costoUnit = Number.isFinite(fa) && fa > 0 && pr > 0 ? pr / fa : 0;
+      f.costoUtil = f.costoUnit > 0 && Number(util.value) > 0 ? f.costoUnit / (Number(util.value) / 100) : f.costoUnit;
       const piezas = Number(n.value) * (u.value === 'docena' ? 12 : 1);
       const porPieza = Number(m.value) > 0 && pr > 0 && piezas > 0 ? ` · $${mon(pr / piezas)} cada ${UNIDAD_TXT[u.value] === 'docena' ? 'pieza' : UNIDAD_TXT[u.value]}` : '';
-      res.textContent = Number.isFinite(fa) && fa > 0 ? `= ${num(fa)} ${UNIDAD_TXT[base()]}${f.costoUnit ? `${porPieza} · $${mon(f.costoUnit)} por ${UNIDAD_TXT[base()]}` : ''}` : (n.value ? 'No se puede convertir a la unidad del insumo: elige una unidad de su mismo tipo.' : '');
+      res.textContent = Number.isFinite(fa) && fa > 0 ? `= ${num(fa)} ${UNIDAD_TXT[base()]}${f.costoUnit ? `${porPieza} · $${mon(f.costoUnit)} por ${UNIDAD_TXT[base()]}${f.costoUtil !== f.costoUnit ? ` ($${mon(f.costoUtil)} por ${UNIDAD_TXT[base()]} aprovechable)` : ''}` : ''}` : (n.value ? 'No se puede convertir a la unidad del insumo: elige una unidad de su mismo tipo.' : '');
       autoCosto();
     };
-    for (const x of [n, u, m, u2, precio]) x.addEventListener('input', calc);
+    f.calc = calc; f.nombreV = () => nombre.value;
+    const todas = () => { for (const x of [...filas.children, ...filas.children]) x.calc && x.calc(); pintaCmp(); };
+    for (const x of [n, u, m, u2, precio, util, hn, hijo, marca, nombre]) { x.addEventListener('input', todas); x.addEventListener('change', todas); }
     baseSel.cambios.push(calc);
     const c = (t, nodo) => { const l = el('label', 'ins-c', t); l.append(nodo); return l; };
     const trae = el('div', 'ins-doble'); trae.append(n, u);
     const cadaUna = el('div', 'ins-doble'); cadaUna.append(m, u2);
-    f.append(c('Se compra en', nombre), c('Trae', trae), c('De cada una (opcional)', cadaUna), c('Precio', precio), boton('✕', () => { f.remove(); }), res);
+    f.append(c('Se compra en', nombre), c('Trae', trae), c('De cada una (opcional)', cadaUna), c('Precio', precio), boton('✕', () => { f.remove(); todas(); }), res, dMas);
     f.leer = () => {
       const nom = nombre.value;
       if (!nom && !n.value) return null;
       const fa = presFactor({ n: n.value, u: u.value, m: m.value, u2: u2.value }, base());
-      return { ok: !!nom && Number.isFinite(fa) && fa > 0, nombre: nom, factor: fa, detalle: JSON.stringify({ n: Number(n.value), u: u.value, m: Number(m.value) || '', u2: u2.value }), precio: precio.value };
+      const fb = f.fa;
+      const armadaOk = !hijo.value || (Number(hn.value) > 0 && Number.isFinite(fb));
+      return { ok: !!nom && Number.isFinite(fb) && fb > 0 && armadaOk, nombre: nom, factor: fb, detalle: JSON.stringify({ n: Number(n.value), u: u.value, m: Number(m.value) || '', u2: u2.value, hijo: hijo.value || undefined, hn: hijo.value ? Number(hn.value) : undefined }), precio: precio.value, prov, marca: marca.value, sku: sku.value, util_pct: util.value, desc: `${nom}${marca.value ? ' ' + marca.value : ''}${prov.value ? ' · ' + ((d.proveedores.find((x) => String(x.id) === String(prov.value)) || {}).nombre || '') : ''}`, costoUnit: f.costoUnit, costoUtil: f.costoUtil };
     };
-    filas.append(f); calc();
+    filas.append(f); llenarHijo(); calc();
   };
   for (const p of (i?.presentaciones || [])) nuevaFila(p);
+  const cmp = el('div', 'ins-cmp');
+  const pintaCmp = () => {
+    const v = [...filas.children].map((x) => x.leer && x.leer()).filter((x) => x && x.costoUnit > 0).sort((a, b) => a.costoUtil - b.costoUtil);
+    cmp.replaceChildren(); if (v.length < 2) return;
+    const u = UNIDAD_TXT[base()]; const mon = (x) => r6(x).toLocaleString('es-MX', { maximumFractionDigits: 4 });
+    cmp.append(el('strong', '', 'Comparador de costo por ' + u + ': '));
+    v.forEach((x, k) => { const t = el('span', 'ins-cmp-i' + (k === 0 ? ' mejor' : ''), `${x.desc} $${mon(x.costoUtil)}${k ? ' (' + (x.costoUtil / v[0].costoUtil).toFixed(1) + '× más cara)' : ' ✓ la más barata'}`); cmp.append(t); });
+  };
+  caja.append(cmp); pintaCmp(); baseSel.cambios.push(pintaCmp);
   caja.append(boton('＋ Presentación (otra marca, lata suelta…)', () => nuevaFila(null)));
   return { nodo: caja, leer: () => [...filas.children].map((f) => f.leer()).filter(Boolean), vacia: () => filas.children.length === 0, agregar: () => nuevaFila(null) };
 }
@@ -292,15 +324,26 @@ function formInsumo(i) {
   const lblRend = campo('Rinde una preparación completa', rend);
   const sincPrep = () => { lblRend.hidden = !esPrep.checked; };
   esPrep.addEventListener('change', sincPrep); sincPrep();
+  const sku = entrada('text', i?.sku ?? '', { maxLength: 40, placeholder: 'Clave interna o código (opc.)' });
+  const ubic = selectorAgregable([['', 'Sin ubicación'], ...(d.ubicaciones || []).map((x) => [x, x])], i?.ubicacion || '', { agregar: '＋ Agregar ubicación…', placeholder: 'Ej. Bodega, Refri 1, Congelador', permitir: true });
+  const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const tIni = selector([['', 'Todo el año'], ...MESES.map((m, k) => [k + 1, 'Desde ' + m])], i?.temp_ini ?? '');
+  const tFin = selector([['', '—'], ...MESES.map((m, k) => [k + 1, 'hasta ' + m])], i?.temp_fin ?? '');
+  const tempo = el('div', 'ins-doble'); tempo.append(tIni, tFin);
+  tIni.addEventListener('change', () => { tFin.hidden = tIni.value === ''; if (tIni.value === '') tFin.value = ''; }); tFin.hidden = tIni.value === '';
+  const control = selector([['exacto', 'Contar y descontar con las recetas'], ['basico', 'Básico: solo se compra (sal, aceite de freír)']], i?.control || 'exacto');
+  const mermaPct = entrada('number', i?.merma_pct || '', { min: 0, max: 90, step: 'any', placeholder: 'Ej. 40 (cáscara, hueso…)' });
   const det = el('details', 'inv-pres'); det.style.gridColumn = '1 / -1';
-  det.append(el('summary', '', 'Más opciones: caducidad, envase abierto y preparación'));
+  det.append(el('summary', '', 'Más opciones: código, ubicación, temporada, caducidad y preparación'));
   const g = el('div', 'inv-form');
   const etqPrep = el('label', 'inv-check'); etqPrep.append(esPrep, document.createTextNode(' Es una preparación (salsa, marinado…) '), tipInv('Una preparación se hace con otros insumos (su receta se arma en Recetas → Preparaciones) y luego los platillos la usan: 30 ml de salsa descuentan la parte proporcional de sus ingredientes.'));
+  const etq = (t, tip, nodo) => { const l = el('label', 'ins-c'); l.append(cabeza(document.createTextNode(t + ' '), tipInv(tip)), nodo); return l; };
+  g.append(etq('SKU del insumo', 'Tu clave interna. También puedes poner códigos de barras por presentación (en «Cómo lo compras»). Se puede buscar por él en las listas.', sku), etq('Ubicación', 'Dónde se guarda: bodega, refri, congelador… El conteo físico se ordena por ubicación para recorrerlo más rápido.', ubic), (() => { const t = etq('Temporada', 'Si solo hay en ciertos meses (por ejemplo, de noviembre a febrero), se marca «fuera de temporada» el resto del año.', tempo); t.style.gridColumn = 'span 2'; return t; })(), etq('Control', 'Básico: no se descuenta con las recetas ni se cuenta; sirve para lo que solo compras (sal, aceite de freír, servilletas).', control), etq('Merma de limpieza (%)', 'Lo que pierdes al limpiarlo (cáscara, hueso). Se propone como merma al usarlo en una receta.', mermaPct));
   g.append(campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), etqPrep, lblRend);
   const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto: con «contenido de un envase» cada envase se controla por separado y, al abrirlo, su caducidad pasa a hoy + esos días.');
   g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
   det.append(g); f.append(det);
-  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion)) det.open = true;
+  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct)) det.open = true;
   sincFamilia(); pinta();
 
   const fila = el('div', 'acciones-dialogo');
@@ -313,9 +356,9 @@ function formInsumo(i) {
         const par = (await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_similares', nombre: nombre.value })).similares;
         if (par.length && !(await confirmar(`Ya tienes ${par.length === 1 ? 'un insumo parecido' : 'insumos parecidos'}: ${par.map((x) => x.nombre + ' (' + (UNIDAD_TXT[x.unidad] || x.unidad) + ')').join(', ')}. Si es el mismo, mejor no lo dupliques: usa el que ya existe y agrégale otra presentación. ¿Crear «${nombre.value.trim()}» de todos modos?`, { si: 'Crear de todos modos' }))) return;
       }
-      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value });
+      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
       const idIns = i ? i.id : r.id;
-      if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: lp.map((x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio })) });
+      if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: await Promise.all(lp.map(async (x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio, proveedor_id: await x.prov.resolver(), marca: x.marca, sku: x.sku, util_pct: x.util_pct }))) });
       avisar(i ? 'Insumo actualizado' : 'Insumo agregado');
       await cargarInventario();
     } catch (err) { invError(err.message); }
@@ -328,19 +371,23 @@ function formInsumo(i) {
 function tipInv(texto) { const t = el('span', 'tip', 'i'); t.dataset.tip = texto; t.tabIndex = 0; return t; }
 
 function tabExistencias(c, d) {
+  const nomI = (i) => { const n = el('span'); n.append(i.nombre); if (i.fuera_temporada) n.append(el('small', 'inv-temp', ' · fuera de temporada')); if (i.sku) n.append(el('small', 'inv-est', ' · ' + i.sku)); return n; };
   const filas = d.insumos.map((i) => [
-    i.nombre, i.categoria || '—',
+    nomI(i), i.ubicacion || '—',
     el('span', i.bajo ? 'inv-bajo' : '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]),
     i.minimo ? num(i.minimo) : '—', dinero.format(i.costo), dinero.format(Math.max(i.existencia, 0) * i.costo), i.proxima_caducidad ? new Date(i.proxima_caducidad + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—',
   ]);
-  c.append(filas.length ? tabla(['Insumo', 'Categoría', 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
+  c.append(filas.length ? tabla(['Insumo', 'Ubicación', 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
   // Conteo físico
   const det = el('details', 'inv-nuevo'); det.append(el('summary', '', 'Conteo físico (corrige la existencia)'));
   det.append(el('p', 'ayuda', 'Escribe lo que realmente hay. Solo se registran los que cambian; la diferencia queda en el historial.'));
-  const entradas = d.insumos.map((i) => ({ i, inp: entrada('number', '', { min: 0, step: '0.001', placeholder: num(i.existencia) }) }));
-  det.append(tabla(['Insumo', 'En sistema', 'Contado'], entradas.map(({ i, inp }) => [i.nombre, num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad], inp])));
+  const motC = selector((d.motivos_conteo || []).map((m) => [m.id, m.nombre]), 'conteo');
+  det.append(campo('Si hay diferencias, ¿a qué se deben?', motC));
+  const contables = d.insumos.filter((i) => i.control !== 'basico').sort((a, b) => (a.ubicacion || '~').localeCompare(b.ubicacion || '~', 'es') || a.nombre.localeCompare(b.nombre, 'es'));
+  const entradas = contables.map((i) => ({ i, inp: entrada('number', '', { min: 0, step: '0.001', placeholder: num(i.existencia) }) }));
+  det.append(tabla(['Insumo', 'Ubicación', 'En sistema', 'Contado'], entradas.map(({ i, inp }) => [i.nombre, i.ubicacion || '—', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad], inp])));
   det.append(boton('Aplicar conteo', async () => {
-    const conteos = entradas.filter((e) => e.inp.value !== '').map((e) => ({ insumo_id: e.i.id, contado: e.inp.value }));
+    const conteos = entradas.filter((e) => e.inp.value !== '').map((e) => ({ insumo_id: e.i.id, contado: e.inp.value, motivo: motC.value }));
     if (!conteos.length) { invError('Escribe al menos una cantidad contada.'); return; }
     const r = await invEnviar({ accion: 'conteo', sucursal_id: inv.sucursal, conteos });
     if (r) avisar(r.diferencias.length ? r.diferencias.length + ' ajuste(s), diferencia de ' + dinero.format(r.valor_total) : 'Todo coincide, sin cambios');
@@ -362,6 +409,9 @@ function tabInsumos(c, d) {
     const u = UNIDAD_TXT[i.unidad];
     const est = i.estandar && i.estandar !== i.unidad ? el('small', 'inv-est', ' ≈ ' + num(i.factor_estandar) + ' ' + UNIDAD_TXT[i.estandar]) : '';
     const nom = el('span', i.deshabilitado ? 'inv-off' : ''); nom.append(i.nombre, i.deshabilitado ? ' (deshabilitado)' : '');
+    const sub = [i.sku, i.ubicacion, i.control === 'basico' ? 'básico' : ''].filter(Boolean).join(' · ');
+    if (sub) nom.append(el('small', 'inv-est', ' · ' + sub));
+    if (i.fuera_temporada) nom.append(el('small', 'inv-temp', ' · fuera de temporada'));
     const unid = el('span'); unid.append(u, est);
     const origen = i.sucursal_id === null ? 'General' : (i.sucursal || 'Sucursal');
     return [nom, i.categoria || '—', unid, dinero.format(i.costo), i.minimo ? num(i.minimo) + ' ' + u : '—',
@@ -376,7 +426,15 @@ function tabInsumos(c, d) {
     boton('📥 Importar Excel', abrirImportarInsumos, 'btn chico'));
   if (dueno) barra.append(boton('🔍 Revisar duplicados', abrirDuplicados, 'btn chico'));
   c.append(barra);
-  c.append(filas.length ? tabla(['Insumo', 'Categoría', 'Unidad madre', 'Costo', 'Mínimo', 'Proveedor', 'Origen', ''], filas) : el('p', 'ayuda', 'Aún no hay insumos. Agrega el primero o impórtalos desde Excel.'));
+  const busca = entrada('search', '', { placeholder: 'Buscar por nombre, SKU o ubicación…' }); busca.className = 'inv-busca';
+  const costeo = selector([['promedio', 'Costo: promedio de compras'], ['ultimo', 'Costo: último precio pagado']], d.costeo || 'promedio'); costeo.className = 'inv-costeo';
+  costeo.title = 'Promedio: el costo del insumo se mezcla con lo que ya hay en existencia (recomendado). Último: siempre el precio de la compra más reciente.';
+  costeo.addEventListener('change', () => invEnviar({ accion: 'costeo_guardar', costeo: costeo.value }, 'Forma de calcular el costo actualizada'));
+  const tab = filas.length ? tabla(['Insumo', 'Categoría', 'Unidad madre', 'Costo', 'Mínimo', 'Proveedor', 'Origen', ''], filas) : null;
+  busca.addEventListener('input', () => { const q = busca.value.trim().toLowerCase(); if (tab) for (const tr of [...tab.rows].slice(1)) tr.hidden = q !== '' && !tr.textContent.toLowerCase().includes(q); });
+  const herr = el('div', 'inv-herr'); herr.append(busca); if (dueno) herr.append(costeo);
+  c.append(herr);
+  c.append(tab || el('p', 'ayuda', 'Aún no hay insumos. Agrega el primero o impórtalos desde Excel.'));
   const w = el('div', 'inv-editor'); w.id = 'inv-editor'; w.hidden = true; c.append(w);
   if (dueno) c.append(panelCategorias(inv.datos));
   const n = el('details', 'inv-nuevo'); n.open = !filas.length; n.append(el('summary', '', '+ Nuevo insumo'), formInsumo(null)); c.append(n);
@@ -532,7 +590,7 @@ function tabCompras(c, d) {
       const i = sel(); pres.replaceChildren(); if (!i) return [];
       const o = [{ v: 'u:' + i.unidad, t: UNIDAD_TXT[i.unidad], k: 1, costoK: 1 }];
       for (const u of Object.keys(U_FACTOR)) { const k = uConv(u, i.unidad); if (u !== i.unidad && Number.isFinite(k)) o.push({ v: 'u:' + u, t: UNIDAD_TXT[u], k, costoK: k }); }
-      for (const pr of i.presentaciones || []) o.push({ v: 'p:' + pr.id, t: pr.nombre + ' (' + presTexto(JSON.parse(pr.detalle || 'null') || { n: pr.factor, u: i.unidad }) + ')', k: pr.factor, costoK: pr.factor, precio: pr.precio });
+      for (const pr of i.presentaciones || []) o.push({ v: 'p:' + pr.id, t: pr.nombre + (pr.marca ? ' ' + pr.marca : '') + ' (' + (presTexto(JSON.parse(pr.detalle || 'null') || { n: pr.factor, u: i.unidad }) ) + ')', k: pr.factor, costoK: pr.factor, precio: pr.precio });
       for (const x of o) pres.append(new Option(x.t, x.v));
       return o;
     };
@@ -543,17 +601,36 @@ function tabCompras(c, d) {
     pres.addEventListener('change', poner);
     poner();
     const f = el('div', 'inv-linea'); f.append(ins, cant, pres, cos, cad, boton('✕', () => f.remove()));
-    f._v = () => { const o = cur(); const k = o ? o.k : 1; return { insumo_id: ins.value, cantidad: cant.value === '' ? '' : r6(Number(cant.value) * k), costo: cos.value === '' ? '' : r6(Number(cos.value) / k), caduca: cad.value || '' }; };
+    f._v = () => { const o = cur(); const k = o ? o.k : 1; return { insumo_id: ins.value, cantidad: cant.value === '' ? '' : r6(Number(cant.value) * k), costo: cos.value === '' ? '' : r6(Number(cos.value) / k), caduca: cad.value || '', presentacion_id: pres.value.startsWith('p:') ? pres.value.slice(2) : '' }; };
+    f._poner = (insumoId, presId) => { ins.value = String(insumoId); ops = opciones(); if (presId) pres.value = 'p:' + presId; poner(); cant.focus(); };
     lineas.append(f);
   };
   if (d.insumos.length) agregarLinea(); else n.append(el('p', 'ayuda', 'Primero agrega insumos en Existencias.'));
-  n.append(campo('Proveedor', prov), campo('Referencia', ref), lineas, boton('+ Otra línea', agregarLinea), el('label', 'casilla-int', ''));
+  const sku = entrada('search', '', { placeholder: 'Escanea o escribe un SKU para agregar la línea' });
+  sku.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    const q = sku.value.trim().toLowerCase(); if (!q) return;
+    let hit = null;
+    for (const i of d.insumos) { for (const pr of i.presentaciones || []) if ((pr.sku || '').toLowerCase() === q) hit = { i, pr }; if (!hit && (i.sku || '').toLowerCase() === q) hit = { i, pr: null }; }
+    if (!hit) { invError('No hay ningún insumo o presentación con el SKU «' + sku.value.trim() + '».'); return; }
+    invError(''); agregarLinea(); lineas.lastChild._poner(hit.i.id, hit.pr && hit.pr.id); sku.value = '';
+    if (hit.pr && hit.pr.proveedor_id && !prov.value) prov.querySelector('select').value = String(hit.pr.proveedor_id);
+  });
+  const flete = entrada('number', '', { min: 0, step: '0.01', placeholder: '$ 0' });
+  const desc = entrada('number', '', { min: 0, step: '0.01', placeholder: '$ 0' });
+  const iva = entrada('number', '', { min: 0, max: 100, step: 'any', placeholder: 'Ej. 16' });
+  const extra = el('details', 'ins-mas'); extra.append(el('summary', '', '＋ Flete, descuento e IVA'));
+  const gx = el('div', 'ins-mas-grid');
+  const cx = (t, tip, nodo) => { const l = el('label', 'ins-c'); const h = el('span', 'ins-cab'); h.append(t, tipInv(tip)); l.append(h, nodo); return l; };
+  gx.append(cx('Flete', 'Lo que pagaste por traerlo. Se reparte entre las líneas para que el costo real de cada insumo lo incluya.', flete), cx('Descuento', 'Descuento total de la compra. Baja el costo real de las líneas.', desc), cx('IVA acreditable incluido (%)', 'Si los precios que capturas ya traen IVA y lo acreditas, escribe el porcentaje: el costo real se calcula sin IVA.', iva));
+  extra.append(gx);
+  n.append(campo('Proveedor', prov), campo('Referencia', ref), sku, lineas, boton('+ Otra línea', agregarLinea), extra, el('label', 'casilla-int', ''));
   n.lastChild.append(rec, document.createTextNode(' Ya llegó (sumar al inventario ahora)'));
   n.append(boton('Guardar compra', async () => {
     const items = [...lineas.children].map((f) => f._v()).filter((x) => x.cantidad !== '');
     if (!items.length) { invError('Agrega cantidades a la compra.'); return; }
     let provId; try { provId = await prov.resolver(); } catch (err) { invError(err.message); return; }
-    invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: provId, referencia: ref.value, recibir: rec.checked, items }, 'Compra registrada');
+    invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: provId, referencia: ref.value, recibir: rec.checked, flete: flete.value, descuento: desc.value, iva_pct: iva.value, items }, 'Compra registrada');
   }, 'btn primario'));
   c.append(n);
   const ETQ = { pedida: 'Pendiente', recibida: 'Recibida', cancelada: 'Cancelada' };
@@ -573,6 +650,16 @@ function tabMermas(c, d) {
   c.append(f);
   c.append(el('h3', '', 'Mermas de los últimos 30 días'));
   c.append(d.resumen.mermas_por_motivo.length ? tabla(['Motivo', 'Veces', 'Valor'], d.resumen.mermas_por_motivo.map((m) => [m.nombre, String(m.veces), dinero.format(m.valor)])) : el('p', 'ayuda', 'Sin mermas registradas.'));
+  const dif = el('details', 'inv-nuevo'); dif.append(el('summary', '', 'Diferencias de conteo: lo real contra el sistema (30 días)'));
+  dif.addEventListener('toggle', async () => {
+    if (!dif.open || dif.dataset.listo) return; dif.dataset.listo = '1';
+    try {
+      const r = await pedir(API + 'admin/inventario/diferencias.php?sucursal=' + inv.sucursal + '&dias=30');
+      dif.append(r.diferencias.length ? tabla(['Insumo', 'Diferencia', 'Valor', 'Frente a lo vendido', 'Motivo'], r.diferencias.map((x) => [x.insumo, (x.diferencia > 0 ? '+' : '') + num(x.diferencia) + ' ' + UNIDAD_TXT[x.unidad], dinero.format(x.valor), x.pct === null ? '—' : (x.pct > 0 ? '+' : '') + x.pct + ' %', x.motivos.join(', ') || '—'])) : el('p', 'ayuda', 'Sin diferencias de conteo en este periodo.'));
+      if (r.diferencias.length) dif.append(el('p', 'ayuda', 'Total: ' + dinero.format(r.valor_total) + '. Una diferencia constante frente a lo vendido suele indicar porciones más grandes que la receta.'));
+    } catch (err) { dif.append(el('p', 'ayuda', err.message)); }
+  });
+  c.append(dif);
   if (d.puede_editar_catalogo && inv.sucursales.length > 1) {
     const t = el('details', 'inv-nuevo'); t.append(el('summary', '', 'Traspasar a otra sucursal'));
     const ti = selector(d.insumos.map((i) => [i.id, i.nombre]), d.insumos[0]?.id);

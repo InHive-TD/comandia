@@ -38,7 +38,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
 
       if (req.method === 'GET') {
         const ins = await cargarInsumos(c); const prep = await cargarPreps(c);
-        const insumos = await filas('SELECT id, nombre, categoria, unidad, costo, preparacion, rendimiento, pieza_gramos FROM inv_insumos WHERE negocio_id = ? AND activo = 1 ORDER BY nombre', [nid]);
+        const insumos = await filas('SELECT id, nombre, categoria, unidad, costo, preparacion, rendimiento, pieza_gramos, merma_pct FROM inv_insumos WHERE negocio_id = ? AND activo = 1 ORDER BY nombre', [nid]);
         const prods = await filas(
           `SELECT p.id, p.nombre, p.precio, c.id AS categoria_id, c.nombre AS categoria
              FROM productos p JOIN categorias c ON c.id = p.categoria_id
@@ -64,7 +64,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
           ok: true,
           cfg: await leerCfgInv(c),
           sucursales,
-          insumos: insumos.map((i) => ({ id: Number(i['id']), nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), lineas: (prep.get(Number(i['id'])) ?? []).map((l) => ({ insumo_id: l.insumo, cantidad: l.cantidad, unidad: l.unidad, merma: l.merma })) })),
+          insumos: insumos.map((i) => ({ id: Number(i['id']), nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, merma_pct: Number(i['merma_pct']), rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), lineas: (prep.get(Number(i['id'])) ?? []).map((l) => ({ insumo_id: l.insumo, cantidad: l.cantidad, unidad: l.unidad, merma: l.merma })) })),
           platillos: prods.map((p) => { const ls = rp.get(Number(p['id'])) ?? []; const precio = Number(p['precio']); const costo = costoDe(ls); return { id: Number(p['id']), nombre: p['nombre'], precio, categoria_id: Number(p['categoria_id']), categoria: p['categoria'], lineas: ls, por_sucursal: rs.get(Number(p['id'])) ?? {}, costo, margen: ls.length && precio > 0 ? Math.round(((precio - costo) / precio) * 100) : null }; }),
           extras: exs.map((x) => ({ id: Number(x['id']), nombre: x['nombre'], grupo: x['grupo'] ?? null, sucursal_id: x['sucursal_id'] === null ? null : Number(x['sucursal_id']), lineas: re.get(Number(x['id'])) ?? [] })),
         };

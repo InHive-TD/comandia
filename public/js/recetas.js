@@ -203,7 +203,7 @@ function rcFila(l) {
     const m = l.unidad ? { v: l.cantidad, u: l.unidad } : i ? rcMostrar(l.cantidad, i.unidad) : { v: l.cantidad, u: 'g' };
     poner(l.insumo_id, m.u); cant.value = String(m.v); if (l.merma > 0) merma.value = String(l.merma);
   } else poner('', null);
-  ins.addEventListener('change', () => { poner(ins.value, null); rcTotal(); });
+  ins.addEventListener('change', () => { poner(ins.value, null); const mi = rcInsumo(Number(ins.value)); if (mi && mi.merma_pct > 0 && merma.value === '') merma.value = String(mi.merma_pct); rcTotal(); });
   cant.addEventListener('input', rcTotal); uni.addEventListener('change', rcTotal); merma.addEventListener('input', rcTotal); if (modo) modo.addEventListener('change', rcTotal);
   f.append(ins, cant, uni, merma, quitar);
   f.leer = () => {

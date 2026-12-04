@@ -749,6 +749,27 @@ async function actualizarV2(): Promise<void> {
     INDEX idx_invlote_cad (negocio_id, sucursal_id, caduca)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await asegurarColumna('inv_lotes', 'abierto_en', 'DATE NULL');   // después del CREATE: en bases sin la tabla fallaba el arranque
+  // Inventario v3: SKU, ubicación, temporada, control básico y merma por defecto en el insumo; proveedor/marca/SKU/% útil por presentación; flete, descuento e IVA por compra
+  await asegurarColumna('inv_insumos', 'sku', 'VARCHAR(40) NULL');
+  await asegurarColumna('inv_insumos', 'ubicacion', 'VARCHAR(40) NULL');
+  await asegurarColumna('inv_insumos', 'temp_ini', 'TINYINT UNSIGNED NULL');       // mes (1-12) en que empieza la temporada; NULL = todo el año
+  await asegurarColumna('inv_insumos', 'temp_fin', 'TINYINT UNSIGNED NULL');
+  await asegurarColumna('inv_insumos', 'control', "VARCHAR(10) NOT NULL DEFAULT 'exacto'");   // 'basico' = no se descuenta por receta ni se cuenta (sal, aceite de freír…)
+  await asegurarColumna('inv_insumos', 'merma_pct', 'DECIMAL(5,2) NOT NULL DEFAULT 0');       // merma de limpieza por defecto al usarlo en una receta
+  await asegurarColumna('inv_presentaciones', 'proveedor_id', 'INT UNSIGNED NULL');
+  await asegurarColumna('inv_presentaciones', 'marca', 'VARCHAR(60) NULL');
+  await asegurarColumna('inv_presentaciones', 'sku', 'VARCHAR(40) NULL');             // código de barras o clave del proveedor
+  await asegurarColumna('inv_presentaciones', 'util_pct', 'DECIMAL(5,2) NULL');       // % aprovechable (lata 250 g con 72 % escurrido)
+  await asegurarColumna('inv_compras', 'flete', 'DECIMAL(12,2) NOT NULL DEFAULT 0');
+  await asegurarColumna('inv_compras', 'descuento', 'DECIMAL(12,2) NOT NULL DEFAULT 0');
+  await asegurarColumna('inv_compras', 'iva_pct', 'DECIMAL(5,2) NOT NULL DEFAULT 0');  // IVA acreditable incluido en los precios capturados
+  await asegurarColumna('inv_compra_items', 'presentacion_id', 'INT UNSIGNED NULL');
+  await asegurarColumna('inv_compra_items', 'costo_real', 'DECIMAL(12,4) NULL');      // costo por unidad ya con flete, descuento e IVA
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_ubicaciones (
+    negocio_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(40) NOT NULL,
+    PRIMARY KEY (negocio_id, nombre)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_consumo (
     orden_id INT UNSIGNED NOT NULL,
     item_id INT UNSIGNED NOT NULL,

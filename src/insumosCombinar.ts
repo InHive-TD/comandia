@@ -158,7 +158,7 @@ export async function combinarInsumos(nid: number, destinoId: number, origenId: 
         d.costo = IF(d.costo = 0, o.costo / ?, d.costo), d.minimo = IF(d.minimo = 0, o.minimo * ?, d.minimo),
         d.proveedor_id = COALESCE(d.proveedor_id, o.proveedor_id), d.categoria = COALESCE(NULLIF(d.categoria, ''), o.categoria),
         d.vida_util = COALESCE(d.vida_util, o.vida_util), d.vida_abierto = COALESCE(d.vida_abierto, o.vida_abierto),
-        d.paquete = COALESCE(d.paquete, o.paquete * ?), d.pieza_gramos = COALESCE(d.pieza_gramos, o.pieza_gramos)
+        d.paquete = COALESCE(d.paquete, o.paquete * ?), d.pieza_gramos = COALESCE(d.pieza_gramos, o.pieza_gramos), d.sku = COALESCE(d.sku, o.sku), d.ubicacion = COALESCE(d.ubicacion, o.ubicacion), d.temp_ini = COALESCE(d.temp_ini, o.temp_ini), d.temp_fin = COALESCE(d.temp_fin, o.temp_fin)
       WHERE d.id = ?`, [origenId, k, k, k, destinoId]);
     // Alias: el nombre del que desaparece (y los suyos) apuntan al principal
     await tx.ejecutar('UPDATE inv_insumo_alias SET insumo_id = ? WHERE insumo_id = ?', [destinoId, origenId]);
