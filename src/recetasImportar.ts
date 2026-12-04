@@ -21,7 +21,7 @@ const ALIAS_UNIDAD: Record<string, string> = {
   pza: 'pza', pzas: 'pza', pz: 'pza', pieza: 'pza', piezas: 'pza', unidad: 'pza', unidades: 'pza', u: 'pza', docena: 'docena', docenas: 'docena',
 };
 /** Texto de unidad de la planilla → unidad estándar, o null si no se reconoce (se prueba con las propias de la empresa). */
-function unidadDe(t: string, propias: Set<string>): string | null {
+export function unidadDe(t: string, propias: Set<string>): string | null {
   const n = normalizar(t).replace(/\.$/, '');
   if (n === '') return '';
   if (ALIAS_UNIDAD[n]) return ALIAS_UNIDAD[n];
@@ -30,7 +30,7 @@ function unidadDe(t: string, propias: Set<string>): string | null {
   return null;
 }
 
-function textoCelda(v: ExcelJS.CellValue): string {
+export function textoCelda(v: ExcelJS.CellValue): string {
   if (v === null || v === undefined) return '';
   if (typeof v === 'string') return v.trim();
   if (typeof v === 'number') return String(v);
@@ -42,7 +42,7 @@ function textoCelda(v: ExcelJS.CellValue): string {
   }
   return '';
 }
-const numeroDe = (t: string): number => Number(t.replace(/\s/g, '').replace(',', '.'));
+export const numeroDe = (t: string): number => Number(t.replace(/\s/g, '').replace(',', '.'));
 
 /** Distancia de edición (para sugerir «tomate» ante «tomates» o «jitomate»). */
 function distancia(a: string, b: string): number {

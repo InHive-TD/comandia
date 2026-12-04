@@ -1167,3 +1167,13 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .ins-pres-fila > button { align-self: end; min-height: 48px; }
 @media (max-width: 760px) { .ins-pres-fila { grid-template-columns: 1fr 1fr; } }
 .ins-cab { display: inline-flex; align-items: center; gap: .3rem; }
+
+/* Categorías de insumos: compactas, en una sola línea */
+.inv-cats { align-items: center; }
+.inv-cat-nueva { display: inline-flex; gap: .3rem; max-width: none; }
+.inv-cat-nueva input[type="text"] { width: 11rem; min-height: 34px; padding: 4px 10px; font-size: .9rem; }
+.inv-cat-nueva .btn { min-height: 34px; padding: 0 .7rem; }
+.inv-cat { font-size: .9rem; }
+.inv-excel { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
+.inv-imp-lista { max-height: 16rem; overflow: auto; margin: .5rem 0; }
+.inv-imp-fila { padding: .15rem 0; font-size: .9rem; }

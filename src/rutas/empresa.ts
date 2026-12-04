@@ -11,6 +11,7 @@ import { sucursalesActivas } from '../negocio.js';
 import { efectivo, estadoPedidosCliente, pestanasCliente, pestanasDe } from '../pedidosClientes.js';
 import { rutasAdminProductos } from './admin/productos.js';
 import { rutasAdminImportar } from './admin/importar.js';
+import { rutasAdminInsumosExcel } from './admin/insumosExcel.js';
 import { rutasCategorias } from './admin/categorias.js';
 import { rutasEstaciones } from './admin/estaciones.js';
 import { rutasParrillas } from './admin/parrillas.js';
@@ -62,7 +63,7 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
   await app.register(rutasEventos);
   await app.register(rutasManifiesto);
   // Menú y administración del catálogo (cada archivo documenta sus reglas y permisos)
-  for (const grupo of [rutasPerfil, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminRecetas, rutasAcceso]) {
+  for (const grupo of [rutasPerfil, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminInsumosExcel, rutasAdminRecetas, rutasAcceso]) {
     await app.register(grupo);
   }
 

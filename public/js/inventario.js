@@ -269,11 +269,18 @@ function formInsumo(i) {
   const fila1 = el('div', 'ins-fila'); const c1 = el('label', 'ins-c', 'Nombre'); c1.append(nombre); const c2 = el('label', 'ins-c', 'Categoría'); c2.append(cat); fila1.append(c1, c2);
   const fila2 = el('div', 'ins-fila ins-fila-chips'); fila2.append(chips, famSel, uniNueva);
   const fila4 = el('div', 'ins-fila'); const c4 = el('label', 'ins-c', 'Proveedor habitual'); c4.append(prov); fila4.append(c4, etqMin);
+  // ¿Dónde aparece? Solo al crear: el administrador de la empresa elige general o una sucursal; el de sucursal crea solo para la suya.
+  const alcance = el('select');
+  alcance.append(new Option('Todas las sucursales (general)', ''));
+  for (const sc of inv.sucursales) alcance.append(new Option('Solo en ' + sc.nombre, String(sc.id)));
+  const etqAlcance = el('label', 'ins-c'); etqAlcance.append(cabeza(document.createTextNode('¿Dónde aparece? '), tipInv('General: lo ven todas las sucursales (cada una lo puede deshabilitar). Solo en una sucursal: existe únicamente ahí. El administrador de una sucursal solo crea insumos para la suya.')), alcance);
+  const notaAlcance = el('small', 'ayuda', 'Este insumo se creará solo para tu sucursal.');
+  const puedeElegirAlcance = !i && d.puede_editar_catalogo && inv.sucursales.length > 1;
   f.append(
     paso(1, '¿Qué es?'), fila1,
     paso(2, '¿Cómo lo usas en tus recetas?'), fila2, ayudaOtra, bloquePieza,
     paso(3, '¿Cómo lo compras?', 'Cada presentación calcula sola el costo.'), pres.nodo, etqCosto,
-    el('div', 'ins-sep'), fila4);
+    el('div', 'ins-sep'), fila4, ...(puedeElegirAlcance ? [etqAlcance] : (!i && !d.puede_editar_catalogo ? [notaAlcance] : [])));
   if (!i && pres.vacia()) pres.agregar();
 
   // Más opciones (todo opcional)
@@ -302,7 +309,7 @@ function formInsumo(i) {
     const lp = pres.leer();
     if (lp.some((x) => !x.ok)) { invError('Cada presentación necesita en qué se compra y cuánto trae, en una unidad que se pueda convertir a la del insumo (o quítala).'); return; }
     try {
-      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value });
+      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: lp.map((x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio })) });
       avisar(i ? 'Insumo actualizado' : 'Insumo agregado');
@@ -356,27 +363,85 @@ function tabInsumos(c, d) {
     return [nom, i.categoria || '—', unid, dinero.format(i.costo), i.minimo ? num(i.minimo) + ' ' + u : '—',
       (d.proveedores.find((p) => p.id === i.proveedor_id) || {}).nombre || '—', origen, acc];
   });
-  c.append(filas.length ? tabla(['Insumo', 'Categoría', 'Unidad madre', 'Costo', 'Mínimo', 'Proveedor', 'Origen', ''], filas) : el('p', 'ayuda', 'Aún no hay insumos. Agrega el primero.'));
+  // Excel: plantilla en blanco, exportar lo que hay (para editar y volver a subir) e importar
+  const barra = el('div', 'inv-excel');
+  const enlace = (txt, url, tip) => { const a = el('a', 'btn chico', txt); a.href = url; a.download = ''; a.title = tip; return a; };
+  barra.append(
+    enlace('📄 Plantilla Excel', API + 'admin/insumos-plantilla.php', 'Archivo en blanco con listas desplegables e instrucciones'),
+    enlace('📤 Exportar insumos', API + 'admin/insumos-plantilla.php?datos=1', 'Descarga tus insumos actuales en Excel: edítalos y vuelve a subirlos para actualizarlos'),
+    boton('📥 Importar Excel', abrirImportarInsumos, 'btn chico'));
+  c.append(barra);
+  c.append(filas.length ? tabla(['Insumo', 'Categoría', 'Unidad madre', 'Costo', 'Mínimo', 'Proveedor', 'Origen', ''], filas) : el('p', 'ayuda', 'Aún no hay insumos. Agrega el primero o impórtalos desde Excel.'));
   const w = el('div', 'inv-editor'); w.id = 'inv-editor'; w.hidden = true; c.append(w);
   if (dueno) c.append(panelCategorias(inv.datos));
   const n = el('details', 'inv-nuevo'); n.open = !filas.length; n.append(el('summary', '', '+ Nuevo insumo'), formInsumo(null)); c.append(n);
 }
 
+/** Importar insumos desde Excel: vista previa y confirmación (la plantilla y sus columnas las define el servidor). */
+function abrirImportarInsumos() {
+  const dlg = el('dialog', 'dlg-ancho');
+  const caja = el('div', 'formulario dialogo');
+  const archivo = el('input'); archivo.type = 'file'; archivo.accept = '.xlsx';
+  const vista = el('div'); const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+  const cerrar = boton('Cerrar', () => { dlg.close(); dlg.remove(); }, 'btn');
+  const ok = boton('Guardar insumos', async () => {
+    err.textContent = '';
+    try {
+      const r = await enviar(true);
+      dlg.close(); dlg.remove();
+      await cargarInventario();
+      avisar(`Listo: ${r.creados} creado${r.creados === 1 ? '' : 's'}, ${r.actualizados} actualizado${r.actualizados === 1 ? '' : 's'}${r.omitidos ? ` · ${r.omitidos} fila(s) omitida(s)` : ''}`);
+    } catch (e) { err.textContent = e.message; }
+  }, 'btn principal'); ok.hidden = true;
+  const enviar = async (confirmar) => {
+    const f = archivo.files[0]; if (!f) throw new Error('Elige la planilla de Excel (.xlsx).');
+    const datos = new FormData(); datos.append('planilla', f); datos.append('confirmar', confirmar ? '1' : '0');
+    return pedir(API + 'admin/insumos-importar.php', { method: 'POST', body: datos });
+  };
+  archivo.addEventListener('change', async () => {
+    err.textContent = ''; vista.replaceChildren(); ok.hidden = true;
+    if (!archivo.files[0]) return;
+    try {
+      const v = await enviar(false);
+      vista.append(el('p', 'ayuda', `${v.filas} fila${v.filas === 1 ? '' : 's'} leída${v.filas === 1 ? '' : 's'}: ${v.crear} insumo${v.crear === 1 ? '' : 's'} nuevo${v.crear === 1 ? '' : 's'} y ${v.actualizar} por actualizar.`));
+      const nota = (t, l) => { if (l.length) vista.append(el('p', 'ayuda', `${t}: ${l.join(', ')}.`)); };
+      nota('Categorías nuevas', v.categorias_nuevas); nota('Proveedores nuevos', v.proveedores_nuevos); nota('Unidades propias nuevas', v.unidades_nuevas);
+      for (const a of v.avisos) vista.append(el('p', 'ayuda', a));
+      if (v.errores.length) { const e = el('div', 'msg-error'); e.append(el('strong', '', `${v.errores.length} problema${v.errores.length === 1 ? '' : 's'} (esas filas se omiten):`)); for (const x of v.errores.slice(0, 15)) e.append(el('div', '', `Fila ${x.fila}: ${x.mensaje}`)); vista.append(e); }
+      const lista = el('div', 'inv-imp-lista');
+      for (const it of v.items.slice(0, 60)) { const l = el('div', 'inv-imp-fila'); l.append(el('span', it.accion === 'crear' ? 'chip ex-res todos' : 'chip', it.accion === 'crear' ? 'Nuevo' : 'Actualiza'), document.createTextNode(' ' + it.nombre + (it.presentaciones ? ` · ${it.presentaciones} presentación${it.presentaciones === 1 ? '' : 'es'}` : ''))); lista.append(l); }
+      if (v.items.length > 60) lista.append(el('p', 'ayuda', `… y ${v.items.length - 60} más.`));
+      vista.append(lista);
+      ok.hidden = v.items.length === 0;
+    } catch (e) { err.textContent = e.message; }
+  });
+  const acc = el('div', 'acciones-dialogo'); acc.append(cerrar, ok);
+  caja.append(el('h2', '', 'Importar insumos desde Excel'),
+    el('p', 'ayuda', 'Descarga la plantilla (o exporta tus insumos), llénala o edítala y súbela. Si el insumo ya existe se actualiza solo en lo que escribas; si no, se crea. Verás una vista previa antes de guardar.'),
+    archivo, vista, err, acc);
+  dlg.append(caja); document.body.append(dlg); dlg.showModal();
+}
+
 /** Categorías de insumos (carnes, abarrotes…): se usan al filtrar existencias, compras, mermas y proveedores. */
 function panelCategorias(d) {
   const det = el('details', 'inv-nuevo'); det.open = !d.categorias.length;
-  det.append(el('summary', '', 'Categorías de insumos'));
-  const lista = el('div', 'inv-cats');
+  det.append(el('summary', '', `Categorías de insumos (${d.categorias.length})`));
+  const caja = el('div', 'inv-cats');
   for (const k of d.categorias) {
     const ch = el('span', 'inv-cat');
     ch.append(el('span', '', k),
       boton('✎', async () => { const n = prompt('Nuevo nombre de la categoría', k); if (n && n.trim() && n.trim() !== k) invEnviar({ accion: 'categoria_renombrar', actual: k, nombre: n.trim() }, 'Categoría renombrada'); }),
       boton('✕', async () => { if (await confirmar('¿Eliminar la categoría ' + k + '? Sus insumos quedan sin categoría.')) invEnviar({ accion: 'categoria_eliminar', nombre: k }, 'Categoría eliminada'); }));
-    lista.append(ch);
+    caja.append(ch);
   }
-  const nueva = entrada('text', '', { maxLength: 40, placeholder: 'Nueva categoría (Ej. Carnes)' });
-  const fila = el('div', 'inv-cat-nueva'); fila.append(nueva, boton('＋ Agregar', () => { if (nueva.value.trim()) invEnviar({ accion: 'categoria_crear', nombre: nueva.value.trim() }, 'Categoría agregada'); }, 'btn primario'));
-  det.append(lista, fila);
+  // Alta compacta en la misma línea que las categorías
+  const nueva = entrada('text', '', { maxLength: 40, placeholder: 'Nueva categoría' });
+  const alta = () => { if (nueva.value.trim()) invEnviar({ accion: 'categoria_crear', nombre: nueva.value.trim() }, 'Categoría agregada'); };
+  nueva.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); alta(); } });
+  const fila = el('span', 'inv-cat-nueva'); fila.append(nueva, boton('＋', alta, 'btn principal'));
+  fila.lastChild.title = 'Agregar categoría'; fila.lastChild.setAttribute('aria-label', 'Agregar categoría');
+  caja.append(fila);
+  det.append(caja);
   return det;
 }
 

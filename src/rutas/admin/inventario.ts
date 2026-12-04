@@ -278,6 +278,15 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
         return id;
       };
 
+      /** Alcance de un insumo NUEVO: el gerente solo crea para su sucursal; el dueño elige general (null) o una sucursal. */
+      const alcanceNuevo = async (v: unknown): Promise<number | null> => {
+        if (yo.alcance !== null) return yo.alcance;
+        const id = entero(v);
+        if (id <= 0) return null;
+        if (!(await fila('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [id, nid]))) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
+        return id;
+      };
+
       switch (accion) {
         /* ---------------- Catálogo de insumos ---------------- */
         case 'insumo_crear':
@@ -310,7 +319,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           try {
             if (accion === 'insumo_crear') {
               const [est, fe] = estandarDe(unidad);
-              const r = await ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, categoria, unidad, costo, minimo, proveedor_id, sucursal_id, creado_por, estandar, factor_estandar, vida_util, preparacion, rendimiento, vida_abierto, paquete, pieza_gramos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, nombre, categoria, unidad, costo, minimo, prov, yo.alcance, yo.id, est, fe, vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG]);
+              const r = await ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, categoria, unidad, costo, minimo, proveedor_id, sucursal_id, creado_por, estandar, factor_estandar, vida_util, preparacion, rendimiento, vida_abierto, paquete, pieza_gramos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, nombre, categoria, unidad, costo, minimo, prov, await alcanceNuevo(d['sucursal_id']), yo.id, est, fe, vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG]);
               reply.code(201);
               return { ok: true, id: r.insertId };
             }
