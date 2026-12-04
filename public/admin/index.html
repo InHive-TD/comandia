@@ -191,6 +191,7 @@
               <button id="btn-nuevo" class="btn chico principal" type="button">＋ Nuevo platillo</button>
               <button id="btn-carga" data-titulo="Platillos · Carga masiva" class="btn chico" type="button" title="Crear o actualizar muchos platillos con una plantilla de Excel">Importar desde Excel</button>
               <button id="btn-recetas" data-titulo="Platillos · Recetas" class="btn chico" type="button" title="Qué insumos gasta cada platillo: costo, margen y descuento de inventario" hidden>Recetas</button>
+              <a id="btn-recetas-excel" class="btn chico" href="../api/admin/recetas-plantilla.php?platillos=1" download title="Descarga un Excel con todos tus platillos (y las recetas que ya tienen) para completarlo y subirlo en Recetas → Importar Excel" hidden>📤 Excel de recetas</a>
               <button id="btn-categorias" class="btn chico btn-categorias-platillos" type="button" title="Ver, agregar y acomodar las categorías de platillos">Categorías de platillos</button>
             </span>
           </div>
@@ -1162,7 +1163,7 @@
     <div class="formulario dialogo">
       <h2>Importar recetas desde Excel</h2>
       <p class="ayuda">Una fila por ingrediente: Platillo, Insumo, Cantidad, Unidad (g, kg, ml, pza… o una presentación como «lata»), Merma % y Sucursal (opcional). Verás una vista previa antes de guardar; la receta que subas reemplaza a la que ya tenía ese platillo.</p>
-      <div><a class="btn chico" href="../api/admin/recetas-plantilla.php" download>📄 Descargar plantilla (Excel)</a></div>
+      <div><a class="btn chico" href="../api/admin/recetas-plantilla.php" download>📄 Plantilla en blanco</a> <a class="btn chico" href="../api/admin/recetas-plantilla.php?platillos=1" download title="Trae todos tus platillos y las recetas que ya tienen, para completar y subir">📤 Plantilla con mis platillos</a></div>
       <label>Planilla (.xlsx) <input id="rci-archivo" type="file" accept=".xlsx"></label>
       <div id="rci-vista"></div>
       <p id="rci-error" class="msg-error" role="alert"></p>
@@ -1274,6 +1275,6 @@
   <script src="../js/admin.js?v=202612041300"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612020100"></script>
-  <script src="../js/recetas.js?v=202612041300"></script>
+  <script src="../js/recetas.js?v=202612041400"></script>
 </body>
 </html>

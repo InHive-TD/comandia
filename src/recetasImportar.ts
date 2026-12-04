@@ -70,7 +70,8 @@ function parecidos<T extends { nombre: string }>(clave: string, catalogo: T[], m
 }
 
 /* ---------------- Plantilla ---------------- */
-export async function plantillaRecetas(nid: number): Promise<Buffer> {
+/** precargar = true: la hoja «Recetas» sale con TODOS los platillos (y las recetas que ya tienen) lista para completar y volver a subir. */
+export async function plantillaRecetas(nid: number, precargar = false): Promise<Buffer> {
   const { default: ExcelJSLib } = await import('exceljs');
   const libro = new ExcelJSLib.Workbook();
   libro.creator = 'Comandia';
@@ -88,6 +89,7 @@ export async function plantillaRecetas(nid: number): Promise<Buffer> {
     'Merma %: opcional. Si el insumo rinde 90 % al limpiarlo, escribe 10.',
     'Sucursal: opcional. Vacío = receta general; con el nombre de una sucursal, esa receta reemplaza a la general solo ahí.',
     '',
+    ...(precargar ? ['Este archivo ya trae tus platillos. Los que ya tienen receta salen con sus ingredientes (edítalos); los que no, con una fila vacía: escribe Insumo y Cantidad. Para más ingredientes copia el nombre del platillo en otra fila. Las filas sin Insumo ni Cantidad se ignoran.'] : []),
     'Al subir el archivo verás una vista previa antes de guardar. Una receta que subas REEMPLAZA a la que ya tenía ese platillo.',
   ];
   textos.forEach((t, i) => { const c = hi.getCell(i + 1, 1); c.value = t; c.alignment = { wrapText: true, vertical: 'top' }; if (i === 0) c.font = { bold: true, size: 16, color: { argb: color } }; });
@@ -97,6 +99,25 @@ export async function plantillaRecetas(nid: number): Promise<Buffer> {
     h.views = [{ state: 'frozen', ySplit: 1 }];
   };
   const hr = libro.addWorksheet('Recetas'); encabezado(hr);
+  if (precargar) {
+    const gen = await filas('SELECT r.producto_id, i.nombre AS insumo, r.cantidad, COALESCE(r.unidad, i.unidad) AS unidad, r.merma FROM inv_recetas r JOIN inv_insumos i ON i.id = r.insumo_id WHERE i.negocio_id = ? ORDER BY i.nombre', [nid]);
+    const suc = await filas('SELECT r.producto_id, s.nombre AS sucursal, i.nombre AS insumo, r.cantidad, COALESCE(r.unidad, i.unidad) AS unidad, r.merma FROM inv_receta_sucursal r JOIN inv_insumos i ON i.id = r.insumo_id JOIN sucursales s ON s.id = r.sucursal_id WHERE i.negocio_id = ? ORDER BY s.id, i.nombre', [nid]);
+    const prods = await filas('SELECT id, nombre FROM productos WHERE negocio_id = ? ORDER BY nombre', [nid]);
+    let r = 2;
+    const poner = (nombre: string, f: Record<string, unknown> | null, sucursal: string): void => {
+      hr.getCell(r, 1).value = nombre;
+      if (f) { hr.getCell(r, 2).value = String(f['insumo']); hr.getCell(r, 3).value = Number(f['cantidad']); hr.getCell(r, 4).value = String(f['unidad'] ?? ''); if (Number(f['merma']) > 0) hr.getCell(r, 5).value = Number(f['merma']); }
+      if (sucursal) hr.getCell(r, 6).value = sucursal;
+      r++;
+    };
+    for (const p of prods) {
+      const id = Number(p['id']), nombre = String(p['nombre']);
+      const g = gen.filter((x) => Number(x['producto_id']) === id);
+      if (g.length) g.forEach((x) => poner(nombre, x, '')); else poner(nombre, null, '');
+      suc.filter((x) => Number(x['producto_id']) === id).forEach((x) => poner(nombre, x, String(x['sucursal'])));
+    }
+    hr.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 6 } };
+  }
   const he = libro.addWorksheet('Ejemplo'); encabezado(he);
   const ej: (string | number)[][] = [['Taco de pastor', 'Tortilla de maíz', 3, 'pza', '', ''], ['Taco de pastor', 'Carne al pastor', 90, 'g', '', ''], ['Taco de pastor', 'Cebolla', 15, 'g', 10, ''], ['Taco de pastor', 'Salsa roja', 30, 'ml', '', ''], ['Salsa roja', 'Jitomate', 500, 'g', 10, ''], ['Salsa roja', 'Chile de árbol', 20, 'g', '', '']];
   ej.forEach((f, r) => f.forEach((v, c) => { he.getCell(r + 2, c + 1).value = v === '' ? null : v; he.getRow(r + 2).font = { italic: true, color: { argb: 'FF6F5F52' } }; }));
@@ -142,7 +163,7 @@ async function leerFilas(planilla: Buffer, propias: Set<string>, errores: { fila
     if (n === 1) return;
     const g = (k: string): string => (col.has(k) ? textoCelda(row.getCell(col.get(k)!).value) : '');
     const platillo = g('platillo'), insumo = g('insumo'), cant = g('cantidad');
-    if (platillo === '' && insumo === '' && cant === '') return;
+    if (insumo === '' && cant === '') return;   // platillo sin ingredientes aún (plantilla precargada) o fila vacía
     if (platillo === '' || insumo === '') { errores.push({ fila: n, mensaje: 'Falta el platillo o el insumo.' }); return; }
     const cantidad = numeroDe(cant);
     if (!Number.isFinite(cantidad) || cantidad <= 0) { errores.push({ fila: n, mensaje: `La cantidad de “${insumo}” debe ser un número mayor a 0.` }); return; }

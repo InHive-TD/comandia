@@ -184,7 +184,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
       .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .header('Content-Disposition', 'attachment; filename="plantilla-recetas.xlsx"')
       .header('Cache-Control', 'no-store')
-      .send(await plantillaRecetas(req.negocio.id));
+      .send(await plantillaRecetas(req.negocio.id, (req.query as Record<string, string>)['platillos'] === '1'));
   });
   app.post('/admin/recetas-importar', async (req) => {
     await exigirDueno(req);
