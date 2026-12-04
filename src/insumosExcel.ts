@@ -13,6 +13,7 @@ import type ExcelJS from 'exceljs';
 import { filas, transaccion } from './db.js';
 import { fallo } from './errores.js';
 import { normalizar } from './importacion.js';
+import { nivelEntre } from './insumosCombinar.js';
 import { numeroDe, textoCelda, unidadDe } from './recetasImportar.js';
 import { FACTOR, UNIDADES, estandarDe } from './unidades.js';
 
@@ -64,6 +65,11 @@ async function contexto(nid: number, alcance: number | null): Promise<Ctx> {
   const existentes: Ctx['existentes'] = new Map();
   for (const i of await filas('SELECT id, nombre, unidad, sucursal_id, activo, preparacion, rendimiento FROM inv_insumos WHERE negocio_id = ?', [nid])) {
     existentes.set(normalizar(String(i['nombre'])), { id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), sucursal_id: i['sucursal_id'] === null ? null : Number(i['sucursal_id']), activo: Number(i['activo']) === 1, preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']) });
+  }
+  // Nombres de insumos que se combinaron con otro: se reconocen como el principal (no se vuelve a crear el duplicado)
+  for (const a of await filas('SELECT a.alias_norm, i.id, i.nombre, i.unidad, i.sucursal_id, i.activo, i.preparacion, i.rendimiento FROM inv_insumo_alias a JOIN inv_insumos i ON i.id = a.insumo_id WHERE a.negocio_id = ?', [nid])) {
+    const k = String(a['alias_norm']);
+    if (!existentes.has(k)) existentes.set(k, { id: Number(a['id']), nombre: String(a['nombre']), unidad: String(a['unidad']), sucursal_id: a['sucursal_id'] === null ? null : Number(a['sucursal_id']), activo: Number(a['activo']) === 1, preparacion: Number(a['preparacion']) === 1, rendimiento: a['rendimiento'] === null ? null : Number(a['rendimiento']) });
   }
   return {
     nid, alcance, existentes,
@@ -215,7 +221,7 @@ async function armarPlan(ctx: Ctx, planilla: Buffer): Promise<{ items: Item[]; v
   for (const f of filasLeidas) {
     const nombre = (f.v['nombre'] ?? '').trim();
     if (!nombre) { errores.push({ fila: f.fila, mensaje: 'Falta el nombre del insumo.' }); continue; }
-    const k = normalizar(nombre); grupos.set(k, [...(grupos.get(k) ?? []), f]);
+    const k0 = normalizar(nombre); const k = ctx.existentes.has(k0) ? normalizar(ctx.existentes.get(k0)!.nombre) : k0; grupos.set(k, [...(grupos.get(k) ?? []), f]);
   }
   const items: Item[] = [];
   const provNuevos = new Set<string>(), catNuevas = new Set<string>(), uniNuevas = new Set<string>();
@@ -223,6 +229,7 @@ async function armarPlan(ctx: Ctx, planilla: Buffer): Promise<{ items: Item[]; v
   for (const [k, fs] of grupos) {
     const f0 = fs[0]!; const nombre = f0.v['nombre']!.trim().slice(0, 80);
     const ex = ctx.existentes.get(k) ?? null;
+    if (!ex) { const par = [...ctx.existentes.values()].filter((e) => e.activo && ['igual', 'parecido'].includes(String(nivelEntre(nombre, e.nombre)))).map((e) => e.nombre); if (par.length) avisos.push(`«${nombre}» se parece a ${par.slice(0, 3).map((x) => '«' + x + '»').join(', ')}: se creará como insumo aparte. Si es el mismo, escribe el nombre existente.`); }
     const fallar = (m: string, fila = f0.fila): void => { errores.push({ fila, mensaje: `${nombre}: ${m}` }); };
     const antes = errores.length;
     if (ex && !ex.activo) { fallar('está archivado; reactívalo desde la pantalla de insumos.'); continue; }

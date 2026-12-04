@@ -221,6 +221,7 @@ export async function vistaPrevia(nid: number, planilla: Buffer): Promise<Vista>
   for (const p of cat.productos) { const k = normalizar(p.nombre); porProd.set(k, [...(porProd.get(k) ?? []), p]); }
   const porIns = new Map<string, (typeof cat.insumos)[number]>();
   for (const i of cat.insumos) porIns.set(normalizar(i.nombre), i);
+  for (const a of await filas('SELECT alias_norm, insumo_id FROM inv_insumo_alias WHERE negocio_id = ?', [nid])) { const i = cat.insumos.find((x) => x.id === Number(a['insumo_id'])); if (i && !porIns.has(String(a['alias_norm']))) porIns.set(String(a['alias_norm']), i); }
   const grupos = new Map<string, Vista['platillos'][number]>();
   const insumosVistos = new Map<string, Vista['insumos'][number]>();
   for (const f of leidas) {

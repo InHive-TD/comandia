@@ -309,6 +309,10 @@ function formInsumo(i) {
     const lp = pres.leer();
     if (lp.some((x) => !x.ok)) { invError('Cada presentación necesita en qué se compra y cuánto trae, en una unidad que se pueda convertir a la del insumo (o quítala).'); return; }
     try {
+      if (!i && nombre.value.trim()) {
+        const par = (await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_similares', nombre: nombre.value })).similares;
+        if (par.length && !(await confirmar(`Ya tienes ${par.length === 1 ? 'un insumo parecido' : 'insumos parecidos'}: ${par.map((x) => x.nombre + ' (' + (UNIDAD_TXT[x.unidad] || x.unidad) + ')').join(', ')}. Si es el mismo, mejor no lo dupliques: usa el que ya existe y agrégale otra presentación. ¿Crear «${nombre.value.trim()}» de todos modos?`, { si: 'Crear de todos modos' }))) return;
+      }
       const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: lp.map((x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio })) });
@@ -370,11 +374,76 @@ function tabInsumos(c, d) {
     enlace('📄 Plantilla Excel', API + 'admin/insumos-plantilla.php', 'Archivo en blanco con listas desplegables e instrucciones'),
     enlace('📤 Exportar insumos', API + 'admin/insumos-plantilla.php?datos=1', 'Descarga tus insumos actuales en Excel: edítalos y vuelve a subirlos para actualizarlos'),
     boton('📥 Importar Excel', abrirImportarInsumos, 'btn chico'));
+  if (dueno) barra.append(boton('🔍 Revisar duplicados', abrirDuplicados, 'btn chico'));
   c.append(barra);
   c.append(filas.length ? tabla(['Insumo', 'Categoría', 'Unidad madre', 'Costo', 'Mínimo', 'Proveedor', 'Origen', ''], filas) : el('p', 'ayuda', 'Aún no hay insumos. Agrega el primero o impórtalos desde Excel.'));
   const w = el('div', 'inv-editor'); w.id = 'inv-editor'; w.hidden = true; c.append(w);
   if (dueno) c.append(panelCategorias(inv.datos));
   const n = el('details', 'inv-nuevo'); n.open = !filas.length; n.append(el('summary', '', '+ Nuevo insumo'), formInsumo(null)); c.append(n);
+}
+
+/** Revisar duplicados: grupos de insumos con nombres parecidos y combinarlos en uno solo (solo si cuadran en tipo de medida). */
+function razonNoCombina(o, d) {
+  if (o.id === d.id) return 'Es el mismo insumo.';
+  if (!!o.preparacion !== !!d.preparacion) return 'Uno es una preparación y el otro un insumo.';
+  const fam = (u) => U_FAMILIA[u] || 'propia:' + u;
+  if (fam(o.unidad) !== fam(d.unidad)) return `No coinciden en tipo de medida (${o.nombre}: ${UNIDAD_TXT[o.unidad]}; ${d.nombre}: ${UNIDAD_TXT[d.unidad]}).`;
+  if (d.sucursal_id !== null && d.sucursal_id !== o.sucursal_id) return `«${d.nombre}» solo existe en una sucursal: elige como principal el general o el de la misma sucursal.`;
+  return null;
+}
+async function abrirDuplicados() {
+  const dlg = el('dialog', 'dlg-ancho'); const caja = el('div', 'formulario dialogo'); dlg.append(caja);
+  const lista = el('div'); const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+  const rel = entrada('checkbox', ''); const lrel = el('label', 'inv-check'); lrel.append(rel, document.createTextNode(' Incluir nombres relacionados (uno contiene al otro) '), tipInv('Por ejemplo «Salsa roja» y «Salsa roja de la casa». Pueden ser distintos: revisa antes de combinar.'));
+  const nivelTxt = { igual: 'Mismo nombre', parecido: 'Muy parecidos', relacionado: 'Relacionados' };
+  const combinar = async (origen, destino) => {
+    const ok = await confirmar(`¿Combinar «${origen.nombre}» en «${destino.nombre}»? Sus existencias, lotes, compras, historial, presentaciones y recetas pasan a «${destino.nombre}» (convertidas a ${UNIDAD_TXT[destino.unidad]}) y «${origen.nombre}» desaparece. «${origen.nombre}» queda como otro nombre de «${destino.nombre}» para futuras importaciones. No se puede deshacer.`, { si: 'Combinar', peligro: true });
+    if (!ok) return;
+    err.textContent = '';
+    try { await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_combinar', destino_id: destino.id, origen_id: origen.id }); avisar(`«${origen.nombre}» combinado en «${destino.nombre}»`); await cargarInventario(); await pintar(); }
+    catch (e) { err.textContent = e.message; }
+  };
+  async function pintar() {
+    lista.replaceChildren(el('p', 'ayuda', 'Buscando…'));
+    let r; try { r = await pedir(API + 'admin/inventario/duplicados.php?relacionados=' + (rel.checked ? '1' : '0')); } catch (e) { err.textContent = e.message; return; }
+    lista.replaceChildren();
+    if (!r.grupos.length) lista.append(el('p', 'ayuda', 'No encontré insumos parecidos. Todo en orden.'));
+    for (const g of r.grupos) {
+      const card = el('div', 'inv-dup'); card.append(el('span', 'chip ' + (g.nivel === 'relacionado' ? '' : 'ex-res todos'), nivelTxt[g.nivel]));
+      let principal = g.insumos[0];
+      const filas = el('div', 'inv-dup-filas');
+      const pintaFilas = () => {
+        filas.replaceChildren();
+        for (const m of g.insumos) {
+          const f = el('div', 'inv-dup-fila');
+          const rb = el('input'); rb.type = 'radio'; rb.name = 'dup' + g.insumos[0].id; rb.checked = m.id === principal.id; rb.setAttribute('aria-label', 'Dejar como principal');
+          rb.addEventListener('change', () => { principal = m; pintaFilas(); });
+          const info = el('span', 'inv-dup-info'); info.append(el('strong', '', m.nombre), document.createTextNode(` · ${UNIDAD_TXT[m.unidad]} · ${num(m.existencia)} en existencia · ${m.usos ? 'en ' + m.usos + ' receta(s)' : 'sin recetas'} · ${m.sucursal || 'General'}${m.preparacion ? ' · preparación' : ''}`));
+          f.append(rb, info);
+          if (m.id === principal.id) f.append(el('span', 'chip ex-res todos', 'Principal'));
+          else {
+            const razon = razonNoCombina(m, principal);
+            const b = boton('Combinar en el principal', () => combinar(m, principal)); if (razon) { b.disabled = true; b.title = razon; f.append(b, el('small', 'ayuda', razon)); } else f.append(b);
+          }
+          filas.append(f);
+        }
+      };
+      pintaFilas(); card.append(filas); lista.append(card);
+    }
+    // Combinar a mano (dos que no se detectaron)
+    const man = el('details', 'inv-nuevo'); man.append(el('summary', '', 'Combinar manualmente dos insumos'));
+    const todos = (inv.datos.catalogo || inv.datos.insumos).filter((x) => !x.preparacion || true);
+    const opc = todos.map((x) => [x.id, `${x.nombre} (${UNIDAD_TXT[x.unidad]})`]);
+    const sOr = selector(opc, ''), sDe = selector(opc, '');
+    const bm = boton('Combinar', () => { const o = todos.find((x) => String(x.id) === sOr.value), dd = todos.find((x) => String(x.id) === sDe.value); if (!o || !dd) { err.textContent = 'Elige los dos insumos.'; return; } const rz = razonNoCombina(o, dd); if (rz) { err.textContent = rz; return; } combinar(o, dd); }, 'btn primario');
+    const cr = el('div', 'inv-form'); const l1 = campo('Este desaparece', sOr), l2 = campo('Y pasa a este (principal)', sDe); cr.append(l1, l2, bm); man.append(cr); lista.append(man);
+  }
+  rel.addEventListener('change', pintar);
+  const acc = el('div', 'acciones-dialogo'); acc.append(boton('Cerrar', () => { dlg.close(); dlg.remove(); }, 'btn'));
+  caja.append(el('h2', '', 'Revisar insumos duplicados'),
+    el('p', 'ayuda', 'Aquí están los insumos con nombres parecidos (sin importar mayúsculas, acentos, plural o erratas). Elige cuál queda como principal y combina los demás en él. Solo se combinan insumos del mismo tipo de medida: peso con peso, líquido con líquido, pieza con pieza.'),
+    lrel, lista, err, acc);
+  document.body.append(dlg); dlg.showModal(); await pintar();
 }
 
 /** Importar insumos desde Excel: vista previa y confirmación (la plantilla y sus columnas las define el servidor). */

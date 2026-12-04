@@ -758,6 +758,15 @@ async function actualizarV2(): Promise<void> {
     PRIMARY KEY (item_id, insumo_id),
     INDEX idx_invcons_ord (orden_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Nombres con los que se conocía un insumo que se combinó con otro: las importaciones por Excel los reconocen y no vuelven a crear el duplicado.
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_insumo_alias (
+    negocio_id INT UNSIGNED NOT NULL,
+    alias_norm VARCHAR(80) NOT NULL,
+    alias VARCHAR(80) NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (negocio_id, alias_norm),
+    INDEX idx_invalias_ins (insumo_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_consumo_firma (
     orden_id INT UNSIGNED NOT NULL PRIMARY KEY,
     firma VARCHAR(2000) NOT NULL

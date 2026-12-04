@@ -27,6 +27,7 @@ import { entero, esDuplicado, largo } from '../../util.js';
 import { FACTOR, UNIDADES, estandarDe } from '../../unidades.js';
 import { drenarLotes, fechaMasDias, nuevoLote } from '../../lotes.js';
 import { recetasActivasDe } from '../../recetario.js';
+import { combinarInsumos, gruposSimilares, similaresA } from '../../insumosCombinar.js';
 const MOTIVOS_MERMA: Record<string, string> = {
   caducado: 'Caducó',
   danado: 'Dañado o se cayó',
@@ -133,6 +134,14 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
   app.get('/admin/inventario/estado', async (req) => {
     const { activo, recetas } = await entrada(req, false);
     return { ok: true, activo, recetas };
+  });
+
+  /** Insumos que se parecen (para revisar duplicados y combinarlos). Solo el administrador de la empresa. */
+  app.get('/admin/inventario/duplicados', async (req) => {
+    const { nid, soloDueno } = await entrada(req);
+    soloDueno();
+    const rel = String((req.query as Record<string, unknown>)['relacionados'] ?? '') === '1';
+    return { ok: true, grupos: await gruposSimilares(nid, rel) };
   });
 
   /** Lotes con caducidad: lo vencido, lo que caduca pronto (días de aviso de la empresa) y qué platillos lo usan para impulsarlos. */
@@ -288,6 +297,15 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
       };
 
       switch (accion) {
+        case 'insumo_similares': {
+          // Antes de crear: ¿ya hay uno parecido? (lo usa la pantalla para avisar)
+          return { ok: true, similares: await similaresA(nid, String(d['nombre'] ?? '')) };
+        }
+        case 'insumo_combinar': {
+          soloDueno();
+          const r = await combinarInsumos(nid, entero(d['destino_id']), entero(d['origen_id']));
+          return { ok: true, principal: r.nombre };
+        }
         /* ---------------- Catálogo de insumos ---------------- */
         case 'insumo_crear':
         case 'insumo_editar': {
