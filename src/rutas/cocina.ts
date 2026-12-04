@@ -24,6 +24,7 @@ import {
 import { entero } from '../util.js';
 import { carrilesEn, cocinaHorizontalEn } from './admin/prioridades.js';
 import { platillosUsarPrimero } from '../recetario.js';
+import { diasAvisoDe, inventarioEncendido, lotesUrgentes } from '../insumosUrgentes.js';
 import { parrillaDeRenglon, parrillasActivas, parrillasDe, parrillasPermitidas } from './admin/parrillas.js';
 
 const BONO_MINUTOS = [0, 10, 20]; // por nivel de prioridad
@@ -48,6 +49,22 @@ interface ItemCocina {
   mio?: boolean;
   parrilla_id?: number | null;
   parrilla?: string;
+}
+
+export async function rutasCocinaIngredientes(app: FastifyInstance): Promise<void> {
+  /** «Ingredientes por usar primero» (beta): lotes vencidos o por caducar de la sucursal, sin costos. */
+  app.route({
+    method: ['GET'],
+    url: '/cocina/ingredientes',
+    handler: async (req) => {
+      await requerirRol(req, 'taquero', 'caja', 'admin', 'mesero', 'gerente');
+      const c = contexto(req);
+      if (!(await inventarioEncendido(c.nid))) return { ok: true, activo: false, dias_aviso: 0, lotes: [] };
+      const dias = await diasAvisoDe(c.nid);
+      const lotes = (await lotesUrgentes(c.nid, c.sid, dias)).map(({ valor: _v, ...l }) => l);
+      return { ok: true, activo: true, dias_aviso: dias, lotes };
+    },
+  });
 }
 
 export async function rutasCocina(app: FastifyInstance): Promise<void> {

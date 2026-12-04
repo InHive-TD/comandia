@@ -339,11 +339,14 @@ function formInsumo(i) {
   const etqPrep = el('label', 'inv-check'); etqPrep.append(esPrep, document.createTextNode(' Es una preparación (salsa, marinado…) '), tipInv('Una preparación se hace con otros insumos (su receta se arma en Recetas → Preparaciones) y luego los platillos la usan: 30 ml de salsa descuentan la parte proporcional de sus ingredientes.'));
   const etq = (t, tip, nodo) => { const l = el('label', 'ins-c'); l.append(cabeza(document.createTextNode(t + ' '), tipInv(tip)), nodo); return l; };
   g.append(etq('SKU del insumo', 'Tu clave interna. También puedes poner códigos de barras por presentación (en «Cómo lo compras»). Se puede buscar por él en las listas.', sku), etq('Ubicación', 'Dónde se guarda: bodega, refri, congelador… El conteo físico se ordena por ubicación para recorrerlo más rápido.', ubic), (() => { const t = etq('Temporada', 'Si solo hay en ciertos meses (por ejemplo, de noviembre a febrero), se marca «fuera de temporada» el resto del año.', tempo); t.style.gridColumn = 'span 2'; return t; })(), etq('Control', 'Básico: no se descuenta con las recetas ni se cuenta; sirve para lo que solo compras (sal, aceite de freír, servilletas).', control), etq('Merma de limpieza (%)', 'Lo que pierdes al limpiarlo (cáscara, hueso). Se propone como merma al usarlo en una receta.', mermaPct));
-  g.append(campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), etqPrep, lblRend);
-  const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto: con «contenido de un envase» cada envase se controla por separado y, al abrirlo, su caducidad pasa a hoy + esos días.');
+  const envases = el('input'); envases.type = 'checkbox'; envases.checked = !!i?.envases;
+  const etqEnv = el('label', 'inv-check'); etqEnv.append(envases, document.createTextNode(' Controlar envases (beta) '), tipInv('Beta. Cada envase se controla por separado: se abre con el primer uso y desde entonces cuenta su vida «una vez abierto». Con esto apagado (lo normal) solo se lleva el total y la caducidad por compra. Actívalo solo en los insumos donde de verdad importa, como atún, salsas o lácteos.'));
+  const sincEnv = () => { vidaAb.disabled = paquete.disabled = !envases.checked; }; envases.addEventListener('change', sincEnv); sincEnv();
+  g.append(campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), etqEnv, etqPrep, lblRend);
+  const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto y contenido del envase solo aplican con «Controlar envases (beta)» activado.');
   g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
   det.append(g); f.append(det);
-  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct)) det.open = true;
+  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases)) det.open = true;
   sincFamilia(); pinta();
 
   const fila = el('div', 'acciones-dialogo');
@@ -356,7 +359,7 @@ function formInsumo(i) {
         const par = (await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_similares', nombre: nombre.value })).similares;
         if (par.length && !(await confirmar(`Ya tienes ${par.length === 1 ? 'un insumo parecido' : 'insumos parecidos'}: ${par.map((x) => x.nombre + ' (' + (UNIDAD_TXT[x.unidad] || x.unidad) + ')').join(', ')}. Si es el mismo, mejor no lo dupliques: usa el que ya existe y agrégale otra presentación. ¿Crear «${nombre.value.trim()}» de todos modos?`, { si: 'Crear de todos modos' }))) return;
       }
-      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
+      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, envases: envases.checked, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: await Promise.all(lp.map(async (x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio, proveedor_id: await x.prov.resolver(), marca: x.marca, sku: x.sku, util_pct: x.util_pct }))) });
       avisar(i ? 'Insumo actualizado' : 'Insumo agregado');
@@ -718,35 +721,45 @@ $('inv-tabs').addEventListener('click', (e) => { const b = e.target.closest('[da
 
 /* Por caducar: lotes vencidos (se dan de baja como merma con confirmación) y los que caducan pronto, con los platillos que los usan */
 async function tabCaducidad(c) {
-  c.append(el('p', 'ayuda', 'Lotes con fecha de caducidad (se capturan al registrar una compra o con la vida útil del insumo). El inventario gasta primero lo que caduca antes.'));
+  c.append(el('p', 'ayuda', 'Por usar primero: lotes vencidos o por caducar (estén abiertos o no). El inventario gasta primero lo que caduca antes.'));
+  const global = !!inv.cadGlobal;
+  if (!inv.sucursales || inv.sucursales.length > 1) {
+    const sel = selector([['0', 'Esta sucursal'], ['1', 'Todas las sucursales']], global ? '1' : '0');
+    sel.addEventListener('change', () => { inv.cadGlobal = sel.value === '1'; cargarInventario(); });
+    c.append(sel);
+  }
   let r;
-  try { r = await pedir(API + 'admin/inventario/caducidad.php?sucursal=' + (inv.sucursal || '')); } catch (err) { invError(err.message); return; }
-  if (!r.lotes.length) { c.append(el('p', 'ayuda', `Nada vencido ni por caducar en los próximos ${r.dias_aviso} días. 👍`)); return; }
+  try { r = await pedir(API + 'admin/inventario/urgentes.php?' + (global ? 'alcance=global' : 'sucursal=' + (inv.sucursal || ''))); } catch (err) { invError(err.message); return; }
+  if (!r.grupos.some((g) => g.lotes.length)) { c.append(el('p', 'ayuda', `Nada vencido ni por caducar en los próximos ${r.dias_aviso} días. 👍`)); return; }
   const fmt = (f) => new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
   const txtDias = (n) => (n < 0 ? `Venció hace ${-n} día${n === -1 ? '' : 's'}` : n === 0 ? 'Caduca hoy' : `En ${n} día${n === 1 ? '' : 's'}`);
-  const vencidos = r.lotes.filter((l) => l.dias < 0), pronto = r.lotes.filter((l) => l.dias >= 0);
-  const bloque = (titulo, lotes, conBaja) => {
-    if (!lotes.length) return;
-    c.append(el('h3', '', titulo));
-    const marcas = [];
-    const filas = lotes.map((l) => {
-      const ch = el('input'); ch.type = 'checkbox'; ch.checked = false; marcas.push([ch, l.id]);
-      const f = [l.insumo, num(l.cantidad) + ' ' + UNIDAD_TXT[l.unidad], fmt(l.caduca), el('span', l.dias < 0 ? 'inv-bajo' : l.dias <= 1 ? 'inv-bajo' : '', txtDias(l.dias)), dinero.format(l.valor), l.platillos.length ? 'Úsalo en: ' + l.platillos.join(', ') : '—'];
-      if (conBaja) f.unshift(ch);
-      return f;
-    });
-    c.append(tabla((conBaja ? [''] : []).concat(['Insumo', 'Cantidad', 'Caduca', 'Estado', 'Valor', 'Platillos que lo usan']), filas));
-    if (conBaja) {
-      const todo = boton('Seleccionar todo', () => { const marcar = marcas.some(([ch]) => !ch.checked); for (const [ch] of marcas) ch.checked = marcar; });
-      const baja = boton('Dar de baja como merma', async () => {
-        const ids = marcas.filter(([ch]) => ch.checked).map(([, id]) => id);
-        if (!ids.length) { invError('Marca los lotes que ya se tiraron.'); return; }
-        if (!(await confirmar(`¿Dar de baja ${ids.length} lote${ids.length === 1 ? '' : 's'} vencido${ids.length === 1 ? '' : 's'} como merma «Caducó»?`, { si: 'Dar de baja', peligro: true }))) return;
-        await invEnviar({ accion: 'vencidos_confirmar', sucursal_id: inv.sucursal, lotes: ids }, 'Lotes dados de baja');
-      }, 'btn peligro');
-      const fila = el('div', 'acciones-dialogo'); fila.append(todo, baja); c.append(fila);
-    }
-  };
-  bloque('Vencidos', vencidos, true);
-  bloque(`Caducan en los próximos ${r.dias_aviso} días`, pronto, false);
+  for (const g of r.grupos) {
+    if (global) { if (!g.lotes.length) continue; c.append(el('h3', '', g.sucursal)); }
+    const vencidos = g.lotes.filter((l) => l.dias < 0), pronto = g.lotes.filter((l) => l.dias >= 0);
+    const bloque = (titulo, lotes, conBaja) => {
+      if (!lotes.length) return;
+      if (!global || true) c.append(el(global ? 'h4' : 'h3', '', titulo));
+      const marcas = [];
+      const filas = lotes.map((l) => {
+        const ch = el('input'); ch.type = 'checkbox'; ch.checked = false; marcas.push([ch, l.id]);
+        const f = [l.insumo + (l.abierto ? ' · abierto' : ''), num(l.cantidad) + ' ' + UNIDAD_TXT[l.unidad], fmt(l.caduca), el('span', l.dias <= 1 ? 'inv-bajo' : '', txtDias(l.dias)), dinero.format(l.valor), l.platillos.length ? 'Úsalo en: ' + l.platillos.join(', ') : '—'];
+        if (conBaja && !global) f.unshift(ch);
+        return f;
+      });
+      const baja_ = conBaja && !global;
+      c.append(tabla((baja_ ? [''] : []).concat(['Insumo', 'Cantidad', 'Caduca', 'Estado', 'Valor', 'Platillos que lo usan']), filas));
+      if (baja_) {
+        const todo = boton('Seleccionar todo', () => { const marcar = marcas.some(([ch]) => !ch.checked); for (const [ch] of marcas) ch.checked = marcar; });
+        const baja = boton('Dar de baja como merma', async () => {
+          const ids = marcas.filter(([ch]) => ch.checked).map(([, id]) => id);
+          if (!ids.length) { invError('Marca los lotes que ya se tiraron.'); return; }
+          if (!(await confirmar(`¿Dar de baja ${ids.length} lote${ids.length === 1 ? '' : 's'} vencido${ids.length === 1 ? '' : 's'} como merma «Caducó»?`, { si: 'Dar de baja', peligro: true }))) return;
+          await invEnviar({ accion: 'vencidos_confirmar', sucursal_id: inv.sucursal, lotes: ids }, 'Lotes dados de baja');
+        }, 'btn peligro');
+        const fila = el('div', 'acciones-dialogo'); fila.append(todo, baja); c.append(fila);
+      }
+    };
+    bloque('Vencidos', vencidos, true);
+    bloque(`Caducan en los próximos ${r.dias_aviso} días`, pronto, false);
+  }
 }

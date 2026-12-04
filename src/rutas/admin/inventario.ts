@@ -28,6 +28,7 @@ import { FACTOR, UNIDADES, estandarDe } from '../../unidades.js';
 import { drenarLotes, fechaMasDias, nuevoLote } from '../../lotes.js';
 import { recetasActivasDe } from '../../recetario.js';
 import { combinarInsumos, gruposSimilares, similaresA } from '../../insumosCombinar.js';
+import { diasAvisoDe, lotesUrgentes } from '../../insumosUrgentes.js';
 const MOTIVOS_MERMA: Record<string, string> = {
   caducado: 'Caducó',
   danado: 'Dañado o se cayó',
@@ -113,11 +114,11 @@ function fechaOpcional(v: unknown, etiqueta: string): string | null {
 /** Crea el lote de una entrada: con la fecha capturada o, si no hay, hoy + la vida útil del insumo (si la tiene). */
 async function lotePorCompra(tx: Tx, nid: number, sid: number, insumo: number, cantidad: number, costo: number, caduca: string | null, compra: number): Promise<void> {
   let fecha = caduca;
-  const ins = (await tx.filas('SELECT vida_util, vida_abierto, paquete FROM inv_insumos WHERE id = ?', [insumo]))[0];
+  const ins = (await tx.filas('SELECT vida_util, vida_abierto, paquete, envases FROM inv_insumos WHERE id = ?', [insumo]))[0];
   if (!fecha && ins?.['vida_util'] !== null && ins?.['vida_util'] !== undefined) fecha = fechaMasDias(Number(ins['vida_util']));
   // Con envase y vida «una vez abierto» el lote se reparte envase por envase: cada uno se abre (y empieza a contar) por separado
   const paquete = Number(ins?.['paquete'] ?? 0);
-  if (Number(ins?.['vida_abierto'] ?? 0) > 0 && paquete > 0 && cantidad / paquete <= 300) {
+  if (Number(ins?.['envases'] ?? 0) === 1 && Number(ins?.['vida_abierto'] ?? 0) > 0 && paquete > 0 && cantidad / paquete <= 300) {
     let resta = cantidad;
     while (resta > 1e-9) { const parte = Math.min(paquete, resta); await nuevoLote(tx, { nid, sid, insumo, cantidad: Math.round(parte * 1000) / 1000, costo, caduca: fecha, compra }); resta -= parte; }
     return;
@@ -206,29 +207,26 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
     const { nid, sucursal, yo } = await entrada(req);
     const q = req.query as Record<string, unknown>;
     const sid = await sucursal(q['sucursal']);
-    const cfgf = await fila("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'inv_cfg'", [nid]);
-    let dias = 3;
-    try { const j = cfgf ? JSON.parse(String(cfgf['valor'])) : {}; if (Number(j.dias_aviso) >= 1) dias = Number(j.dias_aviso); } catch { /* defaults */ }
-    const r = await filas(
-      `SELECT l.id, l.insumo_id, l.cantidad, l.caduca, DATEDIFF(l.caduca, CURDATE()) AS dias, i.nombre, i.unidad, i.costo
-         FROM inv_lotes l JOIN inv_insumos i ON i.id = l.insumo_id
-        WHERE l.negocio_id = ? AND l.sucursal_id = ? AND l.cantidad > 0 AND l.caduca IS NOT NULL AND l.caduca <= CURDATE() + INTERVAL ? DAY
-        ORDER BY l.caduca, i.nombre LIMIT 200`,
-      [nid, sid, dias],
-    );
-    const ids = [...new Set(r.map((l) => Number(l['insumo_id'])))];
-    const usos = new Map<number, string[]>();
-    if (ids.length && (await recetasActivasDe(nid))) {   // «qué platillos lo usan» depende de Recetas
-      const ph = ids.map(() => '?').join(',');
-      const directos = await filas(`SELECT DISTINCT r.insumo_id AS k, p.nombre FROM inv_recetas r JOIN productos p ON p.id = r.producto_id WHERE p.negocio_id = ? AND r.insumo_id IN (${ph})`, [nid, ...ids]);
-      const viaPrep = await filas(`SELECT DISTINCT pl.insumo_id AS k, p.nombre FROM inv_prep_lineas pl JOIN inv_recetas r ON r.insumo_id = pl.prep_id JOIN productos p ON p.id = r.producto_id WHERE p.negocio_id = ? AND pl.insumo_id IN (${ph})`, [nid, ...ids]);
-      for (const u of [...directos, ...viaPrep]) { const k = Number(u['k']); const a = usos.get(k) ?? []; if (!a.includes(String(u['nombre'])) && a.length < 6) a.push(String(u['nombre'])); usos.set(k, a); }
-    }
+    const dias = await diasAvisoDe(nid);
     void yo;
-    return {
-      ok: true, dias_aviso: dias,
-      lotes: r.map((l) => ({ id: Number(l['id']), insumo_id: Number(l['insumo_id']), insumo: l['nombre'], unidad: l['unidad'], cantidad: Number(l['cantidad']), caduca: String(l['caduca']).slice(0, 10), dias: Number(l['dias']), valor: redondo(Number(l['cantidad']) * Number(l['costo']), 2), platillos: usos.get(Number(l['insumo_id'])) ?? [] })),
-    };
+    const lotes = await lotesUrgentes(nid, sid, dias);
+    return { ok: true, dias_aviso: dias, lotes };
+  });
+
+  /** «Por usar primero»: lo vencido y lo que caduca pronto (abierto o no) de una sucursal, o de todas agrupado por sucursal (solo el administrador de la empresa). */
+  app.get('/admin/inventario/urgentes', async (req) => {
+    const { nid, yo, sucursal, soloDueno } = await entrada(req);
+    const q = req.query as Record<string, unknown>;
+    const dias = await diasAvisoDe(nid);
+    if (String(q['alcance'] ?? '') !== 'global') {
+      const sid = await sucursal(q['sucursal']);
+      return { ok: true, dias_aviso: dias, grupos: [{ sucursal_id: sid, sucursal: null, lotes: await lotesUrgentes(nid, sid, dias) }] };
+    }
+    if (yo.alcance !== null) soloDueno();
+    const ss = await filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? ORDER BY id', [nid]);
+    const grupos = [];
+    for (const s of ss) grupos.push({ sucursal_id: Number(s['id']), sucursal: String(s['nombre']), lotes: await lotesUrgentes(nid, Number(s['id']), dias) });
+    return { ok: true, dias_aviso: dias, grupos };
   });
 
   app.get('/admin/inventario/movimientos', async (req) => {
@@ -261,7 +259,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
         if (!activo) return { ok: true, activo: false, recetas: false };
         const sid = await sucursal((req.query as Record<string, unknown>)['sucursal']);
         const insumos = await filas(
-          `SELECT i.id, i.nombre, i.categoria, i.unidad, i.costo, i.minimo, i.proveedor_id, i.activo, i.sucursal_id, i.estandar, i.factor_estandar, i.vida_util, i.preparacion, i.rendimiento, i.vida_abierto, i.paquete, i.pieza_gramos, i.sku, i.ubicacion, i.temp_ini, i.temp_fin, i.control, i.merma_pct,
+          `SELECT i.id, i.nombre, i.categoria, i.unidad, i.costo, i.minimo, i.proveedor_id, i.activo, i.sucursal_id, i.estandar, i.factor_estandar, i.vida_util, i.preparacion, i.rendimiento, i.vida_abierto, i.paquete, i.pieza_gramos, i.sku, i.ubicacion, i.temp_ini, i.temp_fin, i.control, i.merma_pct, i.envases,
                   (SELECT MIN(l.caduca) FROM inv_lotes l WHERE l.insumo_id = i.id AND l.sucursal_id = ? AND l.cantidad > 0) AS proxima,
                   su.nombre AS sucursal_nombre, COALESCE(e.cantidad, 0) AS existencia,
                   EXISTS(SELECT 1 FROM inv_insumo_off o WHERE o.insumo_id = i.id AND o.sucursal_id = ?) AS deshabilitado
@@ -294,7 +292,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const minimo = Number(i['minimo']);
           const origen = i['sucursal_id'] === null ? null : Number(i['sucursal_id']);
           const ti = i['temp_ini'] === null ? null : Number(i['temp_ini']); const tf = i['temp_fin'] === null ? null : Number(i['temp_fin']);
-          return { sku: (i['sku'] as string | null) ?? null, ubicacion: (i['ubicacion'] as string | null) ?? null, temp_ini: ti, temp_fin: tf, fuera_temporada: fueraDeTemporada(ti, tf), control: String(i['control']), merma_pct: Number(i['merma_pct']), sucursal_id: origen, sucursal: (i['sucursal_nombre'] as string | null) ?? null, deshabilitado: Number(i['deshabilitado']) === 1, propio: yo.alcance === null || origen === yo.alcance, estandar: (i['estandar'] as string | null) ?? String(i['unidad']), factor_estandar: Number(i['factor_estandar']), vida_util: i['vida_util'] === null ? null : Number(i['vida_util']), vida_abierto: i['vida_abierto'] === null ? null : Number(i['vida_abierto']), paquete: i['paquete'] === null ? null : Number(i['paquete']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), proxima_caducidad: i['proxima'] === null ? null : String(i['proxima']).slice(0, 10), id: Number(i['id']), presentaciones: pres.get(Number(i['id'])) ?? [], nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), minimo, proveedor_id: i['proveedor_id'] === null ? null : Number(i['proveedor_id']), existencia, bajo: minimo > 0 && existencia <= minimo };
+          return { sku: (i['sku'] as string | null) ?? null, ubicacion: (i['ubicacion'] as string | null) ?? null, temp_ini: ti, temp_fin: tf, fuera_temporada: fueraDeTemporada(ti, tf), control: String(i['control']), merma_pct: Number(i['merma_pct']), envases: Number(i['envases']) === 1, sucursal_id: origen, sucursal: (i['sucursal_nombre'] as string | null) ?? null, deshabilitado: Number(i['deshabilitado']) === 1, propio: yo.alcance === null || origen === yo.alcance, estandar: (i['estandar'] as string | null) ?? String(i['unidad']), factor_estandar: Number(i['factor_estandar']), vida_util: i['vida_util'] === null ? null : Number(i['vida_util']), vida_abierto: i['vida_abierto'] === null ? null : Number(i['vida_abierto']), paquete: i['paquete'] === null ? null : Number(i['paquete']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), proxima_caducidad: i['proxima'] === null ? null : String(i['proxima']).slice(0, 10), id: Number(i['id']), presentaciones: pres.get(Number(i['id'])) ?? [], nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), minimo, proveedor_id: i['proveedor_id'] === null ? null : Number(i['proveedor_id']), existencia, bajo: minimo > 0 && existencia <= minimo };
         });
         // Catálogo = todo lo que esta persona gestiona; lista de trabajo = lo habilitado y propio de la sucursal (generales + los de esa sucursal).
         const lista = todos.filter((i) => !i.deshabilitado && (i.sucursal_id === null || i.sucursal_id === sid));
@@ -397,6 +395,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const mes = (v: unknown): number | null => { const t = String(v ?? '').trim(); return t === '' ? null : Math.min(12, Math.max(1, Math.round(Number(t)) || 1)); };
           const tIni = mes(d['temp_ini']); const tFin = mes(d['temp_fin']);
           if ((tIni === null) !== (tFin === null)) throw fallo('La temporada necesita mes de inicio y mes de fin (o déjala vacía si es todo el año).');
+          const envases = d['envases'] === true || d['envases'] === 1 || d['envases'] === '1' ? 1 : 0;
           const control = CONTROLES.includes(String(d['control'])) ? String(d['control']) : 'exacto';
           const mermaPct = Math.min(90, Math.max(0, redondo(Number(String(d['merma_pct'] ?? '0').trim() || 0) || 0, 2)));
           const esPrep = d['preparacion'] === true || d['preparacion'] === 1 || d['preparacion'] === '1';
@@ -406,7 +405,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           try {
             if (accion === 'insumo_crear') {
               const [est, fe] = estandarDe(unidad);
-              const r = await ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, categoria, unidad, costo, minimo, proveedor_id, sucursal_id, creado_por, estandar, factor_estandar, vida_util, preparacion, rendimiento, vida_abierto, paquete, pieza_gramos, sku, ubicacion, temp_ini, temp_fin, control, merma_pct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, nombre, categoria, unidad, costo, minimo, prov, await alcanceNuevo(d['sucursal_id']), yo.id, est, fe, vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct]);
+              const r = await ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, categoria, unidad, costo, minimo, proveedor_id, sucursal_id, creado_por, estandar, factor_estandar, vida_util, preparacion, rendimiento, vida_abierto, paquete, pieza_gramos, sku, ubicacion, temp_ini, temp_fin, control, merma_pct, envases) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, nombre, categoria, unidad, costo, minimo, prov, await alcanceNuevo(d['sucursal_id']), yo.id, est, fe, vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct, envases]);
               reply.code(201);
               return { ok: true, id: r.insertId };
             }
@@ -420,7 +419,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
               k = a[1] / b[1];
             }
             await transaccion(async (tx) => {
-              await tx.ejecutar('UPDATE inv_insumos SET nombre = ?, categoria = ?, unidad = ?, costo = ?, minimo = ?, proveedor_id = ?, estandar = ?, factor_estandar = ?, vida_util = ?, preparacion = ?, rendimiento = ?, vida_abierto = ?, paquete = ?, pieza_gramos = ?, sku = ?, ubicacion = ?, temp_ini = ?, temp_fin = ?, control = ?, merma_pct = ? WHERE id = ? AND negocio_id = ?', [nombre, categoria, unidad, costo, minimo, prov, ...estandarDe(unidad), vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct, id, nid]);   // costo y mínimo llegan ya en la unidad nueva (la pantalla los convierte)
+              await tx.ejecutar('UPDATE inv_insumos SET nombre = ?, categoria = ?, unidad = ?, costo = ?, minimo = ?, proveedor_id = ?, estandar = ?, factor_estandar = ?, vida_util = ?, preparacion = ?, rendimiento = ?, vida_abierto = ?, paquete = ?, pieza_gramos = ?, sku = ?, ubicacion = ?, temp_ini = ?, temp_fin = ?, control = ?, merma_pct = ?, envases = ? WHERE id = ? AND negocio_id = ?', [nombre, categoria, unidad, costo, minimo, prov, ...estandarDe(unidad), vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct, envases, id, nid]);   // costo y mínimo llegan ya en la unidad nueva (la pantalla los convierte)
               if (k !== 1) {
                 // Todo lo ya guardado de este insumo se convierte a la unidad nueva: existencias, historial, compras y recetas.
                 await tx.ejecutar('UPDATE inv_existencias SET cantidad = cantidad * ? WHERE insumo_id = ?', [k, id]);

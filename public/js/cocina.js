@@ -1013,3 +1013,27 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarMe
 vistaParrillas = (leer('cocina_vista') || '').split(',').map(Number).filter((n) => n > 0);
 soloMios = leer('cocina_solo') === '1';
 ordenVista = leer('cocina_orden') === 'llegada' ? 'llegada' : 'sistema';
+
+
+// ---- Ingredientes por usar primero (beta): lo vencido o por caducar de esta sucursal, del que caduca antes al que caduca después
+async function cargarIngredientes() {
+  try {
+    const r = await pedir(API + 'cocina/ingredientes.php');
+    const bloque = $('bloque-ing');
+    const ls = r.activo ? r.lotes : [];
+    bloque.hidden = ls.length === 0;
+    if (!ls.length) { bloque.open = false; return; }
+    $('cuenta-ing').textContent = `(${ls.length})`;
+    const cont = $('ing'); cont.textContent = '';
+    const num = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+    const U = { g: 'g', kg: 'kg', ml: 'ml', l: 'l', pza: 'pza' };
+    for (const l of ls) {
+      const f = document.createElement('div'); f.className = 'agendado';
+      const cuando = l.dias < 0 ? `Venció hace ${-l.dias} día${l.dias === -1 ? '' : 's'}` : l.dias === 0 ? 'Caduca hoy' : `Caduca en ${l.dias} día${l.dias === 1 ? '' : 's'}`;
+      f.textContent = `${l.dias < 0 ? '⛔' : l.dias <= 1 ? '⚠️' : '🕒'} ${l.insumo} · ${num(l.cantidad)} ${U[l.unidad] || l.unidad} · ${cuando}${l.abierto ? ' · abierto' : ''}${l.platillos.length ? ' · úsalo en: ' + l.platillos.join(', ') : ''}`;
+      cont.append(f);
+    }
+  } catch { /* beta: si falla, simplemente no se muestra */ }
+}
+cargarIngredientes();
+setInterval(cargarIngredientes, 120000);

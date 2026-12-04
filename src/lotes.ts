@@ -22,7 +22,8 @@ export async function drenarLotes(t: Pick<Tx, 'ejecutar' | 'filas'>, nid: number
     'SELECT id, cantidad, cantidad_inicial FROM inv_lotes WHERE negocio_id = ? AND sucursal_id = ? AND insumo_id = ? AND cantidad > 0 ORDER BY caduca IS NULL, caduca, id FOR UPDATE',
     [nid, sid, insumo],
   );
-  const vidaAbierto = lotes.length ? Number((await t.filas('SELECT vida_abierto FROM inv_insumos WHERE id = ?', [insumo]))[0]?.['vida_abierto'] ?? 0) : 0;
+  const info = lotes.length ? (await t.filas('SELECT vida_abierto, envases FROM inv_insumos WHERE id = ?', [insumo]))[0] : undefined;
+  const vidaAbierto = Number(info?.['envases'] ?? 0) === 1 ? Number(info?.['vida_abierto'] ?? 0) : 0;   // control por envase (beta): solo si el insumo lo tiene activo
   for (const l of lotes) {
     if (falta <= 0) break;
     const hay = Number(l['cantidad']);
