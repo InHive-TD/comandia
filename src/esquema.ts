@@ -803,4 +803,77 @@ async function actualizarV2(): Promise<void> {
     orden_id INT UNSIGNED NOT NULL PRIMARY KEY,
     firma VARCHAR(2000) NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
+  // ---- Apertura y cierre de sucursal (conteo de inventario por jornada) ----
+  // ---- Bitácora de actividad: solo se agrega, nunca se edita ni se borra (triggers) y cada registro encadena el código del anterior ----
+  await ejecutar(`CREATE TABLE IF NOT EXISTS bitacora (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    usuario_id INT UNSIGNED NULL,
+    usuario_nombre VARCHAR(80) NULL,
+    rol VARCHAR(12) NULL,
+    sucursal_id INT UNSIGNED NULL,
+    metodo VARCHAR(7) NOT NULL,
+    ruta VARCHAR(120) NOT NULL,
+    accion VARCHAR(60) NULL,
+    entidad_id INT UNSIGNED NULL,
+    resumen VARCHAR(255) NULL,
+    estado SMALLINT UNSIGNED NOT NULL DEFAULT 200,
+    ip VARCHAR(45) NULL,
+    creado_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    hash_prev CHAR(64) NOT NULL,
+    hash CHAR(64) NOT NULL,
+    INDEX idx_bit_neg (negocio_id, creado_en),
+    INDEX idx_bit_usr (negocio_id, usuario_id, creado_en),
+    INDEX idx_bit_suc (negocio_id, sucursal_id, creado_en)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  for (const [nombre, evento] of [['bitacora_sin_cambios', 'UPDATE'], ['bitacora_sin_borrar', 'DELETE']] as const) {
+    const t = await fila('SELECT COUNT(*) AS n FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = ?', [nombre]);
+    if (Number(t?.['n']) === 0) {
+      await ejecutar(`CREATE TRIGGER ${nombre} BEFORE ${evento} ON bitacora FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La bitácora no se puede modificar ni borrar.'`)
+        .catch((e) => console.warn('No se pudo proteger la bitácora con triggers (la cadena de códigos sigue vigente):', (e as Error).message));
+    }
+  }
+  await ejecutar(`CREATE TABLE IF NOT EXISTS usuario_permisos (
+    usuario_id INT UNSIGNED NOT NULL,
+    permiso VARCHAR(40) NOT NULL,
+    PRIMARY KEY (usuario_id, permiso)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Por sucursal: insumo «crítico» = se cuenta en cada día de conteo; el resto rota por día de la semana (dia 0=domingo…6=sábado; NULL = automático).
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_jornada_insumo (
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    critico TINYINT(1) NOT NULL DEFAULT 0,
+    dia TINYINT NULL,
+    PRIMARY KEY (sucursal_id, insumo_id),
+    INDEX idx_jins_neg (negocio_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_jornada_cfg (
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    activo TINYINT(1) NOT NULL DEFAULT 0,
+    frecuencia ENUM('diaria','cada_n','semanal') NOT NULL DEFAULT 'diaria',
+    cada_n TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    dia_semana TINYINT NOT NULL DEFAULT 0,
+    rotativo TINYINT(1) NOT NULL DEFAULT 1,
+    ancla DATE NULL,
+    PRIMARY KEY (negocio_id, sucursal_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_jornadas (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    fecha DATE NOT NULL,
+    apertura_en DATETIME NULL,
+    apertura_por INT UNSIGNED NULL,
+    apertura_ajustes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    cierre_en DATETIME NULL,
+    cierre_por INT UNSIGNED NULL,
+    cierre_contados SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    cierre_difs SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    cierre_valor DECIMAL(12,2) NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_jornada (sucursal_id, fecha),
+    INDEX idx_jornada_neg (negocio_id, fecha)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }

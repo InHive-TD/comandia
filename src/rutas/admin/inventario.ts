@@ -58,7 +58,7 @@ function fueraDeTemporada(ini: number | null, fin: number | null): boolean {
 }
 
 /** Costo del insumo tras recibir una compra: último precio, o promedio ponderado con lo que ya hay (todas las sucursales). Se llama ANTES de mover las existencias. */
-async function costoTrasCompra(tx: Tx, nid: number, insumo: number, cantidad: number, costo: number): Promise<number> {
+export async function costoTrasCompra(tx: Tx, nid: number, insumo: number, cantidad: number, costo: number): Promise<number> {
   if (!(costo > 0)) return -1;
   const metodo = (await tx.filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'inv_costeo'", [nid]))[0];
   if (metodo && String(metodo['valor']) === 'ultimo') return costo;
@@ -69,20 +69,20 @@ async function costoTrasCompra(tx: Tx, nid: number, insumo: number, cantidad: nu
   return redondo((antes * actual + cantidad * costo) / (antes + cantidad), 4);
 }
 
-async function ajuste(nid: number, clave: string): Promise<string | null> {
+export async function ajuste(nid: number, clave: string): Promise<string | null> {
   const f = await fila('SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = ?', [nid, clave]);
   return f ? String(f['valor']) : null;
 }
 
 /** Número positivo con hasta 3 decimales (cantidades) o 4 (costos). */
-function numero(v: unknown, etiqueta: string, { min = 0, max = 99_999_999, permitirCero = true } = {}): number {
+export function numero(v: unknown, etiqueta: string, { min = 0, max = 99_999_999, permitirCero = true } = {}): number {
   const n = Number(String(v ?? '').replace(',', '.'));
   if (!Number.isFinite(n) || n < min || n > max || (!permitirCero && n === 0)) throw fallo(`${etiqueta}: escribe un número válido.`);
   return n;
 }
-const redondo = (n: number, d: number): number => Math.round(n * 10 ** d) / 10 ** d;
+export const redondo = (n: number, d: number): number => Math.round(n * 10 ** d) / 10 ** d;
 
-function texto(v: unknown, etiqueta: string, max: number, obligatorio = false): string | null {
+export function texto(v: unknown, etiqueta: string, max: number, obligatorio = false): string | null {
   const t = String(v ?? '').trim();
   if (t === '') {
     if (obligatorio) throw fallo(`${etiqueta} es obligatorio.`);
@@ -107,7 +107,7 @@ function equivDe(v: unknown): string | null {
 }
 
 /** Suma (o resta) a la existencia y deja el movimiento en el kárdex. Dentro de una transacción. */
-async function mover(tx: Tx, o: { nid: number; sid: number; insumo: number; tipo: string; cantidad: number; costo: number; motivo?: string | null; nota?: string | null; ref?: number | null; usuario: number; sinLotes?: boolean }): Promise<void> {
+export async function mover(tx: Tx, o: { nid: number; sid: number; insumo: number; tipo: string; cantidad: number; costo: number; motivo?: string | null; nota?: string | null; ref?: number | null; usuario: number; sinLotes?: boolean }): Promise<void> {
   if (o.cantidad < 0 && !o.sinLotes) await drenarLotes(tx, o.nid, o.sid, o.insumo, -o.cantidad);   // lo que sale se descuenta primero del lote que caduca antes
   await tx.ejecutar(
     `INSERT INTO inv_existencias (insumo_id, sucursal_id, negocio_id, cantidad) VALUES (?, ?, ?, ?)
@@ -128,7 +128,7 @@ function fechaOpcional(v: unknown, etiqueta: string): string | null {
   return t;
 }
 /** Crea el lote de una entrada: con la fecha capturada o, si no hay, hoy + la vida útil del insumo (si la tiene). */
-async function lotePorCompra(tx: Tx, nid: number, sid: number, insumo: number, cantidad: number, costo: number, caduca: string | null, compra: number): Promise<void> {
+export async function lotePorCompra(tx: Tx, nid: number, sid: number, insumo: number, cantidad: number, costo: number, caduca: string | null, compra: number): Promise<void> {
   let fecha = caduca;
   const ins = (await tx.filas('SELECT vida_util, vida_abierto, paquete, envases FROM inv_insumos WHERE id = ?', [insumo]))[0];
   if (!fecha && ins?.['vida_util'] !== null && ins?.['vida_util'] !== undefined) fecha = fechaMasDias(Number(ins['vida_util']));
@@ -142,7 +142,7 @@ async function lotePorCompra(tx: Tx, nid: number, sid: number, insumo: number, c
   await nuevoLote(tx, { nid, sid, insumo, cantidad, costo, caduca: fecha, compra });
 }
 
-async function existenciaActual(tx: Tx, insumo: number, sid: number): Promise<number> {
+export async function existenciaActual(tx: Tx, insumo: number, sid: number): Promise<number> {
   const r = await tx.filas('SELECT cantidad FROM inv_existencias WHERE insumo_id = ? AND sucursal_id = ? FOR UPDATE', [insumo, sid]);
   return r[0] ? Number(r[0]['cantidad']) : 0;
 }

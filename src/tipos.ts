@@ -12,5 +12,9 @@ declare module 'fastify' {
     negocio: Negocio;
     /** Sucursal con la que trabaja esta petición (la fija requerirRol o la sucursal pública del QR). */
     sucursalId: number;
+    /** Quien hace la petición (lo fija requerirRol): lo usa la bitácora de actividad. */
+    actor?: { id: number; nombre: string; rol: string };
+    /** Texto corto de lo que se hizo, para la bitácora (lo escribe la ruta cuando quiere más detalle que «POST /ruta»). */
+    resumenBitacora?: string;
   }
 }

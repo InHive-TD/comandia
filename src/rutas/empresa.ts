@@ -19,6 +19,9 @@ import { rutasExtras } from './admin/extras.js';
 import { mesasParaElegir } from '../plano.js';
 import { rutasAdminMesas } from './admin/mesas.js';
 import { rutasAdminInventario } from './admin/inventario.js';
+import { rutasAdminJornada } from './admin/jornada.js';
+import { rutasAdminBitacora } from './admin/bitacora.js';
+import { registrarActividad } from '../bitacora.js';
 import { rutasAdminRecetas } from './admin/recetas.js';
 import { rutasSucursales } from './admin/sucursales.js';
 import { rutasUsuarios } from './admin/usuarios.js';
@@ -59,11 +62,12 @@ const esperar = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, 
 
 export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
   app.addHook('onResponse', avisarAlGuardar);
+  app.addHook('onResponse', registrarActividad);
   app.addHook('onResponse', sincronizarTrasPeticion);
   await app.register(rutasEventos);
   await app.register(rutasManifiesto);
   // Menú y administración del catálogo (cada archivo documenta sus reglas y permisos)
-  for (const grupo of [rutasPerfil, rutasCocinaIngredientes, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminInsumosExcel, rutasAdminRecetas, rutasAcceso]) {
+  for (const grupo of [rutasPerfil, rutasCocinaIngredientes, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminJornada, rutasAdminBitacora, rutasAdminInsumosExcel, rutasAdminRecetas, rutasAcceso]) {
     await app.register(grupo);
   }
 

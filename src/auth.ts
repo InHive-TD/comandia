@@ -108,6 +108,7 @@ export async function requerirRol(req: FastifyRequest, ...roles: Rol[]): Promise
     throw new ErrorHttp(403, 'sin_sucursal', 'Tu usuario no tiene una sucursal activa asignada. Pide al administrador que la configure.');
   }
   req.sucursalId = suc;
+  req.actor = { id: u.id, nombre: u.nombre, rol: u.rol };
   // El gerente administra la sucursal en la que está trabajando ahora (si tiene varias, la que eligió en el selector).
   return { ...u, sucursalActiva: suc, alcance: u.rol === 'gerente' ? suc : null };
 }
