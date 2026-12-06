@@ -11,7 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import { exigirMetodo, requerirGestion } from '../../auth.js';
 import { fila } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
-import { aplicar, analizar, SECCIONES, type Seccion } from '../../cargaCompleta.js';
+import { aplicar, analizar, zipCorregido, SECCIONES, type Seccion } from '../../cargaCompleta.js';
 import { generarLibro, zipEjemploFotos, type Modo } from '../../cargaCompletaPlantilla.js';
 import { aplicarCarga, analizarCarga, generarPlantilla, listasDeLaEmpresa, MAX_PLANILLA, MAX_ZIP } from '../../importacion.js';
 
@@ -80,6 +80,25 @@ export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
   app.get('/admin/carga-completa-fotos-ejemplo', async (req, reply) => {
     await requerirGestion(req);
     return reply.header('Content-Type', 'application/zip').header('Content-Disposition', 'attachment; filename="Comandia_carga_completa_fotos_EJEMPLO.zip"').header('Cache-Control', 'no-store').send(await zipEjemploFotos());
+  });
+  /* ZIP con las fotos renombradas como las espera el importador (casadas por nombre + sugeridas por parecido) */
+  app.post('/admin/carga-completa-fotos-corregir', async (req, reply) => {
+    const yo = await requerirGestion(req);
+    exigirMetodo(req, 'POST');
+    if (!req.isMultipart()) throw fallo('Sube el libro y el ZIP de fotos.');
+    let planilla: Buffer | null = null, zip: Buffer | null = null;
+    try {
+      for await (const parte of req.parts({ limits: { fileSize: MAX_ZIP, files: 2, fields: 4 } })) {
+        if (parte.type !== 'file') continue;
+        const buf = await parte.toBuffer();
+        if (parte.file.truncated) throw fallo('Un archivo es demasiado pesado.');
+        if (parte.fieldname === 'planilla') planilla = buf; else if (parte.fieldname === 'fotos') zip = buf;
+      }
+    } catch (e) { if (e instanceof ErrorHttp) throw e; throw new ErrorHttp(413, 'validacion', 'Los archivos son demasiado pesados.'); }
+    if (!planilla || !zip) throw fallo('Sube el libro (para conocer los nombres de los platillos) y el ZIP de fotos.');
+    const A = await analizar({ nid: req.negocio.id, alcance: yo.alcance, usuarioId: yo.id }, planilla, zip, 'menu');
+    const r = await zipCorregido(A, zip);
+    return reply.header('Content-Type', 'application/zip').header('Content-Disposition', 'attachment; filename="fotos_con_nombres_corregidos.zip"').header('X-Cambios', String(r.cambios.length)).header('Cache-Control', 'no-store').send(r.zip);
   });
   app.post('/admin/carga-completa', async (req) => {
     const yo = await requerirGestion(req);

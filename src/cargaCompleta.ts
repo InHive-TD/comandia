@@ -69,8 +69,8 @@ function leerHoja(hoja: ExcelJS.Worksheet | undefined, tipo: string, avisos: Avi
   return out;
 }
 
-function dist(a: string, b: string): number {
-  if (Math.abs(a.length - b.length) > 2) return 9;
+function dist(a: string, b: string, completa = false): number {
+  if (!completa && Math.abs(a.length - b.length) > 2) return 9;
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const cur = [i];
@@ -101,7 +101,7 @@ export interface Analisis {
   libroInsumos: Buffer | null; libroRecetas: Buffer | null;
   insumosVista: Awaited<ReturnType<typeof vistaPreviaInsumos>> | null;
   recetasLineas: number; recetasPlatillos: number; preparacionesLineas: number;
-  fotos: { casadas: number; huerfanas: string[]; sin_foto: string[]; repetidas: string[]; baja_calidad: string[]; no_imagen: string[] };
+  fotos: { casadas: number; huerfanas: string[]; sin_foto: string[]; repetidas: string[]; baja_calidad: string[]; no_imagen: string[]; sugeridas: { archivo: string; platillo: string; confianza: number }[] };
 }
 
 const num = (t: string): number => numeroDe(t.replace(/[$\s]/g, ''));
@@ -116,7 +116,7 @@ export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | nu
   const A: Analisis = {
     seccion, errores: [], avisos: [], menu: [], extras: [], vinculos: [], recExtras: [], categoriasNuevas: [],
     libroInsumos: null, libroRecetas: null, insumosVista: null, recetasLineas: 0, recetasPlatillos: 0, preparacionesLineas: 0,
-    fotos: { casadas: 0, huerfanas: [], sin_foto: [], repetidas: [], baja_calidad: [], no_imagen: [] },
+    fotos: { casadas: 0, huerfanas: [], sin_foto: [], repetidas: [], baja_calidad: [], no_imagen: [], sugeridas: [] },
   };
   const err = (hoja: string, f: number, mensaje: string): void => { A.errores.push({ hoja, fila: f, mensaje }); };
   const avi = (hoja: string, f: number, mensaje: string): void => { A.avisos.push({ hoja, fila: f, mensaje }); };
@@ -440,11 +440,63 @@ export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | nu
       } catch { A.fotos.no_imagen.push(k); usados.add(k); }
     }
     A.fotos.huerfanas = [...archivos.keys()].filter((k) => !usados.has(k));
-    for (const nombre of A.fotos.sin_foto) void nombre;
+    /* Sugerencias por parecido para lo que no casó (nombres incompletos, con errores o con otro formato) */
+    const pares: { archivo: string; p: PlatilloN; puntos: number }[] = [];
+    for (const k of A.fotos.huerfanas) for (const p of A.menu.filter((x) => !x.bytesFoto && !x.foto)) pares.push({ archivo: k, p, puntos: parecidoNombre(k.replace(/\.[^.]+$/, ''), p.nombre) });
+    pares.sort((a, b) => b.puntos - a.puntos);
+    const archUsados = new Set<string>(), platUsados = new Set<string>();
+    for (const q of pares) {
+      if (q.puntos < 0.6 || archUsados.has(q.archivo) || platUsados.has(q.p.clave)) continue;
+      const rivales = pares.filter((o) => o.archivo === q.archivo && o.p.clave !== q.p.clave).map((o) => o.puntos);
+      if (rivales.some((r) => r > q.puntos - 0.1)) continue;   // ambiguo: no se sugiere
+      archUsados.add(q.archivo); platUsados.add(q.p.clave);
+      A.fotos.sugeridas.push({ archivo: q.archivo, platillo: q.p.nombre, confianza: Math.round(q.puntos * 100) });
+    }
+    A.fotos.huerfanas = A.fotos.huerfanas.filter((k) => !archUsados.has(k));
+    A.fotos.sin_foto = A.fotos.sin_foto.filter((n) => !A.fotos.sugeridas.some((x) => x.platillo === n));
   } else if (A.menu.length > 0) {
     A.fotos.sin_foto = A.menu.filter((p) => !p.fotoActual).map((p) => p.nombre);
   }
   return A;
+}
+
+const PALABRAS_VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'con', 'y', 'al', 'a', 'en', 'img', 'foto', 'jpg', 'jpeg', 'png', 'copia']);
+const fichas = (t: string): string[] => nombreClave(t.replace(/[-_.()]+/g, ' ')).replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter((x) => x !== '' && !PALABRAS_VACIAS.has(x));
+/** 0 a 1: qué tanto se parece el nombre de un archivo al de un platillo (tolera faltas de ortografía, orden y palabras sobrantes). */
+export function parecidoNombre(archivo: string, platillo: string): number {
+  const a = fichas(archivo), b = fichas(platillo);
+  if (a.length === 0 || b.length === 0) return 0;
+  const ta = a.join(' '), tb = b.join(' ');
+  const global = 1 - dist(ta.slice(0, 60), tb.slice(0, 60), true) / Math.max(ta.length, tb.length, 1);
+  let enlazadas = 0;
+  for (const x of b) if (a.some((y) => y === x || (x.length > 3 && y.length > 3 && dist(x, y) <= 1))) enlazadas++;
+  const palabras = enlazadas / Math.max(a.length, b.length);
+  return Math.max(global > 0 ? global : 0, palabras);
+}
+
+/** Nombre de archivo canónico de un platillo: sin acentos, minúsculas y con guiones. */
+export const nombreArchivoDe = (platillo: string): string => nombreClave(platillo).replace(/[^a-z0-9ñ]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'platillo';
+
+/** ZIP con las fotos renombradas como las espera el importador (las que casaron y las sugeridas). */
+export async function zipCorregido(A: Analisis, zip: Buffer): Promise<{ zip: Buffer; cambios: { de: string; a: string }[] }> {
+  const { zipSync } = await import('fflate');
+  const archivos = leerZip(zip);
+  const salida: Record<string, Uint8Array> = {};
+  const cambios: { de: string; a: string }[] = [];
+  const destino = new Map<string, string>();   // archivo original (minúsculas) → platillo
+  for (const p of A.menu) if (p.foto) destino.set(p.foto, p.nombre);
+  for (const s of A.fotos.sugeridas) destino.set(s.archivo, s.platillo);
+  const usados = new Set<string>();
+  for (const [k, bytes] of archivos) {
+    const plat = destino.get(k);
+    const ext = (k.match(/\.([a-z0-9]+)$/)?.[1] ?? 'jpg').replace('jpeg', 'jpg');
+    let nuevo = plat ? `${nombreArchivoDe(plat)}.${ext}` : k;
+    if (usados.has(nuevo)) nuevo = nuevo.replace(/(\.[^.]+)$/, `-${usados.size}$1`);
+    usados.add(nuevo);
+    salida[nuevo] = bytes;
+    if (nuevo !== k) cambios.push({ de: k, a: nuevo });
+  }
+  return { zip: Buffer.from(zipSync(salida)), cambios };
 }
 
 /* ---------------- Aplicar ---------------- */

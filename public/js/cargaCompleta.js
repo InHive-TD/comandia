@@ -53,12 +53,14 @@
     const f = r.fotos;
     const lf = [];
     if (f.casadas) lf.push(`${f.casadas} foto(s) ligadas a su platillo por nombre.`);
+    for (const x of f.sugeridas) lf.push(`Parece ser de «${x.platillo}» (${x.confianza} % de parecido): ${x.archivo}. Descarga el ZIP corregido para ligarla.`);
     if (f.huerfanas.length) lf.push(`Sin platillo (no se usan): ${f.huerfanas.slice(0, 12).join(', ')}${f.huerfanas.length > 12 ? ` y ${f.huerfanas.length - 12} más` : ''}.`);
     if (f.sin_foto.length) lf.push(`Platillos sin foto: ${f.sin_foto.slice(0, 12).join(', ')}${f.sin_foto.length > 12 ? ` y ${f.sin_foto.length - 12} más` : ''}.`);
     for (const x of f.repetidas) lf.push('Dos fotos para un platillo: ' + x);
     for (const x of f.baja_calidad) lf.push('Baja resolución: ' + x);
     for (const x of f.no_imagen) lf.push('No es una imagen válida: ' + x);
     if (lf.length) det.append(bloque('🖼 Fotos', 'cm-aviso', lf));
+    $('cc-corregir').hidden = r.confirmado || !$('cc-zip').files[0] || (f.sugeridas.length === 0 && f.casadas === 0);
     if (r.categorias_nuevas.length) det.append(bloque('➕ Categorías que se crearán', 'cm-aviso', [r.categorias_nuevas.join(', ')]));
     for (const m of r.menu) {
       const fila = el('div', 'cm-fila cm-' + m.accion);
@@ -104,6 +106,21 @@
       pintar(r);
       await cargarCatalogo();
       avisar('Carga completa terminada');
+    } catch (err) { $('cc-error').textContent = err.message; }
+    finally { b.disabled = false; }
+  });
+  $('cc-corregir').addEventListener('click', async () => {
+    $('cc-error').textContent = '';
+    const b = $('cc-corregir'); b.disabled = true;
+    try {
+      const d = new FormData();
+      d.append('planilla', $('cc-planilla').files[0]); d.append('fotos', $('cc-zip').files[0]);
+      const resp = await fetch(API + 'admin/carga-completa-fotos-corregir.php', { method: 'POST', body: d, credentials: 'same-origin', headers: { 'X-CSRF-Token': tokenCsrf || '' } });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).mensaje || 'No se pudo corregir el ZIP.');
+      const url = URL.createObjectURL(await resp.blob());
+      const a = document.createElement('a'); a.href = url; a.download = 'fotos_con_nombres_corregidos.zip'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      avisar('ZIP corregido descargado: súbelo en lugar del original');
     } catch (err) { $('cc-error').textContent = err.message; }
     finally { b.disabled = false; }
   });
