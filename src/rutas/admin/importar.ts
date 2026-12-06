@@ -11,6 +11,8 @@ import type { FastifyInstance } from 'fastify';
 import { exigirMetodo, requerirGestion } from '../../auth.js';
 import { fila } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
+import { aplicar, analizar, SECCIONES, type Seccion } from '../../cargaCompleta.js';
+import { generarLibro, zipEjemploFotos, type Modo } from '../../cargaCompletaPlantilla.js';
 import { aplicarCarga, analizarCarga, generarPlantilla, listasDeLaEmpresa, MAX_PLANILLA, MAX_ZIP } from '../../importacion.js';
 
 export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
@@ -64,5 +66,62 @@ export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
     const analisis = await analizarCarga(ctx, planilla, zip);
     if (!confirmar) return { ok: true, confirmado: false, ...analisis.resultado };
     return { ok: true, confirmado: true, ...(await aplicarCarga(ctx, analisis)) };
+  });
+
+  /* ---- Carga completa (libro único): plantilla vacía, ejemplo, exportación ---- */
+  app.get('/admin/carga-completa-plantilla', async (req, reply) => {
+    const yo = await requerirGestion(req);
+    const modo = String((req.query as Record<string, unknown>)['modo'] ?? 'vacia');
+    if (!['vacia', 'ejemplo', 'exportar'].includes(modo)) throw fallo('Modo no válido.');
+    const xlsx = await generarLibro(modo as Modo, req.negocio.id, yo.alcance);
+    const nombre = { vacia: 'Comandia_carga_completa_plantilla', ejemplo: 'Comandia_carga_completa_EJEMPLO', exportar: 'Comandia_carga_completa_mis_datos' }[modo as Modo];
+    return reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').header('Content-Disposition', `attachment; filename="${nombre}.xlsx"`).header('Cache-Control', 'no-store').send(xlsx);
+  });
+  app.get('/admin/carga-completa-fotos-ejemplo', async (req, reply) => {
+    await requerirGestion(req);
+    return reply.header('Content-Type', 'application/zip').header('Content-Disposition', 'attachment; filename="Comandia_carga_completa_fotos_EJEMPLO.zip"').header('Cache-Control', 'no-store').send(await zipEjemploFotos());
+  });
+  app.post('/admin/carga-completa', async (req) => {
+    const yo = await requerirGestion(req);
+    exigirMetodo(req, 'POST');
+    if (!req.isMultipart()) throw fallo('Sube el libro de Excel.');
+    let planilla: Buffer | null = null, zip: Buffer | null = null, confirmar = false, seccion: Seccion = 'todo', destino = 0;
+    try {
+      for await (const parte of req.parts({ limits: { fileSize: MAX_ZIP, files: 2, fields: 6 } })) {
+        if (parte.type === 'file') {
+          const buf = await parte.toBuffer();
+          if (parte.file.truncated) throw fallo(parte.fieldname === 'fotos' ? 'El ZIP pesa más de 120 MB. Divide la carga en varias.' : 'El libro es demasiado pesado.');
+          if (buf.length === 0) continue;
+          if (parte.fieldname === 'planilla') planilla = buf; else if (parte.fieldname === 'fotos') zip = buf;
+        } else if (parte.fieldname === 'confirmar') confirmar = String(parte.value) === '1';
+        else if (parte.fieldname === 'seccion') { const v = String(parte.value) as Seccion; if (SECCIONES.includes(v)) seccion = v; }
+        else if (parte.fieldname === 'sucursal') destino = Math.trunc(Number(parte.value)) || 0;
+      }
+    } catch (e) {
+      if (e instanceof ErrorHttp) throw e;
+      throw new ErrorHttp(413, 'validacion', 'Los archivos son demasiado pesados para enviarlos. Divide la carga en varias.');
+    }
+    if (!planilla) throw fallo('Elige el libro de Excel (.xlsx).');
+    if (planilla.length > MAX_PLANILLA) throw fallo('El libro pesa más de 5 MB. ¿Seguro que no incluiste imágenes dentro del Excel? Las fotos van en el ZIP.');
+    let alcance = yo.alcance;
+    if (alcance === null && destino > 0) {
+      const ok = await fila('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [destino, req.negocio.id]);
+      if (!ok) throw fallo('Esa sucursal no existe.');
+      alcance = destino;
+    }
+    const ctx = { nid: req.negocio.id, alcance, usuarioId: yo.id };
+    const A = await analizar(ctx, planilla, zip, seccion);
+    const resumen = {
+      seccion, errores: A.errores, avisos: A.avisos, fotos: A.fotos,
+      menu: A.menu.map((p) => ({ fila: p.fila, nombre: p.nombre, categoria: p.categoria, precio: p.precio, accion: p.idExistente ? 'actualizar' : 'crear', foto: p.foto ?? (p.fotoActual ? 'conserva' : 'ninguna') })),
+      categorias_nuevas: A.categoriasNuevas,
+      modificadores: { total: A.extras.length, nuevos: A.extras.filter((x) => !x.idExistente).length, vinculos: A.vinculos.length, recetas: A.recExtras.length },
+      insumos: A.insumosVista ? { crear: A.insumosVista.crear, actualizar: A.insumosVista.actualizar, categorias_nuevas: A.insumosVista.categorias_nuevas, proveedores_nuevos: A.insumosVista.proveedores_nuevos } : null,
+      recetas: { platillos: A.recetasPlatillos, lineas: A.recetasLineas, preparaciones_lineas: A.preparacionesLineas },
+    };
+    if (!confirmar) return { ok: true, confirmado: false, ...resumen };
+    if (A.errores.length > 0) throw fallo(`No se guardó nada: hay ${A.errores.length} error(es) por corregir (revisa la vista previa).`);
+    const r = await aplicar(ctx, A);
+    return { ok: true, confirmado: true, ...resumen, avisos: A.avisos, resultado: r };
   });
 }

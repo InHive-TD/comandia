@@ -92,7 +92,7 @@ const EJEMPLOS: string[][] = [
 export const normalizar = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** Convierte el valor de una celda de Excel (texto, número, fecha, fórmula, texto con formato…) en texto simple. */
-function textoCelda(v: ExcelJS.CellValue): string {
+export function textoCelda(v: ExcelJS.CellValue): string {
   if (v === null || v === undefined) return '';
   if (typeof v === 'string') return v.trim();
   if (typeof v === 'number') return String(v);
@@ -109,7 +109,7 @@ function textoCelda(v: ExcelJS.CellValue): string {
 }
 
 /** "Sí/No" de la planilla → '1' | '0' | null (vacío o no reconocido). */
-function siNo(t: string): '1' | '0' | null | 'raro' {
+export function siNo(t: string): '1' | '0' | null | 'raro' {
   const n = normalizar(t);
   if (n === '') return null;
   if (['si', 's', '1', 'x', 'true', 'yes', 'y', 'verdadero'].includes(n)) return '1';
@@ -245,7 +245,7 @@ interface Contexto { nid: number; alcance: number | null }
 export interface AnalisisCarga { resultado: ResultadoCarga; preparadas: FilaPreparada[] }
 
 /** Descomprime el ZIP de fotos con límites (cuántas, cuánto pesa cada una). Devuelve nombre-en-minúsculas → bytes. */
-function leerZip(zip: Buffer | null): Map<string, Uint8Array> {
+export function leerZip(zip: Buffer | null): Map<string, Uint8Array> {
   const mapa = new Map<string, Uint8Array>();
   if (!zip) return mapa;
   let contenido: Record<string, Uint8Array>;

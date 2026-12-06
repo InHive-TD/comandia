@@ -190,6 +190,7 @@
             <span class="barra-der">
               <button id="btn-nuevo" class="btn chico principal" type="button">＋ Nuevo platillo</button>
               <button id="btn-carga" data-titulo="Platillos · Carga masiva" class="btn chico" type="button" title="Crear o actualizar muchos platillos con una plantilla de Excel">Importar desde Excel</button>
+              <button id="btn-carga-completa" data-titulo="Platillos · Carga completa" class="btn chico" type="button" title="Menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos">Carga completa</button>
               <button id="btn-recetas" data-titulo="Platillos · Recetas" class="btn chico" type="button" title="Qué insumos gasta cada platillo: costo, margen y descuento de inventario" hidden>Recetas</button>
               <a id="btn-recetas-excel" class="btn chico" href="../api/admin/recetas-plantilla.php?platillos=1" download title="Descarga un Excel con todos tus platillos (y las recetas que ya tienen) para completarlo y subirlo en Recetas → Importar Excel" hidden>📤 Excel de recetas</a>
               <button id="btn-categorias" class="btn chico btn-categorias-platillos" type="button" title="Ver, agregar y acomodar las categorías de platillos">Categorías de platillos</button>
@@ -1239,6 +1240,45 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-carga-completa" class="pagina">
+    <div class="formulario dialogo">
+      <h2>Carga completa</h2>
+      <p class="ayuda">Un solo libro de Excel con <strong>Menú, Modificadores, Insumos y Recetas</strong> (y un ZIP con las fotos). Puedes cargar todo de golpe o una sección a la vez. Siempre verás una <strong>vista previa</strong>: no se guarda nada hasta que confirmes.</p>
+      <div class="ex-botones">
+        <a class="btn chico" href="../api/admin/carga-completa-plantilla.php?modo=vacia" download>📄 Plantilla vacía</a>
+        <a class="btn chico" href="../api/admin/carga-completa-plantilla.php?modo=ejemplo" download>🧪 Libro de ejemplo</a>
+        <a class="btn chico" href="../api/admin/carga-completa-fotos-ejemplo.php" download>🖼 Fotos de ejemplo (ZIP)</a>
+        <a class="btn chico" href="../api/admin/carga-completa-plantilla.php?modo=exportar" download>⬇ Exportar mis datos</a>
+      </div>
+      <p class="ayuda">Los encabezados en rojo con * son obligatorios: si falta alguno se te dice la hoja, la fila y el campo.</p>
+      <form id="cc-form" class="formulario">
+        <label id="cc-destino-caja" hidden>Cargar en <select id="cc-destino"></select></label>
+        <label>Qué cargar
+          <select id="cc-seccion">
+            <option value="todo">Todo el libro (Menú → Modificadores → Insumos → Recetas)</option>
+            <option value="menu">Solo Menú (y fotos)</option>
+            <option value="modificadores">Solo Modificadores</option>
+            <option value="insumos">Solo Insumos</option>
+            <option value="recetas">Solo Recetas y preparaciones</option>
+          </select>
+        </label>
+        <label>Libro (Excel .xlsx) <input id="cc-planilla" type="file" accept=".xlsx" required></label>
+        <label>Fotos (ZIP, opcional) <input id="cc-zip" type="file" accept=".zip"></label>
+        <button id="cc-revisar" class="btn principal" type="submit">Revisar libro</button>
+      </form>
+      <div id="cc-resultado" hidden>
+        <h3 id="cc-titulo" class="cm-titulo"></h3>
+        <div id="cc-resumen" class="cm-resumen"></div>
+        <div id="cc-detalle" class="cm-filas"></div>
+        <div class="acciones-dialogo">
+          <button id="cc-importar" class="btn principal grande" type="button" hidden>Importar</button>
+        </div>
+      </div>
+      <p id="cc-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="cc-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
   <dialog id="dlg-pedidos-qr" class="pagina">
     <div class="formulario dialogo">
             <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cliente" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cliente ↗</a></div>
@@ -1273,9 +1313,10 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202612041300"></script>
+  <script src="../js/admin.js?v=202612060100"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612052300"></script>
   <script src="../js/recetas.js?v=202612052300"></script>
+  <script src="../js/cargaCompleta.js?v=202612060100"></script>
 </body>
 </html>
