@@ -15,21 +15,23 @@ async function iniciarRecetas() {
 }
 const rcInsumo = (id) => rc.datos.insumos.find((i) => i.id === id);
 const rcMoneda = (n) => dinero.format(n);
-/** Unidades que se pueden escribir para un insumo: las de su familia y, si tiene peso por pieza, también piezas↔peso. */
+/** Unidades que se pueden escribir para un insumo: todas las que se convierten a la suya (su familia, equivalencias propias y, con peso de pieza o densidad, las otras familias). */
 function rcUnidades(i) {
   if (!i) return ['g'];
-  const base = rcFamilia(i.unidad);
-  if (i.pieza_gramos > 0) { if (i.unidad === 'pza' || i.unidad === 'docena') return [...base, 'g', 'kg']; if (RC_FAMILIAS[0].includes(i.unidad)) return [...base, 'pza']; }
-  return base;
+  const cand = [...rcFamilia(i.unidad), ...RC_FAMILIAS.flat(), ...Object.keys(i.equiv || {}), i.unidad];
+  return [...new Set(cand)].filter((u) => Number.isFinite(convInsumo(1, u, i.unidad, i)));
+}
+/** ¿Faltan puentes (peso de una pieza o densidad) que abrirían más unidades para este insumo? */
+function rcFaltanPuentes(i) {
+  const fam = i && U_FAMILIA[i.unidad]; if (!fam) return false;
+  const tienePieza = i.pieza_gramos > 0, tieneDens = i.densidad > 0;
+  return !(tienePieza && tieneDens);
 }
 /** Cantidad escrita en `u` pasada a la unidad del insumo. */
 function rcAUnidadInsumo(valor, u, i) {
   if (!u || u === i.unidad) return valor;
-  const f = U_FACTOR[u] ?? 1, fi = U_FACTOR[i.unidad] ?? 1;
-  const pesoU = RC_FAMILIAS[0].includes(u), pesoI = RC_FAMILIAS[0].includes(i.unidad), contU = RC_FAMILIAS[2].includes(u), contI = RC_FAMILIAS[2].includes(i.unidad);
-  if (i.pieza_gramos > 0 && contU && pesoI) return (valor * f * i.pieza_gramos) / fi;
-  if (i.pieza_gramos > 0 && pesoU && contI) return (valor * f) / i.pieza_gramos / fi;
-  return (valor * f) / fi;
+  const r = convInsumo(valor, u, i.unidad, i);
+  return Number.isFinite(r) ? r : valor;
 }
 /** Cómo mostrar una línea guardada sin unidad propia: 0.04 kg → 40 g. */
 function rcMostrar(cantidad, unidadInsumo) {
@@ -241,6 +243,7 @@ function rcFila(l) {
     const i = rcInsumo(Number(idIns)); uni.replaceChildren();
     for (const u of rcUnidades(i)) uni.append(new Option(RC_TXT[u] || u, u));
     if (unidadSel && [...uni.options].some((o) => o.value === unidadSel)) uni.value = unidadSel;
+    if (i && rcFaltanPuentes(i)) uni.append(new Option('＋ Convertir a otra medida…', '__puente'));
     uni.append(new Option('＋ Nueva unidad…', '__nueva'));
     uniPrevia = uni.value;
   };
@@ -250,7 +253,7 @@ function rcFila(l) {
     poner(l.insumo_id, m.u); cant.value = String(m.v); if (l.merma > 0) merma.value = String(l.merma);
   } else poner('', null);
   ins.addEventListener('change', () => { poner(ins.value, null); const mi = rcInsumo(Number(ins.value)); if (mi && mi.merma_pct > 0 && merma.value === '') merma.value = String(mi.merma_pct); rcTotal(); });
-  cant.addEventListener('input', rcTotal); uni.addEventListener('change', async () => { if (uni.value === '__nueva') { const mi = rcInsumo(Number(ins.value)); const n = await abrirNuevaUnidad('', mi ? (U_FAMILIA[mi.unidad] || null) : null); poner(ins.value, n || uniPrevia); } else uniPrevia = uni.value; rcTotal(); }); merma.addEventListener('input', rcTotal); if (modo) modo.addEventListener('change', rcTotal);
+  cant.addEventListener('input', rcTotal); uni.addEventListener('change', async () => { if (uni.value === '__puente') { const mi = rcInsumo(Number(ins.value)); if (mi && await abrirPuentes(mi)) poner(ins.value, uniPrevia); else uni.value = uniPrevia; } else if (uni.value === '__nueva') { const mi = rcInsumo(Number(ins.value)); const n = await abrirNuevaUnidad('', mi ? (U_FAMILIA[mi.unidad] || null) : null); poner(ins.value, n || uniPrevia); } else uniPrevia = uni.value; rcTotal(); }); merma.addEventListener('input', rcTotal); if (modo) modo.addEventListener('change', rcTotal);
   f.append(ins, cant, uni, merma, quitar);
   f.leer = () => {
     const i = rcInsumo(Number(ins.value)); const v = Number(String(cant.value).replace(',', '.')); const m = Number(String(merma.value).replace(',', '.')) || 0;
@@ -392,3 +395,32 @@ $('rci-confirmar').addEventListener('click', async () => {
     avisar(`Listo: ${r.platillos} receta${r.platillos === 1 ? '' : 's'}${r.preparaciones ? `, ${r.preparaciones} preparación(es)` : ''}${r.insumos_creados ? `, ${r.insumos_creados} insumo(s) nuevo(s)` : ''}${r.omitidos.length ? ` · ${r.omitidos.length} omitido(s)` : ''}`);
   } catch (err) { $('rci-error').textContent = err.message; }
 });
+
+/** Panel para decir cómo se convierte este insumo a otras medidas: cuánto pesa una pieza y cuánto pesa 1 ml (densidad). Devuelve true si guardó. */
+function abrirPuentes(i) {
+  return new Promise((resolver) => {
+    const d = document.createElement('dialog'); d.className = 'dlg-confirmar';
+    const f = el('div', 'formulario');
+    f.append(el('h3', '', `Convertir «${i.nombre}» a otras medidas`));
+    f.append(el('p', 'ayuda', 'Con estos datos puedes usar este insumo en recetas con cualquier unidad (tazas, ml, piezas, gramos…). Llena solo lo que necesites.'));
+    const pieza = el('input'); pieza.type = 'text'; pieza.inputMode = 'decimal'; pieza.placeholder = 'Ej. 80'; pieza.value = i.pieza_gramos || '';
+    const dens = el('input'); dens.type = 'text'; dens.inputMode = 'decimal'; dens.placeholder = 'Ej. 0.92'; dens.value = i.densidad || '';
+    const sug = el('select'); sug.append(new Option('Sugerencias de densidad…', '')); for (const [n, v] of DENSIDADES) sug.append(new Option(`${n} · ${v}`, String(v)));
+    sug.addEventListener('change', () => { if (sug.value) dens.value = sug.value; sug.value = ''; });
+    const lab = (t, ...ns) => { const l = el('label', '', t); l.append(...ns); return l; };
+    const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+    const no = el('button', 'btn', 'Cancelar'); no.type = 'button'; const si = el('button', 'btn principal', 'Guardar'); si.type = 'button';
+    const fila = el('div', 'acciones-dialogo'); fila.append(no, si);
+    f.append(lab('1 pieza pesa (gramos)', pieza), lab('1 ml pesa (gramos) · densidad', dens, sug), err, fila);
+    d.append(f); document.body.append(d); d.showModal(); pieza.focus();
+    const fin = (v) => { d.close(); d.remove(); resolver(v); };
+    no.addEventListener('click', () => fin(false)); d.addEventListener('cancel', (e) => { e.preventDefault(); fin(false); });
+    si.addEventListener('click', async () => {
+      err.textContent = '';
+      try {
+        await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_puentes', id: i.id, pieza_gramos: String(pieza.value).replace(',', '.'), densidad: String(dens.value).replace(',', '.') });
+        await rcCargar(); avisar('Conversión guardada'); fin(true);
+      } catch (e) { err.textContent = e.message; }
+    });
+  });
+}

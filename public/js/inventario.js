@@ -28,6 +28,19 @@ async function iniciarInventario() {
   } catch { $('grupo-inventario').hidden = true; }
 }
 
+/** Conversión de una cantidad para un insumo concreto: por familia y, entre familias, con sus puentes (peso de una pieza y densidad). NaN si no se puede. */
+function factorIns(u, i) { const e = i && i.equiv && i.equiv[u]; if (e) return e; return U_FAMILIA[u] ? [U_FAMILIA[u], U_FACTOR[u]] : null; }
+function convInsumo(v, de, a, i) {
+  if (de === a) return v;
+  const x = factorIns(de, i), y = factorIns(a, i);
+  if (!x || !y) return NaN;
+  if (x[0] === y[0]) return (v * x[1]) / y[1];
+  const k = { peso: 1, vol: i && i.densidad > 0 ? i.densidad : null, cont: i && i.pieza_gramos > 0 ? i.pieza_gramos : null };
+  if (!k[x[0]] || !k[y[0]]) return NaN;
+  return ((v * x[1] * k[x[0]]) / k[y[0]]) / y[1];
+}
+/** Sugerencias de densidad (g por ml), aproximadas: cambian según marca y cómo se llene la taza. */
+const DENSIDADES = [['Agua', 1], ['Leche', 1.03], ['Aceite vegetal', 0.92], ['Miel', 1.42], ['Harina de trigo', 0.52], ['Azúcar', 0.83], ['Sal fina', 1.2], ['Mantequilla', 0.95]];
 /** Unidades propias de la empresa: { nombre, familia: 'peso'|'vol'|'cont'|null, factor } (sin familia = no convierte). */
 const MIS_UNIDADES = [];
 const GRUPO_EMPAQUE = 'Empaques y porciones';
@@ -352,7 +365,7 @@ function formInsumo(i) {
     const fam = estandar(uniSel.value) || FAMILIAS[3];
     for (const b of chips.children) b.classList.toggle('on', b.dataset.fam === fam.id);
     famActual = fam; famSel.value = uniSel.value;
-    uniNueva.hidden = true; ayudaOtra.hidden = fam.id !== 'otra'; bloquePieza.hidden = fam.id !== 'cont';
+    uniNueva.hidden = true; ayudaOtra.hidden = fam.id !== 'otra'; 
   };
   const cambiaUnidad = () => {
     const k = uConv(uniPrevia, uniSel.value);   // cuántas unidades nuevas vale una vieja
@@ -395,7 +408,7 @@ function formInsumo(i) {
   const puedeElegirAlcance = !i && d.puede_editar_catalogo && inv.sucursales.length > 1;
   f.append(
     paso(1, '¿Qué es?'), fila1,
-    paso(2, '¿Cómo lo usas en tus recetas?'), fila2, ayudaOtra, bloquePieza,
+    paso(2, '¿Cómo lo usas en tus recetas?'), fila2, ayudaOtra,
     paso(3, '¿Cómo lo compras?', 'Cada presentación calcula sola el costo.'), pres.nodo, etqCosto,
     el('div', 'ins-sep'), fila4, ...(puedeElegirAlcance ? [etqAlcance] : (!i && !d.puede_editar_catalogo ? [notaAlcance] : [])));
   if (!i && pres.vacia()) pres.agregar();
@@ -421,6 +434,23 @@ function formInsumo(i) {
   const det = el('details', 'inv-pres'); det.style.gridColumn = '1 / -1';
   det.append(el('summary', '', 'Más opciones: código, ubicación, temporada, caducidad y preparación'));
   const g = el('div', 'inv-form');
+  const dens = entrada('number', i?.densidad ?? '', { min: 0, step: 'any', placeholder: 'Ej. 0.92' });
+  const sugD = selector([['', 'Sugerencias…'], ...DENSIDADES.map(([n, v]) => [String(v), `${n} · ${v}`])], '');
+  sugD.addEventListener('change', () => { if (sugD.value) { dens.value = sugD.value; sugD.value = ''; } });
+  const etqDens = el('label', 'ins-c'); etqDens.append(cabeza(document.createTextNode('Densidad (g por ml) '), tipInv('Une peso con volumen para este insumo: si 1 ml pesa 0.92 g (aceite), puedes comprarlo en litros y usarlo en gramos, o al revés. Las sugerencias son aproximadas; ajústalas a tu producto. Vacío = no se convierte entre peso y volumen.')), dens, sugD);
+  const equivs = []; const cajaEq = el('div', 'ins-eqs');
+  const agregarEq = (u = '', c = '', en = 'g') => {
+    const fila = el('div', 'ins-eq');
+    const un = selectorColapsable({ grupos: () => gruposUnidades(), vacio: 'Unidad…', buscar: true, etiqueta: (x) => UNIDAD_TXT[x], crear: { texto: '＋ Nueva unidad…', fn: () => abrirNuevaUnidad('') } }); un.value = u;
+    const ct = entrada('text', c, { placeholder: 'Cuánto' }); ct.inputMode = 'decimal';
+    const base = selectorColapsable({ grupos: () => gruposUnidades().filter((g) => g.etiqueta !== 'Mis unidades' && g.etiqueta !== GRUPO_EMPAQUE), buscar: false, etiqueta: (x) => UNIDAD_TXT[x] }); base.value = en;
+    const quita = boton('🗑', () => { fila.remove(); equivs.splice(equivs.indexOf(reg), 1); }, 'btn chico');
+    fila.append(el('span', '', '1'), un, el('span', '', '='), ct, base, quita); cajaEq.append(fila);
+    const reg = { un, ct, base }; equivs.push(reg);
+  };
+  for (const [u, [fam, fac]] of Object.entries(i?.equiv || {})) { const en = fam === 'peso' ? 'g' : fam === 'vol' ? 'ml' : 'pza'; agregarEq(u, String(Math.round((fac / 1) * 1e6) / 1e6), en); }
+  const etqEq = el('div', 'ins-c'); etqEq.style.gridColumn = '1 / -1';
+  etqEq.append(cabeza(document.createTextNode('Equivalencias de este insumo '), tipInv('Solo para este insumo, con prioridad sobre las de la empresa. Ej.: 1 taza = 120 g de harina, 1 caja = 24 pza, 1 lata = 140 g. Así cualquier receta o compra puede usar esa medida.')), cajaEq, boton('＋ Equivalencia', () => agregarEq(), 'btn chico'));
   const etqPrep = el('label', 'inv-check'); etqPrep.append(esPrep, document.createTextNode(' Es una preparación (salsa, marinado…) '), tipInv('Una preparación se hace con otros insumos (su receta se arma en Recetas → Preparaciones) y luego los platillos la usan: 30 ml de salsa descuentan la parte proporcional de sus ingredientes.'));
   const etq = (t, tip, nodo) => { const l = el('label', 'ins-c'); l.append(cabeza(document.createTextNode(t + ' '), tipInv(tip)), nodo); return l; };
   g.append(etq('SKU del insumo', 'Tu clave interna. También puedes poner códigos de barras por presentación (en «Cómo lo compras»). Se puede buscar por él en las listas.', sku), etq('Ubicación', 'Dónde se guarda: bodega, refri, congelador… El conteo físico se ordena por ubicación para recorrerlo más rápido.', ubic), (() => { const t = etq('Temporada', 'Si solo hay en ciertos meses (por ejemplo, de noviembre a febrero), se marca «fuera de temporada» el resto del año.', tempo); t.style.gridColumn = 'span 2'; return t; })(), etq('Control', 'Básico: no se descuenta con las recetas ni se cuenta; sirve para lo que solo compras (sal, aceite de freír, servilletas).', control), etq('Merma de limpieza (%)', 'Lo que pierdes al limpiarlo (cáscara, hueso). Se propone como merma al usarlo en una receta.', mermaPct));
@@ -428,11 +458,11 @@ function formInsumo(i) {
   const etqEnv = el('label', 'inv-check'); etqEnv.append(envases, document.createTextNode(' Controlar envases (beta) '), tipInv('Beta. Cada envase se controla por separado: se abre con el primer uso y desde entonces cuenta su vida «una vez abierto». Con esto apagado (lo normal) solo se lleva el total y la caducidad por compra. Actívalo solo en los insumos donde de verdad importa, como atún, salsas o lácteos.'));
   const envOff = inv.datos && inv.datos.envases_estado && !inv.datos.envases_estado.activo; if (envOff) { envases.disabled = true; etqEnv.title = 'Desactivado: el administrador de la empresa (o la plataforma) no tiene encendido el control por envase.'; }
   const sincEnv = () => { vidaAb.disabled = paquete.disabled = !envases.checked || envOff; }; envases.addEventListener('change', sincEnv); sincEnv();
-  g.append(campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), etqEnv, etqPrep, lblRend);
+  g.append(bloquePieza, etqDens, etqEq); g.append(campo('Vida útil cerrado (días)', vidaUtil), campo('Vida una vez abierto (días)', vidaAb), campo('Contenido de un envase', paquete), etqEnv, etqPrep, lblRend);
   const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto y contenido del envase solo aplican con «Controlar envases (beta)» activado.');
   g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
   det.append(g); f.append(det);
-  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases)) det.open = true;
+  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases || i.densidad || i.pieza_gramos || (i.equiv && Object.keys(i.equiv).length))) det.open = true;
   sincFamilia(); pinta();
 
   const fila = el('div', 'acciones-dialogo');
@@ -445,7 +475,7 @@ function formInsumo(i) {
         const par = (await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_similares', nombre: nombre.value })).similares;
         if (par.length && !(await confirmar(`Ya tienes ${par.length === 1 ? 'un insumo parecido' : 'insumos parecidos'}: ${par.map((x) => x.nombre + ' (' + (UNIDAD_TXT[x.unidad] || x.unidad) + ')').join(', ')}. Si es el mismo, mejor no lo dupliques: usa el que ya existe y agrégale otra presentación. ¿Crear «${nombre.value.trim()}» de todos modos?`, { si: 'Crear de todos modos' }))) return;
       }
-      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, envases: envases.checked, pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
+      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, envases: envases.checked, densidad: dens.value, equiv: equivs.filter((q) => q.un.value).map((q) => ({ unidad: q.un.value, cantidad: q.ct.value, en: q.base.value })), pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: await Promise.all(lp.map(async (x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio, proveedor_id: await x.prov.resolver(), marca: x.marca, sku: x.sku, util_pct: x.util_pct }))) });
       avisar(i ? 'Insumo actualizado' : 'Insumo agregado');

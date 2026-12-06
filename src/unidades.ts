@@ -48,13 +48,29 @@ export function convertir(cantidad: number, de: string, a: string): number | nul
   return (cantidad * x[1]) / y[1];
 }
 
-/** Como `convertir`, pero si el insumo tiene un peso por pieza (1 pza ≈ X g) también pasa entre piezas y peso. */
-export function convertirInsumo(cantidad: number, de: string, a: string, gramosPieza: number | null): number | null {
-  const directo = convertir(cantidad, de, a);
-  if (directo !== null || !gramosPieza || gramosPieza <= 0) return directo;
-  const x = FACTOR[de], y = FACTOR[a];
+/** Lo que une unos tipos de medida con otros para un insumo: peso de una pieza (g), densidad (g por ml) y equivalencias propias del insumo. */
+export interface Puentes { gramos?: number | null; densidad?: number | null; equiv?: Record<string, [string, number]> | null }
+export function leerEquiv(txt: unknown): Record<string, [string, number]> | null {
+  if (typeof txt !== 'string' || txt === '') return null;
+  try { const o = JSON.parse(txt) as Record<string, [string, number]>; const r: Record<string, [string, number]> = {}; for (const [k, v] of Object.entries(o)) if (Array.isArray(v) && ['peso', 'vol', 'cont'].includes(String(v[0])) && Number(v[1]) > 0) r[k] = [String(v[0]), Number(v[1])]; return Object.keys(r).length ? r : null; } catch { return null; }
+}
+/**
+ * Pasa `cantidad` de `de` a `a` para un insumo concreto. Primero por la familia (g↔kg, ml↔L…); si son familias distintas usa los puentes del insumo:
+ * peso de una pieza (pza↔g) y densidad (g↔ml). Las equivalencias propias del insumo (caja = 24 latas de 140 g) tienen prioridad sobre las de la empresa.
+ * Acepta también solo el peso de una pieza (número) por compatibilidad.
+ */
+export function convertirInsumo(cantidad: number, de: string, a: string, puentes: number | null | Puentes): number | null {
+  const p: Puentes = typeof puentes === 'number' || puentes === null ? { gramos: puentes } : puentes;
+  if (de === a) return cantidad;
+  const fa = (u: string): [string, number] | undefined => p.equiv?.[u] ?? FACTOR[u];
+  const x = fa(de), y = fa(a);
   if (!x || !y) return null;
-  if (x[0] === 'cont' && y[0] === 'peso') return ((cantidad * x[1]) * gramosPieza) / y[1];   // piezas → peso
-  if (x[0] === 'peso' && y[0] === 'cont') return ((cantidad * x[1]) / gramosPieza) / y[1];   // peso → piezas
-  return null;
+  if (x[0] === y[0]) return (cantidad * x[1]) / y[1];
+  const g = p.gramos && p.gramos > 0 ? p.gramos : null, dn = p.densidad && p.densidad > 0 ? p.densidad : null;
+  let base = cantidad * x[1];   // en g, ml o pza
+  const pesoDe: Record<string, number | null> = { peso: 1, vol: dn, cont: g };   // cuántos g vale 1 base de cada familia
+  const k1 = pesoDe[x[0]], k2 = pesoDe[y[0]];
+  if (k1 === null || k1 === undefined || k2 === null || k2 === undefined) return null;
+  base = (base * k1) / k2;
+  return base / y[1];
 }

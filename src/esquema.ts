@@ -716,6 +716,8 @@ async function actualizarV2(): Promise<void> {
   await asegurarColumna('inv_insumos', 'vida_util', 'INT UNSIGNED NULL');
   await asegurarColumna('inv_insumos', 'vida_abierto', 'INT UNSIGNED NULL');          // días de vida una vez abierto el envase
   await asegurarColumna('inv_insumos', 'paquete', 'DECIMAL(14,3) NULL');              // contenido de un envase, en la unidad del insumo (lata 400 g → 0.4 kg)
+  await asegurarColumna('inv_insumos', 'densidad', 'DECIMAL(10,4) NULL');   // g por ml: une peso con volumen
+  await asegurarColumna('inv_insumos', 'equiv', 'TEXT NULL');                // equivalencias propias del insumo: {"caja":["peso",400]}
   await asegurarColumna('inv_insumos', 'pieza_gramos', 'DECIMAL(12,3) NULL');         // peso promedio de una pieza (1 pza ≈ X g)
   await asegurarColumna('inv_compra_items', 'caduca', 'DATE NULL');
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_receta_sucursal (

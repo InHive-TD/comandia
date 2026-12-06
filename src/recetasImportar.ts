@@ -11,7 +11,7 @@ import type ExcelJS from 'exceljs';
 import { filas, transaccion } from './db.js';
 import { fallo } from './errores.js';
 import { normalizar } from './importacion.js';
-import { UNIDADES, convertirInsumo, estandarDe } from './unidades.js';
+import { UNIDADES, convertirInsumo, estandarDe, leerEquiv, type Puentes } from './unidades.js';
 
 const ALIAS_UNIDAD: Record<string, string> = {
   g: 'g', gr: 'g', grs: 'g', gramo: 'g', gramos: 'g', kg: 'kg', kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogramo: 'kg', kilogramos: 'kg',
@@ -193,7 +193,7 @@ async function leerFilas(planilla: Buffer, propias: Set<string>, errores: { fila
 }
 
 /** Resuelve la unidad de una fila contra el insumo: estándar compatible, o una presentación («lata» = 400 g). Devuelve cantidad y unidad ya en términos del insumo, o null si no cuadra. */
-function resolverUnidad(f: { cantidad: number; unidad: string; unidadCruda: string }, ins: { id: number; unidad: string; gramos: number | null }, pres: Map<number, Map<string, number>>): { cantidad: number; unidad: string | null } | null {
+function resolverUnidad(f: { cantidad: number; unidad: string; unidadCruda: string }, ins: { id: number; unidad: string; gramos: number | null; densidad?: number | null; equiv?: Puentes['equiv'] }, pres: Map<number, Map<string, number>>): { cantidad: number; unidad: string | null } | null {
   if (f.unidadCruda) {
     const k = normalizar(f.unidadCruda).replace(/s$/, '');
     const m = pres.get(ins.id);
@@ -201,12 +201,12 @@ function resolverUnidad(f: { cantidad: number; unidad: string; unidadCruda: stri
     return fac === null ? null : { cantidad: f.cantidad * fac, unidad: null };
   }
   if (f.unidad === '' || f.unidad === ins.unidad) return { cantidad: f.cantidad, unidad: null };
-  return convertirInsumo(1, f.unidad, ins.unidad, ins.gramos) === null ? null : { cantidad: f.cantidad, unidad: f.unidad };
+  return convertirInsumo(1, f.unidad, ins.unidad, ins) === null ? null : { cantidad: f.cantidad, unidad: f.unidad };
 }
 
 async function catalogos(nid: number) {
   const productos = (await filas('SELECT id, nombre FROM productos WHERE negocio_id = ?', [nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']) }));
-  const insumos = (await filas('SELECT id, nombre, unidad, preparacion, pieza_gramos FROM inv_insumos WHERE negocio_id = ? AND activo = 1', [nid])).map((i) => ({ id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), preparacion: Number(i['preparacion']) === 1, gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']) }));
+  const insumos = (await filas('SELECT id, nombre, unidad, preparacion, pieza_gramos, densidad, equiv FROM inv_insumos WHERE negocio_id = ? AND activo = 1', [nid])).map((i) => ({ id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), preparacion: Number(i['preparacion']) === 1, gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']) }));
   const sucursales = (await filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ?', [nid])).map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']) }));
   const propias = new Set((await filas('SELECT nombre FROM inv_unidades WHERE negocio_id = ?', [nid])).map((u) => String(u['nombre'])));
   const pres = new Map<number, Map<string, number>>();
@@ -266,7 +266,7 @@ export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisio
   const leidas = await leerFilas(planilla, cat.propias, errores);
   const vista = await vistaPrevia(nid, planilla);
   const omitidos: string[] = [];
-  const insMapa = new Map<string, { id: number; unidad: string; gramos: number | null }>();
+  const insMapa = new Map<string, { id: number; unidad: string; gramos: number | null; densidad?: number | null; equiv?: Puentes['equiv'] }>();
   let creados = 0;
   const destinoPlatillo = new Map<string, { tipo: 'platillo' | 'preparacion'; id: number } | null>();
   for (const g of vista.platillos) {
@@ -278,7 +278,7 @@ export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisio
   }
   const r = await transaccion(async (tx) => {
     for (const iv of vista.insumos) {
-      if (iv.estado === 'ok' && iv.id !== null) { insMapa.set(iv.clave, { id: iv.id, unidad: iv.unidad, gramos: cat.insumos.find((x) => x.id === iv.id)?.gramos ?? null }); continue; }
+      if (iv.estado === 'ok' && iv.id !== null) { insMapa.set(iv.clave, { id: iv.id, unidad: iv.unidad, gramos: cat.insumos.find((x) => x.id === iv.id)?.gramos ?? null, densidad: cat.insumos.find((x) => x.id === iv.id)?.densidad ?? null, equiv: cat.insumos.find((x) => x.id === iv.id)?.equiv ?? null }); continue; }
       const dcs = dec.insumos?.[iv.clave];
       if (dcs === undefined || String(dcs).startsWith('crear')) {
         const elegida = typeof dcs === 'string' && dcs.startsWith('crear:') ? dcs.slice(6) : iv.unidad;   // «crear:kg» = el usuario escogió la unidad
@@ -289,7 +289,7 @@ export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisio
       } else {
         const id = Number(dcs);
         const e = cat.insumos.find((i) => i.id === id);
-        if (e) insMapa.set(iv.clave, { id: e.id, unidad: e.unidad, gramos: e.gramos });
+        if (e) insMapa.set(iv.clave, { id: e.id, unidad: e.unidad, gramos: e.gramos, densidad: e.densidad, equiv: e.equiv });
       }
     }
     const grupos = new Map<string, FilaLeida[]>();

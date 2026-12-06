@@ -1214,3 +1214,4 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .inv-env-barra { display: inline-flex !important; align-items: center; gap: .4rem; width: auto; margin: .2rem 0; }
 .inv-env-barra input { width: auto; margin: 0; }
 .sc-fila { display: grid; grid-template-columns: 1fr 1.3fr; gap: .4rem; align-items: center; }
+.ins-eqs { display: flex; flex-direction: column; gap: .4rem; margin: .3rem 0; } .ins-eq { display: grid; grid-template-columns: auto minmax(0,1.3fr) auto 5rem minmax(0,1fr) auto; gap: .4rem; align-items: center; }

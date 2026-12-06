@@ -25,6 +25,7 @@ import { ErrorHttp, fallo } from '../../errores.js';
 import { entero, esDuplicado, largo } from '../../util.js';
 
 import { unidadesPropiasDe } from '../../unidadesEmpresa.js';
+import { leerEquiv } from '../../unidades.js';
 import { CATALOGO, FACTOR, UNIDADES, estandarDe } from '../../unidades.js';
 import { drenarLotes, fechaMasDias, nuevoLote } from '../../lotes.js';
 import { recetasActivasDe } from '../../recetario.js';
@@ -89,6 +90,20 @@ function texto(v: unknown, etiqueta: string, max: number, obligatorio = false): 
   }
   if (largo(t) > max) throw fallo(`${etiqueta} no puede pasar de ${max} caracteres.`);
   return t;
+}
+
+/** Equivalencias propias de un insumo: [{ unidad, cantidad, en }] → JSON {unidad:[familia, valor en g|ml|pza]} (o null). */
+function equivDe(v: unknown): string | null {
+  if (!Array.isArray(v)) return null;
+  const r: Record<string, [string, number]> = {};
+  for (const e of v.slice(0, 20) as Record<string, unknown>[]) {
+    const u = String(e['unidad'] ?? '').trim(), en = FACTOR[String(e['en'] ?? '')], c = Number(String(e['cantidad'] ?? '').replace(',', '.'));
+    if (!u) continue;
+    if (!en) throw fallo(`Equivalencia de «${u}»: elige a qué unidad equivale.`);
+    if (!(c > 0)) throw fallo(`Equivalencia de «${u}»: la cantidad debe ser mayor a 0.`);
+    r[u] = [en[0], Math.round(c * en[1] * 1e6) / 1e6];
+  }
+  return Object.keys(r).length ? JSON.stringify(r) : null;
 }
 
 /** Suma (o resta) a la existencia y deja el movimiento en el kárdex. Dentro de una transacción. */
@@ -260,7 +275,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
         if (!activo) return { ok: true, activo: false, recetas: false };
         const sid = await sucursal((req.query as Record<string, unknown>)['sucursal']);
         const insumos = await filas(
-          `SELECT i.id, i.nombre, i.categoria, i.unidad, i.costo, i.minimo, i.proveedor_id, i.activo, i.sucursal_id, i.estandar, i.factor_estandar, i.vida_util, i.preparacion, i.rendimiento, i.vida_abierto, i.paquete, i.pieza_gramos, i.sku, i.ubicacion, i.temp_ini, i.temp_fin, i.control, i.merma_pct, i.envases,
+          `SELECT i.id, i.nombre, i.categoria, i.unidad, i.costo, i.minimo, i.proveedor_id, i.activo, i.sucursal_id, i.estandar, i.factor_estandar, i.vida_util, i.preparacion, i.rendimiento, i.vida_abierto, i.paquete, i.pieza_gramos, i.sku, i.ubicacion, i.temp_ini, i.temp_fin, i.control, i.merma_pct, i.envases, i.densidad, i.equiv,
                   (SELECT MIN(l.caduca) FROM inv_lotes l WHERE l.insumo_id = i.id AND l.sucursal_id = ? AND l.cantidad > 0) AS proxima,
                   su.nombre AS sucursal_nombre, COALESCE(e.cantidad, 0) AS existencia,
                   EXISTS(SELECT 1 FROM inv_insumo_off o WHERE o.insumo_id = i.id AND o.sucursal_id = ?) AS deshabilitado
@@ -293,7 +308,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const minimo = Number(i['minimo']);
           const origen = i['sucursal_id'] === null ? null : Number(i['sucursal_id']);
           const ti = i['temp_ini'] === null ? null : Number(i['temp_ini']); const tf = i['temp_fin'] === null ? null : Number(i['temp_fin']);
-          return { sku: (i['sku'] as string | null) ?? null, ubicacion: (i['ubicacion'] as string | null) ?? null, temp_ini: ti, temp_fin: tf, fuera_temporada: fueraDeTemporada(ti, tf), control: String(i['control']), merma_pct: Number(i['merma_pct']), envases: Number(i['envases']) === 1, sucursal_id: origen, sucursal: (i['sucursal_nombre'] as string | null) ?? null, deshabilitado: Number(i['deshabilitado']) === 1, propio: yo.alcance === null || origen === yo.alcance, estandar: (i['estandar'] as string | null) ?? String(i['unidad']), factor_estandar: Number(i['factor_estandar']), vida_util: i['vida_util'] === null ? null : Number(i['vida_util']), vida_abierto: i['vida_abierto'] === null ? null : Number(i['vida_abierto']), paquete: i['paquete'] === null ? null : Number(i['paquete']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), proxima_caducidad: i['proxima'] === null ? null : String(i['proxima']).slice(0, 10), id: Number(i['id']), presentaciones: pres.get(Number(i['id'])) ?? [], nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), minimo, proveedor_id: i['proveedor_id'] === null ? null : Number(i['proveedor_id']), existencia, bajo: minimo > 0 && existencia <= minimo };
+          return { sku: (i['sku'] as string | null) ?? null, ubicacion: (i['ubicacion'] as string | null) ?? null, temp_ini: ti, temp_fin: tf, fuera_temporada: fueraDeTemporada(ti, tf), control: String(i['control']), merma_pct: Number(i['merma_pct']), envases: Number(i['envases']) === 1, densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']), sucursal_id: origen, sucursal: (i['sucursal_nombre'] as string | null) ?? null, deshabilitado: Number(i['deshabilitado']) === 1, propio: yo.alcance === null || origen === yo.alcance, estandar: (i['estandar'] as string | null) ?? String(i['unidad']), factor_estandar: Number(i['factor_estandar']), vida_util: i['vida_util'] === null ? null : Number(i['vida_util']), vida_abierto: i['vida_abierto'] === null ? null : Number(i['vida_abierto']), paquete: i['paquete'] === null ? null : Number(i['paquete']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), proxima_caducidad: i['proxima'] === null ? null : String(i['proxima']).slice(0, 10), id: Number(i['id']), presentaciones: pres.get(Number(i['id'])) ?? [], nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), minimo, proveedor_id: i['proveedor_id'] === null ? null : Number(i['proveedor_id']), existencia, bajo: minimo > 0 && existencia <= minimo };
         });
         // Catálogo = todo lo que esta persona gestiona; lista de trabajo = lo habilitado y propio de la sucursal (generales + los de esa sucursal).
         const lista = todos.filter((i) => !i.deshabilitado && (i.sucursal_id === null || i.sucursal_id === sid));
@@ -397,6 +412,9 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const mes = (v: unknown): number | null => { const t = String(v ?? '').trim(); return t === '' ? null : Math.min(12, Math.max(1, Math.round(Number(t)) || 1)); };
           const tIni = mes(d['temp_ini']); const tFin = mes(d['temp_fin']);
           if ((tIni === null) !== (tFin === null)) throw fallo('La temporada necesita mes de inicio y mes de fin (o déjala vacía si es todo el año).');
+          const densidad = opcNum(d['densidad'], 'La densidad');
+          if (densidad !== null && densidad > 50) throw fallo('La densidad (g por ml) debe ser menor a 50.');
+          const equiv = equivDe(d['equiv']);
           const envases = d['envases'] === true || d['envases'] === 1 || d['envases'] === '1' ? 1 : 0;
           const control = CONTROLES.includes(String(d['control'])) ? String(d['control']) : 'exacto';
           const mermaPct = Math.min(90, Math.max(0, redondo(Number(String(d['merma_pct'] ?? '0').trim() || 0) || 0, 2)));
@@ -407,7 +425,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           try {
             if (accion === 'insumo_crear') {
               const [est, fe] = estandarDe(unidad);
-              const r = await ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, categoria, unidad, costo, minimo, proveedor_id, sucursal_id, creado_por, estandar, factor_estandar, vida_util, preparacion, rendimiento, vida_abierto, paquete, pieza_gramos, sku, ubicacion, temp_ini, temp_fin, control, merma_pct, envases) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, nombre, categoria, unidad, costo, minimo, prov, await alcanceNuevo(d['sucursal_id']), yo.id, est, fe, vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct, envases]);
+              const r = await ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, categoria, unidad, costo, minimo, proveedor_id, sucursal_id, creado_por, estandar, factor_estandar, vida_util, preparacion, rendimiento, vida_abierto, paquete, pieza_gramos, sku, ubicacion, temp_ini, temp_fin, control, merma_pct, envases, densidad, equiv) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, nombre, categoria, unidad, costo, minimo, prov, await alcanceNuevo(d['sucursal_id']), yo.id, est, fe, vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct, envases, densidad, equiv]);
               reply.code(201);
               return { ok: true, id: r.insertId };
             }
@@ -421,7 +439,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
               k = a[1] / b[1];
             }
             await transaccion(async (tx) => {
-              await tx.ejecutar('UPDATE inv_insumos SET nombre = ?, categoria = ?, unidad = ?, costo = ?, minimo = ?, proveedor_id = ?, estandar = ?, factor_estandar = ?, vida_util = ?, preparacion = ?, rendimiento = ?, vida_abierto = ?, paquete = ?, pieza_gramos = ?, sku = ?, ubicacion = ?, temp_ini = ?, temp_fin = ?, control = ?, merma_pct = ?, envases = ? WHERE id = ? AND negocio_id = ?', [nombre, categoria, unidad, costo, minimo, prov, ...estandarDe(unidad), vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct, envases, id, nid]);   // costo y mínimo llegan ya en la unidad nueva (la pantalla los convierte)
+              await tx.ejecutar('UPDATE inv_insumos SET nombre = ?, categoria = ?, unidad = ?, costo = ?, minimo = ?, proveedor_id = ?, estandar = ?, factor_estandar = ?, vida_util = ?, preparacion = ?, rendimiento = ?, vida_abierto = ?, paquete = ?, pieza_gramos = ?, sku = ?, ubicacion = ?, temp_ini = ?, temp_fin = ?, control = ?, merma_pct = ?, envases = ?, densidad = ?, equiv = ? WHERE id = ? AND negocio_id = ?', [nombre, categoria, unidad, costo, minimo, prov, ...estandarDe(unidad), vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct, envases, densidad, equiv, id, nid]);   // costo y mínimo llegan ya en la unidad nueva (la pantalla los convierte)
               if (k !== 1) {
                 // Todo lo ya guardado de este insumo se convierte a la unidad nueva: existencias, historial, compras y recetas.
                 await tx.ejecutar('UPDATE inv_existencias SET cantidad = cantidad * ? WHERE insumo_id = ?', [k, id]);
@@ -510,6 +528,16 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           if ((await unidadesPropiasDe(nid)).some((u) => u.nombre.toLowerCase() === nombreU.toLowerCase())) throw fallo('Ya tienes una unidad con ese nombre.');
           await ejecutar('INSERT INTO inv_unidades (negocio_id, nombre, familia, factor) VALUES (?, ?, ?, ?)', [nid, nombreU, aBase[0], factor]);
           return { ok: true, unidad: { nombre: nombreU, familia: aBase[0], factor } };
+        }
+        case 'insumo_puentes': {
+          // Solo los puentes de conversión de un insumo (peso de una pieza y densidad), sin tocar lo demás.
+          const id = entero(d['id']);
+          if (!(await fila('SELECT 1 AS x FROM inv_insumos WHERE id = ? AND negocio_id = ?', [id, nid]))) throw new ErrorHttp(404, 'validacion', 'Ese insumo no existe.');
+          const opcNum = (v: unknown, et: string): number | null => { const t = String(v ?? '').trim(); return t === '' ? null : redondo(numero(t, et, { min: 0, max: 99_999_999, permitirCero: false }), 3); };
+          const piezaG = opcNum(d['pieza_gramos'], 'El peso por pieza'), dens = opcNum(d['densidad'], 'La densidad');
+          if (dens !== null && dens > 50) throw fallo('La densidad (g por ml) debe ser menor a 50.');
+          await ejecutar('UPDATE inv_insumos SET pieza_gramos = COALESCE(?, pieza_gramos), densidad = COALESCE(?, densidad) WHERE id = ? AND negocio_id = ?', [piezaG, dens, id, nid]);
+          return { ok: true };
         }
         case 'envases_guardar': {
           soloDueno();

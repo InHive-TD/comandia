@@ -14,7 +14,7 @@ import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { fila, filas, transaccion } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { entero } from '../../util.js';
-import { convertirInsumo } from '../../unidades.js';
+import { convertirInsumo, leerEquiv } from '../../unidades.js';
 import { CFG_DEFECTO, cargarInsumos, cargarPreps, costoDeLineas, guardarCfgInv, leerCfgInv, type LineaReceta } from '../../recetario.js';
 import { contexto } from '../../ordenes.js';
 import { aplicarRecetas, plantillaRecetas, vistaPrevia, type Decisiones } from '../../recetasImportar.js';
@@ -38,7 +38,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
 
       if (req.method === 'GET') {
         const ins = await cargarInsumos(c); const prep = await cargarPreps(c);
-        const insumos = await filas('SELECT id, nombre, categoria, unidad, costo, preparacion, rendimiento, pieza_gramos, merma_pct FROM inv_insumos WHERE negocio_id = ? AND activo = 1 ORDER BY nombre', [nid]);
+        const insumos = await filas('SELECT id, nombre, categoria, unidad, costo, preparacion, rendimiento, pieza_gramos, densidad, equiv, merma_pct FROM inv_insumos WHERE negocio_id = ? AND activo = 1 ORDER BY nombre', [nid]);
         const prods = await filas(
           `SELECT p.id, p.nombre, p.precio, c.id AS categoria_id, c.nombre AS categoria
              FROM productos p JOIN categorias c ON c.id = p.categoria_id
@@ -64,7 +64,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
           ok: true,
           cfg: await leerCfgInv(c),
           sucursales,
-          insumos: insumos.map((i) => ({ id: Number(i['id']), nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, merma_pct: Number(i['merma_pct']), rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), lineas: (prep.get(Number(i['id'])) ?? []).map((l) => ({ insumo_id: l.insumo, cantidad: l.cantidad, unidad: l.unidad, merma: l.merma })) })),
+          insumos: insumos.map((i) => ({ id: Number(i['id']), nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, merma_pct: Number(i['merma_pct']), rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']), lineas: (prep.get(Number(i['id'])) ?? []).map((l) => ({ insumo_id: l.insumo, cantidad: l.cantidad, unidad: l.unidad, merma: l.merma })) })),
           platillos: prods.map((p) => { const ls = rp.get(Number(p['id'])) ?? []; const precio = Number(p['precio']); const costo = costoDe(ls); return { id: Number(p['id']), nombre: p['nombre'], precio, categoria_id: Number(p['categoria_id']), categoria: p['categoria'], lineas: ls, por_sucursal: rs.get(Number(p['id'])) ?? {}, costo, margen: ls.length && precio > 0 ? Math.round(((precio - costo) / precio) * 100) : null }; }),
           extras: exs.map((x) => ({ id: Number(x['id']), nombre: x['nombre'], grupo: x['grupo'] ?? null, sucursal_id: x['sucursal_id'] === null ? null : Number(x['sucursal_id']), lineas: re.get(Number(x['id'])) ?? [] })),
         };
@@ -75,7 +75,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
       const accion = String(d['accion'] ?? '');
       // Con Recetas apagado por la empresa solo se puede tocar el interruptor y sus ajustes: lo demás (editar, importar) queda detenido, pero lo guardado se conserva.
       if (accion !== 'config' && !(await leerCfgInv(c)).activo) throw new ErrorHttp(409, 'recetas_apagadas', 'Recetas está apagado. Actívalo en Ajustes para editar recetas.');
-      const insumosMapa = new Map((await filas('SELECT id, unidad, preparacion, pieza_gramos FROM inv_insumos WHERE negocio_id = ? AND activo = 1', [nid])).map((i) => [Number(i['id']), { unidad: String(i['unidad']), preparacion: Number(i['preparacion']) === 1, gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']) }]));
+      const insumosMapa = new Map((await filas('SELECT id, unidad, preparacion, pieza_gramos, densidad, equiv FROM inv_insumos WHERE negocio_id = ? AND activo = 1', [nid])).map((i) => [Number(i['id']), { densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']), unidad: String(i['unidad']), preparacion: Number(i['preparacion']) === 1, gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']) }]));
       const leerLineas = (conModo: boolean): Linea[] => {
         const crudas = Array.isArray(d['lineas']) ? (d['lineas'] as Record<string, unknown>[]).slice(0, 80) : [];
         const porInsumo = new Map<number, Linea>();
@@ -89,7 +89,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
           if (!base) throw new ErrorHttp(404, 'validacion', 'Uno de los insumos ya no existe.');
           const uTxt = String(l['unidad'] ?? '').trim();
           const unidad = uTxt === '' || uTxt === base.unidad ? null : uTxt;
-          if (unidad !== null && convertirInsumo(1, unidad, base.unidad, base.gramos) === null) throw fallo(`La unidad ${unidad} no es compatible con la del insumo (${base.unidad}).`);
+          if (unidad !== null && convertirInsumo(1, unidad, base.unidad, base) === null) throw fallo(`La unidad ${unidad} no es compatible con la del insumo (${base.unidad}).`);
           const modo = conModo && String(l['modo']) === 'resta' ? 'resta' : 'suma';
           const previo = porInsumo.get(insumo);
           if (previo && previo.modo === modo && previo.unidad === unidad) previo.cantidad += cantidad;

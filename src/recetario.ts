@@ -13,7 +13,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ejecutar, filas } from './db.js';
 import { type Cx, enTransaccion } from './ordenes.js';
-import { convertirInsumo } from './unidades.js';
+import { convertirInsumo, leerEquiv, type Puentes } from './unidades.js';
 import { devolverLotes, drenarLotes } from './lotes.js';
 import { fallo } from './errores.js';
 
@@ -50,12 +50,12 @@ export async function recetasEncendidas(c: Cx): Promise<boolean> {
 }
 
 export interface LineaReceta { insumo: number; cantidad: number; unidad: string | null; merma: number }
-interface InsumoInfo { id: number; nombre: string; unidad: string; costo: number; basico?: boolean; preparacion: boolean; rendimiento: number | null; gramos: number | null }
+interface InsumoInfo { id: number; nombre: string; unidad: string; costo: number; basico?: boolean; preparacion: boolean; rendimiento: number | null; gramos: number | null; densidad: number | null; equiv: Puentes['equiv'] }
 
 async function cargarInsumos(c: Cx): Promise<Map<number, InsumoInfo>> {
   const m = new Map<number, InsumoInfo>();
-  for (const i of await c.filas('SELECT id, nombre, unidad, costo, preparacion, rendimiento, pieza_gramos, control FROM inv_insumos WHERE negocio_id = ?', [c.nid])) {
-    m.set(Number(i['id']), { basico: String(i['control']) === 'basico', id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']) });
+  for (const i of await c.filas('SELECT id, nombre, unidad, costo, preparacion, rendimiento, pieza_gramos, densidad, equiv, control FROM inv_insumos WHERE negocio_id = ?', [c.nid])) {
+    m.set(Number(i['id']), { basico: String(i['control']) === 'basico', id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']) });
   }
   return m;
 }
@@ -83,7 +83,7 @@ function explotar(lineas: LineaReceta[], factor: number, ins: Map<number, Insumo
   for (const l of lineas) {
     const i = ins.get(l.insumo);
     if (!i) continue;
-    const c = convertirInsumo(l.cantidad, l.unidad ?? i.unidad, i.unidad, i.gramos) ?? l.cantidad;
+    const c = convertirInsumo(l.cantidad, l.unidad ?? i.unidad, i.unidad, i) ?? l.cantidad;
     const conMerma = l.merma > 0 && l.merma < 95 ? c / (1 - l.merma / 100) : c;
     const q = conMerma * factor;
     if (i.preparacion) {
