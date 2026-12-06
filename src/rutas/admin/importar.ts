@@ -104,15 +104,16 @@ export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
     const yo = await requerirGestion(req);
     exigirMetodo(req, 'POST');
     if (!req.isMultipart()) throw fallo('Sube el libro de Excel.');
-    let planilla: Buffer | null = null, zip: Buffer | null = null, confirmar = false, seccion: Seccion = 'todo', destino = 0;
+    let planilla: Buffer | null = null, zip: Buffer | null = null, confirmar = false, seccion: Seccion = 'todo', destino = 0, crearInsumos = false;
     try {
-      for await (const parte of req.parts({ limits: { fileSize: MAX_ZIP, files: 2, fields: 6 } })) {
+      for await (const parte of req.parts({ limits: { fileSize: MAX_ZIP, files: 2, fields: 8 } })) {
         if (parte.type === 'file') {
           const buf = await parte.toBuffer();
           if (parte.file.truncated) throw fallo(parte.fieldname === 'fotos' ? 'El ZIP pesa más de 120 MB. Divide la carga en varias.' : 'El libro es demasiado pesado.');
           if (buf.length === 0) continue;
           if (parte.fieldname === 'planilla') planilla = buf; else if (parte.fieldname === 'fotos') zip = buf;
         } else if (parte.fieldname === 'confirmar') confirmar = String(parte.value) === '1';
+        else if (parte.fieldname === 'crear_insumos') crearInsumos = String(parte.value) === '1';
         else if (parte.fieldname === 'seccion') { const v = String(parte.value) as Seccion; if (SECCIONES.includes(v)) seccion = v; }
         else if (parte.fieldname === 'sucursal') destino = Math.trunc(Number(parte.value)) || 0;
       }
@@ -129,13 +130,14 @@ export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
       alcance = destino;
     }
     const ctx = { nid: req.negocio.id, alcance, usuarioId: yo.id };
-    const A = await analizar(ctx, planilla, zip, seccion);
+    const A = await analizar(ctx, planilla, zip, seccion, { crearInsumos });
     const resumen = {
       seccion, errores: A.errores, avisos: A.avisos, fotos: A.fotos,
       menu: A.menu.map((p) => ({ fila: p.fila, nombre: p.nombre, categoria: p.categoria, precio: p.precio, accion: p.idExistente ? 'actualizar' : 'crear', foto: p.foto ?? (p.fotoActual ? 'conserva' : 'ninguna') })),
       categorias_nuevas: A.categoriasNuevas,
       modificadores: { total: A.extras.length, nuevos: A.extras.filter((x) => !x.idExistente).length, vinculos: A.vinculos.length, recetas: A.recExtras.length },
       insumos: A.insumosVista ? { crear: A.insumosVista.crear, actualizar: A.insumosVista.actualizar, categorias_nuevas: A.insumosVista.categorias_nuevas, proveedores_nuevos: A.insumosVista.proveedores_nuevos } : null,
+      insumos_auto: A.insumosAuto,
       recetas: { platillos: A.recetasPlatillos, lineas: A.recetasLineas, preparaciones_lineas: A.preparacionesLineas },
     };
     if (!confirmar) return { ok: true, confirmado: false, ...resumen };

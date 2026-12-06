@@ -9,6 +9,7 @@
     if ($('cc-zip').files[0]) d.append('fotos', $('cc-zip').files[0]);
     d.append('seccion', $('cc-seccion').value);
     d.append('confirmar', confirmar ? '1' : '0');
+    d.append('crear_insumos', $('cc-crear-insumos').checked ? '1' : '0');
     if (!esGerente && $('cc-destino').value) d.append('sucursal', $('cc-destino').value);
     return pedir(API + 'admin/carga-completa.php', { method: 'POST', body: d });
   }
@@ -61,6 +62,7 @@
     for (const x of f.no_imagen) lf.push('No es una imagen válida: ' + x);
     if (lf.length) det.append(bloque('🖼 Fotos', 'cm-aviso', lf));
     $('cc-corregir').hidden = r.confirmado || !$('cc-zip').files[0] || (f.sugeridas.length === 0 && f.casadas === 0);
+    if (r.insumos_auto && r.insumos_auto.length) det.append(bloque(`➕ ${r.insumos_auto.length} insumo(s) que las recetas usan y no existían (se crean solo con nombre y unidad)`, 'cm-aviso', r.insumos_auto.map((i) => `${i.nombre} (${i.unidad})${i.parecidos.length ? ' · ¿es el mismo que ' + i.parecidos.join(', ') + '?' : ''}`)));
     if (r.categorias_nuevas.length) det.append(bloque('➕ Categorías que se crearán', 'cm-aviso', [r.categorias_nuevas.join(', ')]));
     for (const m of r.menu) {
       const fila = el('div', 'cm-fila cm-' + m.accion);
@@ -96,7 +98,7 @@
     catch (err) { $('cc-error').textContent = err.message; $('cc-resultado').hidden = true; }
     finally { b.disabled = false; b.textContent = 'Revisar libro'; }
   });
-  for (const id of ['cc-planilla', 'cc-zip', 'cc-destino', 'cc-seccion']) $(id).addEventListener('change', () => { $('cc-resultado').hidden = true; });
+  for (const id of ['cc-planilla', 'cc-zip', 'cc-destino', 'cc-seccion', 'cc-crear-insumos']) $(id).addEventListener('change', () => { $('cc-resultado').hidden = true; });
   $('cc-importar').addEventListener('click', async () => {
     $('cc-error').textContent = '';
     const b = $('cc-importar');

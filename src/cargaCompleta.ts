@@ -16,6 +16,7 @@ import { borrarFoto, procesarFoto } from './fotos.js';
 import { leerZip, normalizar, siNo, textoCelda } from './importacion.js';
 import { COLUMNAS as COLUMNAS_INSUMOS, aplicarInsumos, vistaPreviaInsumos } from './insumosExcel.js';
 import { aplicarRecetas, numeroDe, unidadDe } from './recetasImportar.js';
+import { CATALOGO } from './unidades.js';
 import { cargarSharp } from './sharpPerezoso.js';
 import { guardarExtras } from './rutas/admin/productos.js';
 
@@ -99,6 +100,8 @@ export interface Analisis {
   menu: PlatilloN[]; extras: ExtraN[]; vinculos: VinculoN[]; recExtras: RecExtraN[];
   categoriasNuevas: string[];
   libroInsumos: Buffer | null; libroRecetas: Buffer | null;
+  /** Insumos que las recetas usan y no existen: se crean solo con nombre y unidad base (opción «crear insumos faltantes»). */
+  insumosAuto: { nombre: string; unidad: string; parecidos: string[] }[]; libroInsumosAuto: Buffer | null;
   insumosVista: Awaited<ReturnType<typeof vistaPreviaInsumos>> | null;
   recetasLineas: number; recetasPlatillos: number; preparacionesLineas: number;
   fotos: { casadas: number; huerfanas: string[]; sin_foto: string[]; repetidas: string[]; baja_calidad: string[]; no_imagen: string[]; sugeridas: { archivo: string; platillo: string; confianza: number }[] };
@@ -106,7 +109,7 @@ export interface Analisis {
 
 const num = (t: string): number => numeroDe(t.replace(/[$\s]/g, ''));
 
-export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | null, seccion: Seccion): Promise<Analisis> {
+export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | null, seccion: Seccion, opciones: { crearInsumos?: boolean } = {}): Promise<Analisis> {
   const { nid, alcance } = ctx;
   const esDueno = alcance === null;
   const { default: ExcelJSLib } = await import('exceljs');
@@ -115,7 +118,7 @@ export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | nu
 
   const A: Analisis = {
     seccion, errores: [], avisos: [], menu: [], extras: [], vinculos: [], recExtras: [], categoriasNuevas: [],
-    libroInsumos: null, libroRecetas: null, insumosVista: null, recetasLineas: 0, recetasPlatillos: 0, preparacionesLineas: 0,
+    libroInsumos: null, libroRecetas: null, insumosAuto: [], libroInsumosAuto: null, insumosVista: null, recetasLineas: 0, recetasPlatillos: 0, preparacionesLineas: 0,
     fotos: { casadas: 0, huerfanas: [], sin_foto: [], repetidas: [], baja_calidad: [], no_imagen: [], sugeridas: [] },
   };
   const err = (hoja: string, f: number, mensaje: string): void => { A.errores.push({ hoja, fila: f, mensaje }); };
@@ -328,6 +331,22 @@ export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | nu
   /* ---- PREPARACIONES + RECETAS ---- */
   const unidadOk = (t: string): boolean => t === '' || unidadDe(t, propias) !== null || true;   // las unidades raras (lata, caja…) las resuelve el motor de recetas contra el insumo
   void unidadOk;
+  const faltantes = new Map<string, { nombre: string; unidad: string }>();
+  const nombresExistentes = insDb.map((i) => String(i['nombre']));
+  /** Receta que usa un insumo que no existe: con la opción activa se crea solo con nombre y unidad base; si no, es error. */
+  const faltaInsumo = (hoja: string, f: number, ins: string, unidadTexto: string, continuacion: string): boolean => {
+    if (!opciones.crearInsumos) { err(hoja, f, `El insumo «${ins}» no existe ni está en la hoja Insumos.${continuacion}`); return false; }
+    const u = unidadDe(unidadTexto, propias);
+    const grupo = u ? CATALOGO.find((g) => g.items.some((it) => it[0] === u)) : undefined;
+    const base = grupo?.id === 'peso' ? 'g' : grupo?.id === 'vol' ? 'ml' : grupo?.id === 'cont' ? 'pza' : null;
+    if (!base) { err(hoja, f, `El insumo «${ins}» no existe y no puedo deducir su unidad base (unidad escrita: «${unidadTexto || 'vacía'}»). Usa g, kg, ml, l o pza, o agrégalo en la hoja Insumos.`); return false; }
+    const k = nombreClave(ins);
+    const previo = faltantes.get(k);
+    if (previo && previo.unidad !== base) { err(hoja, f, `«${ins}» aparece con unidades de tipos distintos (${previo.unidad} y ${base}); un insumo se controla en una sola.`); return false; }
+    if (!previo) faltantes.set(k, { nombre: ins, unidad: base });
+    nombresInsumo.add(k);
+    return true;
+  };
   const filasPrep = leerHoja(hPrep, 'preparaciones', A.avisos);
   const filasRec = leerHoja(hRec, 'recetas', A.avisos);
   const lineas: { hoja: string; fila: number; platillo: string; insumo: string; cantidad: number; unidad: string; merma: number }[] = [];
@@ -345,7 +364,7 @@ export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | nu
     if (prep === '') { err(H, f.fila, `Falta la preparación${ins ? ` de «${ins}»` : ''}.`); continue; }
     if (ins === '') { err(H, f.fila, `Falta el insumo de «${prep}».`); continue; }
     if (!prepsConocidas.has(nombreClave(prep))) { err(H, f.fila, `«${prep}» no está marcada como preparación (columna «Es preparación» de la hoja Insumos).`); continue; }
-    if (!nombresInsumo.has(nombreClave(ins))) { err(H, f.fila, `El insumo «${ins}» no existe ni está en la hoja Insumos.`); continue; }
+    if (!nombresInsumo.has(nombreClave(ins)) && !faltaInsumo(H, f.fila, ins, f.v['unidad'] ?? '', '')) continue;
     const cant = num(f.v['cantidad'] ?? '');
     if (!Number.isFinite(cant) || cant <= 0) { err(H, f.fila, (f.v['cantidad'] ?? '') === '' ? `«${ins}»: falta la cantidad.` : `«${ins}»: la cantidad debe ser un número mayor a 0.`); continue; }
     if ((f.v['unidad'] ?? '').trim() === '') { err(H, f.fila, `«${ins}»: falta la unidad (g, ml, pza…).`); continue; }
@@ -365,7 +384,7 @@ export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | nu
     if (platillo === '') { err(H, f.fila, `Falta el platillo${ins ? ` de «${ins}»` : ''}.`); continue; }
     if (ins === '') { err(H, f.fila, `Falta el insumo de «${platillo}».`); continue; }
     if (!platillosConocidos.has(nombreClave(platillo)) && !prepsConocidas.has(nombreClave(platillo))) { err(H, f.fila, `El platillo «${platillo}» no existe ni está en la hoja Menú.`); continue; }
-    if (!nombresInsumo.has(nombreClave(ins))) { err(H, f.fila, `El insumo «${ins}» no existe ni está en la hoja Insumos. Agrégalo ahí (no se crean solos).`); continue; }
+    if (!nombresInsumo.has(nombreClave(ins)) && !faltaInsumo(H, f.fila, ins, f.v['unidad'] ?? '', ' Agrégalo ahí (no se crean solos) o activa «Crear insumos que falten».')) continue;
     const cant = num(f.v['cantidad'] ?? '');
     if (!Number.isFinite(cant) || cant <= 0) { err(H, f.fila, (f.v['cantidad'] ?? '') === '' ? `«${ins}»: falta la cantidad.` : `«${ins}»: la cantidad debe ser un número mayor a 0.`); continue; }
     if ((f.v['unidad'] ?? '').trim() === '') { err(H, f.fila, `«${ins}»: falta la unidad (g, ml, pza…).`); continue; }
@@ -398,6 +417,22 @@ export async function analizar(ctx: Contexto, planilla: Buffer, zip: Buffer | nu
     for (const h of compuestoPor.get(k) ?? []) if (prepsConocidas.has(h)) visita(h, [...pila, k]);
   };
   for (const k of compuestoPor.keys()) if (prepsConocidas.has(k)) visita(k, []);
+  if (faltantes.size > 0) {
+    const sal = new (await import('exceljs')).default.Workbook();
+    const hs = sal.addWorksheet('Insumos');
+    hs.getCell(1, 1).value = 'Nombre'; hs.getCell(1, 2).value = 'Unidad';
+    let r = 2;
+    for (const { nombre, unidad } of faltantes.values()) {
+      hs.getCell(r, 1).value = nombre; hs.getCell(r, 2).value = unidad; r++;
+      const k = nombreClave(nombre);
+      const parecidos = nombresExistentes.filter((n) => { const c = nombreClave(n); return c !== k && (dist(c, k) <= 2 || (k.length > 4 && (c.includes(k) || k.includes(c)))); }).slice(0, 3);
+      A.insumosAuto.push({ nombre, unidad, parecidos });
+      if (parecidos.length) avi('Recetas', 0, `Se creará el insumo «${nombre}», pero ya existe algo parecido: ${parecidos.map((x) => `«${x}»`).join(', ')}. Si es el mismo, corrige el nombre en las recetas.`);
+    }
+    A.libroInsumosAuto = Buffer.from(await sal.xlsx.writeBuffer());
+    const v = await vistaPreviaInsumos(nid, alcance, A.libroInsumosAuto);
+    for (const e of v.errores) err('Insumos', e.fila, e.mensaje);
+  }
   A.recetasLineas = lineas.length - A.preparacionesLineas;
   A.recetasPlatillos = new Set(lineas.filter((l) => l.hoja === 'Recetas').map((l) => nombreClave(l.platillo))).size;
   if (lineas.length > 0) {
@@ -618,6 +653,11 @@ export async function aplicar(ctx: Contexto, A: Analisis): Promise<ResultadoApli
   if (A.libroInsumos) {
     const r = await aplicarInsumos(nid, alcance, ctx.usuarioId, A.libroInsumos);
     R.insumos_creados = r.creados; R.insumos_actualizados = r.actualizados;
+  }
+  /* Insumos que faltaban y las recetas piden (solo nombre y unidad base) */
+  if (A.libroInsumosAuto) {
+    const r = await aplicarInsumos(nid, alcance, ctx.usuarioId, A.libroInsumosAuto);
+    R.insumos_creados += r.creados;
   }
   /* Recetas de platillos y preparaciones */
   if (A.libroRecetas) {
