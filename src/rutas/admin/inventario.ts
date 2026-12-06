@@ -24,7 +24,7 @@ import { type Tx, ejecutar, fila, filas, transaccion } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { entero, esDuplicado, largo } from '../../util.js';
 
-import { FACTOR, UNIDADES, estandarDe } from '../../unidades.js';
+import { CATALOGO, FACTOR, UNIDADES, estandarDe } from '../../unidades.js';
 import { drenarLotes, fechaMasDias, nuevoLote } from '../../lotes.js';
 import { recetasActivasDe } from '../../recetario.js';
 import { combinarInsumos, gruposSimilares, similaresA } from '../../insumosCombinar.js';
@@ -163,7 +163,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
 
   app.get('/admin/inventario/estado', async (req) => {
     const { activo, recetas } = await entrada(req, false);
-    return { ok: true, activo, recetas };
+    return { ok: true, activo, recetas, catalogo_unidades: CATALOGO };
   });
 
   /** Insumos que se parecen (para revisar duplicados y combinarlos). Solo el administrador de la empresa. */

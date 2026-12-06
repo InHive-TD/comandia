@@ -1210,3 +1210,5 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .rc-pick-op { display: block; width: 100%; text-align: left; font: inherit; background: none; border: 0; padding: .4rem .3rem .4rem 1.1rem; border-radius: 8px; cursor: pointer; }
 .rc-pick-op:hover, .rc-pick-op.sel { background: #e7f3ee; }
 .rc-pick-nuevo { font: inherit; font-weight: 600; color: var(--color-primario, #0a6b4e); background: none; border: 0; border-top: 1px solid #e5e7eb; padding: .55rem .3rem .2rem; text-align: left; cursor: pointer; }
+.inv-env-barra { display: inline-flex !important; align-items: center; gap: .4rem; width: auto; margin: .2rem 0; }
+.inv-env-barra input { width: auto; margin: 0; }

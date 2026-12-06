@@ -19,7 +19,10 @@ const ALIAS_UNIDAD: Record<string, string> = {
   ml: 'ml', mililitro: 'ml', mililitros: 'ml', cl: 'cl', l: 'l', lt: 'l', lts: 'l', litro: 'l', litros: 'l',
   cdta: 'cdta', cucharadita: 'cdta', cucharaditas: 'cdta', cda: 'cda', cucharada: 'cda', cucharadas: 'cda', taza: 'taza', tazas: 'taza',
   pza: 'pza', pzas: 'pza', pz: 'pza', pieza: 'pza', piezas: 'pza', unidad: 'pza', unidades: 'pza', u: 'pza', docena: 'docena', docenas: 'docena',
+  dl: 'dl', decilitro: 'dl', decilitros: 'dl', 'fl oz': 'floz', 'onza liquida': 'floz', 'onzas liquidas': 'floz', pintas: 'pinta', cuartos: 'cuarto', 'cuarto de galon': 'cuarto', galones: 'galon',
+  pares: 'par', decenas: 'decena', centenas: 'centena', millares: 'millar', diente: 'diente', dientes: 'diente', 'diente de ajo': 'diente', pizcas: 'pizca', porciones: 'porcion',
 };
+for (const u of ['caja', 'bolsa', 'paquete', 'costal', 'bulto', 'lata', 'botella', 'frasco', 'bote', 'garrafon', 'cubeta', 'tarro', 'charola', 'bandeja', 'sobre', 'rollo', 'barra', 'tableta', 'manojo', 'atado', 'rama', 'hoja', 'rebanada', 'tira', 'vaso']) { ALIAS_UNIDAD[u] = u; ALIAS_UNIDAD[u + 's'] = u; }
 /** Texto de unidad de la planilla → unidad estándar, o null si no se reconoce (se prueba con las propias de la empresa). */
 export function unidadDe(t: string, propias: Set<string>): string | null {
   const n = normalizar(t).replace(/\.$/, '');

@@ -14,16 +14,38 @@ const UNIDAD_GRUPOS = [
   ['Volumen', [['ml', 'ml · mililitro'], ['cl', 'cl · centilitro'], ['l', 'L · litro'], ['cdta', 'cdta · cucharadita'], ['cda', 'cda · cucharada'], ['taza', 'taza']]],
   ['Conteo', [['pza', 'pza · pieza'], ['docena', 'docena']]],
 ];
-const UNIDAD_TXT = new Proxy({ l: 'L' }, { get: (o, k) => (k in o ? o[k] : String(k)) });   // lo que no esté en la lista se muestra tal cual (unidades propias)
+const UNIDAD_CORTO = { l: 'L' };
+const UNIDAD_TXT = new Proxy(UNIDAD_CORTO, { get: (o, k) => (k in o ? o[k] : String(k)) });   // lo que no esté en la lista se muestra tal cual (unidades propias)
 const num = (n) => Number(n).toLocaleString('es-MX', { maximumFractionDigits: 3 });
 
 async function iniciarInventario() {
   try {
     const e = await pedir(API + 'admin/inventario/estado.php');
+    if (e.catalogo_unidades) aplicarCatalogoUnidades(e.catalogo_unidades);
     $('grupo-inventario').hidden = !e.activo;
     // Insumos: el gerente también entra (agrega los suyos y deshabilita los generales); las recetas siguen siendo del administrador
     $('btn-inv-recetas').hidden = esGerente || !e.recetas;
   } catch { $('grupo-inventario').hidden = true; }
+}
+
+/** El catálogo estándar de unidades viene del servidor (única fuente): aquí se vuelcan las tablas que usa el panel. */
+function aplicarCatalogoUnidades(cat) {
+  UNIDAD_GRUPOS.length = 0;
+  for (const k of Object.keys(U_FACTOR)) delete U_FACTOR[k];
+  for (const k of Object.keys(U_FAMILIA)) delete U_FAMILIA[k];
+  RC_FAMILIAS.length = 0;
+  for (const g of cat) {
+    UNIDAD_GRUPOS.push([g.grupo, g.items.map(([k, t]) => [k, t])]);
+    for (const [k, t, f] of g.items) {
+      const corto = t.split(' · ')[0];
+      if (corto !== k) UNIDAD_CORTO[k] = corto;
+      if (f !== null) { U_FACTOR[k] = f; U_FAMILIA[k] = g.id; }
+    }
+    const fam = FAMILIAS.find((x) => x.id === g.id);
+    if (fam) fam.unidades = g.items.map((i) => i[0]);
+    else if (g.id === 'empaque') FAMILIAS.find((x) => x.id === 'otra').unidades = [...g.items.map((i) => i[0]), '__otra'];
+    if (g.id !== 'empaque') RC_FAMILIAS.push(g.items.map((i) => i[0]));
+  }
 }
 
 function invError(t) { $('inv-error').textContent = t || ''; }
@@ -114,6 +136,7 @@ function llenarUnidades(sel, d, { otra = false, extra = null } = {}) {
   for (const [g, lista] of UNIDAD_GRUPOS) { const og = document.createElement('optgroup'); og.label = g; for (const [v, t] of lista) og.append(new Option(t, v)); sel.append(og); }
   const propias = [...(d.unidades_propias || [])];
   if (extra && !d.unidades.includes(extra) && !propias.includes(extra)) propias.push(extra);
+  for (let k = propias.length - 1; k >= 0; k--) if (d.unidades.includes(propias[k])) propias.splice(k, 1);   // una propia que ya es estándar no se repite
   if (propias.length) { const og = document.createElement('optgroup'); og.label = 'Mis unidades'; for (const u of propias) og.append(new Option(u, u)); sel.append(og); }
   if (otra) sel.append(new Option('＋ Otra unidad…', '__otra'));
 }
@@ -265,9 +288,9 @@ function formInsumo(i) {
   const sincFamilia = () => {
     const fam = uniSel.value === '__otra' ? FAMILIAS[3] : estandar(uniSel.value);
     for (const b of chips.children) b.classList.toggle('on', b.dataset.fam === fam.id);
-    famSel.replaceChildren(); for (const u of fam.unidades) famSel.append(new Option(UNIDAD_TXT[u] === u ? (UNIDAD_GRUPOS.flatMap((g) => g[1]).find((x) => x[0] === u)?.[1] ?? u) : u, u));
+    famSel.replaceChildren(); for (const u of fam.unidades) famSel.append(new Option(u === '__otra' ? '＋ Otra unidad…' : (UNIDAD_GRUPOS.flatMap((g) => g[1]).find((x) => x[0] === u)?.[1] ?? u), u));
     if (fam.unidades.length) famSel.value = uniSel.value;
-    famSel.hidden = !fam.unidades.length; uniNueva.hidden = fam.id !== 'otra'; ayudaOtra.hidden = fam.id !== 'otra'; bloquePieza.hidden = fam.id !== 'cont';
+    famSel.hidden = !fam.unidades.length; uniNueva.hidden = uniSel.value !== '__otra'; ayudaOtra.hidden = fam.id !== 'otra'; bloquePieza.hidden = fam.id !== 'cont';
   };
   const cambiaUnidad = () => {
     const k = uniSel.value === '__otra' ? NaN : uConv(uniPrevia, uniSel.value);   // cuántas unidades nuevas vale una vieja
@@ -283,8 +306,8 @@ function formInsumo(i) {
     b.addEventListener('click', () => {
       const actual = uniSel.value === '__otra' ? 'otra' : estandar(uniSel.value).id;
       if (actual === fam.id) return;
-      if (fam.id === 'otra') { uniSel.value = '__otra'; uniNueva.focus(); } else uniSel.value = fam.base;
-      cambiaUnidad();
+      if (fam.id === 'otra') uniSel.value = '__otra'; else uniSel.value = fam.base;
+      cambiaUnidad(); if (fam.id === 'otra') uniNueva.focus();
     });
     chips.append(b);
   }
@@ -431,7 +454,7 @@ function tabInsumos(c, d) {
   if (dueno) barra.append(boton('🔍 Revisar duplicados', abrirDuplicados, 'btn chico'));
   if (dueno) {
     const es = d.envases_estado || {};
-    const lb = el('label', 'inv-check'); const ch = el('input'); ch.type = 'checkbox'; ch.checked = !!es.empresa; ch.disabled = es.global === false;
+    const lb = el('label', 'inv-check inv-env-barra'); const ch = el('input'); ch.type = 'checkbox'; ch.checked = !!es.empresa; ch.disabled = es.global === false;
     lb.append(ch, document.createTextNode(' Control por envase (beta) '), tipInv(es.global === false ? 'La plataforma desactivó esta función para todas las empresas.' : 'Beta. Habilita controlar envases por insumo (casilla en cada insumo) y la lista «Ingredientes por usar primero» en cocina. Apagado, todo sigue con el total y la caducidad por compra.'));
     ch.addEventListener('change', () => invEnviar({ accion: 'envases_guardar', activo: ch.checked }, ch.checked ? 'Control por envase activado' : 'Control por envase desactivado'));
     barra.append(lb);
