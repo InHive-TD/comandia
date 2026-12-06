@@ -605,3 +605,70 @@ async function pedirMotivoControl(control, titulo) {
     sel.focus();
   });
 }
+
+/**
+ * Selector desplegable estándar del sistema: grupos que se pueden expandir/colapsar, búsqueda y, al final, una opción «＋ Nuevo…»
+ * para crear lo que falta sin salir de la pantalla. Se comporta como un <select>: `.value` y el evento 'change'.
+ *   grupos: [{ etiqueta, items: [[valor, texto], ...] }] o una función que los devuelve (se evalúa al abrir; etiqueta null = sin grupo)
+ *   crear:  { texto: '＋ Nueva unidad…', fn: async (textoBuscado) => valor nuevo | null }
+ */
+function selectorColapsable({ grupos, valor = '', vacio = 'Elegir…', buscar = true, crear = null, etiqueta = null } = {}) {
+  const caja = document.createElement('div'); caja.className = 'sc';
+  const boton = document.createElement('button'); boton.type = 'button'; boton.className = 'sc-btn'; boton.setAttribute('aria-haspopup', 'listbox');
+  caja.append(boton);
+  const lista = () => (typeof grupos === 'function' ? grupos() : grupos) || [];
+  const textoDe = (v) => { for (const g of lista()) for (const [x, t] of g.items) if (String(x) === String(v)) return t; return null; };
+  let actual = '';
+  const poner = (v) => {
+    actual = v === null || v === undefined ? '' : String(v);
+    const t = actual === '' ? null : (etiqueta ? etiqueta(actual) : (textoDe(actual) ?? actual));
+    boton.textContent = t ?? vacio; boton.classList.toggle('vacio', t === null);
+  };
+  Object.defineProperty(caja, 'value', { get: () => actual, set: poner });
+  Object.defineProperty(caja, 'disabled', { get: () => boton.disabled, set: (v) => { boton.disabled = !!v; } });
+  caja.refrescar = () => poner(actual);
+  const elegir = (v) => { poner(v); caja.dispatchEvent(new Event('change', { bubbles: true })); };
+  let panel = null;
+  const fuera = (e) => { if (panel && !panel.contains(e.target) && !caja.contains(e.target)) cerrar(); };
+  const cerrar = () => { if (panel) { panel.remove(); panel = null; document.removeEventListener('mousedown', fuera, true); } };
+  const abrir = () => {
+    cerrar();
+    panel = document.createElement('div'); panel.className = 'sc-panel';
+    let busca = null;
+    if (buscar) { busca = document.createElement('input'); busca.type = 'search'; busca.placeholder = 'Buscar…'; busca.setAttribute('aria-label', 'Buscar'); panel.append(busca); }
+    const cuerpo = document.createElement('div'); cuerpo.className = 'sc-lista';
+    const pinta = () => {
+      cuerpo.replaceChildren();
+      const q = busca ? busca.value.trim().toLowerCase() : '';
+      const gs = lista().map((g) => ({ ...g, items: g.items.filter(([, t]) => !q || String(t).toLowerCase().includes(q)) })).filter((g) => g.items.length);
+      const op = (v, t) => { const o = document.createElement('button'); o.type = 'button'; o.className = 'sc-op' + (String(v) === actual ? ' sel' : ''); o.textContent = t; o.addEventListener('click', () => { elegir(v); cerrar(); }); return o; };
+      for (const g of gs) {
+        if (!g.etiqueta) { for (const [v, t] of g.items) cuerpo.append(op(v, t)); continue; }
+        const d = document.createElement('details'); d.className = 'sc-grupo';
+        d.open = !!q || gs.length === 1 || g.items.some(([v]) => String(v) === actual);   // colapsados; se abre el del valor elegido o al buscar
+        const sm = document.createElement('summary'); sm.textContent = `${g.etiqueta} (${g.items.length})`; d.append(sm);
+        for (const [v, t] of g.items) { const o = op(v, t); o.classList.add('en-grupo'); d.append(o); }
+        cuerpo.append(d);
+      }
+      if (!gs.length) { const p = document.createElement('p'); p.className = 'ayuda'; p.textContent = 'Nada coincide.'; cuerpo.append(p); }
+    };
+    if (busca) busca.addEventListener('input', pinta);
+    pinta(); panel.append(cuerpo);
+    if (crear) {
+      const nuevo = document.createElement('button'); nuevo.type = 'button'; nuevo.className = 'sc-nuevo'; nuevo.textContent = crear.texto || '＋ Nuevo…';
+      nuevo.addEventListener('click', async () => { const q = busca ? busca.value.trim() : ''; cerrar(); const v = await crear.fn(q); if (v !== null && v !== undefined && v !== '') elegir(v); });
+      panel.append(nuevo);
+    }
+    (caja.closest('dialog') || document.body).append(panel);
+    const r = boton.getBoundingClientRect();
+    panel.style.left = Math.max(8, r.left) + 'px'; panel.style.width = Math.max(240, r.width) + 'px';
+    const abajo = window.innerHeight - r.bottom;
+    if (abajo < 300 && r.top > abajo) { panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; panel.style.maxHeight = Math.min(380, r.top - 12) + 'px'; }
+    else { panel.style.top = (r.bottom + 4) + 'px'; panel.style.maxHeight = Math.min(380, abajo - 12) + 'px'; }
+    document.addEventListener('mousedown', fuera, true);
+    if (busca) busca.focus();
+  };
+  boton.addEventListener('click', () => (panel ? cerrar() : abrir()));
+  poner(valor);
+  return caja;
+}

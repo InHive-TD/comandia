@@ -24,6 +24,7 @@ import { type Tx, ejecutar, fila, filas, transaccion } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { entero, esDuplicado, largo } from '../../util.js';
 
+import { unidadesPropiasDe } from '../../unidadesEmpresa.js';
 import { CATALOGO, FACTOR, UNIDADES, estandarDe } from '../../unidades.js';
 import { drenarLotes, fechaMasDias, nuevoLote } from '../../lotes.js';
 import { recetasActivasDe } from '../../recetario.js';
@@ -162,8 +163,8 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
   };
 
   app.get('/admin/inventario/estado', async (req) => {
-    const { activo, recetas } = await entrada(req, false);
-    return { ok: true, activo, recetas, catalogo_unidades: CATALOGO };
+    const { activo, recetas, nid } = await entrada(req, false);
+    return { ok: true, activo, recetas, catalogo_unidades: CATALOGO, unidades_propias: activo ? await unidadesPropiasDe(nid) : [] };
   });
 
   /** Insumos que se parecen (para revisar duplicados y combinarlos). Solo el administrador de la empresa. */
@@ -495,6 +496,20 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const nombre = texto(d['nombre'], 'La ubicación', 40, true) as string;
           await ejecutar('INSERT IGNORE INTO inv_ubicaciones (negocio_id, nombre) VALUES (?, ?)', [nid, nombre]);
           return { ok: true, nombre };
+        }
+        case 'unidad_crear': {
+          // Unidad propia que siempre convierte: «1 caja = 400 g». Se guarda en la unidad base de su familia (g, ml o pza).
+          const nombreU = String(d['nombre'] ?? '').trim();
+          if (!/^[\p{L}\p{N} .\/-]{1,20}$/u.test(nombreU)) throw fallo('El nombre de la unidad puede llevar letras y números (máximo 20 caracteres).');
+          if (UNIDADES.some((u) => u === nombreU.toLowerCase())) throw fallo('Esa unidad ya existe en la lista.');
+          const aBase = FACTOR[String(d['equivale_unidad'] ?? '')];
+          const cuanto = numero(d['equivale_cantidad'], 'La equivalencia');
+          if (!aBase) throw fallo('Elige a qué unidad equivale (gramos, mililitros, piezas…).');
+          if (!(cuanto > 0)) throw fallo('La equivalencia debe ser mayor a 0.');
+          const factor = Math.round(cuanto * aBase[1] * 1e6) / 1e6;
+          if ((await unidadesPropiasDe(nid)).some((u) => u.nombre.toLowerCase() === nombreU.toLowerCase())) throw fallo('Ya tienes una unidad con ese nombre.');
+          await ejecutar('INSERT INTO inv_unidades (negocio_id, nombre, familia, factor) VALUES (?, ?, ?, ?)', [nid, nombreU, aBase[0], factor]);
+          return { ok: true, unidad: { nombre: nombreU, familia: aBase[0], factor } };
         }
         case 'envases_guardar': {
           soloDueno();

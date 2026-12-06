@@ -21,19 +21,32 @@ const num = (n) => Number(n).toLocaleString('es-MX', { maximumFractionDigits: 3 
 async function iniciarInventario() {
   try {
     const e = await pedir(API + 'admin/inventario/estado.php');
-    if (e.catalogo_unidades) aplicarCatalogoUnidades(e.catalogo_unidades);
+    if (e.catalogo_unidades) aplicarCatalogoUnidades(e.catalogo_unidades, e.unidades_propias || []);
     $('grupo-inventario').hidden = !e.activo;
     // Insumos: el gerente también entra (agrega los suyos y deshabilita los generales); las recetas siguen siendo del administrador
     $('btn-inv-recetas').hidden = esGerente || !e.recetas;
   } catch { $('grupo-inventario').hidden = true; }
 }
 
+/** Unidades propias de la empresa: { nombre, familia: 'peso'|'vol'|'cont'|null, factor } (sin familia = no convierte). */
+const MIS_UNIDADES = [];
+const GRUPO_EMPAQUE = 'Empaques y porciones';
+function registrarUnidadPropia(u) {
+  if (!u || !u.nombre || MIS_UNIDADES.some((x) => x.nombre === u.nombre)) return;
+  MIS_UNIDADES.push(u);
+  if (u.familia && u.factor > 0) {
+    U_FACTOR[u.nombre] = u.factor; U_FAMILIA[u.nombre] = u.familia;
+    const fam = FAMILIAS.find((x) => x.id === u.familia); if (fam && !fam.unidades.includes(u.nombre)) fam.unidades.push(u.nombre);
+    const idx = ['peso', 'vol', 'cont'].indexOf(u.familia); if (idx >= 0 && RC_FAMILIAS[idx] && !RC_FAMILIAS[idx].includes(u.nombre)) RC_FAMILIAS[idx].push(u.nombre);
+  } else { const o = FAMILIAS.find((x) => x.id === 'otra'); if (!o.unidades.includes(u.nombre)) o.unidades.push(u.nombre); }
+}
 /** El catálogo estándar de unidades viene del servidor (única fuente): aquí se vuelcan las tablas que usa el panel. */
-function aplicarCatalogoUnidades(cat) {
-  UNIDAD_GRUPOS.length = 0;
+function aplicarCatalogoUnidades(cat, propias = []) {
+  UNIDAD_GRUPOS.length = 0; MIS_UNIDADES.length = 0;
   for (const k of Object.keys(U_FACTOR)) delete U_FACTOR[k];
   for (const k of Object.keys(U_FAMILIA)) delete U_FAMILIA[k];
   RC_FAMILIAS.length = 0;
+  for (const f of FAMILIAS) f.unidades = [];
   for (const g of cat) {
     UNIDAD_GRUPOS.push([g.grupo, g.items.map(([k, t]) => [k, t])]);
     for (const [k, t, f] of g.items) {
@@ -43,9 +56,52 @@ function aplicarCatalogoUnidades(cat) {
     }
     const fam = FAMILIAS.find((x) => x.id === g.id);
     if (fam) fam.unidades = g.items.map((i) => i[0]);
-    else if (g.id === 'empaque') FAMILIAS.find((x) => x.id === 'otra').unidades = [...g.items.map((i) => i[0]), '__otra'];
+    else if (g.id === 'empaque') FAMILIAS.find((x) => x.id === 'otra').unidades = g.items.map((i) => i[0]);
     if (g.id !== 'empaque') RC_FAMILIAS.push(g.items.map((i) => i[0]));
   }
+  for (const u of propias) registrarUnidadPropia(u);
+}
+/** Grupos para los desplegables de unidad: el catálogo estándar + «Mis unidades». `familia` limita a una familia (peso, vol o cont). */
+function gruposUnidades(familia = null) {
+  const gs = [];
+  for (const [g, items] of UNIDAD_GRUPOS) {
+    const sel = familia ? items.filter(([k]) => U_FAMILIA[k] === familia) : items;
+    if (sel.length) gs.push({ etiqueta: g, items: sel });
+  }
+  const mias = MIS_UNIDADES.filter((u) => !familia || u.familia === familia).map((u) => [u.nombre, u.familia ? `${u.nombre} · = ${num(u.factor)} ${U_BASE[u.familia]}` : u.nombre]);
+  if (mias.length) gs.push({ etiqueta: 'Mis unidades', items: mias });
+  return gs;
+}
+const U_BASE = { peso: 'g', vol: 'ml', cont: 'pza' };
+/** Panel para crear una unidad nueva. Siempre se define con su equivalencia («1 caja = 400 g»), así convierte en todo el sistema. Devuelve el nombre o null. */
+function abrirNuevaUnidad(nombreInicial = '', familia = null) {
+  return new Promise((resolver) => {
+    const d = document.createElement('dialog'); d.className = 'dlg-confirmar';
+    const f = el('div', 'formulario');
+    f.append(el('h3', '', 'Nueva unidad'));
+    const nombre = el('input'); nombre.type = 'text'; nombre.maxLength = 20; nombre.value = nombreInicial || ''; nombre.placeholder = 'Ej. caja, bolsa, manojo';
+    const cant = el('input'); cant.type = 'text'; cant.inputMode = 'decimal'; cant.placeholder = 'Cuánto equivale';
+    const base = selectorColapsable({ grupos: () => gruposUnidades(familia).filter((g) => g.etiqueta !== 'Mis unidades' && g.etiqueta !== GRUPO_EMPAQUE), valor: familia === 'vol' ? 'ml' : familia === 'cont' ? 'pza' : 'g', buscar: false });
+    const cabeza = el('div', 'sc-fila'); cabeza.append(cant, base);
+    const lab = (t, n) => { const l = el('label', '', t); l.append(n); return l; };
+    const ayuda = el('small', 'ef-nota', '');
+    const pinta = () => { const c = Number(String(cant.value).replace(',', '.')); ayuda.textContent = nombre.value.trim() && c > 0 ? `1 ${nombre.value.trim()} = ${num(c)} ${UNIDAD_TXT[base.value]}. Así el sistema lo convierte solo en recetas, compras e inventario.` : 'Toda unidad se convierte a una unidad base (g, ml o pieza), para poder usarla en recetas, compras e inventario.'; };
+    nombre.addEventListener('input', pinta); cant.addEventListener('input', pinta); base.addEventListener('change', pinta); pinta();
+    const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+    const no = el('button', 'btn', 'Cancelar'); no.type = 'button'; const si = el('button', 'btn principal', 'Crear unidad'); si.type = 'button';
+    const fila = el('div', 'acciones-dialogo'); fila.append(no, si);
+    f.append(lab('Nombre', nombre), lab('1 unidad equivale a…', cabeza), ayuda, err, fila);
+    d.append(f); document.body.append(d); d.showModal(); nombre.focus();
+    const fin = (v) => { d.close(); d.remove(); resolver(v); };
+    no.addEventListener('click', () => fin(null)); d.addEventListener('cancel', (e) => { e.preventDefault(); fin(null); });
+    si.addEventListener('click', async () => {
+      err.textContent = '';
+      try {
+        const r = await enviarJson(API + 'admin/inventario.php', { accion: 'unidad_crear', nombre: nombre.value, equivale_cantidad: String(cant.value).replace(',', '.'), equivale_unidad: base.value });
+        registrarUnidadPropia(r.unidad); avisar('Unidad creada: ' + r.unidad.nombre); fin(r.unidad.nombre);
+      } catch (e) { err.textContent = e.message; }
+    });
+  });
 }
 
 function invError(t) { $('inv-error').textContent = t || ''; }
@@ -134,7 +190,7 @@ const r6 = (n) => Math.round(n * 1e6) / 1e6;
 /** Lista de unidades para un <select>: estándar por grupo + las propias de la empresa (+ opcional «Otra unidad…»). */
 function llenarUnidades(sel, d, { otra = false, extra = null } = {}) {
   for (const [g, lista] of UNIDAD_GRUPOS) { const og = document.createElement('optgroup'); og.label = g; for (const [v, t] of lista) og.append(new Option(t, v)); sel.append(og); }
-  const propias = [...(d.unidades_propias || [])];
+  const propias = [...new Set([...(d.unidades_propias || []), ...MIS_UNIDADES.map((u) => u.nombre)])];
   if (extra && !d.unidades.includes(extra) && !propias.includes(extra)) propias.push(extra);
   for (let k = propias.length - 1; k >= 0; k--) if (d.unidades.includes(propias[k])) propias.splice(k, 1);   // una propia que ya es estándar no se repite
   if (propias.length) { const og = document.createElement('optgroup'); og.label = 'Mis unidades'; for (const u of propias) og.append(new Option(u, u)); sel.append(og); }
@@ -193,9 +249,9 @@ function editorPresentaciones(d, i, baseSel, costoInput) {
     if (p && !nombres.has(p.nombre)) nombres.add(p.nombre);
     const nombre = selectorAgregable([['', 'Elige…'], ...[...nombres].map((x) => [x, x])], p?.nombre || '', { agregar: '＋ Agregar…', placeholder: 'Ej. Tarima, Charola', max: 40 });
     const n = entrada('number', dat.n, { min: 0, step: 'any', placeholder: 'Ej. 12' });
-    const u = el('select'); llenarUnidades(u, d, { extra: dat.u }); u.value = dat.u;
+    const u = selectorColapsable({ grupos: () => gruposUnidades(), buscar: false, etiqueta: (x) => UNIDAD_TXT[x], crear: { texto: '＋ Nueva unidad…', fn: () => abrirNuevaUnidad('') } }); u.value = dat.u;
     const m = entrada('number', dat.m || '', { min: 0, step: 'any', placeholder: 'Ej. 200' });
-    const u2 = el('select'); llenarUnidades(u2, d, { extra: dat.u2 }); u2.value = dat.u2 || 'g';
+    const u2 = selectorColapsable({ grupos: () => gruposUnidades(), buscar: false, etiqueta: (x) => UNIDAD_TXT[x], crear: { texto: '＋ Nueva unidad…', fn: () => abrirNuevaUnidad('') } }); u2.value = dat.u2 || 'g';
     const precio = entrada('number', p?.precio ?? '', { min: 0, step: '0.01', placeholder: '$' });
     const res = el('div', 'ins-res');
     const f = el('div', 'ins-pres-fila');
@@ -268,46 +324,52 @@ function formInsumo(i) {
   const cat = selectorAgregable([['', 'Sin categoría'], ...d.categorias.map((c) => [c, c])], i?.categoria || '', { agregar: '＋ Agregar categoría…', placeholder: 'Ej. Carnes, Abarrotes, Lácteos', permitir: d.puede_editar_catalogo });
 
   /* Unidad: se guarda todo en ella (existencias, costo, recetas). Se elige por tipo de medida; el selector interno conserva toda la lógica de conversión. */
-  const uniSel = el('select'); llenarUnidades(uniSel, d, { otra: true, extra: i?.unidad });
+  const uniSel = el('select'); llenarUnidades(uniSel, d, { extra: i?.unidad });
   const uniNueva = entrada('text', '', { maxLength: 20, placeholder: 'Ej. manojo, rebanada, bolsa' });
   const estandar = (u) => FAMILIAS.find((x) => x.unidades.includes(u));
   const unidadIni = i?.unidad || 'g';
-  if (estandar(unidadIni)) uniSel.value = unidadIni; else { uniSel.value = '__otra'; uniNueva.value = unidadIni; }
+  if (!estandar(unidadIni)) registrarUnidadPropia({ nombre: unidadIni, familia: null, factor: null });   // unidad antigua sin conversión
+  uniSel.value = unidadIni;
   const costo = entrada('number', i?.costo ?? 0, { min: 0, step: 'any' });
   costo.dataset.manual = Number(i?.costo) > 0 ? '1' : '0';
   costo.addEventListener('input', () => { costo.dataset.manual = '1'; });
   const min = entrada('number', i?.minimo ?? 0, { min: 0, step: 'any' });
-  const valorUni = () => (uniSel.value === '__otra' ? uniNueva.value.trim() : uniSel.value);
+  const valorUni = () => uniSel.value;
   let uniPrevia = uniSel.value;
   const baseSel = () => valorUni() || 'pza'; baseSel.cambios = [];
   const piezaG = entrada('number', i?.pieza_gramos ?? '', { min: 0, step: 'any', placeholder: 'Ej. 60' });
 
-  const chips = el('div', 'ins-chips'); const famSel = el('select'); famSel.className = 'ins-fam'; famSel.setAttribute('aria-label', 'Unidad');
-  const ayudaOtra = el('small', 'ef-nota', 'Una medida propia no se convierte a gramos ni a mililitros. Si puedes, mejor elige peso, líquido o pieza, y registra la caja o el manojo como presentación de compra (paso 3).'); ayudaOtra.hidden = true;
+  const chips = el('div', 'ins-chips'); let famActual = FAMILIAS[0];
+  const textoUni = (u) => UNIDAD_GRUPOS.flatMap((g) => g[1]).find((x) => x[0] === u)?.[1] ?? u;
+  const famSel = selectorColapsable({
+    grupos: () => (famActual.id === 'otra' ? [{ etiqueta: null, items: famActual.unidades.map((u) => [u, textoUni(u)]) }] : [{ etiqueta: null, items: famActual.unidades.map((u) => [u, MIS_UNIDADES.some((m) => m.nombre === u) ? `${u} · = ${num(U_FACTOR[u])} ${U_BASE[famActual.id]}` : textoUni(u)]) }]),
+    etiqueta: (u) => textoUni(u), buscar: false,
+    crear: { texto: '＋ Nueva unidad…', fn: async () => { const n = await abrirNuevaUnidad('', famActual.id === 'otra' ? null : famActual.id); if (n && ![...uniSel.options].some((o) => o.value === n)) uniSel.append(new Option(n, n)); return n; } },
+  }); famSel.classList.add('ins-fam');
+  const ayudaOtra = el('small', 'ef-nota', 'Las medidas de empaque (caja, lata, manojo…) solo se controlan por unidad, sin convertir. Si quieres que se conviertan, crea una «Nueva unidad» con su equivalencia en g, ml o piezas.'); ayudaOtra.hidden = true;
   const bloquePieza = el('label', 'ins-c'); bloquePieza.append(cabeza(document.createTextNode('Peso de una pieza en gramos (opcional) '), tipInv('Si lo escribes, las recetas pueden pedir este insumo en gramos aunque lo controles por pieza (por ejemplo, 80 g de jitomate).')), piezaG); bloquePieza.hidden = true;
   const sincFamilia = () => {
-    const fam = uniSel.value === '__otra' ? FAMILIAS[3] : estandar(uniSel.value);
+    const fam = estandar(uniSel.value) || FAMILIAS[3];
     for (const b of chips.children) b.classList.toggle('on', b.dataset.fam === fam.id);
-    famSel.replaceChildren(); for (const u of fam.unidades) famSel.append(new Option(u === '__otra' ? '＋ Otra unidad…' : (UNIDAD_GRUPOS.flatMap((g) => g[1]).find((x) => x[0] === u)?.[1] ?? u), u));
-    if (fam.unidades.length) famSel.value = uniSel.value;
-    famSel.hidden = !fam.unidades.length; uniNueva.hidden = uniSel.value !== '__otra'; ayudaOtra.hidden = fam.id !== 'otra'; bloquePieza.hidden = fam.id !== 'cont';
+    famActual = fam; famSel.value = uniSel.value;
+    uniNueva.hidden = true; ayudaOtra.hidden = fam.id !== 'otra'; bloquePieza.hidden = fam.id !== 'cont';
   };
   const cambiaUnidad = () => {
-    const k = uniSel.value === '__otra' ? NaN : uConv(uniPrevia, uniSel.value);   // cuántas unidades nuevas vale una vieja
+    const k = uConv(uniPrevia, uniSel.value);   // cuántas unidades nuevas vale una vieja
     if (Number.isFinite(k) && k !== 1) {
       if (Number(costo.value) > 0) costo.value = String(r6(Number(costo.value) / k));
       if (Number(min.value) > 0) min.value = String(r6(Number(min.value) * k));
     }
-    if (uniSel.value !== '__otra') uniPrevia = uniSel.value;
+    uniPrevia = uniSel.value;
     sincFamilia(); for (const fn of baseSel.cambios) fn();
   };
   for (const fam of FAMILIAS) {
     const b = el('button', 'ins-chip', fam.txt); b.type = 'button'; b.dataset.fam = fam.id;
     b.addEventListener('click', () => {
-      const actual = uniSel.value === '__otra' ? 'otra' : estandar(uniSel.value).id;
+      const actual = (estandar(uniSel.value) || FAMILIAS[3]).id;
       if (actual === fam.id) return;
-      if (fam.id === 'otra') uniSel.value = '__otra'; else uniSel.value = fam.base;
-      cambiaUnidad(); if (fam.id === 'otra') uniNueva.focus();
+      uniSel.value = fam.id === 'otra' ? 'caja' : fam.base;
+      cambiaUnidad();
     });
     chips.append(b);
   }

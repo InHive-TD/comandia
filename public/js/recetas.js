@@ -180,57 +180,23 @@ function rcPintar() {
 
 /* ---- Editor de una receta ---- */
 
-/** Selector de insumo de una línea de receta: categorías colapsables, búsqueda y «＋ Crear insumo…» al final. Se comporta como un <select> (value / change). */
+/** Selector de insumo de una línea de receta: desplegable estándar (categorías colapsables, búsqueda y «＋ Crear insumo…» al final). */
 function rcSelectorInsumo() {
-  const caja = el('div', 'rc-pick');
-  const boton = el('button', 'rc-pick-btn', 'Elige un insumo…'); boton.type = 'button'; boton.setAttribute('aria-haspopup', 'listbox');
-  caja.append(boton);
-  let valor = '';
-  const poner = (v) => { valor = v ? String(v) : ''; const i = valor ? rcInsumo(Number(valor)) : null; boton.textContent = i ? i.nombre : 'Elige un insumo…'; boton.classList.toggle('vacio', !i); };
-  Object.defineProperty(caja, 'value', { get: () => valor, set: (v) => poner(v) });
-  const elegir = (v) => { poner(v); caja.dispatchEvent(new Event('change')); };
-  let panel = null;
-  const cerrar = () => { if (panel) { panel.remove(); panel = null; document.removeEventListener('mousedown', fuera, true); } };
-  const fuera = (e) => { if (panel && !panel.contains(e.target) && !caja.contains(e.target)) cerrar(); };
-  const abrir = () => {
-    cerrar();
-    panel = el('div', 'rc-pick-panel');
-    const busca = el('input'); busca.type = 'search'; busca.placeholder = 'Buscar insumo…'; busca.setAttribute('aria-label', 'Buscar insumo');
-    const lista = el('div', 'rc-pick-lista');
-    const pinta = () => {
-      lista.replaceChildren();
-      const q = busca.value.trim().toLowerCase();
+  return selectorColapsable({
+    vacio: 'Elige un insumo…',
+    etiqueta: (v) => rcInsumo(Number(v))?.nombre ?? null,
+    grupos: () => {
       const porCat = new Map();
       for (const i of rc.datos.insumos) {
         if (rc.tab === 'preps' && rc.editando && i.id === rc.editando.id) continue;
-        if (q && !i.nombre.toLowerCase().includes(q)) continue;
         const c = i.preparacion ? 'Preparaciones' : (i.categoria || 'Sin categoría');
         if (!porCat.has(c)) porCat.set(c, []);
-        porCat.get(c).push(i);
+        porCat.get(c).push([i.id, i.nombre]);
       }
-      for (const [c, arr] of porCat) {
-        const d = el('details', 'rc-pick-cat'); d.open = !!q || arr.some((i) => String(i.id) === valor);   // colapsadas; se abre la del insumo elegido o al buscar
-        d.append(el('summary', '', `${c} (${arr.length})`));
-        for (const i of arr) { const o = el('button', 'rc-pick-op' + (String(i.id) === valor ? ' sel' : ''), i.nombre); o.type = 'button'; o.addEventListener('click', () => { elegir(i.id); cerrar(); }); d.append(o); }
-        lista.append(d);
-      }
-      if (!porCat.size) lista.append(el('p', 'ayuda', 'Nada coincide.'));
-    };
-    busca.addEventListener('input', pinta); pinta();
-    const nuevo = el('button', 'rc-pick-nuevo', '＋ Crear insumo…'); nuevo.type = 'button';
-    nuevo.addEventListener('click', async () => { const nombre = busca.value.trim(); cerrar(); const id = await rcCrearInsumo(nombre); if (id) elegir(id); });
-    panel.append(busca, lista, nuevo);
-    dlgRecetaEd.append(panel);
-    const r = boton.getBoundingClientRect();
-    panel.style.left = Math.max(8, r.left) + 'px'; panel.style.width = Math.max(240, r.width) + 'px';
-    const abajo = window.innerHeight - r.bottom;
-    if (abajo < 280 && r.top > abajo) { panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; panel.style.maxHeight = Math.min(360, r.top - 12) + 'px'; }
-    else { panel.style.top = (r.bottom + 4) + 'px'; panel.style.maxHeight = Math.min(360, abajo - 12) + 'px'; }
-    document.addEventListener('mousedown', fuera, true);
-    busca.focus();
-  };
-  boton.addEventListener('click', () => (panel ? cerrar() : abrir()));
-  return caja;
+      return [...porCat].map(([etiqueta, items]) => ({ etiqueta, items }));
+    },
+    crear: { texto: '＋ Crear insumo…', fn: (q) => rcCrearInsumo(q) },
+  });
 }
 /** Ventana para crear un insumo sin salir de la receta. Devuelve el id nuevo o null. */
 function rcCrearInsumo(nombreInicial) {
@@ -239,7 +205,7 @@ function rcCrearInsumo(nombreInicial) {
     const f = el('div', 'formulario');
     f.append(el('h3', '', 'Crear insumo'));
     const nombre = el('input'); nombre.type = 'text'; nombre.maxLength = 80; nombre.value = nombreInicial || ''; nombre.placeholder = 'Nombre';
-    const uni = el('select'); for (const [g, us] of UNIDAD_GRUPOS) { const og = document.createElement('optgroup'); og.label = g; for (const [v, t] of us) og.append(new Option(t, v)); uni.append(og); } uni.value = 'g';
+    const uni = selectorColapsable({ grupos: () => gruposUnidades(), valor: 'g', buscar: false, etiqueta: (u) => UNIDAD_TXT[u], crear: { texto: '＋ Nueva unidad…', fn: () => abrirNuevaUnidad('') } });
     const cat = el('input'); cat.type = 'text'; cat.maxLength = 40; cat.placeholder = 'Categoría (opcional)'; cat.setAttribute('list', 'rc-cats');
     const dl = document.createElement('datalist'); dl.id = 'rc-cats'; for (const c of new Set(rc.datos.insumos.map((i) => i.categoria).filter(Boolean))) dl.append(new Option(c));
     const costo = el('input'); costo.type = 'text'; costo.inputMode = 'decimal'; costo.placeholder = 'Costo por unidad (opcional)';
@@ -268,13 +234,15 @@ function rcFila(l) {
   if (esExtra) { modo = el('select'); modo.append(new Option('Suma', 'suma'), new Option('Resta', 'resta')); modo.value = l?.modo || 'suma'; f.append(modo); }
   const ins = rcSelectorInsumo();
   const cant = el('input'); cant.type = 'text'; cant.inputMode = 'decimal'; cant.placeholder = 'Cant.'; cant.setAttribute('aria-label', 'Cantidad');
-  const uni = el('select'); uni.setAttribute('aria-label', 'Unidad');
+  const uni = el('select'); uni.setAttribute('aria-label', 'Unidad'); let uniPrevia = '';
   const merma = el('input'); merma.type = 'text'; merma.inputMode = 'decimal'; merma.placeholder = '% merma'; merma.title = 'Merma al limpiar o preparar: si rinde 90 %, escribe 10'; merma.setAttribute('aria-label', 'Porcentaje de merma');
   const quitar = el('button', 'btn chico', '🗑'); quitar.type = 'button'; quitar.title = 'Quitar'; quitar.addEventListener('click', () => { f.remove(); rcTotal(); });
   const poner = (idIns, unidadSel) => {
     const i = rcInsumo(Number(idIns)); uni.replaceChildren();
     for (const u of rcUnidades(i)) uni.append(new Option(RC_TXT[u] || u, u));
     if (unidadSel && [...uni.options].some((o) => o.value === unidadSel)) uni.value = unidadSel;
+    uni.append(new Option('＋ Nueva unidad…', '__nueva'));
+    uniPrevia = uni.value;
   };
   if (l) {
     const i = rcInsumo(l.insumo_id); ins.value = String(l.insumo_id);
@@ -282,7 +250,7 @@ function rcFila(l) {
     poner(l.insumo_id, m.u); cant.value = String(m.v); if (l.merma > 0) merma.value = String(l.merma);
   } else poner('', null);
   ins.addEventListener('change', () => { poner(ins.value, null); const mi = rcInsumo(Number(ins.value)); if (mi && mi.merma_pct > 0 && merma.value === '') merma.value = String(mi.merma_pct); rcTotal(); });
-  cant.addEventListener('input', rcTotal); uni.addEventListener('change', rcTotal); merma.addEventListener('input', rcTotal); if (modo) modo.addEventListener('change', rcTotal);
+  cant.addEventListener('input', rcTotal); uni.addEventListener('change', async () => { if (uni.value === '__nueva') { const mi = rcInsumo(Number(ins.value)); const n = await abrirNuevaUnidad('', mi ? (U_FAMILIA[mi.unidad] || null) : null); poner(ins.value, n || uniPrevia); } else uniPrevia = uni.value; rcTotal(); }); merma.addEventListener('input', rcTotal); if (modo) modo.addEventListener('change', rcTotal);
   f.append(ins, cant, uni, merma, quitar);
   f.leer = () => {
     const i = rcInsumo(Number(ins.value)); const v = Number(String(cant.value).replace(',', '.')); const m = Number(String(merma.value).replace(',', '.')) || 0;

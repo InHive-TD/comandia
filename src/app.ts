@@ -11,6 +11,8 @@
  *   /<empresa>/uploads/...   fotos de productos
  * Las pantallas llaman a "/api/xxx.php": el servidor quita el ".php" internamente (ver rewriteUrl).
  */
+import { unidadesCtx } from './unidades.js';
+import { factoresPropios } from './unidadesEmpresa.js';
 import { join, normalize, resolve, sep } from 'node:path';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -115,9 +117,13 @@ export async function crearApp(): Promise<FastifyInstance> {
   await app.register(rutasPlataforma, { prefix: '/api/plataforma' });
   await app.register(
     async (empresa) => {
-      empresa.addHook('onRequest', async (req) => {
+      // Cada petición lleva sus unidades propias (con conversión) para que todo el código convierta igual que el panel.
+      empresa.addHook('onRequest', (req, _reply, done) => {
         const { slug } = req.params as { slug: string };
-        req.negocio = await cargarNegocio(slug);
+        const almacen = { map: {} as Record<string, [string, number]> };
+        unidadesCtx.run(almacen, () => {
+          cargarNegocio(slug).then(async (n) => { req.negocio = n; almacen.map = await factoresPropios(n.id); done(); }).catch((e) => done(e));
+        });
       });
       await empresa.register(rutasEmpresa);
     },

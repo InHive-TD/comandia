@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 /**
  * Catálogo estándar de unidades (única fuente: el panel lo recibe de aquí).
  * Cada elemento: [clave, etiqueta, factor]. El factor es el valor en la unidad base de la familia (g, ml o pza); null = no convierte (empaques y medidas sueltas).
@@ -19,10 +21,19 @@ export const CATALOGO: { id: 'peso' | 'vol' | 'cont' | 'empaque'; grupo: string;
 ];
 /** Todas las claves del catálogo estándar. */
 export const UNIDADES: string[] = CATALOGO.flatMap((g) => g.items.map((i) => i[0]));
-/** Equivalencias dentro de una misma familia (valor en la unidad base de la familia: g, ml o pza). Empaques y unidades propias no convierten. */
-export const FACTOR: Record<string, [string, number]> = Object.fromEntries(
+const BASE_FACTOR: Record<string, [string, number]> = Object.fromEntries(
   CATALOGO.filter((g) => g.id !== 'empaque').flatMap((g) => g.items.map((i): [string, [string, number]] => [i[0], [g.id, i[2] as number]])),
 );
+/** Unidades propias de la empresa que sí convierten (caja = 400 g…), cargadas por petición en el hook de la empresa. */
+export const unidadesCtx = new AsyncLocalStorage<{ map: Record<string, [string, number]> }>();
+/**
+ * Equivalencias dentro de una misma familia (valor en la unidad base de la familia: g, ml o pza).
+ * Incluye las unidades propias con conversión de la empresa de la petición en curso; empaques y propias sin conversión no convierten.
+ */
+export const FACTOR: Record<string, [string, number]> = new Proxy(BASE_FACTOR, {
+  get: (t, k) => (typeof k === 'string' ? (unidadesCtx.getStore()?.map[k] ?? t[k]) : undefined),
+  has: (t, k) => typeof k === 'string' && (k in t || !!unidadesCtx.getStore()?.map[k]),
+});
 /** Unidad natural compatible (g, ml, pza) y cuántas vale una unidad madre. Las unidades propias son su propia unidad natural. */
 export function estandarDe(unidad: string): [string, number] {
   const f = FACTOR[unidad];

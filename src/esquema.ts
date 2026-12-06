@@ -639,6 +639,8 @@ async function actualizarV2(): Promise<void> {
     nombre VARCHAR(20) NOT NULL,
     PRIMARY KEY (negocio_id, nombre)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  await asegurarColumna('inv_unidades', 'familia', "VARCHAR(5) NULL");
+  await asegurarColumna('inv_unidades', 'factor', 'DECIMAL(16,6) NULL');
   // Orden propio de los tipos de modificador en un platillo (si no hay filas, se usa el orden estándar de Modificadores).
   await ejecutar(`CREATE TABLE IF NOT EXISTS producto_grupo_orden (
     producto_id INT UNSIGNED NOT NULL,
