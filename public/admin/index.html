@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612052300">
+  <link rel="stylesheet" href="../css/admin.css?v=202612060400">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -102,6 +102,13 @@
             <button id="btn-inv-mermas" data-titulo="Inventario · Mermas y movimientos" class="btn nav-ico i-inventario" type="button">Mermas y movimientos</button>
           </div>
         </div>
+        <div class="menu-desp" data-grupo="jornada" id="grupo-jornada" hidden>
+          <button class="nav-sum" type="button" aria-expanded="false"><span>Apertura y cierre de sucursal<span class="info-i" title="Confirmar el inventario con el que abre la sucursal y contar con cuánto se queda al cerrar.">ⓘ</span></span></button>
+          <div class="menu-desp-items">
+            <button id="btn-jornada" data-titulo="Apertura y cierre de sucursal" class="btn nav-ico i-inventario" type="button">Apertura y cierre</button>
+            <button id="btn-jornada-ajustes" data-titulo="Apertura y cierre · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes</button>
+          </div>
+        </div>
         <p class="menu-sub">Pantallas</p>
         <div class="menu-desp" data-grupo="cliente">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Cliente<span class="info-i" title="Cómo ve y pide el cliente desde su celular (QR).">ⓘ</span></span></button>
@@ -141,6 +148,7 @@
           </div>
         </div>
         <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios</button>
+        <button id="btn-bitacora" data-titulo="Registro de actividad" class="btn nav-ico i-control" type="button">Registro de actividad</button>
         <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación</button>
         <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia</button>
       </div>
@@ -730,6 +738,73 @@
     </div>
   </dialog>
 
+
+  <dialog id="dlg-jornada" class="pagina">
+    <div class="formulario dialogo">
+      <div class="jr-cab">
+        <label id="jr-suc-fila" hidden>Sucursal <select id="jr-sucursal"></select></label>
+        <span id="jr-fecha" class="ayuda"></span>
+      </div>
+      <div id="jr-estado" class="jr-estado"></div>
+      <p id="jr-apagado" class="ayuda" hidden>El conteo de esta sucursal está apagado. Actívalo en Apertura y cierre → Ajustes.</p>
+      <section id="jr-apertura" class="jr-bloque">
+        <div class="jr-titulo"><b>Apertura</b><span class="info-i" title="Lo que quedó del cierre anterior. Confirma que todo está bien o corrige cantidades y agrega lo que llegó.">ⓘ</span><span id="jr-ap-chip" class="jr-chip"></span></div>
+        <details id="jr-ap-det" class="desplegable">
+          <summary><span class="desp-titulo">Corregir o agregar entradas</span><span id="jr-ap-res" class="desp-resumen ayuda">Sin cambios</span></summary>
+          <div class="desp-cuerpo"><div id="jr-ap-lista" class="jr-lista"></div></div>
+        </details>
+        <div class="jr-acciones"><button id="jr-ap-ok" class="btn principal" type="button">Confirmar apertura</button></div>
+      </section>
+      <section id="jr-cierre" class="jr-bloque">
+        <div class="jr-titulo"><b>Cierre de inventario</b><span class="info-i" title="Cuenta lo que hay al cerrar. Lo que no coincida con el sistema queda como diferencia, con su motivo.">ⓘ</span><span id="jr-ci-chip" class="jr-chip"></span></div>
+        <div class="jr-barra">
+          <label>Qué contar <select id="jr-ci-alcance"><option value="hoy">Lo que toca hoy</option><option value="todos">Todos los insumos</option></select></label>
+          <button id="jr-ci-igual" class="btn chico" type="button">Todo coincide</button>
+        </div>
+        <div id="jr-ci-lista" class="jr-lista"></div>
+        <div id="jr-ci-resumen" class="ayuda"></div>
+        <div class="jr-acciones"><button id="jr-ci-ok" class="btn principal" type="button">Cerrar inventario</button></div>
+      </section>
+      <p id="jr-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="jr-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-jornada-ajustes" class="pagina">
+    <div class="formulario dialogo">
+      <label id="ja-suc-fila" hidden>Sucursal <select id="ja-sucursal"></select></label>
+      <label class="switch"><input id="ja-activo" type="checkbox"><span class="slider"></span><span>Contar el inventario en esta sucursal <span class="info-i" title="Apagado, la sucursal no pide conteo de apertura ni de cierre.">ⓘ</span></span></label>
+      <div id="ja-campos">
+        <label class="promo-campo"><span class="fa-et">Cada cuándo se cuenta</span>
+          <select id="ja-frecuencia"><option value="diaria">Todos los días</option><option value="cada_n">Cada cierto número de días</option><option value="semanal">Una vez por semana</option></select></label>
+        <label id="ja-n-fila" class="promo-campo" hidden><span class="fa-et">Cada cuántos días</span><input id="ja-n" type="number" min="2" max="30" step="1" value="2"></label>
+        <label id="ja-dia-fila" class="promo-campo" hidden><span class="fa-et">Qué día se cuenta todo</span>
+          <select id="ja-dia"><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option><option value="0">Domingo</option></select></label>
+        <label id="ja-rot-fila" class="switch"><input id="ja-rot" type="checkbox"><span class="slider"></span><span>Rotar el resto de los insumos durante la semana <span class="info-i" title="Los críticos se cuentan cada día de conteo. Los demás se reparten solos entre los días de la semana para no contarlos todos a la vez.">ⓘ</span></span></label>
+        <div id="ja-criticos" class="lote-lista" data-desplegable="Insumos críticos" data-vacio="Ninguno" data-sin-seltodo="1"></div>
+      </div>
+      <p id="ja-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="ja-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-bitacora" class="pagina">
+    <div class="formulario dialogo">
+      <p class="ayuda">Todo lo que hacen las personas en el sistema. Los registros no se pueden editar ni borrar. <span id="bt-integridad"></span></p>
+      <div class="jr-barra">
+        <label>Persona <select id="bt-usuario"><option value="">Todas</option></select></label>
+        <label id="bt-suc-fila" hidden>Sucursal <select id="bt-sucursal"><option value="">Todas</option></select></label>
+        <label>Desde <input id="bt-desde" type="date"></label>
+        <label>Hasta <input id="bt-hasta" type="date"></label>
+        <label>Buscar <input id="bt-q" type="search" maxlength="60" placeholder="acción o texto"></label>
+      </div>
+      <div id="bt-lista" class="jr-lista"></div>
+      <div class="jr-acciones"><button id="bt-mas" class="btn chico" type="button" hidden>Ver más</button></div>
+      <p id="bt-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="bt-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
   <dialog id="dlg-pago" class="pagina">
     <div class="formulario dialogo">
             <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cliente" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cliente ↗</a></div>
@@ -837,6 +912,7 @@
           <select id="us-sucursal" required></select>
         </label>
         <div id="us-extra-caja" class="us-extra" hidden></div>
+        <div id="us-permisos-caja" class="us-extra" hidden></div>
         <button id="us-enviar" class="btn principal" type="submit">Crear usuario</button>
       </form>
       </details>
@@ -877,6 +953,7 @@
         <select id="ue-sucursal"></select>
       </label>
       <div id="ue-extra" class="us-extra" hidden></div>
+      <div id="ue-permisos" class="us-extra" hidden></div>
       <label id="ue-activo-fila" class="casilla ue-activo">
         <input id="ue-activo" type="checkbox"> <span>Activo <small>(si lo quitas, pierde el acceso)</small></span>
       </label>
@@ -1315,9 +1392,10 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/admin.js?v=202612060100"></script>
+  <script src="../js/admin.js?v=202612060400"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
-  <script src="../js/inventario.js?v=202612052300"></script>
+  <script src="../js/inventario.js?v=202612060400"></script>
+  <script src="../js/jornada.js?v=202612060400"></script>
   <script src="../js/recetas.js?v=202612052300"></script>
   <script src="../js/cargaCompleta.js?v=202612060300"></script>
 </body>

@@ -23,6 +23,7 @@ async function iniciarInventario() {
     const e = await pedir(API + 'admin/inventario/estado.php');
     if (e.catalogo_unidades) aplicarCatalogoUnidades(e.catalogo_unidades, e.unidades_propias || []);
     $('grupo-inventario').hidden = !e.activo;
+    $('grupo-jornada').hidden = !e.activo;
     // Insumos: el gerente también entra (agrega los suyos y deshabilita los generales); las recetas siguen siendo del administrador
     $('btn-inv-recetas').hidden = esGerente || !e.recetas;
   } catch { $('grupo-inventario').hidden = true; }

@@ -22,6 +22,7 @@ import { sucursalesActivas } from '../../negocio.js';
 import { CORREO_VALIDO, exigirCorreoListo, mandarEnlace } from '../../acceso.js';
 import { correoListo } from '../../correo.js';
 import { randomBytes } from 'node:crypto';
+import { PERMISOS } from '../../permisos.js';
 import { entero, largo, noVacio } from '../../util.js';
 
 const ROLES_DUENO = ['taquero', 'caja', 'mesero', 'gerente'];
@@ -62,6 +63,18 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
         for (const id of ids) if (!activas.some((s) => s.id === id)) throw fallo('Una de las sucursales elegidas ya no existe.');
         return ids;
       };
+      /** Permisos adicionales que envía el dueño (solo claves del catálogo). undefined = no se mandó, no se toca. */
+      const permisosDeCuerpo = (v: unknown): string[] | undefined => {
+        if (alcance !== null || v === undefined) return undefined;
+        const claves = [...new Set((Array.isArray(v) ? v : []).map(String))];
+        for (const c of claves) if (!Object.hasOwn(PERMISOS, c)) throw fallo('Uno de los permisos elegidos no existe.');
+        return claves;
+      };
+      const guardarPermisos = async (usuarioId: number, claves: string[] | undefined): Promise<void> => {
+        if (claves === undefined) return;
+        await ejecutar('DELETE FROM usuario_permisos WHERE usuario_id = ?', [usuarioId]);
+        for (const c of claves) await ejecutar('INSERT INTO usuario_permisos (usuario_id, permiso) VALUES (?, ?)', [usuarioId, c]);
+      };
       /** Reemplaza las sucursales adicionales de un usuario. */
       const guardarExtras = async (usuarioId: number, ids: number[] | undefined): Promise<void> => {
         if (ids === undefined) return;
@@ -78,6 +91,8 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           alcance !== null ? [nid, alcance] : [nid],
         );
         const extras = await filas('SELECT usuario_id, sucursal_id FROM usuario_sucursales WHERE negocio_id = ?', [nid]);
+        const permisosFilas = alcance === null ? await filas('SELECT p.usuario_id, p.permiso FROM usuario_permisos p JOIN usuarios u ON u.id = p.usuario_id WHERE u.negocio_id = ?', [nid]) : [];
+        const permisosDeUsuario = (id: number): string[] => permisosFilas.filter((x) => Number(x['usuario_id']) === id).map((x) => String(x['permiso']));
         const extrasDeUsuario = (id: number): number[] => extras.filter((x) => Number(x['usuario_id']) === id).map((x) => Number(x['sucursal_id']));
         return {
           ok: true,
@@ -86,9 +101,11 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
             id: Number(u['id']), nombre: u['nombre'], usuario: u['usuario'], correo: u['correo'] ?? null, pendiente: Boolean(Number(u['clave_pendiente'])), bloqueado: Boolean(Number(u['bloqueado'])), bloqueo_temporal: Boolean(Number(u['bloqueo_temporal'])), rol: u['rol'], activo: Boolean(Number(u['activo'])), creado_en: u['creado_en'],
             sucursal_id: u['sucursal_id'] === null ? null : Number(u['sucursal_id']), sucursal: u['sucursal'],
             sucursales_extra: extrasDeUsuario(Number(u['id'])),
+            permisos: permisosDeUsuario(Number(u['id'])),
           })),
           sucursales: alcance === null ? activas : activas.filter((s) => s.id === alcance),
           roles,
+          permisos_catalogo: alcance === null ? Object.entries(PERMISOS).map(([id, p]) => ({ id, nombre: p.nombre, ayuda: p.ayuda })) : [],
           correo_listo: correoListo(),
         };
       }
@@ -121,6 +138,7 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
             nid, sucursalId, nombre, usuario, await bcrypt.hash(password, 10), rol,
           ]);
           await guardarExtras(r.insertId, extrasDe(d['sucursales_extra'], sucursalId));
+          await guardarPermisos(r.insertId, permisosDeCuerpo(d['permisos']));
           reply.code(201);
           return { ok: true, id: r.insertId };
         }
@@ -144,6 +162,9 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           // Si cambió la principal y no se mandaron extras, se quita la nueva principal de las adicionales (no se repite).
           if (extras === undefined) await ejecutar('DELETE FROM usuario_sucursales WHERE usuario_id = ? AND sucursal_id = ?', [id, principal]);
           await guardarExtras(id, extras);
+          const permisos = permisosDeCuerpo(d['permisos']);
+          if (permisos !== undefined) req.resumenBitacora = `Permisos adicionales de ${nombre}: ${permisos.length ? permisos.map((c) => PERMISOS[c]?.nombre ?? c).join(', ') : 'ninguno'}`;
+          await guardarPermisos(id, permisos);
           return { ok: true };
         }
         case 'invitar': {
@@ -166,6 +187,7 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
             nid, sucursalId, nombre, usuario, correo, await bcrypt.hash(randomBytes(24).toString('hex'), 10), rol,
           ]);
           await guardarExtras(r.insertId, extrasDe(d['sucursales_extra'], sucursalId));
+          await guardarPermisos(r.insertId, permisosDeCuerpo(d['permisos']));
           await mandarEnlace(req.negocio, r.insertId, 'invitacion');
           reply.code(201);
           return { ok: true, id: r.insertId };

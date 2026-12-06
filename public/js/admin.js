@@ -677,7 +677,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', 'carga-completa': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'carga-masiva': 'btn-carga', 'carga-completa': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -1120,6 +1120,25 @@ function casillasSucursalesExtra(sucursales, selPrincipal, marcadas) {
   return { caja, valor: () => casillas.filter((x) => x.checked && !x.disabled).map((x) => Number(x.value)) };
 }
 
+/** «Permisos adicionales»: funciones que el administrador delega a una persona sin cambiarle el rol. Cada permiso nuevo del catálogo aparece aquí solo. */
+function casillasPermisos(catalogo, marcadas) {
+  const caja = el('div', 'us-extra');
+  const fila = el('div', 'lote-lista');
+  fila.dataset.desplegable = 'Permisos adicionales'; fila.dataset.vacio = 'Solo los de su rol'; fila.dataset.sinSeltodo = '1';
+  const casillas = [];
+  for (const p of catalogo) {
+    const f = el('label', 'lote-op');
+    const x = document.createElement('input');
+    x.type = 'checkbox'; x.value = p.id; x.checked = marcadas.includes(p.id); x.dataset.nombre = p.nombre;
+    casillas.push(x);
+    const t = el('span', '', p.nombre + ' '); const i = el('span', 'info-i', 'ⓘ'); i.title = p.ayuda; t.append(i);
+    f.append(x, t); fila.append(f);
+  }
+  if (casillas.length > 1) fila.insertBefore(selTodoJerarquico(fila, casillas), fila.firstChild);
+  caja.append(fila);
+  return { caja, valor: () => casillas.filter((x) => x.checked).map((x) => x.value) };
+}
+let permisosNuevo = null;
 let extraNuevo = null;   // casillas del formulario "Nuevo usuario"
 
 async function cargarUsuarios() {
@@ -1145,6 +1164,11 @@ async function cargarUsuarios() {
     extraNuevo = casillasSucursalesExtra(r.sucursales, sel, marcadasPrevias);
     $('us-extra-caja').append(...extraNuevo.caja.childNodes);
   }
+  // Permisos adicionales (solo el administrador de la empresa los da)
+  const permPrevios = permisosNuevo ? permisosNuevo.valor() : [];
+  $('us-permisos-caja').replaceChildren(); permisosNuevo = null;
+  $('us-permisos-caja').hidden = !r.permisos_catalogo.length;
+  if (r.permisos_catalogo.length) { permisosNuevo = casillasPermisos(r.permisos_catalogo, permPrevios); $('us-permisos-caja').append(...permisosNuevo.caja.childNodes); }
   // ---- Lista jerárquica y colapsada: Administración → cada sucursal (gerente, caja, mesero, cocina) ----
   const caja = $('lista-usuarios');
   caja.replaceChildren();
@@ -1237,6 +1261,11 @@ function abrirEditarUsuario(u) {
   cajaExtra.hidden = esAdmin || !hayVarias;
   if (!esAdmin && hayVarias) { extraFila = casillasSucursalesExtra(r.sucursales, suc, u.sucursales_extra || []); cajaExtra.append(...extraFila.caja.childNodes); }
 
+  const cajaPerm = $('ue-permisos'); cajaPerm.replaceChildren();
+  let permFila = null;
+  cajaPerm.hidden = esAdmin || !r.permisos_catalogo.length;
+  if (!esAdmin && r.permisos_catalogo.length) { permFila = casillasPermisos(r.permisos_catalogo, u.permisos || []); cajaPerm.append(...permFila.caja.childNodes); }
+
   $('ue-guardar').onclick = async () => {
     const activo = esAdmin ? u.activo : $('ue-activo').checked;
     if (u.activo && !activo && !(await confirmar(`¿Desactivar a ${u.nombre}? Perderá el acceso de inmediato.`, { si: 'Desactivar', peligro: true }))) return;
@@ -1244,7 +1273,7 @@ function abrirEditarUsuario(u) {
     try {
       await enviarJson(API + 'admin/usuarios.php', {
         accion: 'editar', id: u.id, nombre: $('ue-nombre').value.trim(), rol: esAdmin ? u.rol : rol.value,
-        sucursal_id: esAdmin ? null : Number(suc.value), ...(extraFila ? { sucursales_extra: extraFila.valor() } : {}), activo,
+        sucursal_id: esAdmin ? null : Number(suc.value), ...(extraFila ? { sucursales_extra: extraFila.valor() } : {}), ...(permFila ? { permisos: permFila.valor() } : {}), activo,
       });
       dlg.close();
       await cargarUsuarios();
@@ -1301,7 +1330,7 @@ $('us-cerrar').addEventListener('click', () => dlgUsuarios.close());
 $('form-nuevo-usuario').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const correo = $('us-correo').value.trim();
-  const comun = { nombre: $('us-nombre').value.trim(), rol: $('us-rol').value, sucursal_id: Number($('us-sucursal').value), ...(extraNuevo ? { sucursales_extra: extraNuevo.valor() } : {}) };
+  const comun = { nombre: $('us-nombre').value.trim(), rol: $('us-rol').value, sucursal_id: Number($('us-sucursal').value), ...(extraNuevo ? { sucursales_extra: extraNuevo.valor() } : {}), ...(permisosNuevo ? { permisos: permisosNuevo.valor() } : {}) };
   const boton = $('us-enviar'); boton.disabled = true;
   const ok = correo
     ? await accionUsuario({ accion: 'invitar', correo, ...comun }, 'Invitación enviada a ' + correo)

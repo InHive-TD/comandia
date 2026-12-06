@@ -1215,3 +1215,20 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .inv-env-barra input { width: auto; margin: 0; }
 .sc-fila { display: grid; grid-template-columns: 1fr 1.3fr; gap: .4rem; align-items: center; }
 .ins-eqs { display: flex; flex-direction: column; gap: .4rem; margin: .3rem 0; } .ins-eq { display: grid; grid-template-columns: auto minmax(0,1.3fr) auto 5rem minmax(0,1fr) auto; gap: .4rem; align-items: center; }
+
+/* Apertura y cierre de sucursal / registro de actividad */
+.jr-cab { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+.jr-estado { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+.jr-bloque { border: .5px solid var(--borde, #ddd); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
+.jr-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.jr-chip { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 8px; background: #fdf2d8; color: #7a5200; }
+.jr-chip.ok { background: #e3f3e0; color: #1f5d1a; }
+.jr-barra { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 0 0 8px; }
+.jr-lista { display: flex; flex-direction: column; }
+.jr-fila { display: grid; grid-template-columns: minmax(0, 1fr) 70px 90px 90px; gap: 6px; align-items: center; padding: 4px 0; border-top: .5px solid var(--borde, #e5e5e5); font-size: 14px; }
+.jr-fila.cab { border-top: none; font-size: 12px; opacity: .7; }
+.jr-fila input, .jr-fila select { width: 100%; min-width: 0; }
+.jr-fila .num { text-align: right; }
+.jr-acciones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.jr-bt { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: .5px solid var(--borde, #e5e5e5); font-size: 13px; }
+@media (max-width: 560px) { .jr-fila { grid-template-columns: minmax(0, 1fr) 56px 76px 76px; } .jr-bt { grid-template-columns: 1fr; } }
