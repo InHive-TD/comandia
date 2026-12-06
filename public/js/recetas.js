@@ -179,16 +179,94 @@ function rcPintar() {
 }
 
 /* ---- Editor de una receta ---- */
+
+/** Selector de insumo de una línea de receta: categorías colapsables, búsqueda y «＋ Crear insumo…» al final. Se comporta como un <select> (value / change). */
+function rcSelectorInsumo() {
+  const caja = el('div', 'rc-pick');
+  const boton = el('button', 'rc-pick-btn', 'Elige un insumo…'); boton.type = 'button'; boton.setAttribute('aria-haspopup', 'listbox');
+  caja.append(boton);
+  let valor = '';
+  const poner = (v) => { valor = v ? String(v) : ''; const i = valor ? rcInsumo(Number(valor)) : null; boton.textContent = i ? i.nombre : 'Elige un insumo…'; boton.classList.toggle('vacio', !i); };
+  Object.defineProperty(caja, 'value', { get: () => valor, set: (v) => poner(v) });
+  const elegir = (v) => { poner(v); caja.dispatchEvent(new Event('change')); };
+  let panel = null;
+  const cerrar = () => { if (panel) { panel.remove(); panel = null; document.removeEventListener('mousedown', fuera, true); } };
+  const fuera = (e) => { if (panel && !panel.contains(e.target) && !caja.contains(e.target)) cerrar(); };
+  const abrir = () => {
+    cerrar();
+    panel = el('div', 'rc-pick-panel');
+    const busca = el('input'); busca.type = 'search'; busca.placeholder = 'Buscar insumo…'; busca.setAttribute('aria-label', 'Buscar insumo');
+    const lista = el('div', 'rc-pick-lista');
+    const pinta = () => {
+      lista.replaceChildren();
+      const q = busca.value.trim().toLowerCase();
+      const porCat = new Map();
+      for (const i of rc.datos.insumos) {
+        if (rc.tab === 'preps' && rc.editando && i.id === rc.editando.id) continue;
+        if (q && !i.nombre.toLowerCase().includes(q)) continue;
+        const c = i.preparacion ? 'Preparaciones' : (i.categoria || 'Sin categoría');
+        if (!porCat.has(c)) porCat.set(c, []);
+        porCat.get(c).push(i);
+      }
+      for (const [c, arr] of porCat) {
+        const d = el('details', 'rc-pick-cat'); d.open = !!q || arr.some((i) => String(i.id) === valor);   // colapsadas; se abre la del insumo elegido o al buscar
+        d.append(el('summary', '', `${c} (${arr.length})`));
+        for (const i of arr) { const o = el('button', 'rc-pick-op' + (String(i.id) === valor ? ' sel' : ''), i.nombre); o.type = 'button'; o.addEventListener('click', () => { elegir(i.id); cerrar(); }); d.append(o); }
+        lista.append(d);
+      }
+      if (!porCat.size) lista.append(el('p', 'ayuda', 'Nada coincide.'));
+    };
+    busca.addEventListener('input', pinta); pinta();
+    const nuevo = el('button', 'rc-pick-nuevo', '＋ Crear insumo…'); nuevo.type = 'button';
+    nuevo.addEventListener('click', async () => { const nombre = busca.value.trim(); cerrar(); const id = await rcCrearInsumo(nombre); if (id) elegir(id); });
+    panel.append(busca, lista, nuevo);
+    dlgRecetaEd.append(panel);
+    const r = boton.getBoundingClientRect();
+    panel.style.left = Math.max(8, r.left) + 'px'; panel.style.width = Math.max(240, r.width) + 'px';
+    const abajo = window.innerHeight - r.bottom;
+    if (abajo < 280 && r.top > abajo) { panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; panel.style.maxHeight = Math.min(360, r.top - 12) + 'px'; }
+    else { panel.style.top = (r.bottom + 4) + 'px'; panel.style.maxHeight = Math.min(360, abajo - 12) + 'px'; }
+    document.addEventListener('mousedown', fuera, true);
+    busca.focus();
+  };
+  boton.addEventListener('click', () => (panel ? cerrar() : abrir()));
+  return caja;
+}
+/** Ventana para crear un insumo sin salir de la receta. Devuelve el id nuevo o null. */
+function rcCrearInsumo(nombreInicial) {
+  return new Promise((resolver) => {
+    const d = document.createElement('dialog'); d.className = 'dlg-confirmar';
+    const f = el('div', 'formulario');
+    f.append(el('h3', '', 'Crear insumo'));
+    const nombre = el('input'); nombre.type = 'text'; nombre.maxLength = 80; nombre.value = nombreInicial || ''; nombre.placeholder = 'Nombre';
+    const uni = el('select'); for (const [g, us] of UNIDAD_GRUPOS) { const og = document.createElement('optgroup'); og.label = g; for (const [v, t] of us) og.append(new Option(t, v)); uni.append(og); } uni.value = 'g';
+    const cat = el('input'); cat.type = 'text'; cat.maxLength = 40; cat.placeholder = 'Categoría (opcional)'; cat.setAttribute('list', 'rc-cats');
+    const dl = document.createElement('datalist'); dl.id = 'rc-cats'; for (const c of new Set(rc.datos.insumos.map((i) => i.categoria).filter(Boolean))) dl.append(new Option(c));
+    const costo = el('input'); costo.type = 'text'; costo.inputMode = 'decimal'; costo.placeholder = 'Costo por unidad (opcional)';
+    const lab = (t, n) => { const l = el('label', '', t); l.append(n); return l; };
+    const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+    const no = el('button', 'btn', 'Cancelar'); no.type = 'button'; const si = el('button', 'btn principal', 'Crear y usar'); si.type = 'button';
+    const fila = el('div', 'acciones-dialogo'); fila.append(no, si);
+    f.append(lab('Nombre', nombre), lab('Unidad en que lo controlas', uni), lab('Categoría', cat), dl, lab('Costo por unidad', costo), err, fila);
+    d.append(f); document.body.append(d); d.showModal(); nombre.focus();
+    const fin = (v) => { d.close(); d.remove(); resolver(v); };
+    no.addEventListener('click', () => fin(null)); d.addEventListener('cancel', (e) => { e.preventDefault(); fin(null); });
+    si.addEventListener('click', async () => {
+      err.textContent = '';
+      if (!nombre.value.trim()) { err.textContent = 'Escribe el nombre del insumo.'; return; }
+      try {
+        const r = await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_crear', nombre: nombre.value, categoria: cat.value, unidad: uni.value, costo: String(costo.value).replace(',', '.') || 0 });
+        await rcCargar(); avisar('Insumo creado: ' + nombre.value.trim()); fin(r.id);
+      } catch (e) { err.textContent = e.message; }
+    });
+  });
+}
 function rcFila(l) {
   const esExtra = rc.tab === 'extras';
   const f = el('div', 'rc-linea' + (esExtra ? ' con-modo' : ''));
   let modo = null;
   if (esExtra) { modo = el('select'); modo.append(new Option('Suma', 'suma'), new Option('Resta', 'resta')); modo.value = l?.modo || 'suma'; f.append(modo); }
-  const ins = el('select');
-  ins.append(new Option('Elige un insumo…', ''));
-  const porCat = new Map();
-  for (const i of rc.datos.insumos) { if (rc.tab === 'preps' && rc.editando && i.id === rc.editando.id) continue; const c = i.preparacion ? 'Preparaciones' : (i.categoria || 'Sin categoría'); if (!porCat.has(c)) porCat.set(c, []); porCat.get(c).push(i); }
-  for (const [c, arr] of porCat) { const og = document.createElement('optgroup'); og.label = c; for (const i of arr) og.append(new Option(i.nombre, String(i.id))); ins.append(og); }
+  const ins = rcSelectorInsumo();
   const cant = el('input'); cant.type = 'text'; cant.inputMode = 'decimal'; cant.placeholder = 'Cant.'; cant.setAttribute('aria-label', 'Cantidad');
   const uni = el('select'); uni.setAttribute('aria-label', 'Unidad');
   const merma = el('input'); merma.type = 'text'; merma.inputMode = 'decimal'; merma.placeholder = '% merma'; merma.title = 'Merma al limpiar o preparar: si rinde 90 %, escribe 10'; merma.setAttribute('aria-label', 'Porcentaje de merma');

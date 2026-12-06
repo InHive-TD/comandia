@@ -1196,3 +1196,17 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .inv-temp { color: #a05a00; }
 .ins-mas-grid > label:last-child { grid-column: span 2; }
 .ins-mas-grid .ins-doble { grid-template-columns: 1fr 2fr; }
+
+/* Selector de insumo en recetas: categorías colapsables + crear al final */
+.rc-pick { min-width: 0; }
+.rc-pick-btn { width: 100%; text-align: left; font: inherit; padding: .5rem .6rem; border: 1px solid var(--color-borde, #cfd6d2); border-radius: 10px; background: #fff; color: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-pick-btn.vacio { color: #6b7280; }
+.rc-pick-btn::after { content: ' ▾'; float: right; color: #6b7280; }
+.rc-pick-panel { position: fixed; z-index: 2000; display: flex; flex-direction: column; gap: .4rem; background: #fff; border: 1px solid var(--color-borde, #cfd6d2); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.2); padding: .5rem; box-sizing: border-box; }
+.rc-pick-panel input { width: 100%; box-sizing: border-box; }
+.rc-pick-lista { overflow-y: auto; min-height: 0; flex: 1; }
+.rc-pick-cat > summary { cursor: pointer; font-weight: 600; padding: .35rem .3rem; border-radius: 8px; }
+.rc-pick-cat > summary:hover { background: #f1f5f3; }
+.rc-pick-op { display: block; width: 100%; text-align: left; font: inherit; background: none; border: 0; padding: .4rem .3rem .4rem 1.1rem; border-radius: 8px; cursor: pointer; }
+.rc-pick-op:hover, .rc-pick-op.sel { background: #e7f3ee; }
+.rc-pick-nuevo { font: inherit; font-weight: 600; color: var(--color-primario, #0a6b4e); background: none; border: 0; border-top: 1px solid #e5e7eb; padding: .55rem .3rem .2rem; text-align: left; cursor: pointer; }
