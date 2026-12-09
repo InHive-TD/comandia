@@ -51,12 +51,12 @@ export async function recetasEncendidas(c: Cx): Promise<boolean> {
 }
 
 export interface LineaReceta { insumo: number; cantidad: number; unidad: string | null; merma: number }
-interface InsumoInfo { id: number; nombre: string; unidad: string; costo: number; basico?: boolean; preparacion: boolean; rendimiento: number | null; gramos: number | null; densidad: number | null; equiv: Puentes['equiv'] }
+interface InsumoInfo { id: number; nombre: string; unidad: string; costo: number; basico?: boolean; conExistencia?: boolean; preparacion: boolean; rendimiento: number | null; gramos: number | null; densidad: number | null; equiv: Puentes['equiv'] }
 
 async function cargarInsumos(c: Cx): Promise<Map<number, InsumoInfo>> {
   const m = new Map<number, InsumoInfo>();
-  for (const i of await c.filas('SELECT id, nombre, unidad, costo, preparacion, rendimiento, pieza_gramos, densidad, equiv, control FROM inv_insumos WHERE negocio_id = ?', [c.nid])) {
-    m.set(Number(i['id']), { basico: String(i['control']) === 'basico', id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']) });
+  for (const i of await c.filas('SELECT id, nombre, unidad, costo, preparacion, rendimiento, pieza_gramos, densidad, equiv, control, con_existencia FROM inv_insumos WHERE negocio_id = ?', [c.nid])) {
+    m.set(Number(i['id']), { basico: String(i['control']) === 'basico', conExistencia: Number(i['con_existencia']) === 1, id: Number(i['id']), nombre: String(i['nombre']), unidad: String(i['unidad']), costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']) });
   }
   return m;
 }
@@ -87,7 +87,7 @@ function explotar(lineas: LineaReceta[], factor: number, ins: Map<number, Insumo
     const c = convertirInsumo(l.cantidad, l.unidad ?? i.unidad, i.unidad, i) ?? l.cantidad;
     const conMerma = l.merma > 0 && l.merma < 95 ? c / (1 - l.merma / 100) : c;
     const q = conMerma * factor;
-    if (i.preparacion) {
+    if (i.preparacion && !i.conExistencia) {   // con existencia propia se gasta de lo ya preparado, no de sus ingredientes
       const sub = prep.get(i.id) ?? [];
       if (i.rendimiento && i.rendimiento > 0 && sub.length) explotar(sub, q / i.rendimiento, ins, prep, acc, nivel + 1);
       else acc.set(i.id, (acc.get(i.id) ?? 0) + q);   // preparación sin receta: se gasta como un insumo más
@@ -109,6 +109,12 @@ export function costoDeLineas(lineas: LineaReceta[], ins: Map<number, InsumoInfo
   let t = 0;
   for (const [id, q] of acc) t += q * (ins.get(id)?.costo ?? 0);
   return t;
+}
+/** Gasto por insumo (en su unidad base) de unas líneas × factor; los preparados con existencia propia se gastan como un insumo más. */
+export function gastoDeLineas(lineas: LineaReceta[], factor: number, ins: Map<number, InsumoInfo>, prep: Map<number, LineaReceta[]>): Map<number, number> {
+  const acc = new Map<number, number>();
+  explotar(lineas, factor, ins, prep, acc);
+  return acc;
 }
 export { cargarInsumos, cargarPreps };
 

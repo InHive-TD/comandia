@@ -712,6 +712,27 @@ async function actualizarV2(): Promise<void> {
   await asegurarColumna('inv_recetas', 'merma', 'DECIMAL(5,2) NOT NULL DEFAULT 0');
   await asegurarColumna('inv_receta_extras', 'unidad', 'VARCHAR(20) NULL');
   await asegurarColumna('inv_insumos', 'preparacion', 'TINYINT(1) NOT NULL DEFAULT 0');
+  // Preparados con existencia propia: se producen desde los crudos (Producción) y al vender se descuentan de lo ya preparado
+  await asegurarColumna('inv_insumos', 'con_existencia', 'TINYINT(1) NOT NULL DEFAULT 0');
+  const tipoMov = await tipoColumna('inv_movimientos', 'tipo');
+  if (tipoMov !== null && !tipoMov.includes('produccion')) {
+    await ejecutar("ALTER TABLE inv_movimientos MODIFY tipo ENUM('compra','merma','conteo','ajuste','traspaso_entra','traspaso_sale','consumo','produccion') NOT NULL");
+  }
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_producciones (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    cantidad DECIMAL(14,3) NOT NULL,
+    tandas DECIMAL(14,4) NOT NULL,
+    costo_total DECIMAL(14,4) NOT NULL DEFAULT 0,
+    costo_unit DECIMAL(14,4) NOT NULL DEFAULT 0,
+    usuario_id INT UNSIGNED NULL,
+    nota VARCHAR(255) NULL,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_invprod_ins (negocio_id, sucursal_id, insumo_id, creado_en),
+    INDEX idx_invprod_fecha (negocio_id, sucursal_id, creado_en)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await asegurarColumna('inv_insumos', 'rendimiento', 'DECIMAL(14,3) NULL');
   await asegurarColumna('inv_insumos', 'vida_util', 'INT UNSIGNED NULL');
   await asegurarColumna('inv_insumos', 'vida_abierto', 'INT UNSIGNED NULL');          // días de vida una vez abierto el envase

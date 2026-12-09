@@ -128,7 +128,7 @@ function fechaOpcional(v: unknown, etiqueta: string): string | null {
   return t;
 }
 /** Crea el lote de una entrada: con la fecha capturada o, si no hay, hoy + la vida útil del insumo (si la tiene). */
-export async function lotePorCompra(tx: Tx, nid: number, sid: number, insumo: number, cantidad: number, costo: number, caduca: string | null, compra: number): Promise<void> {
+export async function lotePorCompra(tx: Tx, nid: number, sid: number, insumo: number, cantidad: number, costo: number, caduca: string | null, compra: number | null): Promise<void> {
   let fecha = caduca;
   const ins = (await tx.filas('SELECT vida_util, vida_abierto, paquete, envases FROM inv_insumos WHERE id = ?', [insumo]))[0];
   if (!fecha && ins?.['vida_util'] !== null && ins?.['vida_util'] !== undefined) fecha = fechaMasDias(Number(ins['vida_util']));

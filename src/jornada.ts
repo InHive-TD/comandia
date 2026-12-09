@@ -52,12 +52,12 @@ export function tocaContar(cfg: CfgJornada, fecha: string, dia: number): boolean
   return dias >= 0 && dias % Math.max(1, cfg.cada_n) === 0;
 }
 
-export interface InsumoJornada { id: number; nombre: string; categoria: string | null; unidad: string; existencia: number; critico: boolean; dia: number | null; toca: boolean }
+export interface InsumoJornada { id: number; nombre: string; categoria: string | null; unidad: string; existencia: number; critico: boolean; dia: number | null; toca: boolean; prep: boolean }
 
 /** Insumos con control exacto habilitados en la sucursal, con su existencia y si les toca contarse hoy. */
 export async function insumosDeJornada(nid: number, sid: number, cfg: CfgJornada, dia: number, toca: boolean): Promise<InsumoJornada[]> {
   const r = await filas(
-    `SELECT i.id, i.nombre, i.categoria, i.unidad, COALESCE(j.critico, 0) AS conteo_critico, j.dia AS conteo_dia, COALESCE(e.cantidad, 0) AS existencia
+    `SELECT i.id, i.nombre, i.categoria, i.unidad, i.preparacion, i.con_existencia, COALESCE(j.critico, 0) AS conteo_critico, j.dia AS conteo_dia, COALESCE(e.cantidad, 0) AS existencia
        FROM inv_insumos i LEFT JOIN inv_existencias e ON e.insumo_id = i.id AND e.sucursal_id = ?
        LEFT JOIN inv_jornada_insumo j ON j.insumo_id = i.id AND j.sucursal_id = ?
       WHERE i.negocio_id = ? AND i.activo = 1 AND i.control = 'exacto' AND (i.sucursal_id IS NULL OR i.sucursal_id = ?)
@@ -69,8 +69,10 @@ export async function insumosDeJornada(nid: number, sid: number, cfg: CfgJornada
     const critico = Number(x['conteo_critico']) === 1;
     const d = x['conteo_dia'] === null ? null : Number(x['conteo_dia']);
     // Semanal: ese día se cuenta todo. Si no: los críticos y, si hay rotativo, lo que cae en el día de la semana (automático = id mod 7).
-    const hoy = !toca ? false : cfg.frecuencia === 'semanal' ? true : critico || (cfg.rotativo && (d ?? Number(x['id']) % 7) === dia);
-    return { id: Number(x['id']), nombre: String(x['nombre']), categoria: x['categoria'] === null ? null : String(x['categoria']), unidad: String(x['unidad']), existencia: redondo(Number(x['existencia']), 3), critico, dia: d, toca: hoy };
+    // Un preparado con existencia propia caduca pronto: se cuenta siempre que toque contar (es «crítico» por naturaleza).
+    const esPrep = Number(x['preparacion']) === 1 && Number(x['con_existencia']) === 1;
+    const hoy = !toca ? false : esPrep || cfg.frecuencia === 'semanal' ? true : critico || (cfg.rotativo && (d ?? Number(x['id']) % 7) === dia);
+    return { id: Number(x['id']), nombre: String(x['nombre']), categoria: x['categoria'] === null ? null : String(x['categoria']), unidad: String(x['unidad']), existencia: redondo(Number(x['existencia']), 3), critico, dia: d, toca: hoy, prep: esPrep };
   });
 }
 
