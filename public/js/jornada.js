@@ -58,13 +58,14 @@ function jrPintar() {
   }
   jrResumenApertura();
   $('jr-ap-ok').disabled = !permiso || !d.cfg.activo;
+  $('jr-ap-ok').title = !d.cfg.activo ? 'Activa el conteo de esta sucursal en Ajustes' : !permiso ? 'No tienes permiso para abrir la sucursal' : '';
   // Cierre
   const ci = $('jr-ci-chip'); const cerrado = !!j.cierre_en;
   ci.textContent = cerrado ? `Cerrado ${hora(j.cierre_en)}${j.cierre_por ? ' · ' + j.cierre_por : ''}` : d.toca ? `Toca contar (${d.por_contar})` : 'Hoy no toca contar'; ci.classList.toggle('ok', cerrado);
   $('jr-ci-alcance').value = d.toca ? 'hoy' : 'todos';
   jrPintarCierre();
   $('jr-ci-resumen').textContent = cerrado ? `Se contaron ${j.cierre_contados} insumos, ${j.cierre_difs} con diferencia (${dinero0(j.cierre_valor)}).` : '';
-  for (const id of ['jr-ci-ok', 'jr-ci-igual', 'jr-ci-alcance']) $(id).disabled = cerrado || !permiso || !d.cfg.activo;
+  for (const id of ['jr-ci-ok', 'jr-ci-igual', 'jr-ci-alcance']) { $(id).disabled = cerrado || !permiso || !d.cfg.activo; $(id).title = !d.cfg.activo ? 'Activa el conteo de esta sucursal en Ajustes' : cerrado ? 'El cierre de hoy ya se hizo' : ''; }
 }
 function jrPintarCierre() {
   const d = jr.d, todos = $('jr-ci-alcance').value === 'todos';
@@ -168,6 +169,7 @@ PAG['dlg-jornada-ajustes'] = { sucio: () => ja.d !== null && jaSnap() !== ja.bas
 for (const id of ['ja-activo', 'ja-frecuencia', 'ja-n', 'ja-dia', 'ja-rot']) $(id).addEventListener('input', () => { jaVisibles(); acActualizar(); });
 $('ja-sucursal').addEventListener('change', async () => { if (acSucio()) { const r = await decidirCambios('Tienes cambios sin guardar en esta sucursal.'); if (r === null) { $('ja-sucursal').value = ja.sid; return; } if (r === 'guardar' && !(await jaGuardar())) { $('ja-sucursal').value = ja.sid; return; } } jaCargar(); });
 $('btn-jornada-ajustes').addEventListener('click', async () => { abrirPagina(dlgJa, 'btn-jornada-ajustes'); await jaCargar(); });
+$('jr-ir-ajustes').addEventListener('click', () => $('btn-jornada-ajustes').click());
 $('ja-cerrar').addEventListener('click', () => dlgJa.close());
 
 /* ------------------------------------------------------------------ Registro de actividad (solo lectura) */
