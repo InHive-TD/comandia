@@ -1237,3 +1237,4 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .rc-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .rc-cab h2 { margin: 0; }
 .rc-activar { gap: 8px; margin: 0; }
+#rc-lista .rc-fila { padding-left: 2.4rem; }   /* sangría bajo el nombre de cada grupo (platillos, preparaciones y modificadores) */
