@@ -5,6 +5,7 @@ const inv = { datos: null, sucursal: null, tab: 'existencias', pagina: 'existenc
 const INV_PAGINAS = {
   existencias: { titulo: 'Existencias', boton: 'btn-inv-existencias', tabs: ['existencias', 'caducidad'], kpi: true },
   insumos: { titulo: 'Insumos', boton: 'btn-inv-insumos', tabs: ['insumos'], kpi: false },
+  preparados: { titulo: 'Preparados', boton: 'btn-inv-preparados', tabs: ['preparados'], kpi: false },
   proveedores: { titulo: 'Proveedores y compras', boton: 'btn-inv-proveedores', tabs: ['compras', 'proveedores'], kpi: false },
   mermas: { titulo: 'Mermas y movimientos', boton: 'btn-inv-mermas', tabs: ['mermas', 'movimientos'], kpi: true },
 };
@@ -26,6 +27,7 @@ async function iniciarInventario() {
     $('grupo-jornada').hidden = !e.activo;
     // Insumos: el gerente también entra (agrega los suyos y deshabilita los generales); las recetas siguen siendo del administrador
     $('btn-inv-recetas').hidden = esGerente || !e.recetas;
+    $('btn-inv-preparados').hidden = !e.recetas;
   } catch { $('grupo-inventario').hidden = true; }
 }
 
@@ -119,10 +121,10 @@ function abrirNuevaUnidad(nombreInicial = '', familia = null) {
 }
 
 function invError(t) { $('inv-error').textContent = t || ''; }
-async function invEnviar(cuerpo, aviso) {
+async function invEnviar(cuerpo, aviso, ruta = 'admin/inventario.php') {
   invError('');
   try {
-    const r = await enviarJson(API + 'admin/inventario.php', cuerpo);
+    const r = await enviarJson(API + ruta, cuerpo);
     if (aviso) avisar(aviso);
     await cargarInventario();
     return r;
@@ -188,7 +190,7 @@ function pintarInventario() {
     const fb = el('div', 'inv-filtro'); fb.append(el('small', '', 'Categoría:'), fs); c.append(fb);
     if (inv.cat) dv = { ...d, insumos: d.insumos.filter((i) => (inv.cat === '__sin' ? !i.categoria : i.categoria === inv.cat)) };
   }
-  ({ existencias: tabExistencias, insumos: tabInsumos, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, movimientos: tabMovimientos, caducidad: tabCaducidad })[inv.tab](c, dv);
+  ({ existencias: tabExistencias, insumos: tabInsumos, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, preparados: tabPreparados, movimientos: tabMovimientos, caducidad: tabCaducidad })[inv.tab](c, dv);
 }
 
 /* Equivalencias dentro de una familia (peso, volumen, conteo). Una unidad propia no convierte con nada. */
@@ -817,9 +819,68 @@ function tabProveedores(c, d) {
   if (d.puede_editar_catalogo) { const n = el('details', 'inv-nuevo'); n.append(el('summary', '', '+ Nuevo proveedor'), formProveedor(null)); c.append(n); }
 }
 
+/* Preparados (bases y salsas): los que llevan existencia propia se producen desde aquí y se venden descontando de lo ya preparado. */
+async function tabPreparados(c) {
+  let r;
+  try { r = await pedir(API + 'admin/produccion.php?sucursal=' + inv.sucursal); } catch (err) { c.append(el('p', 'ayuda', err.message)); return; }
+  const m = (n, u) => num(n) + ' ' + UNIDAD_TXT[u];
+  c.append(el('p', 'ayuda', 'Con «existencia propia» el preparado se produce (gasta sus ingredientes) y los platillos descuentan de lo ya preparado. Sin ella, cada venta descuenta directo los ingredientes.'));
+  if (!r.preparados.length) { c.append(el('p', 'ayuda', 'Aún no hay preparados. En Inventario → Insumos marca un insumo como «preparación» y captura su receta en Recetas.')); return; }
+  const tb = el('table', 'tabla'); tb.append(el('thead', '')); tb.firstChild.append(...['Preparado', 'Existencia propia', 'Hay', 'Costo', ''].map((t) => el('th', '', t)));
+  const cuerpo = el('tbody', '');
+  for (const p of r.preparados) {
+    const tr = el('tr', '');
+    const sw = el('label', 'switch'); const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = p.con_existencia; ck.disabled = !r.gestion;
+    sw.append(ck, el('span', 'switch-barra'));
+    ck.addEventListener('change', async () => {
+      try { await enviarJson(API + 'admin/produccion.php', { accion: 'existencia', insumo_id: p.id, activo: ck.checked }); avisar(ck.checked ? 'Existencia propia activada' : 'Existencia propia apagada'); await cargarInventario(); }
+      catch (err) { ck.checked = !ck.checked; invError(err.message); }
+    });
+    const costo = el('td', '', p.con_existencia ? dinero.format(p.costo) + ' / ' + UNIDAD_TXT[p.unidad] : (p.costo_teorico ? dinero.format(p.costo_teorico) + ' / ' + UNIDAD_TXT[p.unidad] + ' (receta)' : '—'));
+    if (p.con_existencia && (p.producido || p.comprado)) {
+      const det = [p.producido && 'Producido ' + dinero.format(p.producido.costo), p.comprado && 'Comprado ' + dinero.format(p.comprado.costo), p.ultima != null && 'Última tanda ' + dinero.format(p.ultima)].filter(Boolean).join(' · ');
+      costo.append(el('span', 'info-i', 'ⓘ')); costo.lastChild.title = 'Costo ponderado de todo lo que entró. ' + det;
+    }
+    const acc = el('td', '');
+    if (p.con_existencia) acc.append(boton('Producir', () => dialogoProducir(r, p)));
+    tr.append(el('td', '', p.nombre + (p.rendimiento ? ' · rinde ' + m(p.rendimiento, p.unidad) : '')), el('td', ''), el('td', '', p.con_existencia ? m(p.existencia, p.unidad) : '—'), costo, acc);
+    tr.children[1].append(sw);
+    if (!p.tiene_receta) { tr.children[0].append(el('span', 'info-i', 'ⓘ')); tr.children[0].lastChild.title = 'Sin receta: captúrala en Recetas → Preparaciones.'; }
+    cuerpo.append(tr);
+  }
+  tb.append(cuerpo); c.append(tb);
+  if (r.historial.length) {
+    c.append(el('h3', '', 'Producido hoy'));
+    c.append(tabla(['Hora', 'Preparado', 'Cantidad', 'Quién'], r.historial.map((h) => [new Date(h.creado_en).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }), h.nombre, m(h.cantidad, h.unidad), h.quien || '—'])));
+  }
+}
+/** Producir una tanda: pide cuánto salió y muestra la cuenta (qué se gasta y cuánto cuesta) antes de confirmar. */
+function dialogoProducir(r, p) {
+  const w = $('inv-editor') || el('div', 'inv-editor'); 
+  const cant = entrada('number', p.rendimiento || '', { min: 0, step: '0.001' });
+  const cad = entrada('date', '', {}); const nota = entrada('text', '', { maxLength: 255, placeholder: 'Opcional' });
+  const cuenta = el('div', 'inv-cuenta');
+  const pintar = async () => {
+    cuenta.replaceChildren();
+    if (!(Number(cant.value) > 0)) return;
+    try {
+      const x = (await pedir(API + 'admin/produccion.php?sucursal=' + inv.sucursal + '&insumo=' + p.id + '&cantidad=' + encodeURIComponent(cant.value))).plan;
+      cuenta.append(tabla(['Se gasta', 'Cantidad', 'Hay', 'Costo'], x.gastos.map((g) => [g.nombre + (g.falta ? ' ⚠' : ''), num(g.cantidad) + ' ' + UNIDAD_TXT[g.unidad], g.basico ? '—' : num(g.existencia), dinero.format(g.cantidad * g.costo)])));
+      cuenta.append(el('p', 'ayuda', `Costo de la tanda ${dinero.format(x.costo_total)} · ${dinero.format(x.costo_unit)} por ${UNIDAD_TXT[x.unidad]}${x.gastos.some((g) => g.falta) ? ' · ⚠ falta existencia de algún ingrediente (se registra igual; revisa tus compras).' : ''}`));
+    } catch (err) { cuenta.append(el('p', 'ayuda', err.message)); }
+  };
+  cant.addEventListener('input', () => { clearTimeout(cant._t); cant._t = setTimeout(pintar, 300); });
+  const f = el('div', 'inv-form');
+  f.append(campo('Cuánto salió (' + UNIDAD_TXT[p.unidad] + ')', cant), campo('Caduca', cad), campo('Nota', nota), cuenta,
+    boton('Registrar producción', () => invEnviar({ accion: 'producir', sucursal_id: inv.sucursal, insumo_id: p.id, cantidad: cant.value, caduca: cad.value, nota: nota.value }, 'Producción registrada', 'admin/produccion.php')));
+  w.replaceChildren(el('h3', '', 'Producir ' + p.nombre), f); w.hidden = false;
+  if (!w.isConnected) $('inv-contenido').append(w);
+  w.scrollIntoView({ behavior: 'smooth' }); pintar();
+}
+
 async function tabMovimientos(c) {
   const r = await pedir(API + 'admin/inventario/movimientos.php?sucursal=' + inv.sucursal);
-  const T = { compra: 'Compra', merma: 'Merma', conteo: 'Conteo', ajuste: 'Ajuste', traspaso_entra: 'Traspaso (entra)', traspaso_sale: 'Traspaso (sale)', consumo: 'Consumo' };
+  const T = { compra: 'Compra', merma: 'Merma', conteo: 'Conteo', ajuste: 'Ajuste', traspaso_entra: 'Traspaso (entra)', traspaso_sale: 'Traspaso (sale)', consumo: 'Consumo', produccion: 'Producción' };
   c.append(r.movimientos.length ? tabla(['Fecha', 'Insumo', 'Tipo', 'Cantidad', 'Detalle', 'Quién'], r.movimientos.map((m) => [new Date(m.fecha).toLocaleString('es-MX'), m.insumo, T[m.tipo] || m.tipo, (m.cantidad > 0 ? '+' : '') + num(m.cantidad) + ' ' + UNIDAD_TXT[m.unidad], m.motivo_texto || m.nota || '', m.usuario || ''])) : el('p', 'ayuda', 'Sin movimientos todavía.'));
 }
 

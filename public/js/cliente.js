@@ -187,7 +187,7 @@ function nuevaClave() {
 /*  Pantallas                                                          */
 /* ------------------------------------------------------------------ */
 function mostrar(vista) {
-  for (const id of ['vista-cargando', 'vista-aviso', 'vista-pedido', 'vista-mis', 'vista-pagar']) $(id).hidden = id !== vista;
+  for (const id of ['vista-cargando', 'vista-sucursales', 'vista-aviso', 'vista-pedido', 'vista-mis', 'vista-pagar']) $(id).hidden = id !== vista;
   $('subtitulo-texto').textContent = vista === 'vista-mis' ? 'Sigue tus pedidos' : vista === 'vista-pagar' ? 'Paga por transferencia' : 'Menú sucursal';
   if (vista === 'vista-mis') iniciarSondeo(); else detenerSondeo();
 }
@@ -222,7 +222,17 @@ async function cargarNegocio() {
   } else if (r.sucursales.length === 1) {
     suc = r.sucursales[0];
   } else {
-    throw new Error('Escanea el código QR de tu sucursal para ver el menú y hacer tu pedido.');
+    // Varias sucursales y la dirección no dice cuál: el cliente elige (cada una tiene su propia dirección, la misma del QR).
+    const base = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
+    const lista = $('lista-sucursales'); lista.replaceChildren();
+    for (const s of r.sucursales.filter((x) => x.slug)) {
+      const a = document.createElement('a'); a.className = 'btn principal'; a.href = base + s.slug + '/' + location.search; a.textContent = s.nombre;
+      if (s.direccion) { const d = document.createElement('small'); d.className = 'ayuda'; d.textContent = s.direccion; a.append(document.createElement('br'), d); }
+      lista.append(a);
+    }
+    mostrar('vista-sucursales');
+    $('subtitulo-texto').textContent = 'Elige tu sucursal';
+    const e = new Error('sin sucursal'); e.sinSucursal = true; throw e;
   }
   const elegida = String(suc.id);
   mostrar('vista-cargando');
@@ -275,6 +285,7 @@ async function iniciar() {
     }
     irANuevoPedido();
   } catch (err) {
+    if (err.sinSucursal) return;
     falloGrave('No pudimos abrir el menú', err.message);
   }
 }

@@ -271,7 +271,7 @@ function abrirEmpresa(n = null) {
   $('e-slug-caja').hidden = !!n;
   $('e-voz-caja').hidden = !n;
   $('e-inv-caja').hidden = !n;
-  $('e-admin-caja').hidden = !!n;
+  $('e-admin-caja').hidden = !!n; $('e-sucursal-caja').hidden = !!n; if (!n) $('e-sucursal').value = '';
   $('e-slug').required = !n;
   if (n) {
     $('e-nombre').value = n.nombre;
@@ -316,7 +316,7 @@ $('form-empresa').addEventListener('submit', async (ev) => {
   };
   const cuerpo = id
     ? { accion: 'editar', id: Number(id), ...base, inventario_activo: $('e-inv-activo').checked, inventario_recetas: $('e-inv-recetas').checked, voz_activa: $('e-voz-activa').checked, voz_limite_tokens: $('e-voz-limite').value.trim() }
-    : { accion: 'crear', slug: $('e-slug').value.trim().toLowerCase(), admin_nombre: $('e-admin-nombre').value.trim(),
+    : { accion: 'crear', slug: $('e-slug').value.trim().toLowerCase(), sucursal_nombre: $('e-sucursal').value.trim(), admin_nombre: $('e-admin-nombre').value.trim(),
         admin_usuario: $('e-admin-usuario').value.trim().toLowerCase(), admin_password: $('e-admin-password').value, ...base };
   const boton = $('e-guardar');
   boton.disabled = true;

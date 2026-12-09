@@ -204,3 +204,8 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .cupon-campo input { flex: 1; min-width: 0; text-transform: uppercase; }
 .cupon-msg { margin: 4px 0 0; font-size: .9em; color: var(--color-principal, #0a6b4e); }
 .cupon-msg.error { color: #b3261e; }
+
+/* Elegir sucursal cuando la dirección es solo la de la empresa */
+.lista-sucursales { display: grid; gap: .6rem; margin-top: .6rem; }
+.lista-sucursales .btn { display: block; text-align: center; text-decoration: none; padding: .8rem 1rem; }
+.lista-sucursales small { display: block; font-weight: normal; opacity: .85; }

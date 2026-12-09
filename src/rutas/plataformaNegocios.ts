@@ -108,6 +108,8 @@ export async function rutasPlataformaNegocios(app: FastifyInstance): Promise<voi
           throw fallo('La dirección debe tener de 2 a 39 caracteres: letras minúsculas sin acento, números y guiones (ej. lavale).');
         }
         if (SLUGS_RESERVADOS.has(slug)) throw fallo('Esa dirección está reservada por el sistema. Elige otra.');
+        const sucursalNombre = String(d['sucursal_nombre'] ?? '').trim();
+        if (!sucursalNombre || [...sucursalNombre].length > 80) throw fallo('Escribe el nombre de la sucursal (ej. Centro, Plaza Norte). Así se distingue en el menú, en los QR y en los reportes.');
         if (!adminNombre || [...adminNombre].length > 80) throw fallo('Escribe el nombre de quien administrará la empresa.');
         if (!/^[a-z0-9._-]{3,40}$/.test(adminUsuario)) {
           throw fallo('El usuario del administrador debe tener de 3 a 40 caracteres: letras sin acento, números, punto, guion o guion bajo.');
@@ -124,7 +126,7 @@ export async function rutasPlataformaNegocios(app: FastifyInstance): Promise<voi
           const n = await tx.ejecutar('INSERT INTO negocios (slug, nombre, plan, vence_en, contacto, notas) VALUES (?, ?, ?, ?, ?, ?)', [slug, nombre, leerPlan(d['plan']), vence, contacto, notas]);
           const nid = n.insertId;
           // Lo mínimo para empezar: una sucursal, una parrilla, los ajustes y el administrador de la empresa.
-          await tx.ejecutar('INSERT INTO sucursales (negocio_id, nombre, orden) VALUES (?, ?, 1)', [nid, 'Principal']);
+          await tx.ejecutar('INSERT INTO sucursales (negocio_id, nombre, orden) VALUES (?, ?, 1)', [nid, sucursalNombre]);
           await tx.ejecutar('INSERT INTO estaciones (negocio_id, nombre, orden) VALUES (?, ?, 1)', [nid, 'Parrilla 1']);
           for (const [k, v] of [['bono_llevar', '5'], ['bono_aqui', '0'], ['min_preparacion', '15']] as const) {
             await tx.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?)', [nid, k, v]);
