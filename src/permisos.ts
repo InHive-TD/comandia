@@ -9,10 +9,11 @@ import { filas } from './db.js';
 import { ErrorHttp } from './errores.js';
 
 /** Catálogo: clave → texto para la pantalla de Usuarios. Para agregar uno basta sumarlo aquí. */
-export const PERMISOS: Record<string, { nombre: string; ayuda: string }> = {
+/** `roles`: si se indica, solo esos roles pueden tenerlo (por defecto cualquier rol: transversal). */
+export const PERMISOS: Record<string, { nombre: string; ayuda: string; roles?: string[] }> = {
   jornada: { nombre: 'Abrir y cerrar la sucursal', ayuda: 'Confirmar la apertura y hacer el cierre de inventario del día.' },
   inventario_conteo: { nombre: 'Contar inventario', ayuda: 'Capturar el conteo físico de insumos.' },
-  bitacora_ver: { nombre: 'Ver registro de actividad', ayuda: 'Ver lo que hacen las personas de su sucursal. Solo lectura: no se puede editar ni borrar.' },
+  bitacora_ver: { nombre: 'Ver registro de actividad', ayuda: 'Ver lo que hacen las personas de su sucursal. Solo lectura: no se puede editar ni borrar.', roles: ['gerente'] },
   inventario_entradas: { nombre: 'Agregar inventario', ayuda: 'Registrar lo que llegó (entradas) a mano o por Excel.' },
 };
 

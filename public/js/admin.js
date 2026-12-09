@@ -1121,7 +1121,7 @@ function casillasSucursalesExtra(sucursales, selPrincipal, marcadas) {
 }
 
 /** «Permisos adicionales»: funciones que el administrador delega a una persona sin cambiarle el rol. Cada permiso nuevo del catálogo aparece aquí solo. */
-function casillasPermisos(catalogo, marcadas) {
+function casillasPermisos(catalogo, marcadas, rolActual) {
   const caja = el('div', 'us-extra');
   const fila = el('div', 'lote-lista');
   fila.dataset.desplegable = 'Permisos adicionales'; fila.dataset.vacio = 'Solo los de su rol'; fila.dataset.sinSeltodo = '1';
@@ -1130,13 +1130,26 @@ function casillasPermisos(catalogo, marcadas) {
     const f = el('label', 'lote-op');
     const x = document.createElement('input');
     x.type = 'checkbox'; x.value = p.id; x.checked = marcadas.includes(p.id); x.dataset.nombre = p.nombre;
+    if (p.roles) x.dataset.roles = p.roles.join(',');
     casillas.push(x);
     const t = el('span', '', p.nombre + ' '); const i = el('span', 'info-i', 'ⓘ'); i.title = p.ayuda; t.append(i);
     f.append(x, t); fila.append(f);
   }
   if (casillas.length > 1) fila.insertBefore(selTodoJerarquico(fila, casillas), fila.firstChild);
   caja.append(fila);
-  return { caja, valor: () => casillas.filter((x) => x.checked).map((x) => x.value) };
+  // Un permiso con «roles» solo lo puede tener ese rol: para los demás se ve, pero deshabilitado y con aviso
+  const refrescar = () => {
+    const rol = rolActual();
+    for (const x of casillas) {
+      if (!x.dataset.roles) continue;
+      const ok = x.dataset.roles.split(',').includes(rol);
+      x.disabled = !ok; if (!ok) x.checked = false;
+      x.parentElement.title = ok ? '' : 'Solo para gerentes.';
+      x.parentElement.style.opacity = ok ? '' : '.5';
+    }
+  };
+  refrescar();
+  return { caja, refrescar, valor: () => casillas.filter((x) => x.checked && !x.disabled).map((x) => x.value) };
 }
 let permisosNuevo = null;
 let extraNuevo = null;   // casillas del formulario "Nuevo usuario"
@@ -1168,7 +1181,7 @@ async function cargarUsuarios() {
   const permPrevios = permisosNuevo ? permisosNuevo.valor() : [];
   $('us-permisos-caja').replaceChildren(); permisosNuevo = null;
   $('us-permisos-caja').hidden = !r.permisos_catalogo.length;
-  if (r.permisos_catalogo.length) { permisosNuevo = casillasPermisos(r.permisos_catalogo, permPrevios); $('us-permisos-caja').append(...permisosNuevo.caja.childNodes); }
+  if (r.permisos_catalogo.length) { permisosNuevo = casillasPermisos(r.permisos_catalogo, permPrevios, () => $('us-rol').value); $('us-rol').onchange = () => permisosNuevo?.refrescar(); $('us-permisos-caja').append(...permisosNuevo.caja.childNodes); }
   // ---- Lista jerárquica y colapsada: Administración → cada sucursal (gerente, caja, mesero, cocina) ----
   const caja = $('lista-usuarios');
   caja.replaceChildren();
@@ -1266,7 +1279,7 @@ function abrirEditarUsuario(u) {
   const cajaPerm = $('ue-permisos'); cajaPerm.replaceChildren();
   let permFila = null;
   cajaPerm.hidden = esAdmin || !r.permisos_catalogo.length;
-  if (!esAdmin && r.permisos_catalogo.length) { permFila = casillasPermisos(r.permisos_catalogo, u.permisos || []); cajaPerm.append(...permFila.caja.childNodes); }
+  if (!esAdmin && r.permisos_catalogo.length) { permFila = casillasPermisos(r.permisos_catalogo, u.permisos || [], () => $('ue-rol').value); $('ue-rol').onchange = () => permFila?.refrescar(); cajaPerm.append(...permFila.caja.childNodes); }
 
   $('ue-guardar').onclick = async () => {
     const activo = esAdmin ? u.activo : $('ue-activo').checked;
