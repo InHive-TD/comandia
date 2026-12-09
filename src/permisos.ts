@@ -12,6 +12,7 @@ import { ErrorHttp } from './errores.js';
 export const PERMISOS: Record<string, { nombre: string; ayuda: string }> = {
   jornada: { nombre: 'Abrir y cerrar la sucursal', ayuda: 'Confirmar la apertura y hacer el cierre de inventario del día.' },
   inventario_conteo: { nombre: 'Contar inventario', ayuda: 'Capturar el conteo físico de insumos.' },
+  bitacora_ver: { nombre: 'Ver registro de actividad', ayuda: 'Ver lo que hacen las personas de su sucursal. Solo lectura: no se puede editar ni borrar.' },
   inventario_entradas: { nombre: 'Agregar inventario', ayuda: 'Registrar lo que llegó (entradas) a mano o por Excel.' },
 };
 

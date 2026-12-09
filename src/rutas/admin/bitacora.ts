@@ -6,15 +6,23 @@
  * El administrador ve toda la empresa; el gerente, solo su sucursal.
  */
 import type { FastifyInstance } from 'fastify';
-import { requerirGestion } from '../../auth.js';
+import { requerirGestion, type Usuario } from '../../auth.js';
+import { permisosDe } from '../../permisos.js';
 import { filas } from '../../db.js';
 import { ErrorHttp } from '../../errores.js';
 import { verificarCadena } from '../../bitacora.js';
 import { entero } from '../../util.js';
 
 export async function rutasAdminBitacora(app: FastifyInstance): Promise<void> {
-  app.get('/admin/bitacora', async (req) => {
+  /** Administrador: siempre. Gerente: solo con el permiso delegado «Ver registro de actividad» (y solo su sucursal). */
+  const quienVe = async (req: Parameters<typeof requerirGestion>[0]): Promise<Usuario> => {
     const yo = await requerirGestion(req);
+    if (yo.alcance !== null && !(await permisosDe(yo.id)).includes('bitacora_ver')) throw new ErrorHttp(403, 'sin_permiso', 'No tienes permiso para ver el registro de actividad. Pídelo al administrador.');
+    return yo;
+  };
+
+  app.get('/admin/bitacora', async (req) => {
+    const yo = await quienVe(req);
     const q = req.query as Record<string, unknown>;
     const nid = req.negocio.id;
     const cond = ['b.negocio_id = ?']; const par: unknown[] = [nid];
@@ -36,7 +44,7 @@ export async function rutasAdminBitacora(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/admin/bitacora/usuarios', async (req) => {
-    const yo = await requerirGestion(req);
+    const yo = await quienVe(req);
     const r = await filas(
       `SELECT usuario_id AS id, MAX(usuario_nombre) AS nombre, MAX(rol) AS rol FROM bitacora WHERE negocio_id = ? AND usuario_id IS NOT NULL${yo.alcance === null ? '' : ' AND sucursal_id = ?'} GROUP BY usuario_id ORDER BY nombre`,
       yo.alcance === null ? [req.negocio.id] : [req.negocio.id, yo.alcance],

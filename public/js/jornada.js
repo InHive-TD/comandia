@@ -220,4 +220,19 @@ for (const id of ['bt-usuario', 'bt-sucursal', 'bt-desde', 'bt-hasta']) $(id).ad
 $('bt-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') btCargar(); });
 $('bt-mas').addEventListener('click', () => btCargar(true));
 $('btn-bitacora').addEventListener('click', async () => { abrirPagina(dlgBt, 'btn-bitacora'); await btIniciar(); });
+/** Atajo desde Usuarios: abre el registro ya filtrado por esa persona. */
+async function verActividadDe(u) {
+  dlgUsuarios.close();
+  abrirPagina(dlgBt, 'btn-bitacora');
+  ['bt-sucursal', 'bt-desde', 'bt-hasta', 'bt-q'].forEach((id) => { $(id).value = ''; });
+  $('bt-usuario').value = '';
+  await btIniciar();
+  const sel = $('bt-usuario');
+  if (![...sel.options].some((o) => o.value === String(u.id))) sel.append(new Option(`${u.nombre} (${ROLES_TXT[u.rol] || u.rol})`, u.id));
+  sel.value = String(u.id);
+  await btCargar();
+}
+/** El botón del menú solo se muestra a quien puede ver el registro (administrador; gerente solo con permiso delegado). */
+$('btn-bitacora').hidden = true;
+pedir(API + 'admin/bitacora/usuarios.php').then(() => { $('btn-bitacora').hidden = false; }).catch(() => { /* sin permiso: queda oculto */ });
 $('bt-cerrar').addEventListener('click', () => dlgBt.close());

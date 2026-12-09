@@ -1231,7 +1231,9 @@ function renglonUsuario(u, r) {
   const editar = el('button', 'btn chico', '✎ Editar');
   editar.type = 'button';
   editar.addEventListener('click', () => abrirEditarUsuario(u));
-  fila.append(quien, chips, ...(desbloquear ? [desbloquear] : []), editar);
+  const actividad = $('btn-bitacora').hidden ? null : el('button', 'btn chico', 'Ver su actividad');
+  if (actividad) { actividad.type = 'button'; actividad.addEventListener('click', () => verActividadDe(u)); }
+  fila.append(quien, chips, ...(desbloquear ? [desbloquear] : []), ...(actividad ? [actividad] : []), editar);
   return fila;
 }
 
