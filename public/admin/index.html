@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612060400">
+  <link rel="stylesheet" href="../css/admin.css?v=202612082310">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -1208,7 +1208,8 @@
   <!-- Recetas: insumos por porción de cada platillo y de cada modificador (módulo de inventario, nivel completo) -->
   <dialog id="dlg-recetas" class="pagina">
     <div class="formulario dialogo">
-      <h2>Recetas</h2>
+      <div class="rc-cab"><h2>Recetas</h2><label class="switch rc-activar"><input id="rc-activo" type="checkbox"><span class="slider"></span><span>Recetas activadas <span class="tip" tabindex="0" data-tip="Enciende el recetario de esta empresa. Apagado se conservan tus recetas y ajustes, pero se detiene el descuento de inventario, el costo por platillo, el aviso de qué platillos usar primero y todo lo de abajo. Lo que se venda mientras esté apagado no se descuenta después.">i</span></span></label></div>
+      <p id="rc-aviso-off" class="ayuda" hidden>Recetas está apagado: tus recetas se conservan, pero no se descuenta inventario ni se calcula el costo. Actívalo para editar recetas y usar las opciones de abajo.</p>
       <p class="ayuda">Qué insumos gasta una porción de cada platillo. Con esto se calcula el costo y el margen, y el inventario se descuenta al vender.</p>
       <div class="ex-botones" role="tablist">
         <button id="rc-tab-platillos" class="btn principal" type="button" role="tab" aria-selected="true">Platillos</button>
@@ -1221,8 +1222,6 @@
         <div id="rc-lista"></div>
       </div>
       <div id="rc-vista-ajustes" hidden>
-        <label class="switch"><input id="rc-activo" type="checkbox"><span class="slider"></span><span>Recetas activadas <span class="tip" tabindex="0" data-tip="Enciende el recetario de esta empresa. Apagado se conservan tus recetas y ajustes, pero se detiene el descuento de inventario, el costo por platillo, el aviso de qué platillos usar primero y todo lo de abajo. Lo que se venda mientras esté apagado no se descuenta después.">i</span></span></label>
-        <p id="rc-aviso-off" class="ayuda" hidden>Recetas está apagado: tus recetas se conservan, pero no se descuenta inventario ni se calcula el costo. Actívalo para editar recetas y usar las opciones de abajo.</p>
         <div id="rc-dep">
         <p id="rc-aviso-sin" class="ayuda"></p>
         <label class="promo-campo"><span class="fa-et">Descontar inventario <span class="tip" tabindex="0" data-tip="Apagado no descuenta nada (las recetas solo sirven para costos). Al enviar a cocina: en cuanto se levanta el pedido. Al marcar listo: cuando cocina termina cada platillo. Al cobrar: solo cuando se paga en Caja. Si el pedido se cancela, el inventario se repone solo.">i</span></span>
@@ -1397,7 +1396,7 @@
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612060400"></script>
   <script src="../js/jornada.js?v=202612082130"></script>
-  <script src="../js/recetas.js?v=202612052300"></script>
+  <script src="../js/recetas.js?v=202612082300"></script>
   <script src="../js/cargaCompleta.js?v=202612060300"></script>
 </body>
 </html>

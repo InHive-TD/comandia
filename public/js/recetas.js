@@ -125,7 +125,7 @@ function rcPintar() {
   if (!d.cfg.activo) rc.tab = 'ajustes';   // apagado: solo Ajustes (ahí se enciende)
   for (const [t, id] of Object.entries(tabs)) {
     $(id).classList.toggle('principal', rc.tab === t); $(id).setAttribute('aria-selected', String(rc.tab === t));
-    const bloqueada = !d.cfg.activo && t !== 'ajustes'; $(id).disabled = bloqueada; $(id).title = bloqueada ? 'Requiere activar Recetas (en Ajustes)' : '';
+    const bloqueada = !d.cfg.activo && t !== 'ajustes'; $(id).disabled = bloqueada; $(id).title = bloqueada ? 'Requiere activar Recetas (interruptor de arriba a la derecha)' : '';
   }
   $('rc-vista-lista').hidden = rc.tab === 'ajustes'; $('rc-vista-ajustes').hidden = rc.tab !== 'ajustes';
   acActualizar();

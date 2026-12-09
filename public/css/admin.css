@@ -1232,3 +1232,8 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .jr-acciones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .jr-bt { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: .5px solid var(--borde, #e5e5e5); font-size: 13px; }
 @media (max-width: 560px) { .jr-fila { grid-template-columns: minmax(0, 1fr) 56px 76px 76px; } .jr-bt { grid-template-columns: 1fr; } }
+
+/* Recetas: el interruptor «Recetas activadas» va arriba a la derecha, junto al título */
+.rc-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rc-cab h2 { margin: 0; }
+.rc-activar { gap: 8px; margin: 0; }

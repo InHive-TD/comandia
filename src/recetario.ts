@@ -19,16 +19,17 @@ import { fallo } from './errores.js';
 
 export type Cuando = 'apagado' | 'enviar' | 'listo' | 'cobrar';
 export interface CfgInv { activo: boolean; cuando: Cuando; sin_stock: 'permitir' | 'frenar'; obligatorias: boolean; dias_aviso: number; desde: string | null }
-export const CFG_DEFECTO: CfgInv = { activo: false, cuando: 'apagado', sin_stock: 'permitir', obligatorias: false, dias_aviso: 3, desde: null };
+export const CFG_DEFECTO: CfgInv = { activo: false, cuando: 'cobrar', sin_stock: 'permitir', obligatorias: false, dias_aviso: 3, desde: null };
 
 export async function leerCfgInv(c: Cx): Promise<CfgInv> {
   const f = (await c.filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'inv_cfg'", [c.nid]))[0];
   let j: Partial<CfgInv> = {};
   try { j = f ? JSON.parse(String(f['valor'])) : {}; } catch { /* valor dañado: defaults */ }
-  const cuando = (['apagado', 'enviar', 'listo', 'cobrar'] as const).find((x) => x === j.cuando) ?? 'apagado';
+  const elegido = (['apagado', 'enviar', 'listo', 'cobrar'] as const).find((x) => x === j.cuando);
+  const cuando = elegido ?? 'cobrar';   // sin elección guardada: «Al cobrar» (el interruptor de Recetas sigue apagado hasta que se encienda)
   return {
     // Interruptor de la empresa: lo que ya tenía el descuento encendido antes de que existiera el interruptor sigue encendido; lo demás llega apagado.
-    activo: typeof j.activo === 'boolean' ? j.activo : cuando !== 'apagado',
+    activo: typeof j.activo === 'boolean' ? j.activo : elegido !== undefined && elegido !== 'apagado',
     cuando,
     sin_stock: j.sin_stock === 'frenar' ? 'frenar' : 'permitir',
     obligatorias: j.obligatorias === true,
