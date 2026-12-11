@@ -634,9 +634,9 @@ function pintarExtrasProducto(marcados, precios = {}) {
       estrella.title = fijo ? 'Viene marcado en todos los platillos donde aparece (se cambia en Modificadores).' : 'Viene marcado al pedir este platillo';
       estrella.disabled = fijo;
       estrella.dataset.extra = String(x.id);
-      estrella.addEventListener('click', (ev) => { ev.preventDefault(); if (fDefectos.has(x.id)) fDefectos.delete(x.id); else fDefectos.add(x.id); pintaEstrella(); acActualizar(); });
+      estrella.addEventListener('click', (ev) => { ev.preventDefault(); if (fDefectos.has(x.id)) fDefectos.delete(x.id); else { fDefectos.add(x.id); if (!caja_.checked) { caja_.checked = true; sync(); resumenMods(); } } pintaEstrella(); resumenMods(); acActualizar(); });   // marcarla también agrega el modificador al platillo
       pintaEstrella();
-      const sync = () => { precio.hidden = !caja_.checked; estrella.hidden = !caja_.checked; };
+      const sync = () => { precio.hidden = !caja_.checked; estrella.classList.toggle('tenue', !caja_.checked); };
       caja_.addEventListener('change', () => { sync(); resumenMods(); });
       sync();
       fila.append(caja_, texto, estrella, precio);

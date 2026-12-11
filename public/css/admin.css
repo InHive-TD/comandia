@@ -1464,3 +1464,4 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .pf-mods .fila-extra-prod { min-height: 36px; }
 .pf-mods .fila-extra-prod > span { flex: 1 1 auto; min-width: 0; }
 .pf-mods .fila-extra-prod .precio-extra-prod { width: 4.8rem; }
+.def-pin.tenue { opacity: .45; }
