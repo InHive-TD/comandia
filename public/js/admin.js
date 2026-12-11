@@ -2814,6 +2814,66 @@ const impPlatillos = montarImportador($('imp-platillos'), {
   alImportar: async (r) => { await cargarCatalogo(); avisar(`Listo: ${r.nuevos} creados, ${r.actualizados} actualizados`); },
 });
 
+/* ---- «Cargar fotos (ZIP)»: sin planilla, ligadas a los platillos que ya existen ---- */
+const dlgFotos = $('dlg-fotos');
+const ETIQUETA_FOTO_SOLO = { exacta: 'Encaja', parecida: 'Parecida', sin_platillo: 'No encaja', no_imagen: 'No es imagen', repetida: 'Repetida' };
+const TIPO_FOTO_SOLO = { exacta: 'ok', parecida: 'info', sin_platillo: 'warn', no_imagen: 'err', repetida: 'warn' };
+function pintarFotosSolo(r, cuerpo, imp) {
+  const nExactas = r.filas.filter((f) => f.tipo === 'exacta').length, nParecidas = r.filas.filter((f) => f.tipo === 'parecida').length;
+  cuerpo.append(impResumen([
+    [`${nExactas} encajan`, 'ok'], [`${nParecidas} por parecido`, nParecidas ? 'info' : ''], [`${r.no_encajan - 0 > 0 ? r.filas.length - r.encajan : 0} no encajan`, r.filas.length - r.encajan ? 'warn' : ''],
+    ...(r.confirmado ? [[`${r.aplicadas} fotos puestas`, 'ok']] : []),
+  ]));
+  if (nParecidas && !r.confirmado) cuerpo.append(impBloque('Revisa las que encajan «por parecido»', 'aviso', ['Se pondrán en el platillo que dice la tabla. Si alguna está mal, renombra la foto con el nombre exacto del platillo (puedes bajar el ZIP con nombres corregidos) y vuelve a validar.']));
+  if (r.sin_foto.length) cuerpo.append(impBloque(`${r.sin_foto.length} platillo${r.sin_foto.length === 1 ? '' : 's'} se quedan sin foto`, 'aviso', [r.sin_foto.slice(0, 15).join(', ') + (r.sin_foto.length > 15 ? ` y ${r.sin_foto.length - 15} más` : '')]));
+  const filas = r.filas.map((f) => {
+    const res = el('span', ''); res.append(impChip(ETIQUETA_FOTO_SOLO[f.tipo], TIPO_FOTO_SOLO[f.tipo]));
+    if (f.tipo === 'parecida') res.append(el('span', 'res-meta', ` ${f.confianza}%`));
+    if (f.tenia_foto && (f.tipo === 'exacta' || f.tipo === 'parecida')) res.append(el('div', 'imp-msg', '⚠ Reemplaza la foto que ya tiene.'));
+    if (f.aviso) res.append(el('div', 'imp-msg' + (f.aplicada === false ? ' res-err' : ''), (f.aplicada === false ? '⛔ ' : '⚠ ') + f.aviso));
+    if (f.aplicada) res.append(el('div', 'imp-msg', '✓ Foto puesta'));
+    return [f.archivo, f.platillo || '—', res];
+  });
+  cuerpo.append(impTabla(['Archivo', 'Platillo', 'Resultado'], filas, 300));
+  const botones = [];
+  if (!r.confirmado && r.filas.some((f) => f.tipo !== 'exacta')) {
+    const b = el('button', 'btn', 'ZIP con nombres corregidos'); b.type = 'button';
+    b.addEventListener('click', async () => {
+      imp.error(''); b.disabled = true;
+      try {
+        const d = new FormData(); d.append('fotos', imp.archivos().fotos); d.append('corregir', '1');
+        const resp = await fetch(API + 'admin/fotos-platillos.php', { method: 'POST', body: d, credentials: 'same-origin', headers: { 'X-CSRF-Token': tokenCsrf || '' } });
+        if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).mensaje || 'No se pudo corregir el ZIP.');
+        const url = URL.createObjectURL(await resp.blob()); const x = el('a'); x.href = url; x.download = 'fotos_con_nombres_corregidos.zip'; x.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+        avisar('ZIP corregido descargado: súbelo en lugar del original');
+      } catch (err) { imp.error(err.message); } finally { b.disabled = false; }
+    });
+    botones.push(b);
+  }
+  const n = r.encajan;
+  return { n, etiqueta: `Poner ${n} foto${n === 1 ? '' : 's'}`, botones };
+}
+const impFotos = montarImportador($('imp-fotos'), {
+  titulo: 'Cargar fotos de platillos',
+  subtitulo: 'Sube un ZIP con fotos y se ligan a los platillos que ya tienes. Verás cuáles encajan y cuáles no; no se guarda nada hasta que confirmes.',
+  plantillas: [],
+  archivos: [{ clave: 'fotos', etiqueta: 'tu ZIP de fotos', aceptar: '.zip' }],
+  ayuda: ['El nombre de cada foto debe parecerse al del platillo: <code>taco-de-arrachera.jpg</code> ↔ «Taco de arrachera» (o su código). Tolera faltas, mayúsculas y palabras como «IMG».',
+    'Una foto nueva <b>reemplaza</b> la que ya tenía el platillo. Las que no encajan no se guardan.'],
+  textoValidar: 'Validar fotos',
+  validar: (a) => enviarFotosSolo(a, false),
+  pintar: (r, cuerpo, imp) => pintarFotosSolo(r, cuerpo, imp),
+  importar: (a) => enviarFotosSolo(a, true),
+  pintarFinal: (r, cuerpo, imp) => { pintarFotosSolo(r, cuerpo, imp); const b = el('button', 'btn', 'Ver platillos'); b.type = 'button'; b.addEventListener('click', () => dlgFotos.close()); return { botones: [b] }; },
+  alImportar: async (r) => { await cargarCatalogo(); avisar(`Listo: ${r.aplicadas} foto${r.aplicadas === 1 ? '' : 's'} puesta${r.aplicadas === 1 ? '' : 's'}`); },
+});
+async function enviarFotosSolo(a, confirmar) {
+  const d = new FormData(); d.append('fotos', a.fotos); d.append('confirmar', confirmar ? '1' : '0');
+  return pedir(API + 'admin/fotos-platillos.php', { method: 'POST', body: d });
+}
+$('btn-fotos').addEventListener('click', () => { impFotos.reiniciar(); abrirPagina(dlgFotos, 'btn-fotos'); });
+$('fo-cerrar').addEventListener('click', () => dlgFotos.close());
+
 /** Envía la planilla (y el ZIP) al servidor. confirmar = false → solo vista previa. */
 async function enviarCarga(a, confirmar) {
   const datos = new FormData();

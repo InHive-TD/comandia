@@ -14,6 +14,7 @@ import { ErrorHttp, fallo } from '../../errores.js';
 import { aplicar, analizar, zipCorregido, SECCIONES, type Seccion } from '../../cargaCompleta.js';
 import { generarLibro, zipEjemploFotos, type Modo } from '../../cargaCompletaPlantilla.js';
 import { crearFaltantes } from '../../faltantes.js';
+import { analizarFotos, aplicarFotos, zipFotosCorregido } from '../../fotosPlatillos.js';
 import { aplicarCarga, analizarCarga, generarPlantilla, listasDeLaEmpresa, MAX_PLANILLA, MAX_ZIP } from '../../importacion.js';
 
 export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
@@ -81,6 +82,37 @@ export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
       alcance = destino;
     }
     return { ok: true, ...(await crearFaltantes({ nid: req.negocio.id, alcance }, d['items'])) };
+  });
+
+  /* «Solo fotos»: un ZIP sin planilla, ligado a los platillos que ya existen (vista previa → confirmar), o el ZIP con nombres corregidos */
+  const leerZipSolo = async (req: import('fastify').FastifyRequest): Promise<{ zip: Buffer; confirmar: boolean; corregir: boolean }> => {
+    if (!req.isMultipart()) throw fallo('Sube el ZIP de fotos.');
+    let zip: Buffer | null = null, confirmar = false, corregir = false;
+    try {
+      for await (const parte of req.parts({ limits: { fileSize: MAX_ZIP, files: 1, fields: 4 } })) {
+        if (parte.type === 'file') {
+          const buf = await parte.toBuffer();
+          if (parte.file.truncated) throw fallo('El ZIP pesa más de 120 MB. Divide la carga en varias.');
+          if (buf.length) zip = buf;
+        } else if (parte.fieldname === 'confirmar') confirmar = String(parte.value) === '1';
+        else if (parte.fieldname === 'corregir') corregir = String(parte.value) === '1';
+      }
+    } catch (e) { if (e instanceof ErrorHttp) throw e; throw new ErrorHttp(413, 'validacion', 'El ZIP es demasiado pesado. Divide la carga en varias.'); }
+    if (!zip) throw fallo('Elige el ZIP de fotos.');
+    return { zip, confirmar, corregir };
+  };
+  app.post('/admin/fotos-platillos', async (req, reply) => {
+    const yo = await requerirGestion(req);
+    exigirMetodo(req, 'POST');
+    const { zip, confirmar, corregir } = await leerZipSolo(req);
+    const ctx = { nid: req.negocio.id, alcance: yo.alcance };
+    if (corregir) {
+      const r = await zipFotosCorregido(ctx, zip);
+      return reply.header('Content-Type', 'application/zip').header('Content-Disposition', 'attachment; filename="fotos_con_nombres_corregidos.zip"').header('X-Cambios', String(r.cambios)).header('Cache-Control', 'no-store').send(r.zip);
+    }
+    const a = await analizarFotos(ctx, zip);
+    if (!confirmar) return { ok: true, ...a.resultado };
+    return { ok: true, ...(await aplicarFotos(ctx, a)) };
   });
 
   /* ---- Carga completa (libro único): plantilla vacía, ejemplo, exportación ---- */
