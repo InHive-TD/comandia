@@ -2735,11 +2735,11 @@ function pintarResultadoCarga(r, cuerpo) {
   for (const [cat, fs] of [...grupos].sort((a, b) => (b[1].some((x) => x.accion === 'error') - a[1].some((x) => x.accion === 'error')))) {
     const g = el('div', 'res-grupo');
     const cab = el('div', 'res-gcab', cat);
-    if (r.categorias_nuevas.some((c) => c.toLowerCase() === cat.toLowerCase())) cab.append(impChip('Categoría nueva', 'info'));
+    if (r.categorias_nuevas.some((c) => c.toLowerCase() === cat.toLowerCase())) { cab.append(impChip('Categoría nueva', 'info')); g.dataset.nueva = '1'; }
     cab.append(el('span', 'res-gn', `${fs.length} platillo${fs.length === 1 ? '' : 's'}`));
     g.append(cab);
     for (const f of fs) {
-      const li = el('div', 'res-item');
+      const li = el('div', 'res-item'); li.dataset.accion = f.accion;
       const izq = el('span', 'res-nom'); izq.append(el('b', '', f.nombre || '(sin nombre)'), el('span', 'res-meta', ` · fila ${f.fila}${Number.isFinite(Number(f.precio)) && f.precio ? ' · ' + dinero.format(Number(f.precio)) : ''}`));
       for (const e of f.errores) izq.append(el('div', 'imp-msg res-err', '⛔ ' + e));
       for (const a of f.avisos) if (!/se creará/.test(a)) izq.append(el('div', 'imp-msg', '⚠ ' + a));   // «se creará» ya pasó: está en la pestaña Creados
@@ -2749,6 +2749,26 @@ function pintarResultadoCarga(r, cuerpo) {
     lista.append(g);
   }
   const caja = el('div', 'res-caja'); caja.append(lado, lista);
+
+  /* Tarjetas-botón (platillos creados, actualizados, categorías creadas, con error): al pulsarlas filtran el desglose; otra vez, quitan el filtro */
+  let filtro = '';
+  const aplicar = () => {
+    for (const g of lista.children) {
+      let vis = 0;
+      for (const it of g.querySelectorAll('.res-item')) { const ok = !filtro || (filtro === 'categorias' ? !!g.dataset.nueva : it.dataset.accion === filtro); it.hidden = !ok; if (ok) vis++; }
+      g.hidden = vis === 0;
+      const gn = g.querySelector('.res-gn'); if (gn) gn.textContent = `${vis} platillo${vis === 1 ? '' : 's'}`;
+    }
+    for (const b of kpis.children) b.classList.toggle('activo', b.dataset.filtro === filtro);
+  };
+  const kpis = el('div', 'res-kpis');
+  for (const [n, t, f, clase] of [[r.nuevos, 'Platillos creados', 'crear', 'k-ok'], [r.actualizados, 'Platillos actualizados', 'actualizar', ''], [r.categorias_nuevas.length, 'Categorías creadas', 'categorias', 'k-info'], [r.con_error, 'Con error', 'error', n_err(r.con_error)]]) {
+    const b = el('button', 'res-kpi ' + clase); b.type = 'button'; b.dataset.filtro = f; b.disabled = n === 0;
+    b.append(el('strong', '', String(n)), el('span', '', t));
+    b.addEventListener('click', () => { filtro = filtro === f ? '' : f; aplicar(); });
+    kpis.append(b);
+  }
+  const desglose = el('div', 'res-desglose'); desglose.append(kpis, caja);
 
   /* Pestaña «Creados»: TODO lo que se creó (platillos, categorías, y lo que se dio de alta desde la importación) */
   const TITULOS = { platillo: 'Platillos creados', categoria: 'Categorías creadas', modificador: 'Modificadores creados', tipo_modificador: 'Tipos de modificador creados', parrilla: 'Parrillas creadas' };
@@ -2769,12 +2789,13 @@ function pintarResultadoCarga(r, cuerpo) {
   const tabs = el('div', 'res-tabs'); tabs.setAttribute('role', 'tablist');
   const tDes = el('button', 'res-tab activo', 'Desglose'); const tCre = el('button', 'res-tab', `Creados (${total_creados})`);
   for (const t of [tDes, tCre]) { t.type = 'button'; t.setAttribute('role', 'tab'); }
-  const ver = (creadosActivo) => { caja.hidden = creadosActivo; panelCreados.hidden = !creadosActivo; tDes.classList.toggle('activo', !creadosActivo); tCre.classList.toggle('activo', creadosActivo); tDes.setAttribute('aria-selected', String(!creadosActivo)); tCre.setAttribute('aria-selected', String(creadosActivo)); };
+  const ver = (creadosActivo) => { desglose.hidden = creadosActivo; panelCreados.hidden = !creadosActivo; tDes.classList.toggle('activo', !creadosActivo); tCre.classList.toggle('activo', creadosActivo); tDes.setAttribute('aria-selected', String(!creadosActivo)); tCre.setAttribute('aria-selected', String(creadosActivo)); };
   tDes.addEventListener('click', () => ver(false)); tCre.addEventListener('click', () => ver(true));
   tabs.append(tDes, tCre);
-  cuerpo.append(tabs, caja, panelCreados);
+  cuerpo.append(tabs, desglose, panelCreados);
   ver(false);
 }
+const n_err = (n) => (n ? 'k-err' : '');
 const ETIQUETA_FINAL = { crear: 'Nuevo', actualizar: 'Actualizado', error: 'No importado' };
 
 const impPlatillos = montarImportador($('imp-platillos'), {
