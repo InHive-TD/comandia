@@ -5075,21 +5075,33 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
         nodo = el('details', 'cn-plato');
         const r = el('summary', 'cn-plato-resumen'); x.addEventListener('click', (ev) => ev.stopPropagation());
         r.append(x, el('span', '', p.nombre), chipP); nodo.append(r);
-        cuerpoMods = el('div', 'cn-mods');
+        cuerpoMods = el('div', 'cn-mods'); cuerpoMods.dataset.sinSeltodo = '1';
+        const todoM = el('button', 'btn chico', 'Seleccionar todo'); todoM.type = 'button';
+        todoM.addEventListener('click', () => {
+          descomponer(); sp.add(p.id);
+          const set = sm.get(p.id) ?? new Set(); const faltan = mods.some((m) => !set.has(m.id));
+          for (const m of mods) { if (faltan) set.add(m.id); else set.delete(m.id); }
+          if (set.size) sm.set(p.id, set); else sm.delete(p.id);
+          pintar(); cambio();
+        });
+        cuerpoMods.append(todoM);
         const porGrupo = new Map(); for (const m of mods) porGrupo.set(m.grupo, [...(porGrupo.get(m.grupo) ?? []), m]);
         for (const [g, lm] of porGrupo) {
-          const bloque = el('div', 'cn-mods-grupo'); bloque.append(el('span', 'cn-mods-titulo', g));
+          const bloque = el('div', 'cn-mods-grupo'); bloque.dataset.sinSeltodo = '1'; bloque.append(el('div', 'cn-mods-titulo', g));
+          const fila = el('div', 'cn-mods-fila'); fila.dataset.sinSeltodo = '1';
           for (const m of lm) {
             const f = el('label', 'lote-op'); const y = document.createElement('input'); y.type = 'checkbox'; y.dataset.m = String(m.id);
             y.addEventListener('change', () => {
               descomponer(); sp.add(p.id);
               const set = sm.get(p.id) ?? new Set(); if (y.checked) set.add(m.id); else set.delete(m.id);
+              // si ya no queda ninguno de los visibles, se quita también lo que estuviera guardado de modificadores apagados
+              if (!mods.some((q) => set.has(q.id))) set.clear();
               if (set.size) sm.set(p.id, set); else sm.delete(p.id);
               pintar(); cambio();
             });
-            f.append(y, el('span', '', m.nombre)); bloque.append(f);
+            f.append(y, el('span', '', m.nombre)); fila.append(f);
           }
-          cuerpoMods.append(bloque);
+          bloque.append(fila); cuerpoMods.append(bloque);
         }
         nodo.append(cuerpoMods);
       } else {
@@ -5115,7 +5127,8 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
         x.checked = completa || sp.has(p.id);
         if (chipP) {
           const nombres = (p.modificadores || []).filter((m) => lim.has(m.id)).map((m) => m.nombre);
-          chipP.textContent = completa ? '' : nombres.length ? 'Solo con ' + nombres.join(', ') : x.checked ? 'Cualquier versión' : `${p.modificadores.length} modificador${p.modificadores.length === 1 ? '' : 'es'}`;
+          const apagados = lim.size > 0 && nombres.length === 0;   // lo guardado son modificadores que hoy están apagados: se conserva, y vuelve a valer al encenderlos
+          chipP.textContent = completa ? '' : nombres.length ? 'Solo con ' + nombres.join(', ') : apagados ? 'Limitado a modificadores apagados' : x.checked ? 'Cualquier versión' : `${p.modificadores.length} modificador${p.modificadores.length === 1 ? '' : 'es'}`;
           chipP.classList.toggle('activo', !completa && x.checked);
         }
         if (cuerpoMods) for (const y of cuerpoMods.querySelectorAll('input[data-m]')) y.checked = lim.has(Number(y.dataset.m));

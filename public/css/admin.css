@@ -1418,8 +1418,10 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .cn-plato-resumen::after { content: '▸'; margin-left: 4px; color: #64748b; font-size: .8em; }
 .cn-plato[open] > .cn-plato-resumen::after { content: '▾'; }
 .cn-plato-resumen input { width: 18px; height: 18px; }
-.cn-mods { display: flex; flex-direction: column; gap: 6px; padding: 4px 14px 12px 38px; }
-.cn-mods-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.cn-mods-titulo { font-weight: 700; font-size: .85em; color: #475569; min-width: 90px; }
+.cn-mods { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px 12px 40px; border-top: 1px solid var(--color-borde, #eee); }
+.cn-mods > .btn { align-self: flex-start; }
+.cn-mods-grupo { display: flex; flex-direction: column; gap: 4px; }
+.cn-mods-titulo { font-weight: 700; font-size: .85em; color: #475569; }
+.cn-mods-fila { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 18px; }
 .cn-mods .lote-op { min-height: 32px; border-width: 1px; }
 .cn-mods .lote-op input { width: 16px; height: 16px; }
