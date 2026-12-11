@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612112000">
+  <link rel="stylesheet" href="../css/admin.css?v=202612112050">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -1236,7 +1236,23 @@
         <button id="rc-tab-ajustes" class="btn" type="button" role="tab" aria-selected="false">Ajustes</button>
       </div>
       <div id="rc-vista-lista">
-        <div class="ex-barra"><span id="rc-resumen" class="ayuda"></span><span id="rc-expandir" class="cat-barra"></span><label id="rc-suc-caja" class="rc-suc" hidden>Receta de <select id="rc-sucursal" aria-label="Receta general o de una sucursal"></select></label><button id="rc-importar" class="btn chico" type="button">📥 Importar Excel</button><input id="rc-buscar" type="search" class="ex-buscar" placeholder="🔍 Buscar…" aria-label="Buscar" autocomplete="off"></div>
+        <div class="cat-barra" id="rc-barra">
+          <input id="rc-buscar" type="search" class="buscar-platillo" placeholder="Buscar receta" aria-label="Buscar" autocomplete="off">
+          <span id="rc-expandir" class="cat-barra"></span>
+          <span id="rc-resumen" class="ayuda"></span>
+          <label id="rc-suc-caja" class="rc-suc" hidden>Receta de <select id="rc-sucursal" aria-label="Receta general o de una sucursal"></select></label>
+          <span class="barra-der">
+            <span class="grupo-btns">
+              <details id="menu-importar-rc" class="menu-imp">
+                <summary class="btn chico" title="Cargar recetas desde Excel">Importar ▾</summary>
+                <div class="menu-imp-lista">
+                  <button id="rc-importar" class="menu-imp-item" type="button">Recetas desde Excel</button>
+                  <a class="menu-imp-item" href="../api/admin/recetas-plantilla.php?platillos=1" download title="Descarga un Excel con todos tus platillos (y las recetas que ya tienen) para completarlo y subirlo">Excel de recetas</a>
+                </div>
+              </details>
+            </span>
+          </span>
+        </div>
         <div id="rc-lista"></div>
       </div>
       <div id="rc-vista-ajustes" hidden>
@@ -1346,7 +1362,7 @@
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612111830"></script>
   <script src="../js/jornada.js?v=202612082130"></script>
-  <script src="../js/recetas.js?v=202612112000"></script>
+  <script src="../js/recetas.js?v=202612112040"></script>
   <script src="../js/cargaCompleta.js?v=202612112000"></script>
 </body>
 </html>

@@ -146,9 +146,10 @@ function rcPintar() {
   for (const x of items) { const g = x.grupo || 'Otros'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(x); }
   const claves = [...grupos.keys()];
   const barra = $('rc-expandir'); barra.replaceChildren();
-  const todo = el('button', 'btn chico', 'Expandir todo'); todo.type = 'button'; todo.addEventListener('click', () => { for (const k of claves) rc.abiertas.add(rc.tab + k); rcPintar(); });
-  const nada = el('button', 'btn chico', 'Colapsar todo'); nada.type = 'button'; nada.addEventListener('click', () => { for (const k of claves) rc.abiertas.delete(rc.tab + k); rcPintar(); });
-  barra.append(todo, nada);
+  const hayCerradas = claves.some((k) => !rc.abiertas.has(rc.tab + k));
+  const todo = el('button', 'btn chico', hayCerradas ? 'Expandir todo' : 'Colapsar todo'); todo.type = 'button'; todo.hidden = !!rc.q;
+  todo.addEventListener('click', () => { for (const k of claves) { if (hayCerradas) rc.abiertas.add(rc.tab + k); else rc.abiertas.delete(rc.tab + k); } rcPintar(); });
+  barra.append(todo);
   for (const [g, arr] of grupos) {
     const det = el('details', 'cat-grupo'); det.open = !!rc.q || rc.abiertas.has(rc.tab + g);
     const sum = el('summary', 'cat-resumen');
@@ -359,7 +360,12 @@ const rcImp = montarImportador($('imp-recetas'), {
   },
   alImportar: async (r) => { await rcCargar(); rcPintar(); avisar(`Listo: ${r.platillos} receta${r.platillos === 1 ? '' : 's'}${r.preparaciones ? `, ${r.preparaciones} preparación(es)` : ''}${r.insumos_creados ? `, ${r.insumos_creados} insumo(s) nuevo(s)` : ''}${r.omitidos.length ? ` · ${r.omitidos.length} omitido(s)` : ''}`); },
 });
-$('rc-importar').addEventListener('click', () => { rcImp.reiniciar(); dlgImp.showModal(); });
+$('rc-importar').addEventListener('click', () => { $('menu-importar-rc').open = false; rcImp.reiniciar(); dlgImp.showModal(); });
+{
+  const m = $('menu-importar-rc');
+  document.addEventListener('click', (ev) => { if (m.open && !m.contains(ev.target)) m.open = false; });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') m.open = false; });
+}
 $('rci-cancelar').addEventListener('click', () => dlgImp.close());
 async function rciEnviar(a, confirmar) {
   const datos = new FormData();
