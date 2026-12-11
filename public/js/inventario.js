@@ -26,8 +26,9 @@ async function iniciarInventario() {
     $('grupo-inventario').hidden = !e.activo;
     $('grupo-jornada').hidden = !e.activo;
     // Insumos: el gerente también entra (agrega los suyos y deshabilita los generales); las recetas siguen siendo del administrador
-    $('btn-inv-recetas').hidden = esGerente || !e.recetas;
-    $('btn-inv-preparados').hidden = !e.recetas;
+    $('btn-inv-recetas').hidden = esGerente || !e.recetas_on;
+    $('btn-inv-preparados').hidden = !e.recetas_on;
+    $('btn-inv-ajustes').hidden = esGerente || !e.recetas;
   } catch { $('grupo-inventario').hidden = true; }
 }
 

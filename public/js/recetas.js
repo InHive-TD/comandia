@@ -10,7 +10,9 @@ const rcSin = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
 async function iniciarRecetas() {
   try {
     const e = await pedir(API + 'admin/inventario/estado.php');
-    $('btn-recetas').hidden = !(e.activo && e.recetas) || esGerente; $('btn-recetas-excel').hidden = $('btn-recetas').hidden; $('btn-ex-recetas').hidden = $('btn-recetas').hidden;   // atajos dentro de Platillos y Modificadores
+    $('btn-menu-ajustes').hidden = esGerente;
+    pedir(API + 'admin/combos.php').then((c) => { $('btn-combos').hidden = !c.activo; }).catch(() => {});   // Combos apagado: desaparece del menú
+    $('btn-recetas').hidden = !(e.activo && e.recetas_on) || esGerente; $('btn-recetas-excel').hidden = $('btn-recetas').hidden; $('btn-ex-recetas').hidden = $('btn-recetas').hidden;   // atajos dentro de Platillos y Modificadores
   } catch { $('btn-recetas').hidden = true; $('btn-recetas-excel').hidden = true; $('btn-ex-recetas').hidden = true; }
 }
 const rcInsumo = (id) => rc.datos.insumos.find((i) => i.id === id);
@@ -61,12 +63,11 @@ $('btn-inv-recetas').addEventListener('click', async () => {
   $('rc-error').textContent = '';
   try { await rcCargar(); } catch (err) { avisar(err.message, true); return; }
   rc.q = ''; $('rc-buscar').value = ''; rc.suc = 0;
-  if (!rc.datos.cfg.activo) rc.tab = 'ajustes';
   rcPintar();
   abrirPagina(dlgRecetas, 'btn-inv-recetas');
 });
 $('rc-cerrar').addEventListener('click', () => dlgRecetas.close());
-for (const [id, tab] of [['rc-tab-platillos', 'platillos'], ['rc-tab-preps', 'preps'], ['rc-tab-extras', 'extras'], ['rc-tab-ajustes', 'ajustes']]) {
+for (const [id, tab] of [['rc-tab-platillos', 'platillos'], ['rc-tab-preps', 'preps'], ['rc-tab-extras', 'extras']]) {
   $(id).addEventListener('click', () => { rc.tab = tab; rcPintar(); });
 }
 $('rc-buscar').addEventListener('input', () => { rc.q = rcSin($('rc-buscar').value.trim()); rcPintar(); });
@@ -94,19 +95,46 @@ function rcDepPintar() {
 }
 $('rc-activo').addEventListener('change', () => { rcDepPintar(); acActualizar(); });
 for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig', 'rc-dias']) { $(id).addEventListener('input', () => acActualizar()); $(id).addEventListener('change', () => acActualizar()); }
-PAG['dlg-recetas'] = {
-  sucio: () => rc.base !== null && rcCfgSnap() !== rc.base,
-  guardar: async () => {
-    $('rc-error').textContent = '';
-    try {
-      if (rc.datos.cfg.activo && !$('rc-activo').checked && !(await confirmar('¿Apagar Recetas? Se detiene el descuento automático de inventario, el frenar la venta sin existencias, las recetas obligatorias, el costo por platillo y el aviso de qué platillos usar primero. Tus recetas y ajustes se conservan; lo que se venda mientras esté apagado no se descuenta después.', { si: 'Apagar Recetas', peligro: true }))) return false;
+PAG['dlg-recetas'] = { sucio: () => false, guardar: async () => true };
+
+/* ---- Menú · Ajustes e Inventario · Ajustes: encender/apagar módulos y reglas del inventario (un solo «Guardar» fijo) ---- */
+let maCombosBase = false;
+const maSucio = () => rc.base !== null && (rcCfgSnap() !== rc.base || $('ma-combos').checked !== maCombosBase);
+/** Lo que se ve en el menú depende de qué módulos estén encendidos: se vuelve a calcular al guardar y al entrar. */
+async function modulosRefrescar() {
+  if (typeof iniciarInventario === 'function') await iniciarInventario();
+  await iniciarRecetas();
+}
+async function maGuardar() {
+  $('ma-error').textContent = ''; $('ia-error').textContent = '';
+  const err = (m) => { $('ma-error').textContent = m; $('ia-error').textContent = m; };
+  try {
+    if (rcCfgSnap() !== rc.base) {
+      if (rc.datos.cfg.activo && !$('rc-activo').checked && !(await confirmar('¿Apagar Recetas? Se detiene el descuento automático de inventario, el frenar la venta sin existencias, las recetas obligatorias, el costo por platillo y el aviso de qué platillos usar primero. Tus recetas se conservan y Recetas desaparece del menú hasta que lo vuelvas a encender.'))) return false;
       await enviarJson(API + 'admin/recetas.php', { accion: 'config', activo: $('rc-activo').checked, cuando: $('rc-cuando').value, sin_stock: $('rc-sinstock').value, obligatorias: $('rc-oblig').checked, dias_aviso: Number($('rc-dias').value) || 3 });
-      avisar('Ajustes guardados');
-      await rcCargar(); rcPintar();
-      return true;
-    } catch (err) { $('rc-error').textContent = err.message; return false; }
-  },
-};
+    }
+    if ($('ma-combos').checked !== maCombosBase) await enviarJson(API + 'admin/combos.php', { accion: 'activo', activo: $('ma-combos').checked });
+    avisar('Ajustes guardados');
+    await rcCargar(); maCombosBase = $('ma-combos').checked;
+    await modulosRefrescar();
+    return true;
+  } catch (e) { err(e.message); return false; }
+}
+PAG['dlg-menu-ajustes'] = { sucio: maSucio, guardar: maGuardar };
+PAG['dlg-inv-ajustes'] = { sucio: maSucio, guardar: maGuardar };
+async function abrirAjustesMod(dlg, idBoton) {
+  try {
+    await rcCargar();
+    const c = await pedir(API + 'admin/combos.php');
+    maCombosBase = !!c.activo; $('ma-combos').checked = maCombosBase;
+  } catch (e) { avisar(e.message, true); return; }
+  abrirPagina(dlg, idBoton);
+}
+$('btn-menu-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-menu-ajustes'), 'btn-menu-ajustes'));
+$('btn-inv-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-inv-ajustes'), 'btn-inv-ajustes'));
+$('ma-combos').addEventListener('change', () => acActualizar());
+$('ma-cerrar').addEventListener('click', () => $('dlg-menu-ajustes').close());
+$('ia-cerrar').addEventListener('click', () => $('dlg-inv-ajustes').close());
 
 function rcLista() {
   const d = rc.datos;
@@ -121,15 +149,12 @@ function rcLista() {
 }
 function rcPintar() {
   const d = rc.datos;
-  const tabs = { platillos: 'rc-tab-platillos', preps: 'rc-tab-preps', extras: 'rc-tab-extras', ajustes: 'rc-tab-ajustes' };
-  if (!d.cfg.activo) rc.tab = 'ajustes';   // apagado: solo Ajustes (ahí se enciende)
+  const tabs = { platillos: 'rc-tab-platillos', preps: 'rc-tab-preps', extras: 'rc-tab-extras' };
   for (const [t, id] of Object.entries(tabs)) {
     $(id).classList.toggle('principal', rc.tab === t); $(id).setAttribute('aria-selected', String(rc.tab === t));
-    const bloqueada = !d.cfg.activo && t !== 'ajustes'; $(id).disabled = bloqueada; $(id).title = bloqueada ? 'Requiere activar Recetas (interruptor de arriba a la derecha)' : '';
+    $(id).disabled = false; $(id).title = $(id).dataset.ayuda || $(id).title;
   }
-  $('rc-vista-lista').hidden = rc.tab === 'ajustes'; $('rc-vista-ajustes').hidden = rc.tab !== 'ajustes';
   acActualizar();
-  if (rc.tab === 'ajustes') return;
   const esP = rc.tab === 'platillos';
   const sc = $('rc-suc-caja'); sc.hidden = !esP || d.sucursales.length < 2;
   const sel = $('rc-sucursal');

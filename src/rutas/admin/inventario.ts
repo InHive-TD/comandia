@@ -179,7 +179,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
 
   app.get('/admin/inventario/estado', async (req) => {
     const { activo, recetas, nid } = await entrada(req, false);
-    return { ok: true, activo, recetas, catalogo_unidades: CATALOGO, unidades_propias: activo ? await unidadesPropiasDe(nid) : [] };
+    return { ok: true, activo, recetas, recetas_on: recetas && (await recetasActivasDe(nid)), catalogo_unidades: CATALOGO, unidades_propias: activo ? await unidadesPropiasDe(nid) : [] };
   });
 
   /** Insumos que se parecen (para revisar duplicados y combinarlos). Solo el administrador de la empresa. */
