@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612112110">
+  <link rel="stylesheet" href="../css/admin.css?v=202612112340">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -70,15 +70,15 @@
           <span id="menu-negocio" class="menu-negocio"></span>
         </div>
         <div class="menu-fijo">
-        <button id="btn-reportes" class="btn nav-ico i-reportes" type="button">Inicio</button>
+        <button id="btn-reportes" class="btn nav-ico i-reportes" type="button">Inicio<span class="info-i" title="Resumen de ventas y reportes de tu negocio: lo vendido, por día, por platillo y por sucursal.">ⓘ</span></button>
 
         <!-- Todo lo que se configura vive en "Ajustes", agrupado por para qué sirve. Los id de los botones no cambian. -->
         <p class="menu-sub">Día a día</p>
         <div class="menu-desp" data-grupo="jornada" id="grupo-jornada" hidden>
           <button class="nav-sum" type="button" aria-expanded="false"><span>Apertura y cierre de sucursal<span class="info-i" title="Confirmar el inventario con el que abre la sucursal y contar con cuánto se queda al cerrar.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-jornada" data-titulo="Apertura y cierre de sucursal" class="btn nav-ico i-inventario" type="button">Apertura y cierre</button>
-            <button id="btn-jornada-ajustes" data-titulo="Apertura y cierre · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes</button>
+            <button id="btn-jornada" data-titulo="Apertura y cierre de sucursal" class="btn nav-ico i-inventario" type="button">Apertura y cierre<span class="info-i" title="Pantalla del día: confirmar el inventario con el que abre la sucursal, contar con cuánto se queda al cerrar y manejar los turnos de caja.">ⓘ</span></button>
+            <button id="btn-jornada-ajustes" data-titulo="Apertura y cierre · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Reglas de la apertura y el cierre: cada cuánto se cuenta el inventario y qué insumos se cuentan.">ⓘ</span></button>
           </div>
         </div>
         <p class="menu-grupo menu-ajustes">Ajustes</p>
@@ -86,78 +86,78 @@
         <div class="menu-desp" data-grupo="menu">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Menú<span class="info-i" title="Lo que ofreces: platillos, sus modificadores, combos, conjuntos y recetas.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-productos" class="btn nav-ico i-platillos" type="button">Platillos</button>
-            <button id="btn-extras" class="btn nav-ico i-extras" type="button">Modificadores</button>
-            <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos</button>
-            <button id="btn-conjuntos" data-titulo="Conjuntos" class="btn nav-ico i-conjunto" type="button">Conjuntos</button>
-            <button id="btn-inv-recetas" data-titulo="Inventario · Recetas" class="btn nav-ico i-inventario" type="button">Recetas</button>
-            <button id="btn-menu-ajustes" data-titulo="Menú · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes</button>
+            <button id="btn-productos" class="btn nav-ico i-platillos" type="button">Platillos<span class="info-i" title="Tus platillos: nombre, precio, foto, categoría y modificadores. Es lo que el cliente ve y pide en el menú.">ⓘ</span></button>
+            <button id="btn-extras" class="btn nav-ico i-extras" type="button">Modificadores<span class="info-i" title="Opciones que se le agregan a un platillo (extra queso, sin cebolla, tamaño). Pueden cobrar un extra y descontar insumos.">ⓘ</span></button>
+            <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos<span class="info-i" title="Paquetes a precio fijo donde el cliente elige una opción en cada espacio (por ejemplo 3 tacos + 1 bebida). Se venden como un solo producto.">ⓘ</span></button>
+            <button id="btn-conjuntos" data-titulo="Conjuntos" class="btn nav-ico i-conjunto" type="button">Conjuntos<span class="info-i" title="Listas con nombre de platillos y categorías para usar en reglas, no en el menú. Las usan los combos (opciones de cada espacio) y las promociones (a qué platillos aplican). Un platillo puede estar en varios conjuntos.">ⓘ</span></button>
+            <button id="btn-inv-recetas" data-titulo="Inventario · Recetas" class="btn nav-ico i-inventario" type="button">Recetas<span class="info-i" title="Qué insumos y cuánto usa cada platillo o modificador. Con eso se descuenta el inventario y se calcula el costo.">ⓘ</span></button>
+            <button id="btn-menu-ajustes" data-titulo="Menú · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Enciende o apaga Recetas y Combos. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
         </div>
         <div class="menu-desp" data-grupo="ofertas">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Ofertas<span class="info-i" title="Promociones automáticas y cupones con código. Se aplican sobre los platillos.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones</button>
-            <button id="btn-cupones" data-titulo="Cupones" class="btn nav-ico i-cupon" type="button">Cupones</button>
-            <button id="btn-ofertas-ajustes" data-titulo="Ofertas · Ajustes" class="btn nav-ico i-promo" type="button">Ajustes</button>
+            <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones<span class="info-i" title="Descuentos que se aplican solos cuando el pedido cumple una condición (2x1, 3x2, un porcentaje en ciertos platillos), sin que nadie los capture.">ⓘ</span></button>
+            <button id="btn-cupones" data-titulo="Cupones" class="btn nav-ico i-cupon" type="button">Cupones<span class="info-i" title="Descuentos con código: el cliente o el mesero lo escribe para que se aplique. Pueden tener límite de usos y vigencia.">ⓘ</span></button>
+            <button id="btn-ofertas-ajustes" data-titulo="Ofertas · Ajustes" class="btn nav-ico i-promo" type="button">Ajustes<span class="info-i" title="Enciende o apaga Promociones y Cupones. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
         </div>
         <p class="menu-sub">Qué tienes</p>
         <div class="menu-desp" data-grupo="inventario" id="grupo-inventario" hidden>
           <button class="nav-sum" type="button" aria-expanded="false"><span>Inventario<span class="info-i" title="Lo que tienes: existencias, insumos, compras a proveedores y mermas.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-inv-existencias" data-titulo="Inventario · Existencias" class="btn nav-ico i-inventario" type="button">Existencias</button>
-            <button id="btn-inv-insumos" data-titulo="Inventario · Insumos" class="btn nav-ico i-inventario" type="button">Insumos</button>
+            <button id="btn-inv-existencias" data-titulo="Inventario · Existencias" class="btn nav-ico i-inventario" type="button">Existencias<span class="info-i" title="Cuánto tienes ahora de cada insumo, por sucursal, y qué está por acabarse o caducar.">ⓘ</span></button>
+            <button id="btn-inv-insumos" data-titulo="Inventario · Insumos" class="btn nav-ico i-inventario" type="button">Insumos<span class="info-i" title="Catálogo de ingredientes y materiales (carne, tortilla, vasos): unidad, presentación, costo y proveedor. No guarda cantidades; eso es Existencias.">ⓘ</span></button>
             <button id="btn-inv-preparados" data-titulo="Inventario · Preparados" class="btn nav-ico i-inventario" type="button" hidden>Preparados<span class="info-i" title="Bases y salsas que se preparan con otros insumos (ej. base de horchata, salsa roja).">ⓘ</span></button>
-            <button id="btn-inv-proveedores" data-titulo="Inventario · Proveedores y compras" class="btn nav-ico i-inventario" type="button">Proveedores y compras</button>
-            <button id="btn-inv-mermas" data-titulo="Inventario · Mermas y movimientos" class="btn nav-ico i-inventario" type="button">Mermas y movimientos</button>
-            <button id="btn-inv-ajustes" data-titulo="Inventario · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes</button>
+            <button id="btn-inv-proveedores" data-titulo="Inventario · Proveedores y compras" class="btn nav-ico i-inventario" type="button">Proveedores y compras<span class="info-i" title="Tus proveedores y las compras que les haces; al recibir una compra suben las existencias.">ⓘ</span></button>
+            <button id="btn-inv-mermas" data-titulo="Inventario · Mermas y movimientos" class="btn nav-ico i-inventario" type="button">Mermas y movimientos<span class="info-i" title="Registro de lo que se pierde (merma, caducado, desperdicio) y de todos los movimientos del inventario.">ⓘ</span></button>
+            <button id="btn-inv-ajustes" data-titulo="Inventario · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Reglas del inventario con recetas: cuándo descontar, qué hacer si no alcanza, recetas obligatorias y aviso de caducidad.">ⓘ</span></button>
           </div>
         </div>
         <p class="menu-sub">Pantallas</p>
         <div class="menu-desp" data-grupo="cliente">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Cliente<span class="info-i" title="Cómo ve y pide el cliente desde su celular (QR).">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-pedidos-qr" data-titulo="Ajustes de cliente" class="btn nav-ico i-qr" type="button">Ajustes</button>
-            <button id="btn-pago" data-titulo="Datos de pago" class="btn nav-ico i-pago" type="button">Datos de pago</button>
+            <button id="btn-pedidos-qr" data-titulo="Ajustes de cliente" class="btn nav-ico i-qr" type="button">Ajustes<span class="info-i" title="Cómo funciona el pedido del cliente desde su celular (QR): qué tipos de pedido acepta y cómo se ve.">ⓘ</span></button>
+            <button id="btn-pago" data-titulo="Datos de pago" class="btn nav-ico i-pago" type="button">Datos de pago<span class="info-i" title="Los datos que ve el cliente al pagar por transferencia: CLABE, beneficiario e institución, por empresa o por sucursal.">ⓘ</span></button>
           </div>
         </div>
         <div class="menu-desp" data-grupo="pedidos">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Tomar pedidos<span class="info-i" title="La pantalla de la mesera o del mostrador para levantar pedidos.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-toma-pedidos" data-titulo="Ajustes de Tomar pedidos" class="btn nav-ico i-pedidos" type="button">Ajustes</button>
+            <button id="btn-toma-pedidos" data-titulo="Ajustes de Tomar pedidos" class="btn nav-ico i-pedidos" type="button">Ajustes<span class="info-i" title="Reglas de la pantalla de la mesera o mostrador, como el código rápido para levantar pedidos.">ⓘ</span></button>
           </div>
         </div>
         <div class="menu-desp" data-grupo="caja">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Caja<span class="info-i" title="Cobros, cortes, y quién puede dar descuentos o cancelar.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-caja-cfg" data-titulo="Ajustes de caja" class="btn nav-ico i-caja" type="button">Ajustes</button>
-            <button id="btn-control" data-titulo="Descuentos y cancelaciones" class="btn nav-ico i-control" type="button">Descuentos y cancelaciones</button>
+            <button id="btn-caja-cfg" data-titulo="Ajustes de caja" class="btn nav-ico i-caja" type="button">Ajustes<span class="info-i" title="Reglas de la caja: turnos y corte, conteo ciego, fondo, propina, terminales de cobro y quién autoriza descuentos.">ⓘ</span></button>
+            <button id="btn-control" data-titulo="Descuentos y cancelaciones" class="btn nav-ico i-control" type="button">Descuentos y cancelaciones<span class="info-i" title="Bitácora de descuentos, cortesías y cancelaciones: quién los hizo, cuándo y por qué.">ⓘ</span></button>
           </div>
         </div>
         <div class="menu-desp" data-grupo="cocina">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Cocina<span class="info-i" title="Cómo se organizan y se ven los pedidos en cocina.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-prioridades" data-titulo="Ajustes de cocina" class="btn nav-ico i-cocina" type="button">Ajustes</button>
-            <button id="btn-carriles" data-titulo="Carriles de cocina" class="btn nav-ico i-carriles" type="button">Carriles</button>
-            <button id="btn-parrillas" data-titulo="Parrillas de cocina" class="btn nav-ico i-cocina" type="button">Parrillas</button>
+            <button id="btn-prioridades" data-titulo="Ajustes de cocina" class="btn nav-ico i-cocina" type="button">Ajustes<span class="info-i" title="Reglas de la cocina: tiempos, sección de prioridad, orden de los pedidos y uso de parrillas.">ⓘ</span></button>
+            <button id="btn-carriles" data-titulo="Carriles de cocina" class="btn nav-ico i-carriles" type="button">Carriles<span class="info-i" title="Las columnas de la pantalla de cocina por las que avanza un pedido (por ejemplo Nuevo, En preparación, Listo).">ⓘ</span></button>
+            <button id="btn-parrillas" data-titulo="Parrillas de cocina" class="btn nav-ico i-cocina" type="button">Parrillas<span class="info-i" title="Áreas de la cocina (plancha, freidora, barra) y qué platillos ve cada una, para que cada quien vea solo lo suyo.">ⓘ</span></button>
           </div>
         </div>
         <p class="menu-sub">Dónde</p>
         <div class="menu-desp" data-grupo="sucursales">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Sucursales y mesas<span class="info-i" title="Tus sucursales, el plano de mesas y las reservaciones.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-sucursales" data-titulo="Sucursales y mesas" class="btn nav-ico i-sucursales" type="button">Sucursales</button>
-            <button id="btn-plano" data-titulo="Plano de mesas" class="btn nav-ico i-plano" type="button">Plano de mesas</button>
-            <button id="btn-reservas" data-titulo="Reservaciones de mesa" class="btn nav-ico i-reserva" type="button">Reservaciones</button>
-            <button id="btn-suc-ajustes" data-titulo="Sucursales y mesas · Ajustes" class="btn nav-ico i-sucursales" type="button">Ajustes</button>
+            <button id="btn-sucursales" data-titulo="Sucursales y mesas" class="btn nav-ico i-sucursales" type="button">Sucursales<span class="info-i" title="Tus sucursales, sus mesas, horarios y datos. Con varias sucursales el cliente elige a cuál pide.">ⓘ</span></button>
+            <button id="btn-plano" data-titulo="Plano de mesas" class="btn nav-ico i-plano" type="button">Plano de mesas<span class="info-i" title="Dibujo de tu salón con las mesas ubicadas, para elegirlas con un toque al tomar pedidos.">ⓘ</span></button>
+            <button id="btn-reservas" data-titulo="Reservaciones de mesa" class="btn nav-ico i-reserva" type="button">Reservaciones<span class="info-i" title="Reservaciones de mesa: horarios, capacidad y las reservas del día.">ⓘ</span></button>
+            <button id="btn-suc-ajustes" data-titulo="Sucursales y mesas · Ajustes" class="btn nav-ico i-sucursales" type="button">Ajustes<span class="info-i" title="Enciende o apaga Reservaciones y Plano de mesas. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
         </div>
-        <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios</button>
-        <button id="btn-bitacora" data-titulo="Registro de actividad" class="btn nav-ico i-control" type="button">Registro de actividad</button>
-        <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación</button>
-        <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia</button>
-        <button id="btn-carga-completa" data-titulo="Importación inicial" class="btn nav-ico i-control" type="button" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos">Importación inicial</button>
+        <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios<span class="info-i" title="Las personas que usan el sistema, su rol (administrador, gerente, mesero, caja, cocina) y sus permisos adicionales.">ⓘ</span></button>
+        <button id="btn-bitacora" data-titulo="Registro de actividad" class="btn nav-ico i-control" type="button">Registro de actividad<span class="info-i" title="Registro de todo lo que se hace en el sistema: quién, cuándo y qué cambió. No se puede editar ni borrar.">ⓘ</span></button>
+        <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación<span class="info-i" title="Datos fiscales de la empresa para facturar.">ⓘ</span></button>
+        <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia<span class="info-i" title="Logo, colores y estilo de tu página de pedidos.">ⓘ</span></button>
+        <button id="btn-carga-completa" data-titulo="Importación inicial" class="btn nav-ico i-control" type="button" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos">Importación inicial<span class="info-i" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos.">ⓘ</span></button>
       </div>
         <div class="menu-usuario">
           <button id="usuario-ini" class="avatar avatar-btn" type="button" title="Cambiar mi foto" aria-label="Cambiar mi foto"></button>
@@ -1395,7 +1395,7 @@
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612111830"></script>
-  <script src="../js/admin.js?v=202612112300"></script>
+  <script src="../js/admin.js?v=202612112350"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612112210"></script>
   <script src="../js/jornada.js?v=202612082130"></script>

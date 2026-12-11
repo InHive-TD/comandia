@@ -1398,3 +1398,7 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 #dlg-extras > .dialogo, #dlg-recetas > .dialogo { padding: 0; }
 .ex-lista { gap: 0; }
 .ex-lista > .cat-grupo { margin-bottom: 12px; }
+
+/* ⓘ junto a cada pestaña del menú lateral: explica para qué sirve */
+.nav-ico .info-i { color: rgba(255,255,255,.45); margin-left: .35rem; cursor: help; font-size: .85em; }
+.nav-ico .info-i:hover { color: #fff; }

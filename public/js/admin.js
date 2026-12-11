@@ -82,7 +82,7 @@ async function entrar(usuario) {
   esGerente = usuario.rol === 'gerente';
   pintarUsuario(usuario);
   for (const id of ['btn-categorias', 'btn-apariencia', 'btn-parrillas', 'btn-carga-completa']) { const b = $(id); if (b) b.hidden = esGerente; }
-  $('btn-sucursales').textContent = esGerente ? 'Mi sucursal' : 'Sucursales';
+  $('btn-sucursales').firstChild.textContent = esGerente ? 'Mi sucursal' : 'Sucursales';
   document.querySelector('.menu-desp[data-grupo="sucursales"] .nav-sum').textContent = esGerente ? 'Mi sucursal y mesas' : 'Sucursales y mesas';
   $('btn-sucursales').dataset.titulo = esGerente ? 'Mi sucursal y mesas' : 'Sucursales y mesas';
   mostrar('vista-panel');
@@ -678,7 +678,7 @@ function marcarMenu(idBoton) {
     if (dentro && !despAbiertos.has(g.dataset.grupo)) { despAbiertos.add(g.dataset.grupo); pintarDesp(g); }   // el grupo de la sección abierta se despliega solo
   });
   const activo = $(idBoton);   // el nombre de la sección seleccionada se muestra en la barra superior
-  if (activo) $('titulo-seccion').textContent = activo.dataset.titulo || activo.textContent.trim();
+  if (activo) $('titulo-seccion').textContent = activo.dataset.titulo || (activo.firstChild ? activo.firstChild.textContent : activo.textContent).trim();
 }
 
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
