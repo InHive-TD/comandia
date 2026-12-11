@@ -23,7 +23,7 @@ export interface CampoFaltante {
   porDefecto?: string;
 }
 export interface DefFaltante { tipo: TipoFaltante; etiqueta: string; plural: string; puede: boolean; porque?: string; campos: CampoFaltante[] }
-export interface Faltante { tipo: TipoFaltante; nombre: string; filas: number; parecido?: string }
+export interface Faltante { tipo: TipoFaltante; nombre: string; filas: number; parecido?: string; seccion?: string }
 export interface Ctx { nid: number; alcance: number | null }
 
 /** Distancia de edición (para avisar «¿quisiste decir…?»). */

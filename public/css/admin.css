@@ -1377,3 +1377,4 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .res-kpi:disabled { cursor: default; opacity: .6; }
 .res-item[hidden], .res-grupo[hidden] { display: none; }
 @media (max-width: 700px) { .res-kpis { grid-template-columns: repeat(2, 1fr); } }
+.falta-nota { color: #566660; }

@@ -221,6 +221,8 @@ function dialogoFaltantes(def, items, imp, opts) {
         for (const o of c.opciones || []) inp.append(new Option(o, o));
         const n = new Option(c.crearOpcion || '＋ Agregar…', '__nueva'); n.dataset.nueva = '1'; inp.append(n);
         inp.dataset.nuevas = '';
+        // Si los platillos que lo piden exigen elegir de una sección (ej. «Carne a elegir»), esa es la que se propone
+        if (c.clave === 'grupo' && it.seccion && (c.opciones || []).includes(it.seccion)) inp.value = it.seccion;
         inp.addEventListener('change', async () => {
           if (inp.value === '__nueva') {
             // «＋ Agregar…» abre el formulario COMPLETO de ese registro (ver ALTAS en comun.js) y lo crea ahí mismo
@@ -244,6 +246,7 @@ function dialogoFaltantes(def, items, imp, opts) {
     quitar.addEventListener('click', () => { reg.quitado = true; tr.hidden = true; reg.msg.hidden = true; });
     tr.append(quitar);
     lista.append(tr);
+    if (it.seccion) { const h = el('div', 'falta-aviso falta-nota', `ⓘ Los platillos que lo usan piden elegir de la sección «${it.seccion}»: por eso se propone ese tipo.`); lista.append(h); }
     if (it.parecido) { const a = el('div', 'falta-aviso', `⚠ Se parece a «${it.parecido}», que ya existe. Si fue un error de escritura, corrige tu planilla y no lo crees (✕).`); lista.append(a); reg.aviso = a; }
     lista.append(reg.msg);
     filas.push(reg);

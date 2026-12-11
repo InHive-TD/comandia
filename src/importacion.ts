@@ -315,16 +315,18 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
   const nomParrillas: string[] = [], nomExtras: string[] = [];
   for (const e of await filas('SELECT id, nombre FROM estaciones WHERE negocio_id = ?', [nid])) nomParrillas.push(String(e['nombre'])), parrillas.set(normalizar(String(e['nombre'])), Number(e['id']));
   const extrasPorClave = new Map<string, number>();
-  for (const x of await filas('SELECT id, nombre, codigo FROM extras WHERE negocio_id = ? ORDER BY orden, id DESC', [nid])) {
+  const grupoDeExtra = new Map<number, string>();
+  for (const x of await filas('SELECT id, nombre, codigo, grupo FROM extras WHERE negocio_id = ? ORDER BY orden, id DESC', [nid])) {
+    if (x['grupo']) grupoDeExtra.set(Number(x['id']), String(x['grupo']));
     nomExtras.push(String(x['nombre']));
     extrasPorClave.set(normalizar(String(x['nombre'])), Number(x['id']));
     if (x['codigo']) extrasPorClave.set(normalizar(String(x['codigo'])), Number(x['id']));
   }
-  const faltan = new Map<string, { tipo: TipoFaltante; nombre: string; filas: Set<number> }>();
-  const anotarFalta = (tipo: TipoFaltante, nombre: string, fi: number): void => {
+  const faltan = new Map<string, { tipo: TipoFaltante; nombre: string; filas: Set<number>; secciones: Set<string> }>();
+  const anotarFalta = (tipo: TipoFaltante, nombre: string, fi: number, seccion = ''): void => {
     const k = tipo + '|' + normalizar(nombre);
-    const f = faltan.get(k) ?? { tipo, nombre, filas: new Set<number>() };
-    f.filas.add(fi); faltan.set(k, f);
+    const f = faltan.get(k) ?? { tipo, nombre, filas: new Set<number>(), secciones: new Set<string>() };
+    f.filas.add(fi); if (seccion) f.secciones.add(seccion); faltan.set(k, f);
   };
   const fotos = leerZip(zip);
   const fotosUsadas = new Set<string>();
@@ -396,7 +398,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
         extras = [];
         for (const pieza of tExtras.split(/[;,]/).map((x) => x.trim()).filter(Boolean)) {
           const id = extrasPorClave.get(normalizar(pieza));
-          if (!id) { p.errores.push(`El modificador “${pieza}” no existe (revisa la hoja “Listas”).`); anotarFalta('modificador', pieza, n); continue; }
+          if (!id) { p.errores.push(`El modificador “${pieza}” no existe (revisa la hoja “Listas”).`); anotarFalta('modificador', pieza, n, valor(r, 'seccion obligatoria')); continue; }
           if (!extras.includes(id)) extras.push(id);
         }
       }
@@ -427,7 +429,19 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
       ]), null);
       // Nombre, precio, porción, etc.: se revisan aunque haya otros errores (salvo si la categoría falló: sus reglas dependen de ella)
       if (!categoriaOk) { const pr = Number(p.precio.replace(',', '.')); if (!(pr > 0)) p.errores.push('El precio debe ser un número mayor que cero, por ejemplo 25 o 25.50.'); }
-      if (categoriaOk) { try { p.campos = await leerCampos(nid, alcance, f, p.idExistente ?? 0, categoriaPorCrear); } catch (e) { if (e instanceof ErrorHttp) p.errores.push(e.message); else throw e; } }
+      if (categoriaOk) {
+        try { p.campos = await leerCampos(nid, alcance, f, p.idExistente ?? 0, categoriaPorCrear); }
+        catch (e) {
+          if (!(e instanceof ErrorHttp)) throw e;
+          let m = e.message;
+          // «Marca al menos un modificador de la sección X»: se dice de qué secciones SON los modificadores que sí puso la fila
+          if (m.startsWith('Marca al menos un modificador') && tExtras !== '') {
+            const gs = [...new Set(extras.map((id) => grupoDeExtra.get(id)).filter(Boolean))];
+            m += gs.length ? ` Los modificadores de esta fila son de: ${gs.map((g) => `“${g}”`).join(', ')}.` : ' Los modificadores de esta fila no tienen sección.';
+          }
+          p.errores.push(m);
+        }
+      }
 
       /* Foto: la de la columna "Foto" o, si falta, <código>.jpg/.png/.webp */
       const tFoto = p.errores.length ? '' : valor(r, 'foto');   // con errores no se gasta tiempo en revisar la foto
@@ -473,7 +487,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
     categorias_nuevas: [...categoriasNuevas.values()],
     fotos_sin_usar: [...fotos.keys()].filter((k) => !fotosUsadas.has(k)),
     faltantes: [...faltan.values()].map((f) => ({
-      tipo: f.tipo, nombre: f.nombre, filas: f.filas.size,
+      tipo: f.tipo, nombre: f.nombre, filas: f.filas.size, seccion: f.secciones.size === 1 ? [...f.secciones][0] : undefined,
       parecido: parecidoA(f.nombre, f.tipo === 'parrilla' ? nomParrillas : nomExtras, normalizar),
     })),
     faltantes_def: faltan.size ? await definiciones(ctxFalt) : {},
