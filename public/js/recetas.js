@@ -484,7 +484,7 @@ async function modulosCargar() {
   const off = (id, v) => { const b = $(id); if (b) b.classList.toggle('mod-off', v); };
   for (const [k, m] of Object.entries(MODS)) for (const id of m.ocultar) off(id, !modEst[k].on);
   // Conjuntos los usan Combos y Promociones: solo se esconden cuando ambos están apagados
-  off('btn-conjuntos', !modEst.combos.on && !modEst.promos.on);
+  off('btn-conjuntos', !modEst.combos.on && !modEst.promos.on && !modEst.cupones.on);
   const og = document.querySelector('[data-grupo="ofertas"]'); if (og) og.classList.toggle('mod-off', !modEst.combos.on && !modEst.promos.on && !modEst.cupones.on);
   for (const id of ['btn-ofertas-ajustes', 'btn-suc-ajustes']) $(id).hidden = esGerente;
 }
