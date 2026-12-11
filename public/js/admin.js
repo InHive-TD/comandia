@@ -2662,7 +2662,7 @@ function pintarCarga(r, cuerpo, imp) {
   if (r.categorias_nuevas.length) notas.push(`${r.confirmado ? 'Categorías creadas' : 'Se crearán las categorías'}: ${r.categorias_nuevas.join(', ')}.`);
   if (r.fotos_sin_usar.length) notas.push(`Fotos del ZIP que ningún platillo usa: ${r.fotos_sin_usar.slice(0, 12).join(', ')}${r.fotos_sin_usar.length > 12 ? ` y ${r.fotos_sin_usar.length - 12} más` : ''}.`);
   if (notas.length) cuerpo.append(impBloque('Avisos', 'aviso', notas));
-  if (imp && !r.confirmado) impFaltantes(r, cuerpo, imp, { sucursal: () => (esGerente ? '' : cmDestino.value) });
+  if (imp && !r.confirmado) impFaltantes(r, cuerpo, imp, { sucursal: () => (esGerente ? '' : cmDestino.value), alCrear: impRegistrarCreado });
   // De cada platillo con error se muestran TODOS sus problemas, pero solo de los primeros 10 (el resto solo se cuenta: se corrige y se vuelve a validar)
   const MAX_CON_ERROR = 10;
   const conError = r.filas.filter((f) => f.errores.length);
@@ -2683,6 +2683,100 @@ function pintarCarga(r, cuerpo, imp) {
   return { n: buenos, etiqueta: `Importar ${buenos} platillo${buenos === 1 ? '' : 's'}` };
 }
 
+/** Lo que se fue creando desde la importación (modificadores, tipos, parrillas…) para listarlo en «Creados». */
+let impCreados = {};
+const impRegistrarCreado = (tipo, nombres) => { impCreados[tipo] = [...(impCreados[tipo] || []), ...nombres]; };
+
+/** Baja un texto como archivo CSV (se abre en Excel; con BOM para que respete los acentos). */
+function descargarCsv(nombre, filas) {
+  const celda = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const blob = new Blob(['\ufeff' + filas.map((f) => f.map(celda).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/**
+ * Resultado de una importación de platillos YA GUARDADA (estándar «B · Desglose por categoría»):
+ * a la izquierda el resumen (X de N, barra creados/actualizados/con error y categorías nuevas) y a la derecha los
+ * platillos agrupados por categoría, cada uno con su etiqueta; lo que no se pudo importar dice por qué.
+ */
+function pintarResultadoCarga(r, cuerpo) {
+  const total = r.filas.length;
+  const buenos = r.nuevos + r.actualizados;
+  const conError = r.con_error > 0;
+  const lado = el('div', 'res-lado');
+  lado.append(el('div', 'res-rotulo', 'Resumen'));
+  const grande = el('div', 'res-grande' + (conError ? ' res-parcial' : ''), `${buenos} de ${total}`);
+  lado.append(grande, el('div', 'res-sub', conError ? `platillos importados · ${r.con_error} con error` : 'platillos importados correctamente'));
+  const barra = el('div', 'res-barra');
+  for (const [n, clase] of [[r.nuevos, 'res-b-ok'], [r.actualizados, 'res-b-act'], [r.con_error, 'res-b-err']]) if (n) { const t = el('span', clase); t.style.width = (100 * n / total) + '%'; barra.append(t); }
+  lado.append(barra);
+  const ley = el('div', 'res-ley');
+  for (const [n, t, clase] of [[r.nuevos, 'creados', 'res-b-ok'], [r.actualizados, 'actualizados', 'res-b-act'], [r.con_error, 'con error', 'res-b-err']]) { const l = el('span', 'res-l'); l.append(el('i', clase), el('b', '', String(n)), ' ' + t); ley.append(l); }
+  lado.append(ley);
+  if (r.categorias_nuevas.length) {
+    lado.append(el('hr'), el('div', 'res-sub', 'Categorías creadas'));
+    const ch = el('div', 'res-chips'); for (const c of r.categorias_nuevas) ch.append(impChip('＋ ' + c, 'info')); lado.append(ch);
+  }
+  const acc = el('div', 'res-acciones');
+  const reporte = el('button', 'btn chico', '⬇ Descargar reporte'); reporte.type = 'button';
+  reporte.addEventListener('click', () => descargarCsv('reporte-importacion-platillos.csv', [['Fila', 'Platillo', 'Categoría', 'Precio', 'Resultado', 'Detalle'], ...r.filas.map((f) => [f.fila, f.nombre, f.categoria, f.precio, ETIQUETA_FINAL[f.accion], [...f.errores, ...f.avisos].join(' · ')])]));
+  acc.append(reporte);
+  if (conError) {
+    const bErr = el('button', 'btn chico', '⬇ Descargar filas con error'); bErr.type = 'button';
+    bErr.addEventListener('click', () => descargarCsv('filas-con-error.csv', [['Fila', 'Platillo', 'Categoría', 'Precio', 'Qué corregir'], ...r.filas.filter((f) => f.accion === 'error').map((f) => [f.fila, f.nombre, f.categoria, f.precio, f.errores.join(' · ')])]));
+    acc.append(bErr);
+  }
+  lado.append(acc);
+
+  const grupos = new Map();
+  for (const f of r.filas) { const k = f.categoria || 'Sin categoría'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); }
+  const lista = el('div', 'res-grupos');
+  for (const [cat, fs] of [...grupos].sort((a, b) => (b[1].some((x) => x.accion === 'error') - a[1].some((x) => x.accion === 'error')))) {
+    const g = el('div', 'res-grupo');
+    const cab = el('div', 'res-gcab', cat);
+    if (r.categorias_nuevas.some((c) => c.toLowerCase() === cat.toLowerCase())) cab.append(impChip('Categoría nueva', 'info'));
+    cab.append(el('span', 'res-gn', `${fs.length} platillo${fs.length === 1 ? '' : 's'}`));
+    g.append(cab);
+    for (const f of fs) {
+      const li = el('div', 'res-item');
+      const izq = el('span', 'res-nom'); izq.append(el('b', '', f.nombre || '(sin nombre)'), el('span', 'res-meta', ` · fila ${f.fila}${Number.isFinite(Number(f.precio)) && f.precio ? ' · ' + dinero.format(Number(f.precio)) : ''}`));
+      for (const e of f.errores) izq.append(el('div', 'imp-msg res-err', '⛔ ' + e));
+      for (const a of f.avisos) if (!/se creará/.test(a)) izq.append(el('div', 'imp-msg', '⚠ ' + a));   // «se creará» ya pasó: está en la pestaña Creados
+      li.append(izq, impChip(ETIQUETA_FINAL[f.accion], TIPO_CARGA[f.accion]));
+      g.append(li);
+    }
+    lista.append(g);
+  }
+  const caja = el('div', 'res-caja'); caja.append(lado, lista);
+
+  /* Pestaña «Creados»: TODO lo que se creó (platillos, categorías, y lo que se dio de alta desde la importación) */
+  const TITULOS = { platillo: 'Platillos creados', categoria: 'Categorías creadas', modificador: 'Modificadores creados', tipo_modificador: 'Tipos de modificador creados', parrilla: 'Parrillas creadas' };
+  const creados = { platillo: r.filas.filter((f) => f.accion === 'crear').map((f) => f.nombre), categoria: r.categorias_nuevas, ...impCreados };
+  const total_creados = Object.values(creados).reduce((n, l) => n + l.length, 0);
+  const panelCreados = el('div', 'res-creados');
+  for (const [k, titulo] of Object.entries(TITULOS)) {
+    const nombres = [...new Set(creados[k] || [])];
+    if (!nombres.length) continue;
+    const sec = el('div', 'res-grupo'); sec.append(el('div', 'res-gcab', titulo));
+    sec.lastChild.append(el('span', 'res-gn', String(nombres.length)));
+    const ch = el('div', 'res-chips res-chips-pad'); for (const n of nombres) ch.append(impChip(n, k === 'platillo' ? 'ok' : 'info')); sec.append(ch);
+    panelCreados.append(sec);
+  }
+  if (!total_creados) panelCreados.append(el('p', 'vacio ayuda', 'En esta importación no se creó nada nuevo: solo se actualizaron platillos existentes.'));
+  impCreados = {};
+
+  const tabs = el('div', 'res-tabs'); tabs.setAttribute('role', 'tablist');
+  const tDes = el('button', 'res-tab activo', 'Desglose'); const tCre = el('button', 'res-tab', `Creados (${total_creados})`);
+  for (const t of [tDes, tCre]) { t.type = 'button'; t.setAttribute('role', 'tab'); }
+  const ver = (creadosActivo) => { caja.hidden = creadosActivo; panelCreados.hidden = !creadosActivo; tDes.classList.toggle('activo', !creadosActivo); tCre.classList.toggle('activo', creadosActivo); tDes.setAttribute('aria-selected', String(!creadosActivo)); tCre.setAttribute('aria-selected', String(creadosActivo)); };
+  tDes.addEventListener('click', () => ver(false)); tCre.addEventListener('click', () => ver(true));
+  tabs.append(tDes, tCre);
+  cuerpo.append(tabs, caja, panelCreados);
+  ver(false);
+}
+const ETIQUETA_FINAL = { crear: 'Nuevo', actualizar: 'Actualizado', error: 'No importado' };
+
 const impPlatillos = montarImportador($('imp-platillos'), {
   titulo: 'Carga masiva de platillos',
   subtitulo: 'Sube muchos platillos de una vez, con su descripción y su foto. Primero verás una vista previa; no se guarda nada hasta que confirmes.',
@@ -2695,7 +2789,7 @@ const impPlatillos = montarImportador($('imp-platillos'), {
   validar: (a) => enviarCarga(a, false),
   pintar: (r, cuerpo, imp) => pintarCarga(r, cuerpo, imp),
   importar: (a) => enviarCarga(a, true),
-  pintarFinal: (r, cuerpo) => { pintarCarga(r, cuerpo); const b = el('button', 'btn', 'Ver platillos'); b.type = 'button'; b.addEventListener('click', () => dlgCarga.close()); return { botones: [b] }; },
+  pintarFinal: (r, cuerpo) => { pintarResultadoCarga(r, cuerpo); const b = el('button', 'btn', 'Ver platillos'); b.type = 'button'; b.addEventListener('click', () => dlgCarga.close()); return { botones: [b] }; },
   alImportar: async (r) => { await cargarCatalogo(); avisar(`Listo: ${r.nuevos} creados, ${r.actualizados} actualizados`); },
 });
 
@@ -2710,6 +2804,7 @@ async function enviarCarga(a, confirmar) {
 }
 
 $('btn-carga').addEventListener('click', async () => {
+  impCreados = {};
   impPlatillos.reiniciar();
   // El dueño elige dónde cargar: la carta general o directo en una sucursal (quedan como platillos propios de ella)
   if (!esGerente) {

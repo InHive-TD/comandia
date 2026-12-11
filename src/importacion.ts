@@ -492,6 +492,9 @@ export async function aplicarCarga(ctx: Contexto, analisis: AnalisisCarga): Prom
   /* Categorías nuevas (solo el dueño; el análisis ya rechazó al gerente) */
   const idsCat = new Map<string, number>();
   for (const c of await filas('SELECT id, nombre FROM categorias WHERE negocio_id = ?', [nid])) idsCat.set(normalizar(String(c['nombre'])), Number(c['id']));
+  // Solo se crean las categorías que usa algún platillo que sí se va a guardar (una fila con error no deja categorías sueltas)
+  const usadas = new Set(preparadas.filter((p) => p.accion !== 'error').map((p) => normalizar(p.categoria)));
+  resultado.categorias_nuevas = resultado.categorias_nuevas.filter((n) => usadas.has(normalizar(n)));
   for (const nombre of resultado.categorias_nuevas) {
     if (idsCat.has(normalizar(nombre))) continue;
     const sig = await fila('SELECT COALESCE(MAX(orden), 0) + 1 AS n FROM categorias WHERE negocio_id = ?', [nid]);

@@ -226,7 +226,7 @@ function dialogoFaltantes(def, items, imp, opts) {
             // «＋ Agregar…» abre el formulario COMPLETO de ese registro (ver ALTAS en comun.js) y lo crea ahí mismo
             inp.value = '';
             const creado = c.alta ? await abrirAlta(c.alta, {}) : null;
-            if (creado) { for (const f of filas) { const s2 = f.ent[c.clave]; if (s2 && ![...s2.options].some((o) => o.value === creado.nombre)) anadirOpcion(s2, creado.nombre, false); } inp.value = creado.nombre; }
+            if (creado) { if (opts.alCrear) opts.alCrear(c.alta, [creado.nombre]); for (const f of filas) { const s2 = f.ent[c.clave]; if (s2 && ![...s2.options].some((o) => o.value === creado.nombre)) anadirOpcion(s2, creado.nombre, false); } inp.value = creado.nombre; }
           }
           // Lo que elijas en la primera fila se propone en las que sigan vacías
           if (inp.value) for (const f of filas) { const s = f.ent[c.clave]; if (s && s !== inp && !s.value) s.value = inp.value; }
@@ -282,10 +282,11 @@ function dialogoFaltantes(def, items, imp, opts) {
         activos.forEach((f, i) => { if (!malos.has(i)) { f.quitado = true; f.tr.hidden = true; } });
         errGlobal.textContent = `${r.creados} creado${r.creados === 1 ? '' : 's'}. Corrige los que quedan y vuelve a intentar.`;
         bSi.disabled = false; bSi.textContent = 'Crear y validar de nuevo';
-        if (r.creados && typeof cargarCatalogo === 'function') cargarCatalogo();
+        if (r.creados) { const malos2 = new Set(r.errores.map((e) => e.indice)); if (opts.alCrear) opts.alCrear(def.tipo, envio.filter((_, i) => !malos2.has(i)).map((x) => x.datos.nombre)); if (typeof cargarCatalogo === 'function') cargarCatalogo(); }
         return;
       }
       d.close();
+      if (opts.alCrear) opts.alCrear(def.tipo, envio.map((x) => x.datos.nombre));
       if (typeof cargarCatalogo === 'function') await cargarCatalogo();
       if (typeof avisar === 'function') avisar(`Listo: ${r.creados} ${r.creados === 1 ? def.etiqueta : def.plural} creado${r.creados === 1 ? '' : 's'}`);
       imp.revalidar();
