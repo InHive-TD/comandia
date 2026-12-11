@@ -334,7 +334,7 @@ export async function vistaPreviaInsumos(nid: number, alcance: number | null, pl
   return (await armarPlan(await contexto(nid, alcance), planilla)).vista;
 }
 
-export async function aplicarInsumos(nid: number, alcance: number | null, creadoPor: number, planilla: Buffer): Promise<{ creados: number; actualizados: number; omitidos: number; errores: Vista['errores'] }> {
+export async function aplicarInsumos(nid: number, alcance: number | null, creadoPor: number, planilla: Buffer): Promise<{ detalle: { items: Vista['items']; categorias_nuevas: string[]; proveedores_nuevos: string[]; unidades_nuevas: string[] }; creados: number; actualizados: number; omitidos: number; errores: Vista['errores'] }> {
   const ctx = await contexto(nid, alcance);
   const { items, vista } = await armarPlan(ctx, planilla);
   let creados = 0, actualizados = 0;
@@ -370,5 +370,5 @@ export async function aplicarInsumos(nid: number, alcance: number | null, creado
       }
     }
   });
-  return { creados, actualizados, omitidos: new Set(vista.errores.map((e) => e.fila)).size, errores: vista.errores };
+  return { detalle: { items: vista.items, categorias_nuevas: vista.categorias_nuevas, proveedores_nuevos: vista.proveedores_nuevos, unidades_nuevas: vista.unidades_nuevas }, creados, actualizados, omitidos: new Set(vista.errores.map((e) => e.fila)).size, errores: vista.errores };
 }

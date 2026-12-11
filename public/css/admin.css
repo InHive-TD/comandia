@@ -1355,7 +1355,7 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .res-grande.res-parcial { color: #b3711a; }
 .res-sub { font-size: .85rem; color: #566660; }
 .res-barra { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #eef1ef; margin-top: 8px; }
-.res-b-ok { background: #0f6b50; } .res-b-act { background: #9bb3a8; } .res-b-err { background: #d6453b; }
+.res-b-ok { background: #0f6b50; } .res-b-act { background: #9bb3a8; } .res-b-err { background: #d6453b; } .res-b-warn { background: #e0a43a; }
 .res-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: .82rem; }
 .res-l { display: inline-flex; align-items: center; gap: 5px; }
 .res-l i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }

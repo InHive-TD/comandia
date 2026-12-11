@@ -260,7 +260,8 @@ export async function vistaPrevia(nid: number, planilla: Buffer): Promise<Vista>
 }
 
 /* ---------------- Aplicar ---------------- */
-export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisiones): Promise<{ platillos: number; preparaciones: number; insumos_creados: number; omitidos: string[]; errores: { fila: number; mensaje: string }[] }> {
+export interface DetalleReceta { nombre: string; tipo: 'platillo' | 'preparacion'; estado: 'guardada' | 'omitida'; ingredientes: number; motivo?: string }
+export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisiones): Promise<{ platillos: number; preparaciones: number; insumos_creados: number; insumos_nuevos: string[]; detalle: DetalleReceta[]; omitidos: string[]; errores: { fila: number; mensaje: string }[] }> {
   const cat = await catalogos(nid);
   const errores: Vista['errores'] = [];
   const leidas = await leerFilas(planilla, cat.propias, errores);
@@ -268,6 +269,8 @@ export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisio
   const omitidos: string[] = [];
   const insMapa = new Map<string, { id: number; unidad: string; gramos: number | null; densidad?: number | null; equiv?: Puentes['equiv'] }>();
   let creados = 0;
+  const insumosNuevos: string[] = [];
+  const detalle: DetalleReceta[] = [];
   const destinoPlatillo = new Map<string, { tipo: 'platillo' | 'preparacion'; id: number } | null>();
   for (const g of vista.platillos) {
     let d: { tipo: 'platillo' | 'preparacion'; id: number } | null = g.destino ? { tipo: g.destino.tipo, id: g.destino.id } : null;
@@ -285,7 +288,7 @@ export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisio
         const u = UNIDADES.includes(elegida) || cat.propias.has(elegida) ? elegida : 'pza';
         const [est, fe] = estandarDe(u);
         const r = await tx.ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, unidad, estandar, factor_estandar) VALUES (?, ?, ?, ?, ?)', [nid, iv.nombre.slice(0, 80), u, est, fe]);
-        insMapa.set(iv.clave, { id: r.insertId, unidad: u, gramos: null }); creados++;
+        insMapa.set(iv.clave, { id: r.insertId, unidad: u, gramos: null }); creados++; insumosNuevos.push(iv.nombre);
       } else {
         const id = Number(dcs);
         const e = cat.insumos.find((i) => i.id === id);
@@ -302,7 +305,7 @@ export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisio
     let platillos = 0, preps = 0;
     for (const [gk, fs] of grupos) {
       const d = destinoPlatillo.get(gk);
-      if (!d) continue;
+      if (!d) { detalle.push({ nombre: fs[0]!.platillo, tipo: 'platillo', estado: 'omitida', ingredientes: fs.length, motivo: 'No se encontró el platillo en el sistema.' }); continue; }
       const sid = Number(gk.split('|')[1]) || 0;
       const lineas = new Map<number, { cantidad: number; unidad: string | null; merma: number }>();
       let malo = false;
@@ -314,23 +317,23 @@ export async function aplicarRecetas(nid: number, planilla: Buffer, dec: Decisio
         const prev = lineas.get(im.id);
         if (prev && prev.unidad === rs.unidad) prev.cantidad += rs.cantidad; else if (!prev) lineas.set(im.id, { cantidad: rs.cantidad, unidad: rs.unidad, merma: f.merma });
       }
-      if (malo || lineas.size === 0) { if (!malo) omitidos.push(`${fs[0]!.platillo}: sin ingredientes válidos`); continue; }
+      if (malo || lineas.size === 0) { if (!malo) omitidos.push(`${fs[0]!.platillo}: sin ingredientes válidos`); detalle.push({ nombre: fs[0]!.platillo, tipo: d.tipo, estado: 'omitida', ingredientes: fs.length, motivo: malo ? 'Un ingrediente tiene una unidad que no es compatible con la del insumo.' : 'Sin ingredientes válidos.' }); continue; }
       if (d.tipo === 'preparacion') {
-        if (lineas.has(d.id)) { omitidos.push(`${fs[0]!.platillo}: una preparación no puede llevarse a sí misma`); continue; }
+        if (lineas.has(d.id)) { omitidos.push(`${fs[0]!.platillo}: una preparación no puede llevarse a sí misma`); detalle.push({ nombre: fs[0]!.platillo, tipo: 'preparacion', estado: 'omitida', ingredientes: lineas.size, motivo: 'Una preparación no puede llevarse a sí misma.' }); continue; }
         await tx.ejecutar('DELETE FROM inv_prep_lineas WHERE prep_id = ?', [d.id]);
         for (const [iid, l] of lineas) await tx.ejecutar('INSERT INTO inv_prep_lineas (prep_id, insumo_id, cantidad, unidad, merma) VALUES (?, ?, ?, ?, ?)', [d.id, iid, Math.round(l.cantidad * 1000) / 1000, l.unidad, l.merma]);
-        preps++;
+        preps++; detalle.push({ nombre: fs[0]!.platillo, tipo: 'preparacion', estado: 'guardada', ingredientes: lineas.size });
       } else if (sid > 0) {
         await tx.ejecutar('DELETE FROM inv_receta_sucursal WHERE producto_id = ? AND sucursal_id = ?', [d.id, sid]);
         for (const [iid, l] of lineas) await tx.ejecutar('INSERT INTO inv_receta_sucursal (producto_id, sucursal_id, insumo_id, cantidad, unidad, merma) VALUES (?, ?, ?, ?, ?, ?)', [d.id, sid, iid, Math.round(l.cantidad * 1000) / 1000, l.unidad, l.merma]);
-        platillos++;
+        platillos++; detalle.push({ nombre: fs[0]!.platillo, tipo: 'platillo', estado: 'guardada', ingredientes: lineas.size });
       } else {
         await tx.ejecutar('DELETE FROM inv_recetas WHERE producto_id = ?', [d.id]);
         for (const [iid, l] of lineas) await tx.ejecutar('INSERT INTO inv_recetas (producto_id, insumo_id, cantidad, unidad, merma) VALUES (?, ?, ?, ?, ?)', [d.id, iid, Math.round(l.cantidad * 1000) / 1000, l.unidad, l.merma]);
-        platillos++;
+        platillos++; detalle.push({ nombre: fs[0]!.platillo, tipo: 'platillo', estado: 'guardada', ingredientes: lineas.size });
       }
     }
     return { platillos, preps };
   });
-  return { platillos: r.platillos, preparaciones: r.preps, insumos_creados: creados, omitidos, errores };
+  return { platillos: r.platillos, preparaciones: r.preps, insumos_creados: creados, insumos_nuevos: insumosNuevos, detalle, omitidos, errores };
 }

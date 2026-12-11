@@ -67,9 +67,21 @@
     for (const x of f.baja_calidad) lf.push('Baja resolución: ' + x);
     for (const x of f.no_imagen) lf.push('No es una imagen válida: ' + x);
     if (lf.length) cuerpo.append(impBloque('Fotos', 'aviso', lf));
-    if (r.insumos_auto && r.insumos_auto.length) cuerpo.append(impBloque(`${r.insumos_auto.length} insumo(s) que las recetas usan y no existían (se crean solo con nombre y unidad)`, 'aviso', r.insumos_auto.map((i) => `${i.nombre} (${i.unidad})`)));
-    if (r.categorias_nuevas.length) cuerpo.append(impBloque('Categorías que se crearán', 'aviso', [r.categorias_nuevas.join(', ')]));
-    if (r.menu.length) {
+    if (!r.confirmado && r.insumos_auto && r.insumos_auto.length) cuerpo.append(impBloque(`${r.insumos_auto.length} insumo(s) que las recetas usan y no existían (se crean solo con nombre y unidad)`, 'aviso', r.insumos_auto.map((i) => `${i.nombre} (${i.unidad})`)));
+    if (!r.confirmado && r.categorias_nuevas.length) cuerpo.append(impBloque('Categorías que se crearán', 'aviso', [r.categorias_nuevas.join(', ')]));
+    if (r.menu.length && r.confirmado) {
+      impResultadoFinal(cuerpo, {
+        unidad: ['platillo', 'platillos'], sub: 'platillos del menú importados',
+        acciones: { crear: { etq: 'Nuevo', chip: 'ok', kpi: 'Platillos creados', leyenda: 'creados' }, actualizar: { etq: 'Actualizado', chip: 'info', kpi: 'Platillos actualizados', leyenda: 'actualizados' } },
+        items: r.menu.map((m) => ({ nombre: m.nombre, grupo: m.categoria || 'Sin categoría', accion: m.accion, meta: `fila ${m.fila} · ${dinero.format(m.precio)}` })),
+        tab2: { titulo: 'Creados', secciones: [
+          { titulo: 'Platillos creados', nombres: r.menu.filter((m) => m.accion === 'crear').map((m) => m.nombre), chip: 'ok' },
+          { titulo: 'Categorías creadas', nombres: r.categorias_nuevas },
+          { titulo: 'Insumos creados desde las recetas', nombres: (r.insumos_auto || []).map((i) => i.nombre) },
+        ], vacio: 'No se creó nada nuevo: solo se actualizó lo que ya existía.' },
+        csv: { nombre: 'reporte-importacion-inicial.csv', cabecera: ['Fila', 'Platillo', 'Categoría', 'Resultado'], fila: (i) => [i.meta.split(' · ')[0].replace('fila ', ''), i.nombre, i.grupo, i.accion] },
+      });
+    } else if (r.menu.length) {
       cuerpo.append(impTabla(['Fila', 'Platillo', 'Categoría', 'Precio', 'Foto', 'Resultado'], r.menu.map((m) => {
         const res = el('span', ''); res.append(impChip(m.accion === 'crear' ? 'Nuevo' : 'Se actualiza', m.accion === 'crear' ? 'ok' : ''));
         return [String(m.fila), m.nombre, m.categoria || '—', dinero.format(m.precio), m.foto === 'ninguna' ? 'Sin foto' : m.foto === 'conserva' ? 'Conserva su foto' : String(m.foto), res];

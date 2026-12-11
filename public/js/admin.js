@@ -2866,6 +2866,26 @@ function pintarFotosSolo(r, cuerpo, imp) {
   const n = r.encajan;
   return { n, etiqueta: `Poner ${n} foto${n === 1 ? '' : 's'}`, botones };
 }
+function pintarResultadoFotos(r, cuerpo) {
+  const items = r.filas.map((f) => ({
+    nombre: f.archivo, grupo: f.platillo ? 'Platillos con foto nueva' : 'Fotos que no se guardaron',
+    accion: f.aplicada ? (f.tenia_foto ? 'reemplazada' : 'puesta') : f.tipo === 'exacta' || f.tipo === 'parecida' ? 'error' : 'omitida',
+    meta: f.platillo ? `→ ${f.platillo}${f.tipo === 'parecida' ? ` · parecido ${f.confianza}%` : ''}` : '',
+    errores: f.aplicada === false && f.aviso ? [f.aviso] : [], avisos: f.aplicada ? [] : f.aplicada === undefined && f.aviso ? [f.aviso] : [],
+  }));
+  impResultadoFinal(cuerpo, {
+    unidad: ['foto', 'fotos'], sub: 'fotos puestas',
+    acciones: {
+      puesta: { etq: 'Foto puesta', chip: 'ok', kpi: 'Fotos nuevas', leyenda: 'nuevas' },
+      reemplazada: { etq: 'Reemplazó la anterior', chip: 'info', kpi: 'Fotos reemplazadas', leyenda: 'reemplazadas' },
+      omitida: { etq: 'No encaja', chip: 'warn', kpi: 'No encajan', leyenda: 'no encajan', malo: true },
+      error: { etq: 'No se guardó', chip: 'err', kpi: 'Con error', leyenda: 'con error', malo: true },
+    },
+    items,
+    tab2: { titulo: 'Sin foto', secciones: [{ titulo: 'Platillos que siguen sin foto', nombres: r.sin_foto, chip: 'warn' }], vacio: 'Todos tus platillos ya tienen foto.' },
+    csv: { nombre: 'reporte-fotos.csv', cabecera: ['Archivo', 'Platillo', 'Resultado', 'Detalle'], fila: (i) => [i.nombre, (i.meta || '').replace(/^→ /, ''), i.accion, [...i.errores, ...i.avisos].join(' · ')] },
+  });
+}
 const impFotos = montarImportador($('imp-fotos'), {
   titulo: 'Cargar fotos de platillos',
   subtitulo: 'Sube un ZIP con fotos y se ligan a los platillos que ya tienes. Verás cuáles encajan y cuáles no; no se guarda nada hasta que confirmes.',
@@ -2877,7 +2897,7 @@ const impFotos = montarImportador($('imp-fotos'), {
   validar: (a) => enviarFotosSolo(a, false),
   pintar: (r, cuerpo, imp) => pintarFotosSolo(r, cuerpo, imp),
   importar: (a) => enviarFotosSolo(a, true),
-  pintarFinal: (r, cuerpo, imp) => { pintarFotosSolo(r, cuerpo, imp); const b = el('button', 'btn', 'Ver platillos'); b.type = 'button'; b.addEventListener('click', () => dlgFotos.close()); return { botones: [b] }; },
+  pintarFinal: (r, cuerpo) => { pintarResultadoFotos(r, cuerpo); const b = el('button', 'btn', 'Ver platillos'); b.type = 'button'; b.addEventListener('click', () => dlgFotos.close()); return { botones: [b] }; },
   alImportar: async (r) => { await cargarCatalogo(); avisar(`Listo: ${r.aplicadas} foto${r.aplicadas === 1 ? '' : 's'} puesta${r.aplicadas === 1 ? '' : 's'}`); },
 });
 async function enviarFotosSolo(a, confirmar) {

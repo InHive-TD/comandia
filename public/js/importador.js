@@ -299,3 +299,111 @@ function dialogoFaltantes(def, items, imp, opts) {
   document.body.append(d); d.showModal();
   const primero = d.querySelector('input,select'); if (primero) primero.focus();
 }
+
+
+/* ------------------------------------------------------------------------------------------------
+ * Resultado final estándar de CUALQUIER importación ya guardada («B · Desglose»):
+ * resumen con barra, tarjetas-botón que filtran, desglose por grupo, pestaña de detalle y reportes CSV.
+ *   cfg = {
+ *     unidad: ['insumo', 'insumos'],              // cómo se cuenta cada elemento
+ *     sub: 'insumos importados',                   // «N de M …»
+ *     acciones: { crear: { etq: 'Nuevo', chip: 'ok', kpi: 'Insumos creados' }, actualizar: {…}, error: {…, malo: true}, omitido: {…} },
+ *     items: [{ nombre, grupo, accion, meta, errores: [], avisos: [] }],
+ *     tab2: { titulo: 'Creados', secciones: [{ titulo, nombres: [], chip: 'ok' }], vacio: 'No se creó nada nuevo.' },   // opcional
+ *     csv: { nombre: 'reporte.csv', cabecera: [...], fila: (it) => [...] },
+ *   }
+ * ---------------------------------------------------------------------------------------------- */
+function impDescargarCsv(nombre, filas) {
+  const celda = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const blob = new Blob(['\ufeff' + filas.map((f) => f.map(celda).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function impResultadoFinal(cuerpo, cfg) {
+  const [uno, varios] = cfg.unidad;
+  const cuenta = (n) => `${n} ${n === 1 ? uno : varios}`;
+  const items = cfg.items;
+  const total = items.length;
+  const claves = Object.keys(cfg.acciones);
+  const n = (k) => items.filter((i) => i.accion === k).length;
+  const malos = claves.filter((k) => cfg.acciones[k].malo);
+  const nMalos = malos.reduce((t, k) => t + n(k), 0);
+  const buenos = total - nMalos;
+
+  const lado = el('div', 'res-lado');
+  lado.append(el('div', 'res-rotulo', 'Resumen'));
+  lado.append(el('div', 'res-grande' + (nMalos ? ' res-parcial' : ''), `${buenos} de ${total}`), el('div', 'res-sub', nMalos ? `${cfg.sub} · ${nMalos} con problema` : `${cfg.sub} correctamente`));
+  const barra = el('div', 'res-barra');
+  const clase = { ok: 'res-b-ok', info: 'res-b-act', '': 'res-b-act', warn: 'res-b-warn', err: 'res-b-err' };
+  for (const k of claves) { const c = n(k); if (c) { const t = el('span', clase[cfg.acciones[k].chip] || 'res-b-act'); t.style.width = (100 * c / total) + '%'; barra.append(t); } }
+  lado.append(barra);
+  const ley = el('div', 'res-ley');
+  for (const k of claves) { const c = n(k); if (!c) continue; const l = el('span', 'res-l'); l.append(el('i', clase[cfg.acciones[k].chip] || 'res-b-act'), el('b', '', String(c)), document.createTextNode(' ' + (cfg.acciones[k].leyenda || cfg.acciones[k].etq.toLowerCase()))); ley.append(l); }
+  lado.append(ley);
+  const acc = el('div', 'res-acciones');
+  if (cfg.csv) {
+    const rep = boton('⬇ Descargar reporte', () => impDescargarCsv(cfg.csv.nombre, [cfg.csv.cabecera, ...items.map(cfg.csv.fila)]), 'btn chico');
+    acc.append(rep);
+    if (nMalos) acc.append(boton('⬇ Descargar los que fallaron', () => impDescargarCsv('con-problemas-' + cfg.csv.nombre, [cfg.csv.cabecera, ...items.filter((i) => cfg.acciones[i.accion].malo).map(cfg.csv.fila)]), 'btn chico'));
+  }
+  lado.append(acc);
+
+  const grupos = new Map();
+  for (const it of items) { const k = it.grupo || 'General'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); }
+  const lista = el('div', 'res-grupos');
+  for (const [g, fs] of [...grupos].sort((a, b) => (b[1].filter((x) => cfg.acciones[x.accion].malo).length - a[1].filter((x) => cfg.acciones[x.accion].malo).length))) {
+    const caja = el('div', 'res-grupo');
+    const cab = el('div', 'res-gcab', g); cab.append(el('span', 'res-gn', cuenta(fs.length))); caja.append(cab);
+    for (const it of fs) {
+      const li = el('div', 'res-item'); li.dataset.accion = it.accion;
+      const izq = el('span', 'res-nom'); izq.append(el('b', '', it.nombre || '(sin nombre)'));
+      if (it.meta) izq.append(el('span', 'res-meta', ' · ' + it.meta));
+      for (const e of it.errores || []) izq.append(el('div', 'imp-msg res-err', '⛔ ' + e));
+      for (const a of it.avisos || []) izq.append(el('div', 'imp-msg', '⚠ ' + a));
+      li.append(izq, impChip(cfg.acciones[it.accion].etq, cfg.acciones[it.accion].chip));
+      caja.append(li);
+    }
+    lista.append(caja);
+  }
+  const caja = el('div', 'res-caja'); caja.append(lado, lista);
+
+  let filtro = '';
+  const kpis = el('div', 'res-kpis');
+  const aplicar = () => {
+    for (const g of lista.children) {
+      let vis = 0;
+      for (const it of g.querySelectorAll('.res-item')) { const ok = !filtro || it.dataset.accion === filtro; it.hidden = !ok; if (ok) vis++; }
+      g.hidden = vis === 0;
+      const gn = g.querySelector('.res-gn'); if (gn) gn.textContent = cuenta(vis);
+    }
+    for (const b of kpis.children) b.classList.toggle('activo', b.dataset.filtro === filtro);
+  };
+  for (const k of claves) {
+    const c = n(k); const a = cfg.acciones[k];
+    const b = el('button', 'res-kpi ' + (a.malo ? (c ? 'k-err' : '') : a.chip === 'ok' ? 'k-ok' : a.chip === 'info' ? 'k-info' : '')); b.type = 'button'; b.dataset.filtro = k; b.disabled = c === 0;
+    b.append(el('strong', '', String(c)), el('span', '', a.kpi || a.etq));
+    b.addEventListener('click', () => { filtro = filtro === k ? '' : k; aplicar(); });
+    kpis.append(b);
+  }
+  const desglose = el('div', 'res-desglose'); desglose.append(kpis, caja);
+  if (!cfg.tab2) { cuerpo.append(desglose); return; }
+
+  const panel = el('div', 'res-creados');
+  let cuantos = 0;
+  for (const sec of cfg.tab2.secciones) {
+    const nombres = [...new Set(sec.nombres || [])]; if (!nombres.length) continue;
+    cuantos += nombres.length;
+    const g = el('div', 'res-grupo'); const cab = el('div', 'res-gcab', sec.titulo); cab.append(el('span', 'res-gn', String(nombres.length))); g.append(cab);
+    const ch = el('div', 'res-chips res-chips-pad'); for (const x of nombres) ch.append(impChip(x, sec.chip || 'info')); g.append(ch);
+    panel.append(g);
+  }
+  if (!cuantos) panel.append(el('p', 'vacio ayuda', cfg.tab2.vacio || 'No hay nada que mostrar aquí.'));
+  const tabs = el('div', 'res-tabs'); tabs.setAttribute('role', 'tablist');
+  const t1 = el('button', 'res-tab activo', 'Desglose'); const t2 = el('button', 'res-tab', `${cfg.tab2.titulo} (${cuantos})`);
+  for (const t of [t1, t2]) { t.type = 'button'; t.setAttribute('role', 'tab'); }
+  const ver = (dos) => { desglose.hidden = dos; panel.hidden = !dos; t1.classList.toggle('activo', !dos); t2.classList.toggle('activo', dos); t1.setAttribute('aria-selected', String(!dos)); t2.setAttribute('aria-selected', String(dos)); };
+  t1.addEventListener('click', () => ver(false)); t2.addEventListener('click', () => ver(true));
+  tabs.append(t1, t2);
+  cuerpo.append(tabs, desglose, panel);
+  ver(false);
+}

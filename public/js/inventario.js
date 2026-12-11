@@ -668,7 +668,18 @@ function abrirImportarInsumos() {
     },
     importar: (a) => enviar(a, true),
     pintarFinal: (r, c) => {
-      c.append(impResumen([[plural(r.creados, 'creado', 'creados'), 'ok'], [plural(r.actualizados, 'actualizado', 'actualizados'), ''], ...(r.omitidos ? [[`${r.omitidos} fila(s) omitida(s)`, 'warn']] : [])]));
+      const d = r.detalle || { items: [], categorias_nuevas: [], proveedores_nuevos: [], unidades_nuevas: [] };
+      const items = [
+        ...d.items.map((it) => ({ nombre: it.nombre, grupo: it.accion === 'crear' ? 'Insumos nuevos' : 'Insumos actualizados', accion: it.accion, meta: `fila ${it.fila}${it.presentaciones ? ` · ${plural(it.presentaciones, 'presentación', 'presentaciones')}` : ''}` })),
+        ...r.errores.map((e) => ({ nombre: `Fila ${e.fila}`, grupo: 'Filas que no se importaron', accion: 'error', errores: [e.mensaje] })),
+      ];
+      impResultadoFinal(c, {
+        unidad: ['insumo', 'insumos'], sub: 'insumos importados',
+        acciones: { crear: { etq: 'Nuevo', chip: 'ok', kpi: 'Insumos creados', leyenda: 'creados' }, actualizar: { etq: 'Actualizado', chip: 'info', kpi: 'Insumos actualizados', leyenda: 'actualizados' }, error: { etq: 'No importado', chip: 'err', kpi: 'Con error', leyenda: 'con error', malo: true } },
+        items,
+        tab2: { titulo: 'Creados', secciones: [{ titulo: 'Insumos creados', nombres: d.items.filter((it) => it.accion === 'crear').map((it) => it.nombre), chip: 'ok' }, { titulo: 'Categorías creadas', nombres: d.categorias_nuevas }, { titulo: 'Proveedores creados', nombres: d.proveedores_nuevos }, { titulo: 'Unidades propias creadas', nombres: d.unidades_nuevas }], vacio: 'No se creó nada nuevo: solo se actualizaron insumos existentes.' },
+        csv: { nombre: 'reporte-importacion-insumos.csv', cabecera: ['Insumo', 'Resultado', 'Detalle'], fila: (it) => [it.nombre, it.accion, [it.meta, ...(it.errores || [])].filter(Boolean).join(' · ')] },
+      });
       const b = el('button', 'btn', 'Ver insumos'); b.type = 'button'; b.addEventListener('click', cerrar); return { botones: [b] };
     },
     alImportar: async (r) => { await cargarInventario(); avisar(`Listo: ${r.creados} creado${r.creados === 1 ? '' : 's'}, ${r.actualizados} actualizado${r.actualizados === 1 ? '' : 's'}${r.omitidos ? ` · ${r.omitidos} fila(s) omitida(s)` : ''}`); },

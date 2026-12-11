@@ -342,7 +342,18 @@ const rcImp = montarImportador($('imp-recetas'), {
   pintar: (v, c) => rciPintar(v, c),
   importar: (a) => rciEnviar(a, true),
   pintarFinal: (r, c) => {
-    c.append(impResumen([[`${r.platillos} receta${r.platillos === 1 ? '' : 's'} guardada${r.platillos === 1 ? '' : 's'}`, 'ok'], ...(r.preparaciones ? [[`${r.preparaciones} preparación(es)`, 'ok']] : []), ...(r.insumos_creados ? [[`${r.insumos_creados} insumo(s) nuevo(s)`, 'ok']] : []), ...(r.omitidos.length ? [[`${r.omitidos.length} omitido(s)`, 'warn']] : [])]));
+    const det = r.detalle || [];
+    const items = [
+      ...det.map((d) => ({ nombre: d.nombre, grupo: d.estado === 'guardada' ? (d.tipo === 'preparacion' ? 'Preparaciones' : 'Platillos') : 'No se guardaron', accion: d.estado === 'guardada' ? 'crear' : 'error', meta: `${d.ingredientes} ingrediente${d.ingredientes === 1 ? '' : 's'}`, errores: d.motivo ? [d.motivo] : [] })),
+      ...r.errores.map((e) => ({ nombre: `Fila ${e.fila}`, grupo: 'Filas que no se leyeron', accion: 'error', errores: [e.mensaje] })),
+    ];
+    impResultadoFinal(c, {
+      unidad: ['receta', 'recetas'], sub: 'recetas guardadas',
+      acciones: { crear: { etq: 'Guardada', chip: 'ok', kpi: 'Recetas guardadas', leyenda: 'guardadas' }, error: { etq: 'No guardada', chip: 'err', kpi: 'Con problema', leyenda: 'con problema', malo: true } },
+      items,
+      tab2: { titulo: 'Creados', secciones: [{ titulo: 'Insumos creados', nombres: r.insumos_nuevos || [], chip: 'ok' }], vacio: 'No se creó ningún insumo nuevo.' },
+      csv: { nombre: 'reporte-importacion-recetas.csv', cabecera: ['Receta', 'Resultado', 'Detalle'], fila: (it) => [it.nombre, it.accion === 'crear' ? 'guardada' : 'no guardada', [it.meta, ...(it.errores || [])].filter(Boolean).join(' · ')] },
+    });
     const b = el('button', 'btn', 'Ver recetas'); b.type = 'button'; b.addEventListener('click', () => dlgImp.close());
     return { botones: [b] };
   },
