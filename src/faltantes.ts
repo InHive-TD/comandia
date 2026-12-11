@@ -19,6 +19,7 @@ export interface CampoFaltante {
   ayuda?: string;
   opciones?: string[];          // catálogo: lo que ya existe
   crearOpcion?: string;         // catálogo: texto de «＋ Agregar…»
+  alta?: string;                // catálogo: tipo de registro cuyo formulario completo se abre al elegir «＋ Agregar…» (ver ALTAS en comun.js)
   porDefecto?: string;
 }
 export interface DefFaltante { tipo: TipoFaltante; etiqueta: string; plural: string; puede: boolean; porque?: string; campos: CampoFaltante[] }
@@ -46,7 +47,7 @@ export async function definiciones(ctx: Ctx): Promise<Record<TipoFaltante, DefFa
       tipo: 'modificador', etiqueta: 'modificador', plural: 'modificadores', puede: true,
       campos: [
         { clave: 'nombre', etiqueta: 'Nombre', obligatorio: true, tipo: 'texto' },
-        { clave: 'grupo', etiqueta: 'Tipo', obligatorio: true, tipo: 'catalogo', opciones: grupos, crearOpcion: '＋ Agregar tipo…', ayuda: 'La sección donde aparece: Con, Sin, Quitar…' },
+        { clave: 'grupo', etiqueta: 'Tipo', obligatorio: true, tipo: 'catalogo', opciones: grupos, crearOpcion: '＋ Agregar tipo…', alta: 'tipo_modificador', ayuda: 'La sección donde aparece: Con, Sin, Quitar…' },
         { clave: 'precio', etiqueta: 'Cobro extra', obligatorio: true, tipo: 'precio', porDefecto: '0', ayuda: '0 = sin costo. Lo demás se completa después en Modificadores.' },
       ],
     },

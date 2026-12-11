@@ -607,6 +607,87 @@ async function pedirMotivoControl(control, titulo) {
 }
 
 /**
+ * ALTA COMPLETA (estándar de todo «＋ Agregar…»): al elegir esa opción en cualquier desplegable de catálogo se abre el
+ * formulario COMPLETO del registro (no solo el nombre) y se crea ahí mismo, sin salir de la pantalla.
+ * Cada tipo de registro se declara una vez en ALTAS (campos + cómo se guarda); si el registro gana un campo, se agrega
+ * una línea aquí y todos los lugares que lo usan lo muestran. Solo los registros que de verdad únicamente tienen
+ * nombre (categoría de insumo, ubicación…) conservan el campo corto.
+ *   abrirAlta('proveedor', { nombre: 'Lo escrito' }) → Promise<{ id, nombre, ... } | null>
+ */
+const ALTAS = {
+  tipo_modificador: {
+    titulo: 'Nuevo tipo de modificador', si: 'Crear tipo',
+    campos: [
+      { clave: 'nombre', etiqueta: 'Nombre', obligatorio: true, max: 40, placeholder: 'Ej. Con, Sin, Extra, Salsas' },
+      { clave: 'codigo', etiqueta: 'Código', max: 20, mayus: true, placeholder: 'Ej. S', ayuda: 'Opcional. Único en la empresa; sirve para escribir rápido.' },
+      { clave: 'descripcion', etiqueta: 'Descripción', largo: true, max: 200, placeholder: 'Qué significa este tipo. Ej. «Sin»: ingredientes que el cliente pide quitar.' },
+    ],
+    guardar: async (d) => { await enviarJson(API + 'admin/extras.php', { accion: 'grupo_crear', ...d }); return { nombre: d.nombre }; },
+  },
+  proveedor: {
+    titulo: 'Nuevo proveedor', si: 'Crear proveedor',
+    campos: [
+      { clave: 'nombre', etiqueta: 'Nombre', obligatorio: true, max: 80 },
+      { clave: 'contacto', etiqueta: 'Contacto', max: 80 },
+      { clave: 'telefono', etiqueta: 'Teléfono', max: 30 },
+      { clave: 'correo', etiqueta: 'Correo', max: 150 },
+      { clave: 'dias_entrega', etiqueta: 'Días de entrega', numero: true, ayuda: 'Cuántos días tarda en entregar, normalmente.' },
+      { clave: 'minimo_compra', etiqueta: 'Compra mínima ($)', numero: true },
+      { clave: 'notas', etiqueta: 'Notas', largo: true, max: 300 },
+    ],
+    guardar: async (d) => { const r = await enviarJson(API + 'admin/inventario.php', { accion: 'proveedor_crear', ...d }); return { id: String(r.id), nombre: d.nombre }; },
+  },
+};
+
+function abrirAlta(tipo, inicial = {}) {
+  const def = ALTAS[tipo];
+  return new Promise((resolver) => {
+    const d = document.createElement('dialog'); d.className = 'dlg-confirmar dlg-alta';
+    const h = document.createElement('h3'); h.textContent = def.titulo; d.append(h);
+    const cuerpo = document.createElement('div'); cuerpo.className = 'alta-campos'; d.append(cuerpo);
+    const ent = {};
+    for (const c of def.campos) {
+      const l = document.createElement('label'); l.className = 'alta-campo' + (c.largo ? ' alta-ancho' : '');
+      const t = document.createElement('span'); t.textContent = c.etiqueta + (c.obligatorio ? ' *' : '');
+      if (c.ayuda) { const i = document.createElement('span'); i.className = 'info-i'; i.textContent = 'ⓘ'; i.title = c.ayuda; t.append(' ', i); }
+      const inp = document.createElement(c.largo ? 'textarea' : 'input');
+      if (c.largo) inp.rows = 2; else inp.type = c.numero ? 'number' : 'text';
+      if (c.numero) { inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal'; }
+      if (c.max) inp.maxLength = c.max;
+      if (c.placeholder) inp.placeholder = c.placeholder;
+      inp.autocomplete = 'off'; inp.value = inicial[c.clave] ?? '';
+      if (c.mayus) inp.addEventListener('input', () => { inp.value = inp.value.toLocaleUpperCase('es-MX'); });
+      l.append(t, inp); cuerpo.append(l); ent[c.clave] = inp;
+    }
+    const err = document.createElement('p'); err.className = 'confirmar-error'; d.append(err);
+    const fila = document.createElement('div'); fila.className = 'confirmar-botones';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'btn'; no.textContent = 'Cancelar';
+    const si = document.createElement('button'); si.type = 'button'; si.className = 'btn principal'; si.textContent = def.si || 'Crear';
+    fila.append(no, si); d.append(fila);
+    let respuesta = null;
+    const guardar = async () => {
+      err.textContent = '';
+      const datos = {};
+      for (const c of def.campos) {
+        const v = ent[c.clave].value.trim();
+        ent[c.clave].classList.toggle('mal', !!c.obligatorio && v === '');
+        if (c.obligatorio && v === '') { err.textContent = 'Completa los campos marcados con *.'; ent[c.clave].focus(); return; }
+        datos[c.clave] = v;
+      }
+      si.disabled = true;
+      try { respuesta = await def.guardar(datos); d.close(); }
+      catch (e) { err.textContent = e.message; si.disabled = false; }
+    };
+    si.addEventListener('click', guardar);
+    no.addEventListener('click', () => d.close());
+    d.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.tagName !== 'TEXTAREA') { ev.preventDefault(); guardar(); } });
+    d.addEventListener('close', () => { d.remove(); resolver(respuesta); });
+    document.body.append(d); d.showModal();
+    (ent[def.campos[0].clave]).focus();
+  });
+}
+
+/**
  * Selector desplegable estándar del sistema: grupos que se pueden expandir/colapsar, búsqueda y, al final, una opción «＋ Nuevo…»
  * para crear lo que falta sin salir de la pantalla. Se comporta como un <select>: `.value` y el evento 'change'.
  *   grupos: [{ etiqueta, items: [[valor, texto], ...] }] o una función que los devuelve (se evalúa al abrir; etiqueta null = sin grupo)

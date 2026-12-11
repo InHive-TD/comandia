@@ -145,16 +145,16 @@ function selectorProveedor(d, valor) {
   const caja = el('div', 'inv-unidad'); caja.append(sel);
   if (!d.puede_editar_catalogo) { caja.resolver = async () => sel.value; Object.defineProperty(caja, 'value', { get: () => sel.value }); return caja; }
   sel.append(new Option('＋ Nuevo proveedor…', '__nuevo'));
-  const nombre = entrada('text', '', { maxLength: 80, placeholder: 'Nombre del proveedor' }); nombre.hidden = true;
-  sel.addEventListener('change', () => { nombre.hidden = sel.value !== '__nuevo'; if (!nombre.hidden) nombre.focus(); });
-  caja.append(nombre);
+  let previo = sel.value;
+  // Al elegir «＋ Nuevo proveedor…» se abre el formulario completo del proveedor (contacto, teléfono, entrega…) y se crea ahí mismo
+  sel.addEventListener('change', async () => {
+    if (sel.value !== '__nuevo') { previo = sel.value; return; }
+    sel.value = previo;
+    const p = await abrirAlta('proveedor', {});
+    if (p) { const o = new Option(p.nombre, p.id); sel.insertBefore(o, sel.querySelector('option[value="__nuevo"]')); sel.value = p.id; previo = p.id; if (d.proveedores) d.proveedores.push({ id: Number(p.id), nombre: p.nombre }); }
+  });
   Object.defineProperty(caja, 'value', { get: () => sel.value });
-  caja.resolver = async () => {
-    if (sel.value !== '__nuevo') return sel.value;
-    if (!nombre.value.trim()) return '';
-    const r = await enviarJson(API + 'admin/inventario.php', { accion: 'proveedor_crear', nombre: nombre.value.trim() });
-    return String(r.id);
-  };
+  caja.resolver = async () => sel.value;
   return caja;
 }
 function selector(opciones, valor) { const s = el('select'); for (const [v, t] of opciones) s.append(new Option(t, String(v))); s.value = String(valor ?? ''); return s; }

@@ -223,9 +223,10 @@ function dialogoFaltantes(def, items, imp, opts) {
         inp.dataset.nuevas = '';
         inp.addEventListener('change', async () => {
           if (inp.value === '__nueva') {
-            const nombre = await pedirTexto('Nombre nuevo', { si: 'Agregar' });
+            // «＋ Agregar…» abre el formulario COMPLETO de ese registro (ver ALTAS en comun.js) y lo crea ahí mismo
             inp.value = '';
-            if (nombre && nombre.trim()) { const t = nombre.trim(); for (const f of filas) { const s = f.ent[c.clave]; if (s && ![...s.options].some((o) => o.value === t)) anadirOpcion(s, t, false); if (s) s.dataset.nuevas += '|' + t; } inp.value = t; }
+            const creado = c.alta ? await abrirAlta(c.alta, {}) : null;
+            if (creado) { for (const f of filas) { const s2 = f.ent[c.clave]; if (s2 && ![...s2.options].some((o) => o.value === creado.nombre)) anadirOpcion(s2, creado.nombre, false); } inp.value = creado.nombre; }
           }
           // Lo que elijas en la primera fila se propone en las que sigan vacías
           if (inp.value) for (const f of filas) { const s = f.ent[c.clave]; if (s && s !== inp && !s.value) s.value = inp.value; }

@@ -1323,3 +1323,12 @@ dialog.dlg-faltantes { width: min(720px, 94vw); max-width: 94vw; }
 .falta-msg { font-size: .82rem; color: #b00020; }
 .falta-msg:empty { display: none; }
 @media (max-width: 600px) { .falta-tr { grid-template-columns: 1fr 32px; } .falta-th { display: none; } }
+
+/* Alta completa («＋ Agregar…» abre el formulario del registro) */
+dialog.dlg-alta { width: min(94vw, 520px); }
+.alta-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 10px 0; }
+.alta-campo { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; }
+.alta-campo input, .alta-campo textarea { width: 100%; font-weight: 400; }
+.alta-campo .mal { border-color: #c0392b; box-shadow: 0 0 0 1px #c0392b; }
+.alta-ancho { grid-column: 1 / -1; }
+@media (max-width: 480px) { .alta-campos { grid-template-columns: 1fr; } }
