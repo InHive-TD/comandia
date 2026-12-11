@@ -2849,8 +2849,8 @@ function pintarFotosSolo(r, cuerpo, imp) {
   });
   cuerpo.append(impTabla(['Archivo', 'Platillo', 'Resultado'], filas, 300));
   const botones = [];
-  if (!r.confirmado && r.filas.some((f) => f.tipo !== 'exacta')) {
-    const b = el('button', 'btn', 'ZIP con nombres corregidos'); b.type = 'button';
+  if (!r.confirmado && r.filas.some((f) => f.tipo === 'parecida')) {
+    const b = el('button', 'btn', 'ZIP con nombres corregidos'); b.type = 'button'; b.title = 'Descarga tu mismo ZIP con las fotos «parecidas» renombradas con el nombre exacto de su platillo, para que la próxima vez encajen solas';
     b.addEventListener('click', async () => {
       imp.error(''); b.disabled = true;
       try {
@@ -2864,7 +2864,7 @@ function pintarFotosSolo(r, cuerpo, imp) {
     botones.push(b);
   }
   const n = r.encajan;
-  return { n, etiqueta: `Poner ${n} foto${n === 1 ? '' : 's'}`, botones };
+  return { n, etiqueta: `Importar ${n} foto${n === 1 ? '' : 's'}`, botones };
 }
 function pintarResultadoFotos(r, cuerpo) {
   const items = r.filas.map((f) => ({
