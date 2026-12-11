@@ -5175,7 +5175,7 @@ function cnTarjeta(k) {
   sm.append(tt, rs); d.append(sm);
   const cuerpo = el('div', 'desp-cuerpo');
   const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = k.nombre || ''; nombre.placeholder = 'Ej. Tacos';
-  const ln = el('label', 'promo-campo'); ln.append(el('span', 'fa-et', 'Nombre'), nombre);
+  const ln = el('label', 'promo-campo'); const msgNombre = el('span', 'campo-msg'); msgNombre.hidden = true; ln.append(el('span', 'fa-et', 'Nombre'), nombre, msgNombre);
   const arbol = cnArbol(cnDatos.categorias, cnDatos.productos, k.categorias || [], k.productos || [], k.modificadores || {}, cambio);
   cuerpo.append(ln, arbol.el);
   // Lista propia por sucursal: sustituye a la global en esa sucursal
@@ -5209,9 +5209,19 @@ function cnTarjeta(k) {
     rs.textContent = `${v.categorias.length} categoría${v.categorias.length === 1 ? '' : 's'} · ${v.productos.length} platillo${v.productos.length === 1 ? '' : 's'} suelto${v.productos.length === 1 ? '' : 's'}`;
     if (resPropias) resPropias();
   };
-  nombre.addEventListener('input', cambio);
+  const msgArbol = el('p', 'campo-msg'); msgArbol.hidden = true; arbol.el.before(msgArbol);
+  const limpiar = () => { nombre.classList.remove('campo-error'); msgNombre.hidden = true; msgArbol.hidden = true; };
+  nombre.addEventListener('input', () => { limpiar(); cambio(); });
   const t = {
     id: k.id || null, el: d,
+    /** Revisa lo obligatorio antes de guardar: marca el campo en rojo, abre la tarjeta y devuelve el aviso (o null si está completo). */
+    validar: () => {
+      limpiar();
+      const v = arbol.leer();
+      if (!nombre.value.trim()) { nombre.classList.add('campo-error'); msgNombre.textContent = 'Falta el nombre del conjunto.'; msgNombre.hidden = false; d.open = true; nombre.focus(); return 'Falta el nombre de un conjunto.'; }
+      if (!v.categorias.length && !v.productos.length) { msgArbol.textContent = 'Elige al menos una categoría o un platillo.'; msgArbol.hidden = false; d.open = true; return `El conjunto «${nombre.value.trim()}» no tiene nada elegido.`; }
+      return null;
+    },
     leer: () => {
       const por = {}; for (const x of propias) if (x.on.checked) por[x.id] = x.a2.leer();
       const v = arbol.leer();
@@ -5262,6 +5272,11 @@ async function cnCargar() { cnDatos = await pedir(API + 'admin/conjuntos.php'); 
 async function cnGuardar() {
   $('cn-error').textContent = '';
   try {
+    // primero se revisa TODO lo obligatorio; si falta algo no se guarda nada (así no queda a medias)
+    for (const t of cnTarjetas) {
+      const falta = t.validar();
+      if (falta) { $('cn-error').textContent = falta; avisar(falta + ' Completa los campos marcados en rojo.', true); t.el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return false; }
+    }
     const base = JSON.parse(cnBase);
     for (const id of cnBorrados) await enviarJson(API + 'admin/conjuntos.php', { accion: 'borrar', id });
     for (const t of cnTarjetas) {
@@ -5269,16 +5284,17 @@ async function cnGuardar() {
       if (t.id && antes && JSON.stringify(antes) === JSON.stringify(x)) continue;
       await enviarJson(API + 'admin/conjuntos.php', { accion: 'guardar', ...x });
     }
+    $('cn-error').textContent = '';
     avisar('Conjuntos guardados');
     await cnCargar();
     return true;
-  } catch (err) { $('cn-error').textContent = err.message; return false; }
+  } catch (err) { $('cn-error').textContent = err.message; avisar(err.message, true); return false; }
 }
 PAG['dlg-conjuntos'] = { sucio: cnSucio, guardar: cnGuardar };
 $('cn-nuevo').addEventListener('click', () => {
   const t = cnTarjeta({ nombre: '' }); cnTarjetas.push(t);
-  const cont = $('cn-lista'); if (cont.querySelector('p.ayuda')) cont.replaceChildren();
-  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); acActualizar();
+  const cont = $('cn-lista'); if (cont.querySelector(':scope > p.ayuda:not(.cn-sin)')) cont.replaceChildren();   // solo el aviso de «no hay conjuntos», nunca las tarjetas
+  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); cnBarra(); acActualizar();
 });
 $('btn-conjuntos').addEventListener('click', async () => {
   $('cn-error').textContent = '';
