@@ -2646,97 +2646,75 @@ $('cp-cerrar').addEventListener('click', () => dlgPedidosQr.close());
 /*  Carga masiva de platillos (plantilla de Excel + ZIP de fotos)      */
 /* ------------------------------------------------------------------ */
 const dlgCarga = $('dlg-carga');
-const ETIQUETA_CARGA = { crear: '➕ Nuevo', actualizar: '✏️ Actualiza', error: '⛔ Error' };
-const ETIQUETA_FOTO = { nueva: '🖼 Foto nueva', conserva: '🖼 Conserva la actual', ninguna: 'Sin foto', falta: '⚠️ Foto no encontrada' };
-let cargaListaParaImportar = false;   // ya se revisó la planilla actual y se puede confirmar
+const ETIQUETA_CARGA = { crear: 'Nuevo', actualizar: 'Se actualiza', error: 'Error' };
+const ETIQUETA_FOTO = { nueva: 'Foto nueva', conserva: 'Conserva la actual', ninguna: 'Sin foto', falta: 'Foto no encontrada' };
+const TIPO_CARGA = { crear: 'ok', actualizar: 'gris', error: 'err' };
+let cmDestino = null;   // «Cargar en» (solo administrador general con varias sucursales)
 
-/** Pinta la vista previa (o el resultado final, cuando ya se importó). */
-function pintarCarga(r) {
-  const caja = $('cm-resultado');
-  caja.hidden = false;
-  $('cm-titulo').textContent = r.confirmado ? '✅ Carga terminada' : 'Vista previa (todavía no se guardó nada)';
-  const chips = [
-    ['cm-ok', `${r.nuevos} ${r.confirmado ? 'creados' : 'nuevos'}`],
-    ['cm-ok', `${r.actualizados} ${r.confirmado ? 'actualizados' : 'se actualizan'}`],
-    [r.con_error ? 'cm-mal' : 'cm-ok', `${r.con_error} con error${r.con_error ? (r.confirmado ? ' (no se guardaron)' : ' (se omiten)') : ''}`],
-  ];
-  $('cm-resumen').replaceChildren(...chips.map(([c, t]) => el('span', 'cm-chip ' + c, t)));
+/** Vista previa (o resultado final) de la carga de platillos, dentro del importador estándar. */
+function pintarCarga(r, cuerpo) {
+  cuerpo.append(impResumen([
+    [`${r.nuevos} ${r.confirmado ? 'creados' : 'nuevos'}`, 'ok'],
+    [`${r.actualizados} ${r.confirmado ? 'actualizados' : 'se actualizan'}`, ''],
+    [`${r.con_error} con error${r.con_error ? (r.confirmado ? ' (no se guardaron)' : ' (se omiten)') : ''}`, r.con_error ? 'err' : ''],
+  ]));
   const notas = [];
   if (r.categorias_nuevas.length) notas.push(`${r.confirmado ? 'Categorías creadas' : 'Se crearán las categorías'}: ${r.categorias_nuevas.join(', ')}.`);
   if (r.fotos_sin_usar.length) notas.push(`Fotos del ZIP que ningún platillo usa: ${r.fotos_sin_usar.slice(0, 12).join(', ')}${r.fotos_sin_usar.length > 12 ? ` y ${r.fotos_sin_usar.length - 12} más` : ''}.`);
-  $('cm-extra').textContent = notas.join(' ');
-  $('cm-extra').hidden = notas.length === 0;
-
-  const lista = $('cm-filas');
-  lista.replaceChildren();
-  for (const f of r.filas) {
-    const fila = el('div', 'cm-fila cm-' + f.accion);
-    const cab = el('div', 'cm-cab');
-    cab.append(el('span', 'cm-est', ETIQUETA_CARGA[f.accion]), el('strong', 'cm-nombre', f.nombre || '(sin nombre)'), el('span', 'cm-fn', `fila ${f.fila}`));
-    const det = el('div', 'cm-det', [f.categoria, f.precio ? dinero.format(Number(f.precio)) : '', f.codigo ? `código ${f.codigo}` : '', ETIQUETA_FOTO[f.foto]].filter(Boolean).join(' · '));
-    fila.append(cab, det);
-    for (const e of f.errores) fila.append(el('div', 'cm-msg cm-msg-error', '⛔ ' + e));
-    for (const a of f.avisos) fila.append(el('div', 'cm-msg cm-msg-aviso', '⚠️ ' + a));
-    lista.append(fila);
-  }
+  if (notas.length) cuerpo.append(impBloque('Avisos', 'aviso', notas));
+  const filas = r.filas.map((f) => {
+    const msgs = [...f.errores.map((e) => '⛔ ' + e), ...f.avisos.map((a) => '⚠ ' + a)];
+    const res = el('span', ''); res.append(impChip(ETIQUETA_CARGA[f.accion], TIPO_CARGA[f.accion]));
+    for (const m of msgs) res.append(el('div', 'imp-msg', m));
+    return [String(f.fila), f.nombre || '(sin nombre)', f.categoria || '—', f.precio ? dinero.format(Number(f.precio)) : '—', ETIQUETA_FOTO[f.foto] || '—', res];
+  });
+  cuerpo.append(impTabla(['Fila', 'Platillo', 'Categoría', 'Precio', 'Foto', 'Resultado'], filas, 200));
   const buenos = r.nuevos + r.actualizados;
-  $('cm-importar').hidden = r.confirmado || buenos === 0;
-  $('cm-importar').textContent = `Importar ${buenos} platillo${buenos === 1 ? '' : 's'}`;
-  $('cm-ver').hidden = !r.confirmado;
-  caja.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return { n: buenos, etiqueta: `Importar ${buenos} platillo${buenos === 1 ? '' : 's'}` };
 }
 
+const impPlatillos = montarImportador($('imp-platillos'), {
+  titulo: 'Carga masiva de platillos',
+  subtitulo: 'Sube muchos platillos de una vez, con su descripción y su foto. Primero verás una vista previa; no se guarda nada hasta que confirmes.',
+  plantillas: [{ texto: 'Descargar plantilla (Excel)', href: '../api/admin/productos-plantilla.php' }],
+  archivos: [{ clave: 'planilla', etiqueta: 'tu planilla (.xlsx)', aceptar: '.xlsx' }, { clave: 'fotos', etiqueta: 'el ZIP de fotos', aceptar: '.zip', opcional: true }],
+  ayuda: ['<b>Un platillo por fila.</b> La plantilla ya trae tus categorías, parrillas y modificadores como listas.',
+    'En la columna <i>Foto</i> escribe el nombre del archivo (ej. <code>taco-arrachera.jpg</code>); si la dejas vacía pero el platillo tiene <i>Código</i>, se usa <code>CÓDIGO.jpg</code>.'],
+  opciones: [(() => { const l = el('label', 'sel-destino', 'Cargar en '); cmDestino = el('select'); l.append(cmDestino); l.hidden = true; cmDestino.cajaLabel = l; cmDestino.addEventListener('change', () => impPlatillos.invalidar()); return l; })()],
+  textoValidar: 'Validar planilla',
+  validar: (a) => enviarCarga(a, false),
+  pintar: (r, cuerpo) => pintarCarga(r, cuerpo),
+  importar: (a) => enviarCarga(a, true),
+  pintarFinal: (r, cuerpo) => { pintarCarga(r, cuerpo); const b = el('button', 'btn', 'Ver platillos'); b.type = 'button'; b.addEventListener('click', () => dlgCarga.close()); return { botones: [b] }; },
+  alImportar: async (r) => { await cargarCatalogo(); avisar(`Listo: ${r.nuevos} creados, ${r.actualizados} actualizados`); },
+});
+
 /** Envía la planilla (y el ZIP) al servidor. confirmar = false → solo vista previa. */
-async function enviarCarga(confirmar) {
+async function enviarCarga(a, confirmar) {
   const datos = new FormData();
-  datos.append('planilla', $('cm-planilla').files[0]);
-  if ($('cm-zip').files[0]) datos.append('fotos', $('cm-zip').files[0]);
+  datos.append('planilla', a.planilla);
+  if (a.fotos) datos.append('fotos', a.fotos);
   datos.append('confirmar', confirmar ? '1' : '0');
-  if (!esGerente && $('cm-destino').value) datos.append('sucursal', $('cm-destino').value);
+  if (!esGerente && cmDestino.value) datos.append('sucursal', cmDestino.value);
   return pedir(API + 'admin/productos-importar.php', { method: 'POST', body: datos });
 }
 
 $('btn-carga').addEventListener('click', async () => {
-  $('cm-error').textContent = '';
+  impPlatillos.reiniciar();
   // El dueño elige dónde cargar: la carta general o directo en una sucursal (quedan como platillos propios de ella)
   if (!esGerente) {
     try {
       const r = await pedir(API + 'admin/sucursales.php');
-      const sel = $('cm-destino');
-      const previo = sel.value;
-      sel.replaceChildren(new Option('Carta general de la empresa', ''));
-      for (const s of r.sucursales.filter((x) => x.activa)) sel.append(new Option('Solo en la sucursal: ' + s.nombre + (s.carta_propia ? ' (carta propia)' : ''), String(s.id)));
+      const previo = cmDestino.value;
+      cmDestino.replaceChildren(new Option('Carta general de la empresa', ''));
+      for (const s of r.sucursales.filter((x) => x.activa)) cmDestino.append(new Option('Solo en la sucursal: ' + s.nombre + (s.carta_propia ? ' (carta propia)' : ''), String(s.id)));
       const quiere = /^\d+$/.test(filtroCarta) ? filtroCarta : previo;   // si estás viendo la carta de una sucursal, la carga va ahí
-      sel.value = [...sel.options].some((o) => o.value === quiere) ? quiere : '';
-      $('cm-destino-caja').hidden = r.sucursales.length < 2;
-    } catch { $('cm-destino-caja').hidden = true; }
+      cmDestino.value = [...cmDestino.options].some((o) => o.value === quiere) ? quiere : '';
+      cmDestino.cajaLabel.hidden = r.sucursales.length < 2;
+    } catch { cmDestino.cajaLabel.hidden = true; }
   }
   abrirPagina(dlgCarga, 'btn-carga');
 });
-$('cm-form').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  $('cm-error').textContent = '';
-  const b = $('cm-revisar');
-  b.disabled = true; b.textContent = 'Revisando…';
-  try { pintarCarga(await enviarCarga(false)); }
-  catch (err) { $('cm-error').textContent = err.message; $('cm-resultado').hidden = true; }
-  finally { b.disabled = false; b.textContent = 'Revisar planilla'; }
-});
-// Si cambian los archivos, la vista previa anterior ya no vale
-for (const id of ['cm-planilla', 'cm-zip', 'cm-destino']) $(id).addEventListener('change', () => { $('cm-resultado').hidden = true; });
-$('cm-importar').addEventListener('click', async () => {
-  $('cm-error').textContent = '';
-  const b = $('cm-importar');
-  b.disabled = true; b.textContent = 'Importando… (puede tardar con muchas fotos)';
-  try {
-    const r = await enviarCarga(true);
-    pintarCarga(r);
-    await cargarCatalogo();
-    avisar(`Listo: ${r.nuevos} creados, ${r.actualizados} actualizados`);
-  } catch (err) { $('cm-error').textContent = err.message; }
-  finally { b.disabled = false; }
-});
-$('cm-ver').addEventListener('click', () => { dlgCarga.close(); });
 $('cm-cerrar').addEventListener('click', () => dlgCarga.close());
 
 /* ------------------------------------------------------------------ */

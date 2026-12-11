@@ -1238,3 +1238,72 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .rc-cab h2 { margin: 0; }
 .rc-activar { gap: 8px; margin: 0; }
 #rc-lista .rc-fila { padding-left: 2.4rem; }   /* sangría bajo el nombre de cada grupo (platillos, preparaciones y modificadores) */
+
+/* ---------- Importador estándar (todas las importaciones de Excel/ZIP) ---------- */
+.imp { display: grid; gap: 18px; }
+.imp-cab { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+.imp-tit { flex: 1 1 340px; min-width: 0; }
+.imp-tit h2 { margin: 0; }
+.imp-tit .ayuda { margin: 6px 0 0; max-width: 620px; }
+.imp-acc { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.imp-acc .btn { min-height: 44px; padding: 0 20px; font-weight: 700; white-space: nowrap; }
+.imp-acc .btn:disabled { background: #e3e8e5; border-color: #e3e8e5; color: #7b8983; cursor: not-allowed; }
+.imp-prog { list-style: none; margin: 0; padding: 14px 18px; display: flex; align-items: center; gap: 14px; border: 1px solid var(--color-borde); border-radius: 14px; background: var(--color-tarjeta, #fff); }
+.imp-paso { display: flex; align-items: center; gap: 10px; flex: none; font-weight: 700; font-size: .92rem; }
+.imp-paso:not(:last-child)::after { content: ''; flex: 1; height: 2px; min-width: 28px; background: var(--color-borde); margin-left: 4px; }
+.imp-prog { flex-wrap: wrap; }
+.imp-paso { flex: 1 1 auto; }
+.imp-paso:last-child { flex: none; }
+.imp-num { display: inline-flex; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; align-items: center; justify-content: center; font-size: .8rem; background: #e8edea; color: #66756e; flex: none; }
+.imp-paso.hecho .imp-num { background: var(--color-principal); color: #fff; }
+.imp-paso.act .imp-num { background: #fff; color: var(--color-principal); border: 2px solid var(--color-principal); }
+.imp-paso.pend .imp-pt { color: #66756e; }
+.imp-zona { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+.imp-arch { flex: 1.6 1 360px; min-width: 0; display: grid; gap: 12px; align-content: start; }
+.imp-ayuda { flex: 1 1 240px; min-width: 0; border: 1px solid var(--color-borde); border-radius: 12px; padding: 16px 18px; background: #fafcfb; display: grid; gap: 10px; align-content: start; }
+.imp-ayuda h3 { margin: 0; font-size: 1rem; }
+.imp-ayuda .btn { justify-self: start; }
+.imp-ayuda .imp-sec { background: #fff; }
+.imp-tips { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .85rem; color: #4f5f58; line-height: 1.45; }
+.imp-tips code { background: #eef1ef; border-radius: 5px; padding: 0 4px; }
+.imp-opc { display: grid; gap: 8px; }
+.imp-dz { border: 2px dashed #b4c2bb; border-radius: 12px; background: #fafcfb; padding: 34px 18px; display: grid; gap: 8px; justify-items: center; text-align: center; transition: border-color .15s, background .15s; }
+.imp-dz.sobre, .imp-dz:hover { border-color: var(--color-principal); background: #f3faf6; }
+.imp-dz-t { font-weight: 700; font-size: 1rem; }
+.imp-dz-s { font-size: .86rem; color: #566660; max-width: 420px; line-height: 1.4; }
+.imp-compacta .imp-dz { padding: 14px 18px; grid-auto-flow: column; justify-content: space-between; text-align: left; }
+.imp-compacta .imp-dz-s { display: none; }
+.imp-filas { display: grid; gap: 8px; }
+.imp-fila { display: flex; align-items: center; gap: 10px; border: 1.5px dashed var(--color-borde); border-radius: 10px; padding: 8px 12px; min-height: 40px; }
+.imp-fila.lleno { border: 1.5px solid #9fd0bb; background: #f1faf5; }
+.imp-tick { color: var(--color-principal); font-weight: 800; }
+.imp-nom { flex: 1; min-width: 0; font-weight: 600; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-nom.hueco { font-weight: 500; color: #566660; }
+.imp-peso { font-size: .8rem; color: #566660; }
+.imp-x { min-height: 30px; padding: 0 8px; border: 0; background: transparent; color: #566660; }
+.imp-res { border-top: 1px solid var(--color-borde); padding-top: 16px; display: grid; gap: 12px; }
+.imp-vacio { display: grid; gap: 4px; justify-items: center; text-align: center; padding: 28px 12px; border: 1.5px dashed var(--color-borde); border-radius: 12px; color: #566660; font-size: .92rem; }
+.imp-vacio strong { color: inherit; color: var(--color-texto, #1c2b25); }
+.imp-resumen { display: flex; flex-wrap: wrap; gap: 8px; }
+.imp-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 13px; font-size: .8rem; font-weight: 700; white-space: nowrap; background: #eef1ef; color: #44524c; }
+.imp-chip.imp-ok { background: #e3f3ec; color: #0b5640; }
+.imp-chip.imp-warn { background: #fdf0d9; color: #7a4300; }
+.imp-chip.imp-err { background: #fde6e3; color: #8a1c10; }
+.imp-tabla { border: 1px solid var(--color-borde); border-radius: 10px; background: #fff; overflow-x: auto; }
+.imp-tr { display: grid; grid-template-columns: repeat(var(--cols), minmax(90px, 1fr)); gap: 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--color-borde); font-size: .88rem; min-width: 560px; }
+.imp-tr > span { min-width: 0; overflow-wrap: anywhere; }
+.imp-th { background: #f1f5f3; border-top: 0; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #566660; border-radius: 10px 10px 0 0; }
+.imp-mas { padding: 10px 14px; border-top: 1px solid var(--color-borde); font-size: .84rem; color: #566660; }
+.imp-bloque { border-radius: 10px; padding: 10px 14px; font-size: .88rem; }
+.imp-bloque ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.imp-b-error { background: #fff3f1; border: 1px solid #f1c4bd; color: #8a1c10; }
+.imp-b-aviso { background: #fff9e8; border: 1px solid #efd9a0; color: #6e4a00; }
+.imp-sel { display: grid; gap: 8px; }
+@media (max-width: 640px) { .imp-paso .imp-pt { display: none; } .imp-paso.act .imp-pt { display: inline; } .imp-acc { width: 100%; } .imp-acc .btn { flex: 1; } }
+.imp-msg { font-size: .8rem; margin-top: 2px; color: #7a4300; }
+.imp-opc label { display: grid; gap: 4px; font-weight: 600; font-size: .88rem; }
+.imp-opc label.casilla { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.imp-opc label.casilla input { width: auto; min-height: 0; }
+.imp-opc select { width: 100%; }
+dialog.dlg-ancho:has(.imp) { width: min(1000px, 94vw); max-width: none; }
+dialog:not(.pagina) .imp-cab { position: sticky; top: 0; z-index: 4; background: var(--color-tarjeta, #fff); padding: 8px 56px 8px 0; margin: -8px 0 0; }

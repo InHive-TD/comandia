@@ -633,48 +633,48 @@ async function abrirDuplicados() {
   document.body.append(dlg); dlg.showModal(); await pintar();
 }
 
-/** Importar insumos desde Excel: vista previa y confirmación (la plantilla y sus columnas las define el servidor). */
+/** Importar insumos desde Excel con el importador estándar (la plantilla y sus columnas las define el servidor). */
 function abrirImportarInsumos() {
   const dlg = el('dialog', 'dlg-ancho');
   const caja = el('div', 'formulario dialogo');
-  const archivo = el('input'); archivo.type = 'file'; archivo.accept = '.xlsx';
-  const vista = el('div'); const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
-  const cerrar = boton('Cerrar', () => { dlg.close(); dlg.remove(); }, 'btn');
-  const ok = boton('Guardar insumos', async () => {
-    err.textContent = '';
-    try {
-      const r = await enviar(true);
-      dlg.close(); dlg.remove();
-      await cargarInventario();
-      avisar(`Listo: ${r.creados} creado${r.creados === 1 ? '' : 's'}, ${r.actualizados} actualizado${r.actualizados === 1 ? '' : 's'}${r.omitidos ? ` · ${r.omitidos} fila(s) omitida(s)` : ''}`);
-    } catch (e) { err.textContent = e.message; }
-  }, 'btn principal'); ok.hidden = true;
-  const enviar = async (confirmar) => {
-    const f = archivo.files[0]; if (!f) throw new Error('Elige la planilla de Excel (.xlsx).');
-    const datos = new FormData(); datos.append('planilla', f); datos.append('confirmar', confirmar ? '1' : '0');
+  const sitio = el('div');
+  const cerrar = () => { dlg.close(); dlg.remove(); };
+  const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  const enviar = (a, confirmar) => {
+    const datos = new FormData(); datos.append('planilla', a.planilla); datos.append('confirmar', confirmar ? '1' : '0');
     return pedir(API + 'admin/insumos-importar.php', { method: 'POST', body: datos });
   };
-  archivo.addEventListener('change', async () => {
-    err.textContent = ''; vista.replaceChildren(); ok.hidden = true;
-    if (!archivo.files[0]) return;
-    try {
-      const v = await enviar(false);
-      vista.append(el('p', 'ayuda', `${v.filas} fila${v.filas === 1 ? '' : 's'} leída${v.filas === 1 ? '' : 's'}: ${v.crear} insumo${v.crear === 1 ? '' : 's'} nuevo${v.crear === 1 ? '' : 's'} y ${v.actualizar} por actualizar.`));
-      const nota = (t, l) => { if (l.length) vista.append(el('p', 'ayuda', `${t}: ${l.join(', ')}.`)); };
+  const imp = montarImportador(sitio, {
+    titulo: 'Importar insumos desde Excel',
+    subtitulo: 'Si el insumo ya existe se actualiza solo en lo que escribas; si no, se crea. Verás una vista previa antes de guardar.',
+    plantillas: [
+      { texto: 'Plantilla Excel', href: API + 'admin/insumos-plantilla.php', titulo: 'Archivo en blanco con listas desplegables e instrucciones' },
+      { texto: 'Exportar mis insumos', href: API + 'admin/insumos-plantilla.php?datos=1', titulo: 'Descarga tus insumos actuales en Excel: edítalos y vuelve a subirlos para actualizarlos' },
+    ],
+    archivos: [{ clave: 'planilla', etiqueta: 'tu planilla (.xlsx)', aceptar: '.xlsx' }],
+    ayuda: ['Descarga la plantilla (o exporta tus insumos), llénala o edítala y súbela.'],
+    textoValidar: 'Validar planilla',
+    validar: (a) => enviar(a, false),
+    pintar: (v, c) => {
+      c.append(impResumen([[plural(v.filas, 'fila leída', 'filas leídas'), ''], [plural(v.crear, 'insumo nuevo', 'insumos nuevos'), 'ok'], [`${v.actualizar} por actualizar`, ''], [plural(v.errores.length, 'problema', 'problemas'), v.errores.length ? 'err' : '']]));
+      const notas = [];
+      const nota = (t, l) => { if (l.length) notas.push(`${t}: ${l.join(', ')}.`); };
       nota('Categorías nuevas', v.categorias_nuevas); nota('Proveedores nuevos', v.proveedores_nuevos); nota('Unidades propias nuevas', v.unidades_nuevas);
-      for (const a of v.avisos) vista.append(el('p', 'ayuda', a));
-      if (v.errores.length) { const e = el('div', 'msg-error'); e.append(el('strong', '', `${v.errores.length} problema${v.errores.length === 1 ? '' : 's'} (esas filas se omiten):`)); for (const x of v.errores.slice(0, 15)) e.append(el('div', '', `Fila ${x.fila}: ${x.mensaje}`)); vista.append(e); }
-      const lista = el('div', 'inv-imp-lista');
-      for (const it of v.items.slice(0, 60)) { const l = el('div', 'inv-imp-fila'); l.append(el('span', it.accion === 'crear' ? 'chip ex-res todos' : 'chip', it.accion === 'crear' ? 'Nuevo' : 'Actualiza'), document.createTextNode(' ' + it.nombre + (it.presentaciones ? ` · ${it.presentaciones} presentación${it.presentaciones === 1 ? '' : 'es'}` : ''))); lista.append(l); }
-      if (v.items.length > 60) lista.append(el('p', 'ayuda', `… y ${v.items.length - 60} más.`));
-      vista.append(lista);
-      ok.hidden = v.items.length === 0;
-    } catch (e) { err.textContent = e.message; }
+      if (v.avisos.length) notas.push(...v.avisos);
+      if (notas.length) c.append(impBloque('Avisos', 'aviso', notas));
+      if (v.errores.length) c.append(impBloque(`${plural(v.errores.length, 'problema', 'problemas')} (esas filas se omiten)`, 'error', v.errores.slice(0, 15).map((x) => `Fila ${x.fila}: ${x.mensaje}`)));
+      c.append(impTabla(['Insumo', 'Resultado', 'Presentaciones'], v.items.map((it) => { const r = el('span'); r.append(impChip(it.accion === 'crear' ? 'Nuevo' : 'Se actualiza', it.accion === 'crear' ? 'ok' : '')); return [it.nombre, r, it.presentaciones ? String(it.presentaciones) : '—']; }), 60));
+      return { n: v.items.length, etiqueta: `Importar ${plural(v.items.length, 'insumo', 'insumos')}` };
+    },
+    importar: (a) => enviar(a, true),
+    pintarFinal: (r, c) => {
+      c.append(impResumen([[plural(r.creados, 'creado', 'creados'), 'ok'], [plural(r.actualizados, 'actualizado', 'actualizados'), ''], ...(r.omitidos ? [[`${r.omitidos} fila(s) omitida(s)`, 'warn']] : [])]));
+      const b = el('button', 'btn', 'Ver insumos'); b.type = 'button'; b.addEventListener('click', cerrar); return { botones: [b] };
+    },
+    alImportar: async (r) => { await cargarInventario(); avisar(`Listo: ${r.creados} creado${r.creados === 1 ? '' : 's'}, ${r.actualizados} actualizado${r.actualizados === 1 ? '' : 's'}${r.omitidos ? ` · ${r.omitidos} fila(s) omitida(s)` : ''}`); },
   });
-  const acc = el('div', 'acciones-dialogo'); acc.append(cerrar, ok);
-  caja.append(el('h2', '', 'Importar insumos desde Excel'),
-    el('p', 'ayuda', 'Descarga la plantilla (o exporta tus insumos), llénala o edítala y súbela. Si el insumo ya existe se actualiza solo en lo que escribas; si no, se crea. Verás una vista previa antes de guardar.'),
-    archivo, vista, err, acc);
+  const acc = el('div', 'acciones-dialogo'); acc.append(boton('Cerrar', cerrar, 'btn'));
+  caja.append(sitio, acc);
   dlg.append(caja); document.body.append(dlg); dlg.showModal();
 }
 

@@ -325,28 +325,39 @@ $('form-receta').addEventListener('submit', async (ev) => {
   } catch (err) { $('rc-ed-error').textContent = err.message; }
 });
 
-/* ---- Importar desde Excel (vista previa → decisiones → guardar) ---- */
+/* ---- Importar desde Excel (vista previa → decisiones → guardar), con el importador estándar ---- */
 const dlgImp = $('dlg-rc-importar');
 let rciDecisiones = { productos: {}, insumos: {} };
-$('rc-importar').addEventListener('click', () => { $('rci-archivo').value = ''; $('rci-vista').replaceChildren(); $('rci-error').textContent = ''; $('rci-confirmar').hidden = true; dlgImp.showModal(); });
+const rcImp = montarImportador($('imp-recetas'), {
+  titulo: 'Importar recetas desde Excel',
+  subtitulo: 'Una fila por ingrediente. Verás una vista previa antes de guardar; la receta que subas reemplaza a la que ya tenía el platillo.',
+  plantillas: [
+    { texto: 'Plantilla en blanco', href: '../api/admin/recetas-plantilla.php' },
+    { texto: 'Plantilla con mis platillos', href: '../api/admin/recetas-plantilla.php?platillos=1', titulo: 'Trae todos tus platillos y las recetas que ya tienen, para completarlas o corregirlas' },
+  ],
+  archivos: [{ clave: 'planilla', etiqueta: 'tu planilla (.xlsx)', aceptar: '.xlsx' }],
+  ayuda: ['Columnas: <b>Platillo, Insumo, Cantidad, Unidad</b> (g, kg, ml, pza… o una presentación como «lata»), <b>Merma %</b> y <b>Sucursal</b> (opcional).'],
+  textoValidar: 'Validar planilla',
+  validar: (a) => { rciDecisiones = { productos: {}, insumos: {} }; return rciEnviar(a, false); },
+  pintar: (v, c) => rciPintar(v, c),
+  importar: (a) => rciEnviar(a, true),
+  pintarFinal: (r, c) => {
+    c.append(impResumen([[`${r.platillos} receta${r.platillos === 1 ? '' : 's'} guardada${r.platillos === 1 ? '' : 's'}`, 'ok'], ...(r.preparaciones ? [[`${r.preparaciones} preparación(es)`, 'ok']] : []), ...(r.insumos_creados ? [[`${r.insumos_creados} insumo(s) nuevo(s)`, 'ok']] : []), ...(r.omitidos.length ? [[`${r.omitidos.length} omitido(s)`, 'warn']] : [])]));
+    const b = el('button', 'btn', 'Ver recetas'); b.type = 'button'; b.addEventListener('click', () => dlgImp.close());
+    return { botones: [b] };
+  },
+  alImportar: async (r) => { await rcCargar(); rcPintar(); avisar(`Listo: ${r.platillos} receta${r.platillos === 1 ? '' : 's'}${r.preparaciones ? `, ${r.preparaciones} preparación(es)` : ''}${r.insumos_creados ? `, ${r.insumos_creados} insumo(s) nuevo(s)` : ''}${r.omitidos.length ? ` · ${r.omitidos.length} omitido(s)` : ''}`); },
+});
+$('rc-importar').addEventListener('click', () => { rcImp.reiniciar(); dlgImp.showModal(); });
 $('rci-cancelar').addEventListener('click', () => dlgImp.close());
-async function rciEnviar(confirmar) {
-  const f = $('rci-archivo').files[0];
-  if (!f) throw new Error('Elige la planilla de Excel (.xlsx).');
+async function rciEnviar(a, confirmar) {
   const datos = new FormData();
-  datos.append('planilla', f);
+  datos.append('planilla', a.planilla);
   datos.append('confirmar', confirmar ? '1' : '0');
   datos.append('decisiones', JSON.stringify(rciDecisiones));
   return pedir(API + 'admin/recetas-importar.php', { method: 'POST', body: datos });
 }
-$('rci-archivo').addEventListener('change', async () => {
-  $('rci-error').textContent = ''; $('rci-vista').replaceChildren(); $('rci-confirmar').hidden = true;
-  rciDecisiones = { productos: {}, insumos: {} };
-  if (!$('rci-archivo').files[0]) return;
-  try { rciPintar(await rciEnviar(false)); } catch (err) { $('rci-error').textContent = err.message; }
-});
-function rciPintar(v) {
-  const c = $('rci-vista'); c.replaceChildren();
+function rciPintar(v, c) {
   c.append(el('p', 'ayuda', `${v.filas} fila${v.filas === 1 ? '' : 's'} leída${v.filas === 1 ? '' : 's'}.`));
   if (v.errores.length) { const e = el('div', 'msg-error'); e.append(el('strong', '', `${v.errores.length} fila${v.errores.length === 1 ? '' : 's'} con problema (se omiten):`)); for (const x of v.errores.slice(0, 12)) e.append(el('div', '', `Fila ${x.fila}: ${x.mensaje}`)); c.append(e); }
   c.append(el('h3', '', 'Platillos'));
@@ -384,18 +395,8 @@ function rciPintar(v) {
     s.addEventListener('change', dec); u.addEventListener('change', dec); dec();
     f.append(s, u); c.append(f);
   }
-  $('rci-confirmar').hidden = v.platillos.length === 0;
+  return { n: v.platillos.length, etiqueta: `Guardar ${v.platillos.length} receta${v.platillos.length === 1 ? '' : 's'}` };
 }
-$('rci-confirmar').addEventListener('click', async () => {
-  $('rci-error').textContent = '';
-  try {
-    const r = await rciEnviar(true);
-    dlgImp.close();
-    await rcCargar(); rcPintar();
-    avisar(`Listo: ${r.platillos} receta${r.platillos === 1 ? '' : 's'}${r.preparaciones ? `, ${r.preparaciones} preparación(es)` : ''}${r.insumos_creados ? `, ${r.insumos_creados} insumo(s) nuevo(s)` : ''}${r.omitidos.length ? ` · ${r.omitidos.length} omitido(s)` : ''}`);
-  } catch (err) { $('rci-error').textContent = err.message; }
-});
-
 /** Panel para decir cómo se convierte este insumo a otras medidas: cuánto pesa una pieza y cuánto pesa 1 ml (densidad). Devuelve true si guardó. */
 function abrirPuentes(i) {
   return new Promise((resolver) => {
