@@ -572,6 +572,7 @@ function dialogoAgregarMods() {
 }
 $('f-agregar-mods').addEventListener('click', dialogoAgregarMods);
 
+let fDefectos = new Set();   // modificadores que vienen marcados solo en este platillo (★)
 function pintarExtrasProducto(marcados, precios = {}) {
   const caja = $('f-extras');
   caja.replaceChildren();
@@ -626,16 +627,34 @@ function pintarExtrasProducto(marcados, precios = {}) {
       precio.title = 'Precio de este modificador solo en este platillo (vacío = precio general)';
       precio.dataset.extra = String(x.id);
       if (precios[x.id] !== undefined) precio.value = String(precios[x.id]);
-      const sync = () => { precio.hidden = !caja_.checked; };
-      caja_.addEventListener('change', sync);
+      // ★ = viene marcado al pedir este platillo (si el modificador ya viene marcado en todos, queda fijo)
+      const fijo = !!x.defecto;
+      const estrella = el('button', 'def-pin', '☆'); estrella.type = 'button';
+      const pintaEstrella = () => { const on = fijo || fDefectos.has(x.id); estrella.textContent = on ? '★' : '☆'; estrella.classList.toggle('on', on); estrella.setAttribute('aria-pressed', String(on)); };
+      estrella.title = fijo ? 'Viene marcado en todos los platillos donde aparece (se cambia en Modificadores).' : 'Viene marcado al pedir este platillo';
+      estrella.disabled = fijo;
+      estrella.dataset.extra = String(x.id);
+      estrella.addEventListener('click', (ev) => { ev.preventDefault(); if (fDefectos.has(x.id)) fDefectos.delete(x.id); else fDefectos.add(x.id); pintaEstrella(); acActualizar(); });
+      pintaEstrella();
+      const sync = () => { precio.hidden = !caja_.checked; estrella.hidden = !caja_.checked; };
+      caja_.addEventListener('change', () => { sync(); resumenMods(); });
       sync();
-      fila.append(caja_, texto, precio);
+      fila.append(caja_, texto, estrella, precio);
       caja.append(fila);
       filas.push([caja_, sync]);
     }
-    todos.addEventListener('click', () => filas.forEach(([c, sync]) => { c.checked = true; sync(); }));
-    ninguno.addEventListener('click', () => filas.forEach(([c, sync]) => { c.checked = false; sync(); }));
+    todos.addEventListener('click', () => filas.forEach(([c, sync]) => { c.checked = true; sync(); resumenMods(); }));
+    ninguno.addEventListener('click', () => filas.forEach(([c, sync]) => { c.checked = false; sync(); resumenMods(); }));
   }
+  resumenMods();
+}
+/** Línea de resumen de la sección Modificadores (visible aunque esté colapsada) */
+function resumenMods() {
+  const cajas = [...$('f-extras').querySelectorAll('input[type=checkbox]:checked')];
+  const ids = new Set(cajas.map((c) => Number(c.value)));
+  const tipos = new Set(cajas.map((c) => (extras.find((x) => x.id === Number(c.value)) || {}).grupo || 'Otros'));
+  const marc = [...ids].filter((id) => { const x = extras.find((q) => q.id === id); return x && (x.defecto || fDefectos.has(id)); }).map((id) => (extras.find((q) => q.id === id) || {}).nombre);
+  $('f-mods-res').textContent = ids.size ? `${ids.size} modificador${ids.size === 1 ? '' : 'es'} · ${tipos.size} tipo${tipos.size === 1 ? '' : 's'}` + (marc.length ? ' · ★ ' + marc.join(', ') : '') : 'Ninguno';
 }
 
 
@@ -777,6 +796,8 @@ function abrirFormulario(p = null, categoriaId = null) {
   }
 
   fGruposOrden = p && p.grupos_orden && p.grupos_orden.length ? [...p.grupos_orden] : null;
+  fDefectos = new Set(p ? (p.extras_defecto || []) : []);
+  $('f-mods-det').open = false;
   pintarExtrasProducto(p ? p.extras : extras.filter((x) => x.todos && x.activo).map((x) => x.id), p ? p.extras_precios || {} : {});   // un platillo nuevo trae marcados los que van en todos
 
   if (p) {
@@ -827,7 +848,7 @@ const productoSnap = () => JSON.stringify([
   ['f-disponible', 'f-pedir', 'f-obligatoria', 'f-quitar'].map((i) => $(i).checked),
   [...$('f-extras').querySelectorAll('input[type=checkbox]')].map((c) => c.checked),
   [...$('f-extras').querySelectorAll('input.precio-extra-prod')].map((c) => c.value),
-  fGruposOrden || [], $('f-foto').files.length,
+  fGruposOrden || [], $('f-foto').files.length, [...fDefectos].sort(),
 ]);
 PAG['dlg-producto'] = {
   sucio: () => prBase !== null && dlgProducto.open && productoSnap() !== prBase,
@@ -919,6 +940,7 @@ formProducto.addEventListener('submit', async (ev) => {
     }
     datos.append('precios_extra', JSON.stringify(preciosExtra));
     datos.append('grupos_orden', JSON.stringify(fGruposOrden || []));
+    datos.append('defectos_extra', JSON.stringify([...fDefectos]));
     if ($('f-quitar').checked) datos.append('quitar_foto', '1');
 
     const archivo = $('f-foto').files[0];
@@ -1003,6 +1025,10 @@ function pintarCategorias() {
       }
     });
 
+    const marcadosCat = el('button', 'btn', '★ Marcados');
+    marcadosCat.type = 'button';
+    marcadosCat.title = 'Elegir qué modificadores vienen ya marcados al pedir los platillos de esta categoría';
+    marcadosCat.addEventListener('click', () => dialogoDefectosCategoria(c));
     const tipos = el('button', 'btn', '↕ Modificadores');
     tipos.type = 'button';
     tipos.title = 'Ordenar o quitar los tipos de modificador de los platillos de esta categoría';
@@ -1032,9 +1058,64 @@ function pintarCategorias() {
         catch (err) { avisar(err.message, true); }
       },
     }));
-    fila.append(mover, nombre, guardar, tipos, borrar, el('span', 'cuenta', c.productos === 1 ? '1 platillo' : `${c.productos} platillos`));
+    fila.append(mover, nombre, guardar, marcadosCat, tipos, borrar, el('span', 'cuenta', c.productos === 1 ? '1 platillo' : `${c.productos} platillos`));
     caja.append(fila);
   });
+}
+
+
+/** ★ Modificadores que vienen marcados en todos los platillos de una categoría (los que ya tienen ese modificador). */
+function dialogoDefectosCategoria(c) {
+  const deCat = productos.filter((p) => p.categoria_id === c.id);
+  const info = new Map();   // extra_id → { x, total, marcados }
+  for (const p of deCat) for (const id of p.extras || []) {
+    const x = extras.find((q) => q.id === id); if (!x || !x.activo) continue;
+    const i = info.get(id) || { x, total: 0, marcados: 0 }; i.total++;
+    if (x.defecto || (p.extras_defecto || []).includes(id)) i.marcados++;
+    info.set(id, i);
+  }
+  const d = document.createElement('dialog'); d.className = 'dlg-confirmar dlg-agregar-mods';
+  d.append(el('h3', '', `Marcados por defecto · ${c.nombre}`));
+  d.append(el('p', 'ayuda', 'Lo que marques viene ya seleccionado al pedir cualquier platillo de esta categoría que tenga ese modificador. Cada platillo se puede ajustar después.'));
+  const cuerpo = el('div', 'agm-lista');
+  if (!info.size) cuerpo.append(el('p', 'ayuda', 'Los platillos de esta categoría todavía no tienen modificadores.'));
+  const porTipo = new Map();
+  for (const i of info.values()) { const g = i.x.grupo || 'Otros'; porTipo.set(g, [...(porTipo.get(g) || []), i]); }
+  const cajas = [];
+  for (const g of [...gruposExtras, 'Otros']) {
+    const lista = porTipo.get(g); if (!lista) continue;
+    const caja = el('div', 'agm-tipo'); const cab = el('label', 'agm-cab');
+    const tc = document.createElement('input'); tc.type = 'checkbox';
+    const filas = el('div', 'agm-filas'); const cuenta = el('small', 'agm-cuenta', '');
+    cab.append(tc, el('strong', '', g), cuenta);
+    const items = [];
+    for (const i of lista) {
+      const f = el('label', 'agm-fila'); const cx = document.createElement('input'); cx.type = 'checkbox';
+      cx.checked = i.marcados === i.total; cx.indeterminate = i.marcados > 0 && i.marcados < i.total;
+      const fijo = !!i.x.defecto;   // marcado en todos los platillos desde Modificadores: aquí no se cambia
+      if (fijo) { cx.checked = true; cx.disabled = true; f.title = 'Viene marcado en todos los platillos (se cambia en Modificadores).'; }
+      f.append(cx, el('span', '', i.x.nombre + (i.marcados > 0 && i.marcados < i.total ? ` · en ${i.marcados} de ${i.total}` : '')));
+      const est = () => { const n = items.filter(([, y]) => y.checked).length; tc.checked = n === items.length; tc.indeterminate = n > 0 && n < items.length; cuenta.textContent = `${n}/${items.length}`; };
+      cx.addEventListener('change', () => { cx.indeterminate = false; est(); });
+      items.push([i, cx]); filas.append(f); cajas.push([i, cx]);
+      if (items.length === lista.length) { tc.addEventListener('change', () => { for (const [ii, y] of items) if (!ii.x.defecto) y.checked = tc.checked; est(); }); est(); }
+    }
+    caja.append(cab, filas); cuerpo.append(caja);
+  }
+  d.append(cuerpo);
+  const fila = el('div', 'confirmar-botones');
+  const cancelar = el('button', 'btn', 'Cancelar'); cancelar.type = 'button';
+  const ok = el('button', 'btn principal', 'Aplicar'); ok.type = 'button';
+  cancelar.addEventListener('click', () => d.close());
+  ok.addEventListener('click', async () => {
+    const cambios = cajas.filter(([i, cx]) => !i.x.defecto && !cx.indeterminate && ((cx.checked && i.marcados < i.total) || (!cx.checked && i.marcados > 0))).map(([i, cx]) => ({ extra_id: i.x.id, marcar: cx.checked }));
+    if (!cambios.length) { d.close(); return; }
+    try { await enviarJson(API + 'admin/categorias.php', { accion: 'defectos', id: c.id, cambios }); await cargarCatalogo(); avisar('Marcados por defecto actualizados'); d.close(); }
+    catch (err) { avisar(err.message, true); }
+  });
+  fila.append(cancelar, ok); d.append(fila);
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
 }
 
 function botonMover(texto, etiqueta, desactivado, alClic) {
@@ -5086,7 +5167,8 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
         const todoM = el('button', 'cn-mini', 'Deseleccionar todo'); todoM.type = 'button'; todoM.dataset.todoMods = '1';
         todoM.addEventListener('click', () => {
           descomponer(); sp.add(p.id);
-          if (visibles(p, mods).length === mods.length) sm.set(p.id, new Set());   // quedan todos sin marcar; el platillo sigue elegido para que se escojan a mano
+          const fijos = mods.filter((m) => m.defecto).map((m) => m.id);               // los que vienen marcados en el platillo no se pueden quitar
+          if (visibles(p, mods).length === mods.length && fijos.length < mods.length) sm.set(p.id, new Set(fijos));   // quedan solo los fijos (o ninguno); el platillo sigue elegido para que se escojan a mano
           else sm.delete(p.id);                                                      // todos marcados = cualquier versión
           pintar(); cambio();
         });
@@ -5101,14 +5183,15 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
               const eraCompleta = sc.has(c.id); descomponer();
               const estabaElegido = sp.has(p.id) || eraCompleta; sp.add(p.id);
               // lo marcado ahora: si el platillo ya estaba elegido sin limitar, todos; si apenas se elige con este modificador, solo ese
-              const act = new Set(estabaElegido ? visibles(p, mods) : []);
+              const act = new Set([...(estabaElegido ? visibles(p, mods) : []), ...mods.filter((q) => q.defecto).map((q) => q.id)]);
               if (y.checked) act.add(m.id); else act.delete(m.id);
               const ocultos = [...(sm.get(p.id) || [])].filter((id) => !mods.some((q) => q.id === id));
               if (act.size === mods.length) sm.delete(p.id);                         // todos marcados = cualquier versión
               else sm.set(p.id, new Set(act.size ? [...act, ...ocultos] : []));      // ninguno = a escoger a mano (no guarda limitación)
               pintar(); cambio();
             });
-            f.append(y, el('span', '', m.nombre)); fila.append(f);
+            if (m.defecto) { y.disabled = true; f.title = 'Viene marcado por defecto en este platillo, por eso no se puede quitar aquí.'; f.classList.add('cn-fijo'); }
+            f.append(y, el('span', '', m.defecto ? m.nombre + ' ★' : m.nombre)); fila.append(f);
           }
           bloque.append(fila); cuerpoMods.append(bloque);
         }
@@ -5135,7 +5218,7 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
         const lim = sm.get(p.id) || new Set();
         const elegido = completa || sp.has(p.id);
         x.checked = elegido;
-        const marcados = new Set(elegido ? visibles(p, p.modificadores || []) : []);
+        const marcados = new Set(elegido ? [...visibles(p, p.modificadores || []), ...(p.modificadores || []).filter((m) => m.defecto).map((m) => m.id)] : []);
         if (chipP) {
           const nombres = (p.modificadores || []).filter((m) => lim.has(m.id)).map((m) => m.nombre);
           const sinLimite = !sm.has(p.id);
@@ -5538,3 +5621,6 @@ $('btn-cupones').addEventListener('click', async () => {
   abrirPagina(dlgCupones, 'btn-cupones');
 });
 $('cu-cerrar').addEventListener('click', () => dlgCupones.close());
+
+// Los botones dentro del encabezado de Modificadores no abren ni cierran la sección
+for (const b of $('f-mods-det').querySelectorAll('summary button')) b.addEventListener('click', (ev) => ev.preventDefault());

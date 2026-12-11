@@ -34,6 +34,8 @@ export interface CamposProducto {
   extras: number[];
   /** Precio propio de algunos extras en este platillo: extra_id → precio (los demás usan el precio general). */
   preciosExtra: Map<number, number>;
+  /** Modificadores que vienen marcados solo en este platillo (subconjunto de `extras`); undefined = no tocar */
+  defectos?: number[];
   nombre: string;
   descripcion: string | null;
   categoriaId: number;
@@ -112,6 +114,13 @@ export async function leerCampos(nid: number, alcance: number | null, f: Formula
     }
   }
 
+  // «Viene marcado» en este platillo: JSON [extra_id, ...]; solo cuentan los que el platillo tiene
+  let defectos: number[] | undefined;
+  const crudoDef = f.texto('defectos_extra').trim();
+  if (crudoDef !== '') {
+    try { const a: unknown = JSON.parse(crudoDef); if (Array.isArray(a)) defectos = [...new Set(a.map(Number).filter((n) => Number.isInteger(n) && extras.includes(n)))]; } catch { throw fallo('Los modificadores marcados por defecto no son válidos.'); }
+  }
+
   // Opción obligatoria: hay que tener extras marcados y, si se elige una sección, que alguno sea de ella.
   const obligatorias = f.texto('opciones_obligatorias', '0') === '1' ? 1 : 0;
   let grupoObligatorio: string | null = null;
@@ -142,6 +151,7 @@ export async function leerCampos(nid: number, alcance: number | null, f: Formula
     estacionId: estacionId > 0 ? estacionId : null,
     extras,
     preciosExtra,
+    defectos,
     nombre,
     descripcion: descripcion === '' ? null : descripcion,
     categoriaId,
@@ -173,13 +183,16 @@ async function fotoActual(nid: number, id: number): Promise<string | null> {
 }
 
 /** Deja en producto_extras exactamente los extras indicados (dentro de una transacción). */
-export async function guardarExtras(tx: { ejecutar: (sql: string, p?: unknown[]) => Promise<unknown> }, productoId: number, extras: number[], precios: Map<number, number>, gruposOrden?: string[]): Promise<void> {
+export async function guardarExtras(tx: { ejecutar: (sql: string, p?: unknown[]) => Promise<unknown> }, productoId: number, extras: number[], precios: Map<number, number>, gruposOrden?: string[], defectos?: number[]): Promise<void> {
   if (gruposOrden !== undefined) {
     await tx.ejecutar('DELETE FROM producto_grupo_orden WHERE producto_id = ?', [productoId]);
     for (const [i, g] of gruposOrden.entries()) await tx.ejecutar('INSERT INTO producto_grupo_orden (producto_id, grupo, orden) VALUES (?, ?, ?)', [productoId, g, i]);
   }
   await tx.ejecutar('DELETE FROM producto_extras WHERE producto_id = ?', [productoId]);
   for (const extraId of extras) await tx.ejecutar('INSERT INTO producto_extras (producto_id, extra_id, precio) VALUES (?, ?, ?)', [productoId, extraId, precios.get(extraId) ?? null]);
+  // Lo marcado por defecto solo puede ser de lo que el platillo tiene; si llega la lista, se reemplaza completa
+  await tx.ejecutar('DELETE FROM extra_defecto_platillo WHERE producto_id = ?' + (defectos === undefined && extras.length ? ` AND extra_id NOT IN (${extras.map(() => '?').join(',')})` : ''), defectos === undefined ? [productoId, ...extras] : [productoId]);
+  for (const extraId of defectos ?? []) await tx.ejecutar('INSERT IGNORE INTO extra_defecto_platillo (extra_id, producto_id) VALUES (?, ?)', [extraId, productoId]);
 }
 
 /** GET: la carta completa que ve cada rol, junto con categorías, parrillas y extras. */
@@ -329,7 +342,7 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [nid, destino, c.categoriaId, c.nombre, c.descripcion, c.precio, foto, c.disponible, c.codigo, c.porcion, c.estacionId, c.pedirOpciones, c.obligatorias, c.grupoObligatorio, Number(sig?.['n'])],
               );
-              await guardarExtras(tx, r.insertId, c.extras, c.preciosExtra, c.gruposOrden);
+              await guardarExtras(tx, r.insertId, c.extras, c.preciosExtra, c.gruposOrden, c.defectos);
               return r.insertId;
             });
             reply.code(201);
@@ -355,7 +368,7 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
                         codigo = ?, porcion = ?, estacion_id = ?, pedir_opciones = ?, opciones_obligatorias = ?, grupo_obligatorio = ? WHERE id = ? AND negocio_id = ?`,
                 [c.categoriaId, c.nombre, c.descripcion, c.precio, foto, c.disponible, c.codigo, c.porcion, c.estacionId, c.pedirOpciones, c.obligatorias, c.grupoObligatorio, id, nid],
               );
-              await guardarExtras(tx, id, c.extras, c.preciosExtra, c.gruposOrden);
+              await guardarExtras(tx, id, c.extras, c.preciosExtra, c.gruposOrden, c.defectos);
             });
           } catch (e) {
             await borrarFoto(nueva, nid);

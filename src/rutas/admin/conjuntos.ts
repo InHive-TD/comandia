@@ -26,9 +26,10 @@ export async function rutasAdminConjuntos(app: FastifyInstance): Promise<void> {
         const conjuntos = await leerConjuntos(c);
         const promos = await c.filas('SELECT nombre, conjuntos FROM promociones WHERE negocio_id = ?', [c.nid]);
         // Modificadores ACTIVOS de cada platillo, con su categoría de modificador (grupo)
-        const modsDe = new Map<number, { id: number; nombre: string; grupo: string }[]>();
-        for (const f of await c.filas(`SELECT pe.producto_id, e.id, e.nombre, COALESCE(NULLIF(e.grupo, ''), 'Otros') AS grupo FROM producto_extras pe JOIN extras e ON e.id = pe.extra_id WHERE e.negocio_id = ? AND e.activo = 1 ORDER BY e.orden, e.nombre`, [c.nid])) {
-          const k = Number(f['producto_id']); modsDe.set(k, [...(modsDe.get(k) ?? []), { id: Number(f['id']), nombre: String(f['nombre']), grupo: String(f['grupo']) }]);
+        const modsDe = new Map<number, { id: number; nombre: string; grupo: string; defecto: boolean }[]>();
+        for (const f of await c.filas(`SELECT pe.producto_id, e.id, e.nombre, COALESCE(NULLIF(e.grupo, ''), 'Otros') AS grupo, (e.defecto = 1 OR EXISTS (SELECT 1 FROM extra_defecto_platillo d WHERE d.extra_id = e.id AND d.producto_id = pe.producto_id)) AS defecto FROM producto_extras pe JOIN extras e ON e.id = pe.extra_id WHERE e.negocio_id = ? AND e.activo = 1 ORDER BY e.orden, e.nombre`, [c.nid])) {
+          const k = Number(f['producto_id']); const df = Number(f['defecto']) === 1;
+          modsDe.set(k, [...(modsDe.get(k) ?? []), { id: Number(f['id']), nombre: String(f['nombre']), grupo: String(f['grupo']), defecto: df }]);
         }
         return {
           ok: true, puede_editar: puedeEditar,
@@ -69,11 +70,16 @@ export async function rutasAdminConjuntos(app: FastifyInstance): Promise<void> {
       for (const f of await c.filas('SELECT pe.producto_id, pe.extra_id FROM producto_extras pe JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ?', [c.nid])) {
         const k = Number(f['producto_id']); if (!permitidos.has(k)) permitidos.set(k, new Set()); permitidos.get(k)?.add(Number(f['extra_id']));
       }
+      // lo que viene marcado por defecto en cada platillo (activo): siempre entra en la lista, no se puede quitar
+      const marcadosDe = new Map<number, number[]>();
+      for (const f of await c.filas('SELECT pe.producto_id, e.id FROM producto_extras pe JOIN extras e ON e.id = pe.extra_id JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ? AND e.activo = 1 AND (e.defecto = 1 OR EXISTS (SELECT 1 FROM extra_defecto_platillo d WHERE d.extra_id = e.id AND d.producto_id = pe.producto_id))', [c.nid])) {
+        const k = Number(f['producto_id']); marcadosDe.set(k, [...(marcadosDe.get(k) ?? []), Number(f['id'])]);
+      }
       const limpiarMods = (v: unknown, productos: number[]): Record<number, number[]> => {
         const r: Record<number, number[]> = {};
         if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, l] of Object.entries(v as Record<string, unknown>)) {
           const pid = Number(k); const ok = permitidos.get(pid); if (!ok || !productos.includes(pid)) continue;
-          const a = [...new Set(ids(l))].filter((x) => ok.has(x)); if (a.length) r[pid] = a;
+          const a = [...new Set([...ids(l), ...(marcadosDe.get(pid) ?? [])])].filter((x) => ok.has(x)); if (ids(l).length) r[pid] = a;
         }
         return r;
       };

@@ -64,6 +64,24 @@ export async function rutasCategorias(app: FastifyInstance): Promise<void> {
           });
           return { ok: true };
         }
+        case 'defectos': {
+          // «Viene marcado» para toda la categoría: cada cambio marca o desmarca ese modificador en los platillos de la categoría que lo tengan.
+          if (!(await fila('SELECT 1 AS x FROM categorias WHERE id = ? AND negocio_id = ?', [id, nid]))) throw fallo('Esa categoría no existe.');
+          const cambios = (Array.isArray(d['cambios']) ? d['cambios'] : []).slice(0, 500) as { extra_id?: unknown; marcar?: unknown }[];
+          await transaccion(async (tx) => {
+            for (const ch of cambios) {
+              const eid = Math.trunc(Number(ch?.extra_id));
+              if (!Number.isInteger(eid) || eid <= 0) continue;
+              if (!(await tx.filas('SELECT id FROM extras WHERE id = ? AND negocio_id = ?', [eid, nid])).length) continue;
+              if (ch.marcar) {
+                await tx.ejecutar('INSERT IGNORE INTO extra_defecto_platillo (extra_id, producto_id) SELECT pe.extra_id, p.id FROM productos p JOIN producto_extras pe ON pe.producto_id = p.id WHERE p.categoria_id = ? AND p.negocio_id = ? AND pe.extra_id = ?', [id, nid, eid]);
+              } else {
+                await tx.ejecutar('DELETE d FROM extra_defecto_platillo d JOIN productos p ON p.id = d.producto_id WHERE p.categoria_id = ? AND p.negocio_id = ? AND d.extra_id = ?', [id, nid, eid]);
+              }
+            }
+          });
+          return { ok: true };
+        }
         case 'quitar_tipo': {
           // Quita un tipo de modificador de TODOS los platillos de la categoría (los modificadores siguen existiendo).
           if (!(await fila('SELECT 1 AS x FROM categorias WHERE id = ? AND negocio_id = ?', [id, nid]))) throw fallo('Esa categoría no existe.');

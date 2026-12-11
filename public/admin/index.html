@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612120320">
+  <link rel="stylesheet" href="../css/admin.css?v=202612120420">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -233,62 +233,69 @@
       <h2 id="dlg-titulo">Nuevo platillo</h2>
       <input type="hidden" id="f-id">
 
-      <label>Nombre
-        <input id="f-nombre" type="text" maxlength="100" required>
-      </label>
-
-      <div class="fila-doble">
-        <label>Código
-          <input id="f-codigo" type="text" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="Ej. P1">
-        </label>
-        <label>Porción
-          <input id="f-porcion" type="text" maxlength="40" placeholder="Ej. 3 tacos">
-        </label>
-      </div>
-
-      <label>Categoría
-        <select id="f-categoria" required></select>
-      </label>
-
-      <label>Precio (MXN)
-        <input id="f-precio" type="text" inputmode="decimal" placeholder="25.00" required>
-      </label>
-
-      <label>Descripción (opcional)
-        <input id="f-descripcion" type="text" maxlength="255">
-      </label>
-
-      <div class="campo-foto">
-        <span class="etiqueta">Foto</span>
-        <img id="f-vista" class="vista-previa" alt="" hidden>
-        <button id="f-quitar-btn" class="btn chico peligro" type="button" hidden>✕ Quitar foto</button>
-        <input id="f-foto" type="file" accept="image/jpeg,image/png,image/webp,image/*">
-        <small class="ayuda">Medida recomendada: 1200 × 900 px (horizontal 4:3). JPG, PNG o WebP, hasta 8 MB. Se reduce y se recorta al centro para el menú.</small>
-        <label id="f-quitar-fila" class="casilla" hidden style="display:none !important">
-          <input id="f-quitar" type="checkbox"> Quitar la foto actual
-        </label>
-      </div>
-
-      <label class="casilla">
-        <input id="f-pedir" type="checkbox">
-        <span>Pedir las opciones aunque toquen la foto <small>(si no, la foto lo agrega directo)</small></span>
-      </label>
-      <label class="casilla">
-        <input id="f-obligatoria" type="checkbox">
-        <span>Elegir una opción es obligatorio <small>(ej. burrito: hay que elegir de qué; las opciones se abren siempre, toquen la foto o la parte blanca)</small></span>
-      </label>
-      <label id="f-grupo-fila" class="campo-grupo-oblig" hidden>Debe elegir una opción de
-        <select id="f-grupo-oblig"></select>
-      </label>
-
-      <fieldset class="extras-campo">
-        <legend>Modificadores que se pueden elegir</legend>
-        <div class="extras-barra">
-          <button id="f-agregar-mods" class="btn chico" type="button" title="Ver todos los modificadores y agregar un tipo completo o solo algunos">＋ Agregar modificadores</button>
-          <button id="f-ordenar-tipos" class="btn chico ordenar-tipos" type="button" title="Cambiar el orden en que se muestran los tipos de modificador, solo en este platillo" hidden>↕ Ordenar tipos</button>
+      <div class="pf-grid">
+        <div class="pf-izq">
+          <label>Nombre
+            <input id="f-nombre" type="text" maxlength="100" required>
+          </label>
+          <div class="fila-doble">
+            <label>Categoría
+              <select id="f-categoria" required></select>
+            </label>
+            <label>Precio (MXN)
+              <input id="f-precio" type="text" inputmode="decimal" placeholder="25.00" required>
+            </label>
+          </div>
+          <div class="fila-doble">
+            <label>Código
+              <input id="f-codigo" type="text" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="Ej. P1">
+            </label>
+            <label>Porción
+              <input id="f-porcion" type="text" maxlength="40" placeholder="Ej. 3 tacos">
+            </label>
+          </div>
+          <label><span>Descripción <span class="opc">opcional</span></span>
+            <input id="f-descripcion" type="text" maxlength="255">
+          </label>
         </div>
-        <div id="f-extras" class="lista-extras-prod"></div>
-      </fieldset>
+
+        <div class="pf-der">
+          <div class="campo-foto">
+            <span class="etiqueta">Foto <span class="info-i" title="Medida recomendada: 1200 × 900 px (horizontal 4:3). JPG, PNG o WebP, hasta 8 MB. Se reduce y se recorta al centro para el menú.">ⓘ</span></span>
+            <img id="f-vista" class="vista-previa" alt="" hidden>
+            <button id="f-quitar-btn" class="btn chico peligro" type="button" hidden>✕ Quitar foto</button>
+            <input id="f-foto" type="file" accept="image/jpeg,image/png,image/webp,image/*">
+            <label id="f-quitar-fila" class="casilla" hidden style="display:none !important">
+              <input id="f-quitar" type="checkbox"> Quitar la foto actual
+            </label>
+          </div>
+          <label class="casilla">
+            <input id="f-pedir" type="checkbox">
+            <span>Pedir las opciones aunque toquen la foto <span class="info-i" title="Si no está marcado, tocar la foto agrega el platillo directo al pedido.">ⓘ</span></span>
+          </label>
+          <label class="casilla">
+            <input id="f-obligatoria" type="checkbox">
+            <span>Elegir una opción es obligatorio <span class="info-i" title="Ejemplo: en un burrito hay que elegir de qué es. Las opciones se abren siempre, toquen la foto o la parte blanca.">ⓘ</span></span>
+          </label>
+          <label id="f-grupo-fila" class="campo-grupo-oblig" hidden>Debe elegir una opción de
+            <select id="f-grupo-oblig"></select>
+          </label>
+        </div>
+      </div>
+
+      <details id="f-mods-det" class="pf-mods">
+        <summary>
+          <span class="pf-mods-tit">Modificadores</span>
+          <span id="f-mods-res" class="ayuda"></span>
+          <span class="pf-sp"></span>
+          <button id="f-agregar-mods" class="btn chico" type="button" title="Ver todos los modificadores y agregar un tipo completo o solo algunos">＋ Agregar</button>
+          <button id="f-ordenar-tipos" class="btn chico ordenar-tipos" type="button" title="Cambiar el orden en que se muestran los tipos de modificador, solo en este platillo" hidden>↕ Ordenar tipos</button>
+        </summary>
+        <div class="pf-mods-cuerpo">
+          <p class="ayuda pf-mods-ayuda">Marca los que se pueden elegir. La estrella ★ hace que el modificador venga ya marcado al pedir este platillo.</p>
+          <div id="f-extras" class="lista-extras-prod"></div>
+        </div>
+      </details>
 
       <p id="f-error" class="msg-error" role="alert"></p>
 
@@ -1398,7 +1405,7 @@
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612111830"></script>
-  <script src="../js/admin.js?v=202612120330"></script>
+  <script src="../js/admin.js?v=202612120420"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612112210"></script>
   <script src="../js/jornada.js?v=202612082130"></script>
