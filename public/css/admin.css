@@ -516,7 +516,7 @@ fieldset.extras-campo { border: 1px solid #d9c690; border-radius: 10px; padding:
 @media (max-width: 520px) { .var-tipo.propia { grid-template-columns: 28px 1fr 1fr 34px; } .var-tipo { grid-template-columns: 28px 1fr 1fr; } .var-tipo input:nth-child(4) { grid-column: 2 / -1; } }
 
 /* Botón "Categorías de platillos": mismo tamaño que Expandir/Colapsar todo, pegado a la derecha y en color propio */
-#barra-platillos { align-items: center; flex-wrap: wrap; }
+#barra-platillos, #ex-barra { align-items: center; flex-wrap: wrap; }
 .barra-der { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .buscar-platillo { min-width: 200px; max-width: 280px; flex: 1 1 200px; height: 34px; padding: 0 12px; border: 1px solid var(--color-borde, #ddd); border-radius: 10px; background: #fff; font: inherit; }
 .barra-der { align-items: center; }

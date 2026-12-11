@@ -10,8 +10,8 @@ const rcSin = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
 async function iniciarRecetas() {
   try {
     const e = await pedir(API + 'admin/inventario/estado.php');
-    $('btn-recetas').hidden = !(e.activo && e.recetas) || esGerente; $('btn-recetas-excel').hidden = $('btn-recetas').hidden;   // atajo dentro de Platillos
-  } catch { $('btn-recetas').hidden = true; $('btn-recetas-excel').hidden = true; }
+    $('btn-recetas').hidden = !(e.activo && e.recetas) || esGerente; $('btn-recetas-excel').hidden = $('btn-recetas').hidden; $('btn-ex-recetas').hidden = $('btn-recetas').hidden;   // atajos dentro de Platillos y Modificadores
+  } catch { $('btn-recetas').hidden = true; $('btn-recetas-excel').hidden = true; $('btn-ex-recetas').hidden = true; }
 }
 const rcInsumo = (id) => rc.datos.insumos.find((i) => i.id === id);
 const rcMoneda = (n) => dinero.format(n);

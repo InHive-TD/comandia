@@ -3017,7 +3017,7 @@ function pintarExtras() {
     caja.append(el('p', 'ayuda ex-vacio', 'Todavía no hay modificadores. Toca “＋ Modificador” (arriba a la derecha) para crear el primero (por ejemplo, Sin cebolla).'));
     return;
   }
-  $('ex-leyenda').textContent = categorias.length ? 'Cada tarjeta muestra en qué categorías aparece el modificador (verde = en todos sus platillos, amarillo = en algunos, ej. 1/11). Para cambiarlo, toca «Editar» y elige los platillos.' : '';
+  if ($('ex-leyenda')) $('ex-leyenda').textContent = categorias.length ? 'Cada tarjeta muestra en qué categorías aparece el modificador (verde = en todos sus platillos, amarillo = en algunos, ej. 1/11). Para cambiarlo, toca «Editar» y elige los platillos.' : '';
 
   // Tipos en el orden elegido (las vacías también se muestran); los extras sin tipo van al final, en "Otros"
   const q = exBusqueda;
@@ -3038,19 +3038,25 @@ function pintarExtras() {
   if (!tiposYaGuardados() && claves.length) { tiposAbiertos.add(claves[0]); guardarTipos(); }
   const barra = $('ex-expandir');
   barra.replaceChildren();
-  const todo = el('button', 'btn chico', 'Expandir todo'); todo.type = 'button';
-  todo.addEventListener('click', () => { for (const k of claves) tiposAbiertos.add(k); guardarTipos(); pintarExtras(); });
-  const nada = el('button', 'btn chico', 'Colapsar todo'); nada.type = 'button';
-  nada.addEventListener('click', () => { for (const k of claves) tiposAbiertos.delete(k); guardarTipos(); pintarExtras(); });
-  barra.append(todo, nada);
+  const hayCerrados = claves.some((k) => !tiposAbiertos.has(k));
+  const todo = el('button', 'btn chico', hayCerrados ? 'Expandir todo' : 'Colapsar todo'); todo.type = 'button';
+  todo.hidden = !!q;
+  todo.addEventListener('click', () => { if (hayCerrados) for (const k of claves) tiposAbiertos.add(k); else for (const k of claves) tiposAbiertos.delete(k); guardarTipos(); pintarExtras(); });
+  barra.append(todo);
   for (const [g, lista] of grupos) {
     const det = el('details', 'cat-grupo');
     det.open = !!q || tiposAbiertos.has(g);
     const resumen = el('summary', 'cat-resumen');
     const nombreTipo = el('span', 'cat-nombre'); nombreTipo.append(resaltar(g));
     resumen.append(nombreTipo, el('span', 'chip', lista.length === 0 ? 'vacío' : lista.length === 1 ? '1 modificador' : `${lista.length} modificadores`));
+    if (g !== 'Otros') {
+      const agregar = el('button', 'btn chico principal cat-agregar', '＋ Agregar modificador'); agregar.type = 'button';
+      agregar.title = `Agregar un modificador a ${g}`;
+      agregar.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); abrirFormExtra(null, g); });
+      resumen.append(agregar);
+    }
     det.append(resumen);
-    if (lista.length === 0) det.append(el('p', 'ayuda', 'Sin modificadores todavía. Crea uno con “＋ Modificador” y elige este tipo.'));
+    if (lista.length === 0) det.append(el('p', 'ayuda', 'Sin modificadores todavía. Usa “＋ Agregar modificador” para crear el primero.'));
     else {
       const rejilla = el('div', 'ex-rejilla');
       for (const x of lista) rejilla.append(tarjetaExtra(x));
@@ -3309,6 +3315,13 @@ $('btn-extras').addEventListener('click', () => {
   abrirPagina(dlgExtras, 'btn-extras');
 });
 $('x-cerrar').addEventListener('click', () => dlgExtras.close());
+$('btn-ex-recetas').addEventListener('click', () => $('btn-recetas').click());
+$('btn-ex-importar').addEventListener('click', () => { $('menu-importar-ex').open = false; if (window.importacionInicialSeccion) window.importacionInicialSeccion('modificadores'); });
+{
+  const m = $('menu-importar-ex');
+  document.addEventListener('click', (ev) => { if (m.open && !m.contains(ev.target)) m.open = false; });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') m.open = false; });
+}
 /* ---- Ventana para crear o editar un extra ---- */
 const dlgExtraForm = $('dlg-extra-form');
 let efExtra = null;       // el extra que se edita (null = nuevo)
@@ -3406,7 +3419,7 @@ $('ef-igualar').addEventListener('click', async () => {
   } catch (err) { $('ef-error').textContent = err.message; }
 });
 
-function abrirFormExtra(x) {
+function abrirFormExtra(x, grupoInicial) {
   efExtra = x || null;
   $('ef-titulo').textContent = x ? 'Editar modificador' : 'Nuevo modificador';
   $('ef-nombre').value = x ? x.nombre : '';
@@ -3424,7 +3437,7 @@ function abrirFormExtra(x) {
   efDefInicial = x && x.defecto ? 'todos' : conDef.length ? 'algunos' : 'no';
   $('ef-def-no').checked = efDefInicial === 'no'; $('ef-def-todos').checked = efDefInicial === 'todos'; $('ef-def-algunos').checked = efDefInicial === 'algunos';
   pintarDefecto();
-  pintarOpcionesGrupo(x ? (x.grupo || '') : '');
+  pintarOpcionesGrupo(x ? (x.grupo || '') : (grupoInicial || ''));
   $('ef-activo-fila').hidden = !x;
   $('ef-activo').checked = x ? x.activo : true;
   $('ef-otro').hidden = !!x;

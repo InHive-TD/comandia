@@ -115,6 +115,7 @@
     alImportar: async () => { await cargarCatalogo(); avisar('Importación inicial terminada'); },
   });
 
+  window.importacionInicialSeccion = (v) => { $('btn-carga-completa').click(); setTimeout(() => { if ([...seccion.options].some((o) => o.value === v)) { seccion.value = v; imp.invalidar(); } }, 0); };
   $('btn-carga-completa').addEventListener('click', async () => {
     imp.reiniciar();
     if (!esGerente) {
