@@ -84,22 +84,22 @@
         <p class="menu-grupo menu-ajustes">Ajustes</p>
         <p class="menu-sub">Qué vendes</p>
         <div class="menu-desp" data-grupo="menu">
-          <button class="nav-sum" type="button" aria-expanded="false"><span>Menú<span class="info-i" title="Lo que ofreces: platillos, sus modificadores, combos, conjuntos y recetas.">ⓘ</span></span></button>
+          <button class="nav-sum" type="button" aria-expanded="false"><span>Menú<span class="info-i" title="Lo que ofreces: platillos, sus modificadores y recetas.">ⓘ</span></span></button>
           <div class="menu-desp-items">
             <button id="btn-productos" class="btn nav-ico i-platillos" type="button">Platillos<span class="info-i" title="Tus platillos: nombre, precio, foto, categoría y modificadores. Es lo que el cliente ve y pide en el menú.">ⓘ</span></button>
             <button id="btn-extras" class="btn nav-ico i-extras" type="button">Modificadores<span class="info-i" title="Opciones que se le agregan a un platillo (extra queso, sin cebolla, tamaño). Pueden cobrar un extra y descontar insumos.">ⓘ</span></button>
-            <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos<span class="info-i" title="Paquetes a precio fijo donde el cliente elige una opción en cada espacio (por ejemplo 3 tacos + 1 bebida). Se venden como un solo producto.">ⓘ</span></button>
-            <button id="btn-conjuntos" data-titulo="Conjuntos" class="btn nav-ico i-conjunto" type="button">Conjuntos<span class="info-i" title="Listas con nombre de platillos y categorías para usar en reglas, no en el menú. Las usan los combos (opciones de cada espacio) y las promociones (a qué platillos aplican). Un platillo puede estar en varios conjuntos.">ⓘ</span></button>
             <button id="btn-inv-recetas" data-titulo="Inventario · Recetas" class="btn nav-ico i-inventario" type="button">Recetas<span class="info-i" title="Qué insumos y cuánto usa cada platillo o modificador. Con eso se descuenta el inventario y se calcula el costo.">ⓘ</span></button>
-            <button id="btn-menu-ajustes" data-titulo="Menú · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Enciende o apaga Recetas y Combos. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
+            <button id="btn-menu-ajustes" data-titulo="Menú · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Enciende o apaga Recetas. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
         </div>
         <div class="menu-desp" data-grupo="ofertas">
-          <button class="nav-sum" type="button" aria-expanded="false"><span>Ofertas<span class="info-i" title="Promociones automáticas y cupones con código. Se aplican sobre los platillos.">ⓘ</span></span></button>
+          <button class="nav-sum" type="button" aria-expanded="false"><span>Ofertas<span class="info-i" title="Formas especiales de vender: combos, promociones automáticas, cupones con código y los conjuntos que usan.">ⓘ</span></span></button>
           <div class="menu-desp-items">
+            <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos<span class="info-i" title="Paquetes a precio fijo donde el cliente elige una opción en cada espacio (por ejemplo 3 tacos + 1 bebida). Se venden como un solo producto y el cliente los ve en el menú junto a tus platillos.">ⓘ</span></button>
+            <button id="btn-conjuntos" data-titulo="Conjuntos" class="btn nav-ico i-conjunto" type="button">Conjuntos<span class="info-i" title="Listas con nombre de platillos y categorías para usar en reglas, no en el menú. Las usan los combos (opciones de cada espacio) y las promociones (a qué platillos aplican). Un platillo puede estar en varios conjuntos.">ⓘ</span></button>
             <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones<span class="info-i" title="Descuentos que se aplican solos cuando el pedido cumple una condición (2x1, 3x2, un porcentaje en ciertos platillos), sin que nadie los capture.">ⓘ</span></button>
             <button id="btn-cupones" data-titulo="Cupones" class="btn nav-ico i-cupon" type="button">Cupones<span class="info-i" title="Descuentos con código: el cliente o el mesero lo escribe para que se aplique. Pueden tener límite de usos y vigencia.">ⓘ</span></button>
-            <button id="btn-ofertas-ajustes" data-titulo="Ofertas · Ajustes" class="btn nav-ico i-promo" type="button">Ajustes<span class="info-i" title="Enciende o apaga Promociones y Cupones. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
+            <button id="btn-ofertas-ajustes" data-titulo="Ofertas · Ajustes" class="btn nav-ico i-promo" type="button">Ajustes<span class="info-i" title="Enciende o apaga Combos, Promociones y Cupones. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
         </div>
         <p class="menu-sub">Qué tienes</p>
@@ -1232,6 +1232,7 @@
   <dialog id="dlg-ofertas-ajustes" class="pagina">
     <div class="formulario dialogo">
       <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
+      <label class="switch"><input id="oa-combos" type="checkbox"><span class="slider"></span><span>Combos activados <span class="info-i" title="Apagado, ningún combo se vende aunque estén creados y la sección Combos desaparece del menú. Encendido, se ofrecen en la carta.">ⓘ</span></span></label>
       <label class="switch"><input id="oa-promo" type="checkbox"><span class="slider"></span><span>Promociones activadas <span class="info-i" title="Apagado, ninguna promoción se aplica aunque estén creadas.">ⓘ</span></span></label>
       <label class="switch"><input id="oa-cupon" type="checkbox"><span class="slider"></span><span>Cupones activados <span class="info-i" title="Apagado, ningún cupón se acepta aunque esté creado.">ⓘ</span></span></label>
       <p id="oa-error" class="error"></p>
@@ -1249,7 +1250,6 @@
     <div class="formulario dialogo">
       <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
       <label class="switch rc-activar"><input id="rc-activo" type="checkbox"><span class="slider"></span><span>Recetas activadas <span class="tip" tabindex="0" data-tip="Enciende el recetario de esta empresa. Apagado se conservan tus recetas y ajustes, pero se detiene el descuento de inventario, el costo por platillo, el aviso de qué platillos usar primero y todo lo de abajo. Lo que se venda mientras esté apagado no se descuenta después.">i</span></span></label>
-      <label class="switch"><input id="ma-combos" type="checkbox"><span class="slider"></span><span>Combos activados <span class="info-i" title="Apagado, ningún combo se vende aunque estén creados y la sección Combos desaparece del menú. Encendido, se ofrecen en la carta.">ⓘ</span></span></label>
       <p id="ma-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="ma-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
@@ -1399,7 +1399,7 @@
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612112210"></script>
   <script src="../js/jornada.js?v=202612082130"></script>
-  <script src="../js/recetas.js?v=202612112320"></script>
+  <script src="../js/recetas.js?v=202612120010"></script>
   <script src="../js/cargaCompleta.js?v=202612112000"></script>
 </body>
 </html>

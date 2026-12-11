@@ -97,8 +97,7 @@ for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig', 'rc-dias']) { $(id).ad
 PAG['dlg-recetas'] = { sucio: () => false, guardar: async () => true };
 
 /* ---- Menú · Ajustes e Inventario · Ajustes: encender/apagar módulos y reglas del inventario (un solo «Guardar» fijo) ---- */
-let maCombosBase = false;
-const maSucio = () => rc.base !== null && (rcCfgSnap() !== rc.base || $('ma-combos').checked !== maCombosBase);
+const maSucio = () => rc.base !== null && (rcCfgSnap() !== rc.base);
 /** Lo que se ve en el menú depende de qué módulos estén encendidos: se vuelve a calcular al guardar y al entrar. */
 async function modulosRefrescar() {
   if (typeof iniciarInventario === 'function') await iniciarInventario();
@@ -113,9 +112,8 @@ async function maGuardar() {
       if (rc.datos.cfg.activo && !$('rc-activo').checked && !(await confirmar('¿Apagar Recetas? Se detiene el descuento automático de inventario, el frenar la venta sin existencias, las recetas obligatorias, el costo por platillo y el aviso de qué platillos usar primero. Tus recetas se conservan y Recetas desaparece del menú hasta que lo vuelvas a encender.'))) return false;
       await enviarJson(API + 'admin/recetas.php', { accion: 'config', activo: $('rc-activo').checked, cuando: $('rc-cuando').value, sin_stock: $('rc-sinstock').value, obligatorias: $('rc-oblig').checked, dias_aviso: Number($('rc-dias').value) || 3 });
     }
-    if ($('ma-combos').checked !== maCombosBase) await enviarJson(API + 'admin/combos.php', { accion: 'activo', activo: $('ma-combos').checked });
     avisar('Ajustes guardados');
-    await rcCargar(); maCombosBase = $('ma-combos').checked;
+    await rcCargar();
     await modulosRefrescar();
     return true;
   } catch (e) { err(e.message); return false; }
@@ -125,14 +123,11 @@ PAG['dlg-inv-ajustes'] = { sucio: maSucio, guardar: maGuardar };
 async function abrirAjustesMod(dlg, idBoton) {
   try {
     await rcCargar();
-    const c = await pedir(API + 'admin/combos.php');
-    maCombosBase = !!c.activo; $('ma-combos').checked = maCombosBase;
   } catch (e) { avisar(e.message, true); return; }
   abrirPagina(dlg, idBoton);
 }
 $('btn-menu-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-menu-ajustes'), 'btn-menu-ajustes'));
 $('btn-inv-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-inv-ajustes'), 'btn-inv-ajustes'));
-$('ma-combos').addEventListener('change', () => acActualizar());
 $('ma-cerrar').addEventListener('click', () => $('dlg-menu-ajustes').close());
 $('ia-cerrar').addEventListener('click', () => $('dlg-inv-ajustes').close());
 
@@ -490,7 +485,7 @@ async function modulosCargar() {
   for (const [k, m] of Object.entries(MODS)) for (const id of m.ocultar) off(id, !modEst[k].on);
   // Conjuntos los usan Combos y Promociones: solo se esconden cuando ambos están apagados
   off('btn-conjuntos', !modEst.combos.on && !modEst.promos.on);
-  const og = document.querySelector('[data-grupo="ofertas"]'); if (og) og.classList.toggle('mod-off', !modEst.promos.on && !modEst.cupones.on);
+  const og = document.querySelector('[data-grupo="ofertas"]'); if (og) og.classList.toggle('mod-off', !modEst.combos.on && !modEst.promos.on && !modEst.cupones.on);
   for (const id of ['btn-ofertas-ajustes', 'btn-suc-ajustes']) $(id).hidden = esGerente;
 }
 /** ¿Algún interruptor de la lista difiere de lo guardado? */
@@ -514,7 +509,7 @@ function modPintar(pares) {
     const l = $(id).closest('label'); l.title = modEst[k].puede ? '' : 'Solo el dueño de la empresa puede cambiar esto';
   }
 }
-const OA = [['oa-promo', 'promos'], ['oa-cupon', 'cupones']];
+const OA = [['oa-combos', 'combos'], ['oa-promo', 'promos'], ['oa-cupon', 'cupones']];
 const SA = [['sa-reserv', 'reservas'], ['sa-plano', 'plano']];
 PAG['dlg-ofertas-ajustes'] = { sucio: () => modSucio(OA), guardar: () => modGuardar(OA, 'oa-error') };
 PAG['dlg-suc-ajustes'] = { sucio: () => modSucio(SA), guardar: () => modGuardar(SA, 'sa-error') };
