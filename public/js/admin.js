@@ -4845,9 +4845,10 @@ PAG['dlg-promos'] = { sucio: promoSucio, guardar: promoGuardar };
 $('promo-activo').addEventListener('change', () => acActualizar());
 $('promo-nueva').addEventListener('click', () => {
   const t = promoTarjeta({ nombre: '', tipo: 'nxm', n: 2, m: 1 }); promoTarjetas.push(t);
-  const cont = $('promo-lista'); if (cont.querySelector('p.ayuda')) cont.replaceChildren();
-  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); acActualizar();
+  const cont = $('promo-lista'); if (cont.querySelector(':scope > p.ayuda')) cont.replaceChildren();
+  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); cnBarra(); acActualizar();
 });
+$('cn-buscar').addEventListener('input', cnBarra);
 async function promoUso(rango) {
   const hoy = new Date(); let a = new Date(hoy);
   if (rango === '7') a.setDate(a.getDate() - 6); else if (rango === '30') a.setDate(a.getDate() - 29); else if (rango === 'mes') a = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
@@ -5033,23 +5034,87 @@ $('cb-cerrar').addEventListener('click', () => dlgCombos.close());
 const dlgConjuntos = $('dlg-conjuntos');
 let cnDatos = null, cnTarjetas = [], cnBorrados = [], cnBase = null;
 
+/** Árbol «categoría → platillos». Marcar una categoría incluye todos sus platillos (también los que agregues después);
+ *  marcar platillos sueltos incluye solo esos. Desmarcar un platillo de una categoría completa la convierte en platillos sueltos. */
+function cnArbol(cats, prods, selCats, selProds, cambio) {
+  const sc = new Set(selCats), sp = new Set(selProds), abiertas = new Set();
+  const raiz = el('div', 'cn-arbol');
+  const barra = el('div', 'cn-arbol-barra');
+  const todo = el('button', 'btn chico', 'Seleccionar todo'); todo.type = 'button';
+  const exp = el('button', 'btn chico', 'Expandir categorías'); exp.type = 'button';
+  const resumen = el('span', 'ayuda');
+  barra.append(todo, exp, resumen);
+  const lista = el('div', 'cn-arbol-lista'); lista.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+  raiz.append(barra, lista);
+  const filas = cats.map((c) => {
+    const platillos = prods.filter((p) => p.categoria_id === c.id);
+    const det = el('details', 'lote-cat');
+    det.addEventListener('toggle', () => { if (det.open) abiertas.add(c.id); else abiertas.delete(c.id); });
+    const sm = el('summary', 'lote-cat-resumen');
+    const marca = document.createElement('input'); marca.type = 'checkbox'; marca.className = 'lote-cat-marca';
+    marca.setAttribute('aria-label', 'Toda la categoría ' + c.nombre);
+    marca.addEventListener('click', (ev) => ev.stopPropagation());
+    marca.addEventListener('change', () => {
+      if (marca.checked) { sc.add(c.id); for (const p of platillos) sp.delete(p.id); } else { sc.delete(c.id); for (const p of platillos) sp.delete(p.id); }
+      pintar(); cambio();
+    });
+    const cuenta = el('span', 'chip');
+    sm.append(marca, el('span', 'cat-nombre', c.nombre), cuenta); det.append(sm);
+    const cuerpo = el('div', 'lote-cat-cuerpo'); cuerpo.dataset.sinSeltodo = '1';
+    if (!platillos.length) cuerpo.append(el('p', 'ayuda', 'Esta categoría aún no tiene platillos.'));
+    const casillas = platillos.map((p) => {
+      const f = el('label', 'lote-op'); const x = document.createElement('input'); x.type = 'checkbox';
+      x.addEventListener('change', () => {
+        if (sc.has(c.id)) { sc.delete(c.id); for (const q of platillos) if (q.id !== p.id) sp.add(q.id); }   // de «toda la categoría» a platillos sueltos
+        else if (x.checked) sp.add(p.id); else sp.delete(p.id);
+        if (platillos.every((q) => sp.has(q.id))) { sc.add(c.id); for (const q of platillos) sp.delete(q.id); }   // todos marcados = categoría completa
+        pintar(); cambio();
+      });
+      f.append(x, el('span', '', p.nombre)); cuerpo.append(f); return { p, x, f };
+    });
+    det.append(cuerpo); lista.append(det);
+    return { c, det, marca, cuenta, casillas, platillos };
+  });
+  function pintar() {
+    for (const { c, marca, cuenta, casillas, platillos } of filas) {
+      const completa = sc.has(c.id), sueltos = platillos.filter((p) => sp.has(p.id)).length;
+      marca.checked = completa; marca.indeterminate = !completa && sueltos > 0;
+      for (const { p, x } of casillas) x.checked = completa || sp.has(p.id);
+      cuenta.textContent = completa ? 'Toda la categoría' : sueltos ? `${sueltos} de ${platillos.length}` : 'Ninguno';
+      cuenta.classList.toggle('activo', completa || sueltos > 0);
+    }
+    const nc = sc.size, np = sp.size;
+    resumen.textContent = nc || np ? [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'} suelto${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ') : 'Nada elegido';
+    const hayCerradas = filas.some((f) => !f.det.open);
+    exp.textContent = hayCerradas ? 'Expandir categorías' : 'Colapsar categorías';
+  }
+  todo.addEventListener('click', () => {
+    const on = !(filas.length && filas.every((f) => sc.has(f.c.id)));
+    sc.clear(); sp.clear(); if (on) for (const f of filas) sc.add(f.c.id);
+    pintar(); cambio();
+  });
+  exp.addEventListener('click', () => { const abrir = filas.some((f) => !f.det.open); for (const f of filas) f.det.open = abrir; pintar(); });
+  for (const f of filas) f.det.addEventListener('toggle', () => { const h = filas.some((x) => !x.det.open); exp.textContent = h ? 'Expandir categorías' : 'Colapsar categorías'; });
+  pintar();
+  return { el: raiz, leer: () => ({ categorias: [...sc], productos: [...sp] }), nombres: () => [...filas.filter((f) => sc.has(f.c.id)).map((f) => f.c.nombre), ...filas.flatMap((f) => f.platillos.filter((p) => sp.has(p.id)).map((p) => p.nombre))] };
+}
+
 function cnTarjeta(k) {
   const cambio = () => { resumen(); acActualizar(); };
-  const d = el('details', 'desplegable promo-tarjeta');
-  const sm = el('summary'); const tt = el('span', 'desp-titulo'); const rs = el('span', 'desp-resumen ayuda');
+  const d = el('details', 'cat-grupo');
+  const sm = el('summary', 'cat-resumen'); const tt = el('span', 'cat-nombre'); const rs = el('span', 'chip');
   sm.append(tt, rs); d.append(sm);
   const cuerpo = el('div', 'desp-cuerpo');
   const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = k.nombre || ''; nombre.placeholder = 'Ej. Tacos';
   const ln = el('label', 'promo-campo'); ln.append(el('span', 'fa-et', 'Nombre'), nombre);
-  const opcCat = cnDatos.categorias.map((c) => [c.id, c.nombre]), opcPro = cnDatos.productos.map((x) => [x.id, x.nombre]);
-  const cats = promoLista('Categorías', opcCat, k.categorias || [], 'Ninguna', cambio);
-  const prods = promoLista('Platillos', opcPro, k.productos || [], 'Ninguno', cambio);
-  cuerpo.append(ln, cats.el, prods.el);
+  const arbol = cnArbol(cnDatos.categorias, cnDatos.productos, k.categorias || [], k.productos || [], cambio);
+  cuerpo.append(ln, arbol.el);
   // Lista propia por sucursal: sustituye a la global en esa sucursal
   const propias = [];
+  let resPropias = null;
   if (cnDatos.sucursales.length > 1) {
     const ds = el('details', 'desplegable'); const sms = el('summary'); const t2 = el('span', 'desp-titulo', 'Distinto en algunas sucursales'); const r2 = el('span', 'desp-resumen ayuda');
-    const tip = el('span', 'tip', 'i'); tip.tabIndex = 0; tip.dataset.tip = 'Por omisión todas las sucursales usan la lista de arriba. Activa una sucursal para darle su propia lista (sustituye a la de arriba solo ahí).'; t2.append(tip);
+    const tip = el('span', 'info-i', 'ⓘ'); tip.title = 'Por omisión todas las sucursales usan la lista de arriba. Activa una sucursal para darle su propia lista (sustituye a la de arriba solo ahí).'; t2.append(tip);
     sms.append(t2, r2); ds.append(sms);
     const cs = el('div', 'desp-cuerpo');
     for (const s of cnDatos.sucursales) {
@@ -5057,50 +5122,71 @@ function cnTarjeta(k) {
       const caja = el('div', 'cn-suc');
       const on = document.createElement('input'); on.type = 'checkbox'; on.checked = !!ya;
       const sw = el('label', 'switch'); sw.append(on, el('span', 'slider'), el('span', '', s.nombre + ' usa su propia lista'));
-      const c2 = promoLista('Categorías', opcCat, ya ? ya.categorias : [], 'Ninguna', cambio);
-      const p2 = promoLista('Platillos', opcPro, ya ? ya.productos : [], 'Ninguno', cambio);
-      const interior = el('div', 'cn-suc'); interior.append(c2.el, p2.el); interior.hidden = !on.checked;
+      const a2 = cnArbol(cnDatos.categorias, cnDatos.productos, ya ? ya.categorias : [], ya ? ya.productos : [], cambio);
+      const interior = el('div', 'cn-suc'); interior.append(a2.el); interior.hidden = !on.checked;
       on.addEventListener('change', () => { interior.hidden = !on.checked; cambio(); });
       caja.append(sw, interior); cs.append(caja);
-      propias.push({ id: s.id, on, c2, p2 });
+      propias.push({ id: s.id, on, a2 });
     }
     ds.append(cs); cuerpo.append(ds);
-    var resPropias = () => { const n = propias.filter((x) => x.on.checked).length; r2.textContent = n ? n + ' con lista propia' : 'Todas usan la misma'; };
+    resPropias = () => { const n = propias.filter((x) => x.on.checked).length; r2.textContent = n ? n + ' con lista propia' : 'Todas usan la misma'; };
   }
   const uso = el('p', 'ayuda', (k.usado_en || []).length ? 'Lo usan: ' + k.usado_en.join(', ') : 'Todavía no lo usa ninguna promoción.');
   const borrar = el('button', 'btn peligro chico', 'Eliminar conjunto'); borrar.type = 'button';
   cuerpo.append(uso, borrar); d.append(cuerpo);
   const resumen = () => {
+    const v = arbol.leer();
     tt.textContent = nombre.value.trim() || 'Nuevo conjunto';
-    rs.textContent = `${prods.leer().length} platillos · ${cats.leer().length} categorías`;
+    rs.textContent = `${v.categorias.length} categoría${v.categorias.length === 1 ? '' : 's'} · ${v.productos.length} platillo${v.productos.length === 1 ? '' : 's'} suelto${v.productos.length === 1 ? '' : 's'}`;
     if (resPropias) resPropias();
   };
   nombre.addEventListener('input', cambio);
   const t = {
     id: k.id || null, el: d,
     leer: () => {
-      const por = {}; for (const x of propias) if (x.on.checked) por[x.id] = { productos: x.p2.leer(), categorias: x.c2.leer() };
-      return { id: t.id, nombre: nombre.value.trim(), productos: prods.leer(), categorias: cats.leer(), por_sucursal: por };
+      const por = {}; for (const x of propias) if (x.on.checked) por[x.id] = x.a2.leer();
+      const v = arbol.leer();
+      return { id: t.id, nombre: nombre.value.trim(), productos: v.productos, categorias: v.categorias, por_sucursal: por };
     },
+    coincide: (q) => [nombre.value, ...arbol.nombres()].some((x) => cnSin(x).includes(q)),
     usado: k.usado_en || [],
   };
   borrar.addEventListener('click', async () => {
     const aviso = t.usado.length ? ` Se quitará de: ${t.usado.join(', ')}.` : '';
     if (!(await confirmar(`¿Eliminar el conjunto «${nombre.value.trim() || 'sin nombre'}»?${aviso}`, { si: 'Eliminar', peligro: true }))) return;
     if (t.id) cnBorrados.push(t.id);
-    cnTarjetas = cnTarjetas.filter((x) => x !== t); d.remove(); acActualizar();
+    cnTarjetas = cnTarjetas.filter((x) => x !== t); d.remove(); cnBarra(); acActualizar();
   });
+  d.addEventListener('toggle', () => cnBarra());
   resumen();
   return t;
+}
+const cnSin = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+/** Buscador y botón único Expandir/Colapsar todo (igual que Platillos). */
+function cnBarra() {
+  const q = cnSin($('cn-buscar').value.trim());
+  let visibles = 0;
+  for (const t of cnTarjetas) { const ok = !q || t.coincide(q); t.el.hidden = !ok; if (ok) visibles++; }
+  const hay = cnTarjetas.filter((t) => !t.el.hidden);
+  const barra = $('cn-expandir'); barra.replaceChildren();
+  if (hay.length) {
+    const hayCerrados = hay.some((t) => !t.el.open);
+    const b = el('button', 'btn chico', hayCerrados ? 'Expandir todo' : 'Colapsar todo'); b.type = 'button';
+    b.addEventListener('click', () => { for (const t of hay) t.el.open = hayCerrados; cnBarra(); });
+    barra.append(b);
+  }
+  const vacio = $('cn-lista').querySelector('.cn-sin'); if (vacio) vacio.remove();
+  if (cnTarjetas.length && !visibles) $('cn-lista').append(el('p', 'ayuda cn-sin', 'Ningún conjunto coincide con la búsqueda.'));
 }
 const cnSnap = () => JSON.stringify({ p: cnTarjetas.map((t) => t.leer()), b: cnBorrados });
 const cnSucio = () => cnBase !== null && cnSnap() !== cnBase;
 function cnPintar() {
   const cont = $('cn-lista'); cont.replaceChildren(); cnTarjetas = []; cnBorrados = [];
   for (const k of cnDatos.conjuntos) { const t = cnTarjeta(k); cnTarjetas.push(t); cont.append(t.el); }
-  if (!cnDatos.conjuntos.length) cont.append(el('p', 'ayuda', 'Todavía no hay conjuntos. Crea el primero con «Nuevo conjunto».'));
+  if (!cnDatos.conjuntos.length) cont.append(el('p', 'ayuda', 'Todavía no hay conjuntos. Crea el primero con «＋ Nuevo».'));
   const edita = cnDatos.puede_editar;
-  for (const x of dlgConjuntos.querySelectorAll('input, button.peligro, #cn-nuevo')) x.disabled = !edita;
+  cnBarra();
+  for (const x of dlgConjuntos.querySelectorAll('input:not(#cn-buscar), button.peligro, #cn-nuevo')) x.disabled = !edita;
   cnBase = cnSnap();
 }
 async function cnCargar() { cnDatos = await pedir(API + 'admin/conjuntos.php'); cnPintar(); }

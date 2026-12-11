@@ -1,5 +1,5 @@
 /**
- * Conjuntos de platillos y categorías (los usan las promociones). Solo el dueño los cambia.
+ * Conjuntos de platillos y categorías (los usan combos, promociones y cupones). Solo el dueño los cambia.
  *
  *   GET  /admin/conjuntos → { conjuntos:[{id,nombre,productos,categorias,por_sucursal:{[sucId]:{productos,categorias}},usado_en:[nombres]}], productos, categorias, sucursales, puede_editar }
  *   POST { accion:'guardar', id?, nombre, productos[], categorias[], por_sucursal?:{[sucId]:{productos[],categorias[]}} }
@@ -28,7 +28,7 @@ export async function rutasAdminConjuntos(app: FastifyInstance): Promise<void> {
         return {
           ok: true, puede_editar: puedeEditar,
           conjuntos: conjuntos.map((k) => ({ ...k, usado_en: promos.filter((p) => listaIds(p['conjuntos']).includes(k.id)).map((p) => String(p['nombre'])) })),
-          productos: (await c.filas('SELECT id, nombre FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']) })),
+          productos: (await c.filas('SELECT id, nombre, categoria_id FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']) })),
           categorias: (await c.filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, nombre', [c.nid])).map((k) => ({ id: Number(k['id']), nombre: String(k['nombre']) })),
           sucursales: (await c.filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1 ORDER BY orden, id', [c.nid])).map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']) })),
         };

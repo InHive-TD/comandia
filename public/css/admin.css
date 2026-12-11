@@ -1394,11 +1394,19 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 #rc-barra .rc-suc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 /* Modificadores y Recetas: sin tarjeta blanca de fondo (como Platillos, que usa el fondo natural de la plataforma) y con el mismo espaciado entre categorías */
-#dlg-extras, #dlg-recetas { background: transparent; border: 0; }
-#dlg-extras > .dialogo, #dlg-recetas > .dialogo { padding: 0; }
+#dlg-extras, #dlg-recetas, #dlg-conjuntos { background: transparent; border: 0; }
+#dlg-extras > .dialogo, #dlg-recetas > .dialogo, #dlg-conjuntos > .dialogo { padding: 0; }
 .ex-lista { gap: 0; }
 .ex-lista > .cat-grupo { margin-bottom: 12px; }
 
 /* ⓘ junto a cada pestaña del menú lateral: explica para qué sirve */
 .nav-ico .info-i { color: rgba(255,255,255,.45); margin-left: .35rem; cursor: help; font-size: .85em; }
 .nav-ico .info-i:hover { color: #fff; }
+
+/* Conjuntos: árbol categoría → platillos */
+.cn-arbol { display: flex; flex-direction: column; gap: 8px; }
+.cn-arbol-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cn-arbol .lote-cat-cuerpo { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 12px 40px; }
+.cn-arbol .lote-op { min-height: 36px; border-width: 1px; }
+.cn-arbol .lote-op input, .cn-arbol .lote-cat-marca { width: 18px; height: 18px; }
+#dlg-conjuntos .cat-grupo > .desp-cuerpo { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
