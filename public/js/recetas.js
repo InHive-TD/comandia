@@ -485,7 +485,7 @@ async function modulosCargar() {
   for (const [k, m] of Object.entries(MODS)) for (const id of m.ocultar) off(id, !modEst[k].on);
   // Conjuntos los usan Combos y Promociones: solo se esconden cuando ambos están apagados
   off('btn-conjuntos', !modEst.combos.on && !modEst.promos.on && !modEst.cupones.on);
-  const og = document.querySelector('[data-grupo="ofertas"]'); if (og) og.classList.toggle('mod-off', !modEst.combos.on && !modEst.promos.on && !modEst.cupones.on);
+  // el grupo Ofertas nunca se esconde entero: «Ajustes» siempre queda para volver a encender lo apagado
   for (const id of ['btn-ofertas-ajustes', 'btn-suc-ajustes']) $(id).hidden = esGerente;
 }
 /** ¿Algún interruptor de la lista difiere de lo guardado? */
