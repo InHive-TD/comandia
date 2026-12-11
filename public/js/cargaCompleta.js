@@ -84,7 +84,7 @@
   }
 
   const imp = montarImportador($('imp-completa'), {
-    titulo: 'Carga completa',
+    titulo: 'Importación inicial',
     subtitulo: 'Un solo libro de Excel con Menú, Modificadores, Insumos y Recetas (y un ZIP con las fotos). Puedes cargar todo de golpe o una sección a la vez. Siempre verás una vista previa: no se guarda nada hasta que confirmes.',
     plantillas: [
       { texto: 'Plantilla vacía', href: '../api/admin/carga-completa-plantilla.php?modo=vacia' },
@@ -100,7 +100,7 @@
     pintar,
     importar: (a) => enviar(a, true),
     pintarFinal: (r, cuerpo) => { pintar(r, cuerpo); },
-    alImportar: async () => { await cargarCatalogo(); avisar('Carga completa terminada'); },
+    alImportar: async () => { await cargarCatalogo(); avisar('Importación inicial terminada'); },
   });
 
   $('btn-carga-completa').addEventListener('click', async () => {
