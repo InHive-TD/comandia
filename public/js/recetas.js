@@ -104,6 +104,7 @@ const maSucio = () => rc.base !== null && (rcCfgSnap() !== rc.base || $('ma-comb
 async function modulosRefrescar() {
   if (typeof iniciarInventario === 'function') await iniciarInventario();
   await iniciarRecetas();
+  if (typeof modulosCargar === 'function') await modulosCargar();
 }
 async function maGuardar() {
   $('ma-error').textContent = ''; $('ia-error').textContent = '';
@@ -467,3 +468,65 @@ function abrirPuentes(i) {
     });
   });
 }
+
+
+/* ======================================================================================================
+   Módulos que se encienden/apagan (Ofertas, Cocina → Parrillas, Sucursales y mesas → Reservaciones y Plano).
+   Cada uno vive en el «Ajustes» de su sección; apagado, su entrada desaparece del menú (los datos se conservan).
+   ====================================================================================================== */
+const MODS = {
+  promos: { url: 'admin/promociones.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-promos'] },
+  cupones: { url: 'admin/cupones.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-cupones'] },
+  parrillas: { url: 'admin/parrillas.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-parrillas'] },
+  reservas: { url: 'admin/reservas.php', leer: (d) => ({ on: !!d.global, puede: !!d.puede_global }), poner: (v) => ({ accion: 'global', activo: v }), ocultar: ['btn-reservas'] },
+  plano: { url: 'admin/plano.php', leer: (d) => ({ on: !!d.general_activo, puede: !!d.puede_general, sid: d.sucursal }), poner: (v, m) => ({ accion: 'activar', ambito: 'general', sucursal_id: m.sid, activo: v }), ocultar: ['btn-plano'] },
+};
+const modEst = {};
+async function modulosCargar() {
+  await Promise.all(Object.entries(MODS).map(async ([k, m]) => {
+    try { modEst[k] = m.leer(await pedir(API + m.url)); } catch { modEst[k] = modEst[k] || { on: true, puede: false }; }
+  }));
+  const off = (id, v) => { const b = $(id); if (b) b.classList.toggle('mod-off', v); };
+  for (const [k, m] of Object.entries(MODS)) for (const id of m.ocultar) off(id, !modEst[k].on);
+  const og = document.querySelector('[data-grupo="ofertas"]'); if (og) og.classList.toggle('mod-off', !modEst.promos.on && !modEst.cupones.on);
+  for (const id of ['btn-ofertas-ajustes', 'btn-suc-ajustes']) $(id).hidden = esGerente;
+}
+/** ¿Algún interruptor de la lista difiere de lo guardado? */
+const modSucio = (pares) => pares.some(([id, k]) => modEst[k] && $(id).checked !== modEst[k].on);
+async function modGuardar(pares, errId) {
+  $(errId).textContent = '';
+  try {
+    for (const [id, k] of pares) {
+      if (!modEst[k] || $(id).checked === modEst[k].on) continue;
+      await enviarJson(API + MODS[k].url, MODS[k].poner($(id).checked, modEst[k]));
+    }
+    await modulosCargar();
+    for (const [id, k] of pares) $(id).checked = modEst[k].on;
+    avisar('Ajustes guardados');
+    return true;
+  } catch (e) { $(errId).textContent = e.message; avisar(e.message, true); return false; }
+}
+function modPintar(pares) {
+  for (const [id, k] of pares) {
+    $(id).checked = modEst[k].on; $(id).disabled = !modEst[k].puede;
+    const l = $(id).closest('label'); l.title = modEst[k].puede ? '' : 'Solo el dueño de la empresa puede cambiar esto';
+  }
+}
+const OA = [['oa-promo', 'promos'], ['oa-cupon', 'cupones']];
+const SA = [['sa-reserv', 'reservas'], ['sa-plano', 'plano']];
+PAG['dlg-ofertas-ajustes'] = { sucio: () => modSucio(OA), guardar: () => modGuardar(OA, 'oa-error') };
+PAG['dlg-suc-ajustes'] = { sucio: () => modSucio(SA), guardar: () => modGuardar(SA, 'sa-error') };
+for (const [btn, dlg, pares] of [['btn-ofertas-ajustes', 'dlg-ofertas-ajustes', OA], ['btn-suc-ajustes', 'dlg-suc-ajustes', SA]]) {
+  $(btn).addEventListener('click', async () => { await modulosCargar(); modPintar(pares); abrirPagina($(dlg), btn); });
+  for (const [id] of pares) $(id).addEventListener('change', () => acActualizar());
+}
+// Cocina → Ajustes: interruptor de parrillas junto a las demás reglas de cocina
+{
+  const CA = [['ca-parrillas', 'parrillas']], previa = PAG['dlg-prioridades'];
+  PAG['dlg-prioridades'] = { ...previa, sucio: () => previa.sucio() || modSucio(CA), guardar: async () => { const a = await previa.guardar(); if (a === false) return false; return modGuardar(CA, 'pr-error'); } };
+  $('btn-prioridades').addEventListener('click', async () => { await modulosCargar(); modPintar(CA); });
+  $('ca-parrillas').addEventListener('change', () => acActualizar());
+}
+// los interruptores que vivían dentro de cada pantalla ahora están en Ajustes
+document.head.insertAdjacentHTML('beforeend', '<style>.mod-off{display:none!important}label.switch:has(#promo-activo),label.switch:has(#cu-activo),label.switch:has(#rs-global),label.switch:has(#pa-activo),#pl-general-fila{display:none!important}</style>');
+modulosCargar();

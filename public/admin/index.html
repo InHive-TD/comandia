@@ -99,6 +99,7 @@
           <div class="menu-desp-items">
             <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones</button>
             <button id="btn-cupones" data-titulo="Cupones" class="btn nav-ico i-cupon" type="button">Cupones</button>
+            <button id="btn-ofertas-ajustes" data-titulo="Ofertas · Ajustes" class="btn nav-ico i-promo" type="button">Ajustes</button>
           </div>
         </div>
         <p class="menu-sub">Qué tienes</p>
@@ -149,6 +150,7 @@
             <button id="btn-sucursales" data-titulo="Sucursales y mesas" class="btn nav-ico i-sucursales" type="button">Sucursales</button>
             <button id="btn-plano" data-titulo="Plano de mesas" class="btn nav-ico i-plano" type="button">Plano de mesas</button>
             <button id="btn-reservas" data-titulo="Reservaciones de mesa" class="btn nav-ico i-reserva" type="button">Reservaciones</button>
+            <button id="btn-suc-ajustes" data-titulo="Sucursales y mesas · Ajustes" class="btn nav-ico i-sucursales" type="button">Ajustes</button>
           </div>
         </div>
         <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios</button>
@@ -1098,6 +1100,7 @@
             <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cocina" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cocina ↗</a></div>
       <h2>Ajustes de cocina</h2>
       <p class="ayuda">En cocina los pedidos <strong>para comer aquí</strong> se preparan primero, por orden de llegada; los <strong>para llevar</strong> y los de <strong>recoger</strong> van después, también por orden de llegada.</p>
+<label class="switch"><input id="ca-parrillas" type="checkbox"><span class="slider"></span><span>Usar parrillas <span class="info-i" title="Apagado, la cocina se ve igual que siempre y Parrillas desaparece del menú. Tus parrillas se conservan.">ⓘ</span></span></label>
       <label>📅 Pedidos agendados: pasan a la comanda de cocina (min) antes de la hora
         <input id="pm-prep" type="number" min="0" max="120" step="1" inputmode="numeric">
       </label>
@@ -1226,6 +1229,22 @@
   </dialog>
 
   <!-- Menú · Ajustes: módulos de la carta que se pueden encender o apagar (apagado = su entrada desaparece del menú) -->
+  <dialog id="dlg-ofertas-ajustes" class="pagina">
+    <div class="formulario dialogo">
+      <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
+      <label class="switch"><input id="oa-promo" type="checkbox"><span class="slider"></span><span>Promociones activadas <span class="info-i" title="Apagado, ninguna promoción se aplica aunque estén creadas.">ⓘ</span></span></label>
+      <label class="switch"><input id="oa-cupon" type="checkbox"><span class="slider"></span><span>Cupones activados <span class="info-i" title="Apagado, ningún cupón se acepta aunque esté creado.">ⓘ</span></span></label>
+      <p id="oa-error" class="error"></p>
+    </div>
+  </dialog>
+  <dialog id="dlg-suc-ajustes" class="pagina">
+    <div class="formulario dialogo">
+      <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
+      <label class="switch"><input id="sa-reserv" type="checkbox"><span class="slider"></span><span>Reservaciones activadas <span class="info-i" title="Interruptor general. Cada sucursal decide después si recibe reservaciones.">ⓘ</span></span></label>
+      <label class="switch"><input id="sa-plano" type="checkbox"><span class="slider"></span><span>Plano de mesas activado <span class="info-i" title="Apagado, se elige la mesa con la lista de siempre y desaparece la pantalla del plano.">ⓘ</span></span></label>
+      <p id="sa-error" class="error"></p>
+    </div>
+  </dialog>
   <dialog id="dlg-menu-ajustes" class="pagina">
     <div class="formulario dialogo">
       <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
@@ -1376,11 +1395,11 @@
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612111830"></script>
-  <script src="../js/admin.js?v=202612112200"></script>
+  <script src="../js/admin.js?v=202612112300"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612112210"></script>
   <script src="../js/jornada.js?v=202612082130"></script>
-  <script src="../js/recetas.js?v=202612112200"></script>
+  <script src="../js/recetas.js?v=202612112300"></script>
   <script src="../js/cargaCompleta.js?v=202612112000"></script>
 </body>
 </html>

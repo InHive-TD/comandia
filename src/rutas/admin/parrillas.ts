@@ -11,7 +11,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../../auth.js';
-import { filas, transaccion } from '../../db.js';
+import { ejecutar, filas, transaccion } from '../../db.js';
 import { tiposActivosEmpresa } from '../../clienteConfig.js';
 import { fallo } from '../../errores.js';
 import { enteros, largo, noVacio } from '../../util.js';
@@ -98,6 +98,10 @@ export async function rutasParrillas(app: FastifyInstance): Promise<void> {
       if (req.method === 'GET') return estado(nid);
       exigirMetodo(req, 'POST');
       const d = cuerpoJson(req);
+      if (String(d['accion'] ?? '') === 'activo') {   // solo el interruptor general (Cocina → Ajustes); las parrillas se conservan
+        await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'parrillas_activo', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, noVacio(d['activo']) ? '1' : '0']);
+        return estado(nid);
+      }
       if (String(d['accion'] ?? '') !== 'guardar') throw fallo('Acción no reconocida.');
 
       const bruto = Array.isArray(d['parrillas']) ? (d['parrillas'] as Record<string, unknown>[]) : [];
