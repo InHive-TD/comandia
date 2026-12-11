@@ -5036,9 +5036,16 @@ let cnDatos = null, cnTarjetas = [], cnBorrados = [], cnBase = null;
 
 /** Árbol «categoría → platillos». Marcar una categoría incluye todos sus platillos (también los que agregues después);
  *  marcar platillos sueltos incluye solo esos. Desmarcar un platillo de una categoría completa la convierte en platillos sueltos. */
+/** Modificadores activos de un platillo que hoy cuentan como marcados (sin limitación guardada = todos). */
+function cnVisiblesDe(sm, sp, sc, p, mods) {
+  const lim = sm.get(p.id);
+  if (!lim) return mods.map((m) => m.id);
+  return mods.filter((m) => lim.has(m.id)).map((m) => m.id);
+}
 function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
   const sc = new Set(selCats), sp = new Set(selProds), sm = new Map();   // sm: platillo → Set de modificadores que lo limitan
   for (const [k, l] of Object.entries(selMods || {})) { sm.set(Number(k), new Set(l)); sp.add(Number(k)); }
+  const visibles = (p, mods) => cnVisiblesDe(sm, sp, sc, p, mods);
   const raiz = el('div', 'cn-arbol');
   const barra = el('div', 'cn-arbol-barra');
   const todo = el('button', 'btn chico', 'Seleccionar todo'); todo.type = 'button';
@@ -5076,15 +5083,14 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
         const r = el('summary', 'cn-plato-resumen'); x.addEventListener('click', (ev) => ev.stopPropagation());
         r.append(x, el('span', '', p.nombre), chipP); nodo.append(r);
         cuerpoMods = el('div', 'cn-mods'); cuerpoMods.dataset.sinSeltodo = '1';
-        const todoM = el('button', 'btn chico', 'Seleccionar todo'); todoM.type = 'button';
+        const todoM = el('button', 'cn-mini', 'Deseleccionar todo'); todoM.type = 'button'; todoM.dataset.todoMods = '1';
         todoM.addEventListener('click', () => {
           descomponer(); sp.add(p.id);
-          const set = sm.get(p.id) ?? new Set(); const faltan = mods.some((m) => !set.has(m.id));
-          for (const m of mods) { if (faltan) set.add(m.id); else set.delete(m.id); }
-          if (set.size) sm.set(p.id, set); else sm.delete(p.id);
+          if (visibles(p, mods).length === mods.length) sm.set(p.id, new Set());   // quedan todos sin marcar; el platillo sigue elegido para que se escojan a mano
+          else sm.delete(p.id);                                                      // todos marcados = cualquier versión
           pintar(); cambio();
         });
-        cuerpoMods.append(todoM);
+        const cab = el('div', 'cn-mods-cab'); cab.append(el('span', 'ayuda', 'Modificadores con los que cuenta'), todoM); cuerpoMods.append(cab);
         const porGrupo = new Map(); for (const m of mods) porGrupo.set(m.grupo, [...(porGrupo.get(m.grupo) ?? []), m]);
         for (const [g, lm] of porGrupo) {
           const bloque = el('div', 'cn-mods-grupo'); bloque.dataset.sinSeltodo = '1'; bloque.append(el('div', 'cn-mods-titulo', g));
@@ -5092,11 +5098,14 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
           for (const m of lm) {
             const f = el('label', 'lote-op'); const y = document.createElement('input'); y.type = 'checkbox'; y.dataset.m = String(m.id);
             y.addEventListener('change', () => {
-              descomponer(); sp.add(p.id);
-              const set = sm.get(p.id) ?? new Set(); if (y.checked) set.add(m.id); else set.delete(m.id);
-              // si ya no queda ninguno de los visibles, se quita también lo que estuviera guardado de modificadores apagados
-              if (!mods.some((q) => set.has(q.id))) set.clear();
-              if (set.size) sm.set(p.id, set); else sm.delete(p.id);
+              const eraCompleta = sc.has(c.id); descomponer();
+              const estabaElegido = sp.has(p.id) || eraCompleta; sp.add(p.id);
+              // lo marcado ahora: si el platillo ya estaba elegido sin limitar, todos; si apenas se elige con este modificador, solo ese
+              const act = new Set(estabaElegido ? visibles(p, mods) : []);
+              if (y.checked) act.add(m.id); else act.delete(m.id);
+              const ocultos = [...(sm.get(p.id) || [])].filter((id) => !mods.some((q) => q.id === id));
+              if (act.size === mods.length) sm.delete(p.id);                         // todos marcados = cualquier versión
+              else sm.set(p.id, new Set(act.size ? [...act, ...ocultos] : []));      // ninguno = a escoger a mano (no guarda limitación)
               pintar(); cambio();
             });
             f.append(y, el('span', '', m.nombre)); fila.append(f);
@@ -5124,14 +5133,21 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
       marca.checked = completa; marca.indeterminate = !completa && sueltos > 0;
       for (const { p, x, chipP, cuerpoMods } of casillas) {
         const lim = sm.get(p.id) || new Set();
-        x.checked = completa || sp.has(p.id);
+        const elegido = completa || sp.has(p.id);
+        x.checked = elegido;
+        const marcados = new Set(elegido ? visibles(p, p.modificadores || []) : []);
         if (chipP) {
           const nombres = (p.modificadores || []).filter((m) => lim.has(m.id)).map((m) => m.nombre);
-          const apagados = lim.size > 0 && nombres.length === 0;   // lo guardado son modificadores que hoy están apagados: se conserva, y vuelve a valer al encenderlos
-          chipP.textContent = completa ? '' : nombres.length ? 'Solo con ' + nombres.join(', ') : apagados ? 'Limitado a modificadores apagados' : x.checked ? 'Cualquier versión' : `${p.modificadores.length} modificador${p.modificadores.length === 1 ? '' : 'es'}`;
-          chipP.classList.toggle('activo', !completa && x.checked);
+          const sinLimite = !sm.has(p.id);
+          const apagados = sm.has(p.id) && lim.size > 0 && nombres.length === 0;   // lo guardado son modificadores hoy apagados: se conserva y vuelve a valer al encenderlos
+          chipP.textContent = completa ? '' : !elegido ? `${p.modificadores.length} modificador${p.modificadores.length === 1 ? '' : 'es'}` : nombres.length ? 'Solo con ' + nombres.join(', ') : apagados ? 'Limitado a modificadores apagados' : sinLimite ? 'Cualquier versión' : 'Ninguno marcado: cuenta cualquier versión';
+          chipP.classList.toggle('activo', !completa && elegido);
         }
-        if (cuerpoMods) for (const y of cuerpoMods.querySelectorAll('input[data-m]')) y.checked = lim.has(Number(y.dataset.m));
+        if (cuerpoMods) {
+          for (const y of cuerpoMods.querySelectorAll('input[data-m]')) { y.checked = marcados.has(Number(y.dataset.m)); y.disabled = completa; }
+          const tm = cuerpoMods.querySelector('[data-todo-mods]');
+          if (tm) { tm.textContent = marcados.size === (p.modificadores || []).length && elegido ? 'Deseleccionar todo' : 'Seleccionar todo'; tm.disabled = completa; }
+        }
       }
       cuenta.textContent = completa ? 'Toda la categoría' : sueltos ? `${sueltos} de ${platillos.length}` : 'Ninguno';
       cuenta.classList.toggle('activo', completa || sueltos > 0);
