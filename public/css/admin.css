@@ -1410,3 +1410,16 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .cn-arbol .lote-op { min-height: 36px; border-width: 1px; }
 .cn-arbol .lote-op input, .cn-arbol .lote-cat-marca { width: 18px; height: 18px; }
 #dlg-conjuntos .cat-grupo > .desp-cuerpo { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+.cn-plato { flex: 0 0 auto; border: 1px solid var(--color-borde, #ddd); border-radius: 18px; background: #fff; }
+.cn-plato[open] { flex-basis: 100%; border-radius: 12px; }
+.cn-plato-resumen { display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; list-style: none; }
+.cn-plato-resumen::-webkit-details-marker { display: none; }
+.cn-plato-resumen::after { content: '▸'; margin-left: 4px; color: #64748b; font-size: .8em; }
+.cn-plato[open] > .cn-plato-resumen::after { content: '▾'; }
+.cn-plato-resumen input { width: 18px; height: 18px; }
+.cn-mods { display: flex; flex-direction: column; gap: 6px; padding: 4px 14px 12px 38px; }
+.cn-mods-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cn-mods-titulo { font-weight: 700; font-size: .85em; color: #475569; min-width: 90px; }
+.cn-mods .lote-op { min-height: 32px; border-width: 1px; }
+.cn-mods .lote-op input { width: 16px; height: 16px; }

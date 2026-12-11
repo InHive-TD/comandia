@@ -44,13 +44,13 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const datos = cuerpoJson(req);
       const modalidadCot = leerModalidad(datos['modalidad']);
       const [lineas] = await validarLineas(c, datos['items'], modalidadCot);
-      const lin = lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma }));
+      const lin = lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) }));
       const cot = await cotizarPromos(c, modalidadCot, lin);
       // Cupón (opcional): se valida y se estima lo que descontaría; el cálculo final lo hace el servidor al levantar el pedido
       const codigo = String(datos['cupon'] ?? '').trim();
       let cupon, cuponError: string | undefined;
       if (codigo !== '') {
-        try { cupon = await cotizarCupon(c, codigo, c.sid, modalidadCot, lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })), cot.ahorro); }
+        try { cupon = await cotizarCupon(c, codigo, c.sid, modalidadCot, lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) })), cot.ahorro); }
         catch (e) { cuponError = e instanceof Error ? e.message : 'No se pudo revisar el cupón.'; }
       }
       return { ok: true, ...cot, cupon, cupon_error: cuponError, cupones: await cuponesEncendidos(c) };

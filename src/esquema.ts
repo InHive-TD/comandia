@@ -419,6 +419,9 @@ async function actualizarV2(): Promise<void> {
     categorias TEXT NULL,
     PRIMARY KEY (conjunto_id, sucursal_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Conjuntos: un platillo del conjunto puede limitarse a ciertos modificadores ({platilloId: [modificadorId]})
+  await asegurarColumna('conjuntos', 'modificadores', 'TEXT NULL');
+  await asegurarColumna('conjunto_sucursales', 'modificadores', 'TEXT NULL');
   // Combos: precio fijo con espacios a elegir; precio base y, opcionalmente, otro por sucursal
   await ejecutar(`CREATE TABLE IF NOT EXISTS combos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

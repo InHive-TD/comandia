@@ -5036,41 +5036,72 @@ let cnDatos = null, cnTarjetas = [], cnBorrados = [], cnBase = null;
 
 /** Árbol «categoría → platillos». Marcar una categoría incluye todos sus platillos (también los que agregues después);
  *  marcar platillos sueltos incluye solo esos. Desmarcar un platillo de una categoría completa la convierte en platillos sueltos. */
-function cnArbol(cats, prods, selCats, selProds, cambio) {
-  const sc = new Set(selCats), sp = new Set(selProds), abiertas = new Set();
+function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
+  const sc = new Set(selCats), sp = new Set(selProds), sm = new Map();   // sm: platillo → Set de modificadores que lo limitan
+  for (const [k, l] of Object.entries(selMods || {})) { sm.set(Number(k), new Set(l)); sp.add(Number(k)); }
   const raiz = el('div', 'cn-arbol');
   const barra = el('div', 'cn-arbol-barra');
   const todo = el('button', 'btn chico', 'Seleccionar todo'); todo.type = 'button';
   const exp = el('button', 'btn chico', 'Expandir categorías'); exp.type = 'button';
   const resumen = el('span', 'ayuda');
-  barra.append(todo, exp, resumen);
+  const ayuda = el('span', 'info-i', 'ⓘ'); ayuda.title = 'Marca una categoría para incluir todos sus platillos (también los que agregues después), o abre la categoría y marca platillos sueltos. Dentro de un platillo puedes marcar uno o varios modificadores (por ejemplo «Pastor»): entonces cuenta solo cuando se pide con ese modificador. Sin marcar ninguno, cuenta cualquier versión del platillo. Solo salen los modificadores que el platillo tiene activos.';
+  barra.append(todo, exp, ayuda, resumen);
   const lista = el('div', 'cn-arbol-lista'); lista.style.cssText = 'display:flex;flex-direction:column;gap:6px';
   raiz.append(barra, lista);
   const filas = cats.map((c) => {
     const platillos = prods.filter((p) => p.categoria_id === c.id);
     const det = el('details', 'lote-cat');
-    det.addEventListener('toggle', () => { if (det.open) abiertas.add(c.id); else abiertas.delete(c.id); });
-    const sm = el('summary', 'lote-cat-resumen');
+    const smm = el('summary', 'lote-cat-resumen');
     const marca = document.createElement('input'); marca.type = 'checkbox'; marca.className = 'lote-cat-marca';
     marca.setAttribute('aria-label', 'Toda la categoría ' + c.nombre);
     marca.addEventListener('click', (ev) => ev.stopPropagation());
     marca.addEventListener('change', () => {
-      if (marca.checked) { sc.add(c.id); for (const p of platillos) sp.delete(p.id); } else { sc.delete(c.id); for (const p of platillos) sp.delete(p.id); }
+      for (const p of platillos) { sp.delete(p.id); sm.delete(p.id); }
+      if (marca.checked) sc.add(c.id); else sc.delete(c.id);
       pintar(); cambio();
     });
     const cuenta = el('span', 'chip');
-    sm.append(marca, el('span', 'cat-nombre', c.nombre), cuenta); det.append(sm);
+    smm.append(marca, el('span', 'cat-nombre', c.nombre), cuenta); det.append(smm);
     const cuerpo = el('div', 'lote-cat-cuerpo'); cuerpo.dataset.sinSeltodo = '1';
     if (!platillos.length) cuerpo.append(el('p', 'ayuda', 'Esta categoría aún no tiene platillos.'));
+    // una categoría completa pasa a platillos sueltos en cuanto se toca un platillo o modificador (los demás quedan marcados)
+    const descomponer = () => { if (sc.has(c.id)) { sc.delete(c.id); for (const q of platillos) sp.add(q.id); } };
     const casillas = platillos.map((p) => {
-      const f = el('label', 'lote-op'); const x = document.createElement('input'); x.type = 'checkbox';
+      const mods = p.modificadores || [];
+      const x = document.createElement('input'); x.type = 'checkbox';
+      const chipP = el('span', 'chip cn-plato-chip');
+      let nodo, cuerpoMods = null;
+      if (mods.length) {
+        nodo = el('details', 'cn-plato');
+        const r = el('summary', 'cn-plato-resumen'); x.addEventListener('click', (ev) => ev.stopPropagation());
+        r.append(x, el('span', '', p.nombre), chipP); nodo.append(r);
+        cuerpoMods = el('div', 'cn-mods');
+        const porGrupo = new Map(); for (const m of mods) porGrupo.set(m.grupo, [...(porGrupo.get(m.grupo) ?? []), m]);
+        for (const [g, lm] of porGrupo) {
+          const bloque = el('div', 'cn-mods-grupo'); bloque.append(el('span', 'cn-mods-titulo', g));
+          for (const m of lm) {
+            const f = el('label', 'lote-op'); const y = document.createElement('input'); y.type = 'checkbox'; y.dataset.m = String(m.id);
+            y.addEventListener('change', () => {
+              descomponer(); sp.add(p.id);
+              const set = sm.get(p.id) ?? new Set(); if (y.checked) set.add(m.id); else set.delete(m.id);
+              if (set.size) sm.set(p.id, set); else sm.delete(p.id);
+              pintar(); cambio();
+            });
+            f.append(y, el('span', '', m.nombre)); bloque.append(f);
+          }
+          cuerpoMods.append(bloque);
+        }
+        nodo.append(cuerpoMods);
+      } else {
+        nodo = el('label', 'lote-op'); nodo.append(x, el('span', '', p.nombre));
+      }
       x.addEventListener('change', () => {
-        if (sc.has(c.id)) { sc.delete(c.id); for (const q of platillos) if (q.id !== p.id) sp.add(q.id); }   // de «toda la categoría» a platillos sueltos
-        else if (x.checked) sp.add(p.id); else sp.delete(p.id);
-        if (platillos.every((q) => sp.has(q.id))) { sc.add(c.id); for (const q of platillos) sp.delete(q.id); }   // todos marcados = categoría completa
+        descomponer();
+        if (x.checked) sp.add(p.id); else { sp.delete(p.id); sm.delete(p.id); }
+        if (platillos.every((q) => sp.has(q.id) && !(sm.get(q.id) || new Set()).size)) { sc.add(c.id); for (const q of platillos) sp.delete(q.id); }   // todos marcados = categoría completa
         pintar(); cambio();
       });
-      f.append(x, el('span', '', p.nombre)); cuerpo.append(f); return { p, x, f };
+      cuerpo.append(nodo); return { p, x, chipP, cuerpoMods };
     });
     det.append(cuerpo); lista.append(det);
     return { c, det, marca, cuenta, casillas, platillos };
@@ -5079,24 +5110,33 @@ function cnArbol(cats, prods, selCats, selProds, cambio) {
     for (const { c, marca, cuenta, casillas, platillos } of filas) {
       const completa = sc.has(c.id), sueltos = platillos.filter((p) => sp.has(p.id)).length;
       marca.checked = completa; marca.indeterminate = !completa && sueltos > 0;
-      for (const { p, x } of casillas) x.checked = completa || sp.has(p.id);
+      for (const { p, x, chipP, cuerpoMods } of casillas) {
+        const lim = sm.get(p.id) || new Set();
+        x.checked = completa || sp.has(p.id);
+        if (chipP) {
+          const nombres = (p.modificadores || []).filter((m) => lim.has(m.id)).map((m) => m.nombre);
+          chipP.textContent = completa ? '' : nombres.length ? 'Solo con ' + nombres.join(', ') : x.checked ? 'Cualquier versión' : `${p.modificadores.length} modificador${p.modificadores.length === 1 ? '' : 'es'}`;
+          chipP.classList.toggle('activo', !completa && x.checked);
+        }
+        if (cuerpoMods) for (const y of cuerpoMods.querySelectorAll('input[data-m]')) y.checked = lim.has(Number(y.dataset.m));
+      }
       cuenta.textContent = completa ? 'Toda la categoría' : sueltos ? `${sueltos} de ${platillos.length}` : 'Ninguno';
       cuenta.classList.toggle('activo', completa || sueltos > 0);
     }
     const nc = sc.size, np = sp.size;
     resumen.textContent = nc || np ? [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'} suelto${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ') : 'Nada elegido';
-    const hayCerradas = filas.some((f) => !f.det.open);
-    exp.textContent = hayCerradas ? 'Expandir categorías' : 'Colapsar categorías';
+    exp.textContent = filas.some((f) => !f.det.open) ? 'Expandir categorías' : 'Colapsar categorías';
   }
   todo.addEventListener('click', () => {
     const on = !(filas.length && filas.every((f) => sc.has(f.c.id)));
-    sc.clear(); sp.clear(); if (on) for (const f of filas) sc.add(f.c.id);
+    sc.clear(); sp.clear(); sm.clear(); if (on) for (const f of filas) sc.add(f.c.id);
     pintar(); cambio();
   });
   exp.addEventListener('click', () => { const abrir = filas.some((f) => !f.det.open); for (const f of filas) f.det.open = abrir; pintar(); });
-  for (const f of filas) f.det.addEventListener('toggle', () => { const h = filas.some((x) => !x.det.open); exp.textContent = h ? 'Expandir categorías' : 'Colapsar categorías'; });
+  for (const f of filas) f.det.addEventListener('toggle', () => pintar());
   pintar();
-  return { el: raiz, leer: () => ({ categorias: [...sc], productos: [...sp] }), nombres: () => [...filas.filter((f) => sc.has(f.c.id)).map((f) => f.c.nombre), ...filas.flatMap((f) => f.platillos.filter((p) => sp.has(p.id)).map((p) => p.nombre))] };
+  const mods = () => { const r = {}; for (const [k, v] of sm) if (v.size && sp.has(k)) r[k] = [...v]; return r; };
+  return { el: raiz, leer: () => ({ categorias: [...sc], productos: [...sp], modificadores: mods() }), nombres: () => [...filas.filter((f) => sc.has(f.c.id)).map((f) => f.c.nombre), ...filas.flatMap((f) => f.platillos.filter((p) => sp.has(p.id)).map((p) => p.nombre))] };
 }
 
 function cnTarjeta(k) {
@@ -5107,7 +5147,7 @@ function cnTarjeta(k) {
   const cuerpo = el('div', 'desp-cuerpo');
   const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = k.nombre || ''; nombre.placeholder = 'Ej. Tacos';
   const ln = el('label', 'promo-campo'); ln.append(el('span', 'fa-et', 'Nombre'), nombre);
-  const arbol = cnArbol(cnDatos.categorias, cnDatos.productos, k.categorias || [], k.productos || [], cambio);
+  const arbol = cnArbol(cnDatos.categorias, cnDatos.productos, k.categorias || [], k.productos || [], k.modificadores || {}, cambio);
   cuerpo.append(ln, arbol.el);
   // Lista propia por sucursal: sustituye a la global en esa sucursal
   const propias = [];
@@ -5122,7 +5162,7 @@ function cnTarjeta(k) {
       const caja = el('div', 'cn-suc');
       const on = document.createElement('input'); on.type = 'checkbox'; on.checked = !!ya;
       const sw = el('label', 'switch'); sw.append(on, el('span', 'slider'), el('span', '', s.nombre + ' usa su propia lista'));
-      const a2 = cnArbol(cnDatos.categorias, cnDatos.productos, ya ? ya.categorias : [], ya ? ya.productos : [], cambio);
+      const a2 = cnArbol(cnDatos.categorias, cnDatos.productos, ya ? ya.categorias : [], ya ? ya.productos : [], ya ? ya.modificadores : {}, cambio);
       const interior = el('div', 'cn-suc'); interior.append(a2.el); interior.hidden = !on.checked;
       on.addEventListener('change', () => { interior.hidden = !on.checked; cambio(); });
       caja.append(sw, interior); cs.append(caja);
@@ -5146,7 +5186,7 @@ function cnTarjeta(k) {
     leer: () => {
       const por = {}; for (const x of propias) if (x.on.checked) por[x.id] = x.a2.leer();
       const v = arbol.leer();
-      return { id: t.id, nombre: nombre.value.trim(), productos: v.productos, categorias: v.categorias, por_sucursal: por };
+      return { id: t.id, nombre: nombre.value.trim(), productos: v.productos, categorias: v.categorias, modificadores: v.modificadores, por_sucursal: por };
     },
     coincide: (q) => [nombre.value, ...arbol.nombres()].some((x) => cnSin(x).includes(q)),
     usado: k.usado_en || [],

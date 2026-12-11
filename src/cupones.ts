@@ -67,21 +67,27 @@ export async function revisarCupon(c: Cx, cupon: Cupon | null, sucursal: number,
 }
 
 /** Platillos y categorías a los que aplica (en esa sucursal, con sus conjuntos); null = todo el pedido. */
-async function alcanceDe(c: Cx, cupon: Cupon, sucursal: number): Promise<{ productos: Set<number>; categorias: Set<number> } | null> {
+async function alcanceDe(c: Cx, cupon: Cupon, sucursal: number): Promise<{ productos: Set<number>; categorias: Set<number>; restr: Map<number, Set<number>> } | null> {
   if (!cupon.productos.length && !cupon.categorias.length && !cupon.conjuntos.length) return null;
   const productos = new Set(cupon.productos), categorias = new Set(cupon.categorias);
-  for (const k of await leerConjuntos(c, cupon.conjuntos)) { const cont = contenidoEn(k, sucursal); cont.productos.forEach((x) => productos.add(x)); cont.categorias.forEach((x) => categorias.add(x)); }
-  return { productos, categorias };
+  const restr = new Map<number, Set<number>>();
+  for (const k of await leerConjuntos(c, cupon.conjuntos)) {
+    const cont = contenidoEn(k, sucursal);
+    cont.productos.forEach((x) => { if (!(cont.modificadores[x] ?? []).length) productos.add(x); });   // limitado a modificadores: no entra completo
+    cont.categorias.forEach((x) => categorias.add(x));
+    for (const [pid, l] of Object.entries(cont.modificadores)) { const s = restr.get(Number(pid)) ?? new Set<number>(); l.forEach((e) => s.add(e)); restr.set(Number(pid), s); }
+  }
+  return { productos, categorias, restr };
 }
 
-export interface LineaCupon { neto: number; producto_id: number | null; categoria_id: number | null; combo: boolean }
+export interface LineaCupon { neto: number; producto_id: number | null; categoria_id: number | null; combo: boolean; extras?: number[] }
 
 /** Cuánto descuenta el cupón. `subtotal` = bruto menos promociones; `lineas` traen lo que cada renglón vale ya con su promoción. */
 export async function montoCupon(c: Cx, cupon: Cupon, sucursal: number, subtotal: number, lineas: LineaCupon[]): Promise<number> {
   if (subtotal + 0.004 < cupon.minimo) return 0;
   const alcance = await alcanceDe(c, cupon, sucursal);
   const base = alcance === null ? subtotal
-    : lineas.filter((l) => !l.combo && ((l.producto_id !== null && alcance.productos.has(l.producto_id)) || (l.categoria_id !== null && alcance.categorias.has(l.categoria_id)))).reduce((s, l) => s + l.neto, 0);
+    : lineas.filter((l) => !l.combo && ((l.producto_id !== null && alcance.productos.has(l.producto_id)) || (l.categoria_id !== null && alcance.categorias.has(l.categoria_id)) || (l.producto_id !== null && [...(alcance.restr.get(l.producto_id) ?? [])].some((e) => (l.extras ?? []).includes(e))))).reduce((s, l) => s + l.neto, 0);
   if (base <= 0) return 0;
   const m = cupon.tipo === 'pct' ? (base * Math.min(100, cupon.valor)) / 100 : Math.min(cupon.valor, base);
   return Math.max(0, redondear(Math.min(m, subtotal)));
@@ -93,10 +99,12 @@ export async function montoCuponDeOrden(c: Cx, ordenId: number, cuponId: number,
   const o = (await c.filas('SELECT sucursal_id FROM ordenes WHERE id = ? AND negocio_id = ?', [ordenId, c.nid]))[0];
   if (!f || !o) return 0;
   const items = await c.filas(
-    `SELECT i.producto_id, i.combo_grupo, p.categoria_id, i.cantidad * (i.precio_unitario + i.extras_precio) - i.desc_promo AS neto
+    `SELECT i.id, i.producto_id, i.combo_grupo, p.categoria_id, i.cantidad * (i.precio_unitario + i.extras_precio) - i.desc_promo AS neto
        FROM orden_items i LEFT JOIN productos p ON p.id = i.producto_id WHERE i.orden_id = ?`, [ordenId]);
+  const extrasDe = new Map<number, number[]>();
+  for (const x of await c.filas('SELECT x.item_id, x.extra_id FROM orden_item_extras x JOIN orden_items i ON i.id = x.item_id WHERE i.orden_id = ? AND x.extra_id IS NOT NULL', [ordenId])) { const k = Number(x['item_id']); extrasDe.set(k, [...(extrasDe.get(k) ?? []), Number(x['extra_id'])]); }
   return montoCupon(c, filaACupon(f), Number(o['sucursal_id']), subtotal, items.map((i) => ({
-    neto: Number(i['neto']), producto_id: i['producto_id'] === null ? null : Number(i['producto_id']), categoria_id: i['categoria_id'] === null ? null : Number(i['categoria_id']), combo: i['combo_grupo'] !== null,
+    neto: Number(i['neto']), producto_id: i['producto_id'] === null ? null : Number(i['producto_id']), categoria_id: i['categoria_id'] === null ? null : Number(i['categoria_id']), combo: i['combo_grupo'] !== null, extras: extrasDe.get(Number(i['id'])) ?? [],
   })));
 }
 
@@ -139,7 +147,7 @@ export async function cuponDeOrden(c: Cx, ordenId: number): Promise<{ codigo: st
 }
 
 /** Para un pedido que todavía no existe: valida el cupón y calcula cuánto descontaría (estimado: la promoción se reparte proporcional entre los renglones). */
-export async function cotizarCupon(c: Cx, codigo: unknown, sucursal: number, modalidad: string, lineas: { productoId: number; cantidad: number; precio: number }[], ahorroPromo: number): Promise<{ codigo: string; nombre: string; monto: number }> {
+export async function cotizarCupon(c: Cx, codigo: unknown, sucursal: number, modalidad: string, lineas: { productoId: number; cantidad: number; precio: number; extras?: number[] }[], ahorroPromo: number): Promise<{ codigo: string; nombre: string; monto: number }> {
   const cupon = await revisarCupon(c, await buscarCupon(c, codigo), sucursal, modalidad);
   const bruto = lineas.reduce((s, l) => s + l.cantidad * l.precio, 0);
   const subtotal = Math.max(0, bruto - ahorroPromo);
@@ -148,7 +156,7 @@ export async function cotizarCupon(c: Cx, codigo: unknown, sucursal: number, mod
   if (idsP.length) for (const f of await c.filas(`SELECT id, categoria_id FROM productos WHERE negocio_id = ? AND id IN (${idsP.map(() => '?').join(',')})`, [c.nid, ...idsP])) cats.set(Number(f['id']), f['categoria_id'] === null ? null : Number(f['categoria_id']));
   const monto = await montoCupon(c, cupon, sucursal, subtotal, lineas.map((l) => {
     const g = l.cantidad * l.precio;
-    return { neto: bruto > 0 ? g - (ahorroPromo * g) / bruto : g, producto_id: l.productoId, categoria_id: cats.get(l.productoId) ?? null, combo: false };
+    return { neto: bruto > 0 ? g - (ahorroPromo * g) / bruto : g, producto_id: l.productoId, categoria_id: cats.get(l.productoId) ?? null, combo: false, extras: l.extras ?? [] };
   }));
   if (monto <= 0.004) throw fallo('Ese cupón no aplica a lo que llevas (revisa la compra mínima o los platillos que cubre).', 409);
   return { codigo: cupon.codigo, nombre: cupon.nombre, monto };

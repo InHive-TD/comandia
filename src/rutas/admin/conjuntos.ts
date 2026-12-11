@@ -25,10 +25,15 @@ export async function rutasAdminConjuntos(app: FastifyInstance): Promise<void> {
       if (req.method === 'GET') {
         const conjuntos = await leerConjuntos(c);
         const promos = await c.filas('SELECT nombre, conjuntos FROM promociones WHERE negocio_id = ?', [c.nid]);
+        // Modificadores ACTIVOS de cada platillo, con su categoría de modificador (grupo)
+        const modsDe = new Map<number, { id: number; nombre: string; grupo: string }[]>();
+        for (const f of await c.filas(`SELECT pe.producto_id, e.id, e.nombre, COALESCE(NULLIF(e.grupo, ''), 'Otros') AS grupo FROM producto_extras pe JOIN extras e ON e.id = pe.extra_id WHERE e.negocio_id = ? AND e.activo = 1 ORDER BY e.orden, e.nombre`, [c.nid])) {
+          const k = Number(f['producto_id']); modsDe.set(k, [...(modsDe.get(k) ?? []), { id: Number(f['id']), nombre: String(f['nombre']), grupo: String(f['grupo']) }]);
+        }
         return {
           ok: true, puede_editar: puedeEditar,
           conjuntos: conjuntos.map((k) => ({ ...k, usado_en: promos.filter((p) => listaIds(p['conjuntos']).includes(k.id)).map((p) => String(p['nombre'])) })),
-          productos: (await c.filas('SELECT id, nombre, categoria_id FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']) })),
+          productos: (await c.filas('SELECT id, nombre, categoria_id FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), modificadores: modsDe.get(Number(p['id'])) ?? [] })),
           categorias: (await c.filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, nombre', [c.nid])).map((k) => ({ id: Number(k['id']), nombre: String(k['nombre']) })),
           sucursales: (await c.filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1 ORDER BY orden, id', [c.nid])).map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']) })),
         };
@@ -59,7 +64,21 @@ export async function rutasAdminConjuntos(app: FastifyInstance): Promise<void> {
         if (cont.productos.length && (await c.filas(`SELECT id FROM productos WHERE negocio_id = ? AND id IN (${cont.productos.map(() => '?').join(',')})`, [c.nid, ...cont.productos])).length !== cont.productos.length) throw fallo('Algún platillo ya no existe.');
         if (cont.categorias.length && (await c.filas(`SELECT id FROM categorias WHERE negocio_id = ? AND id IN (${cont.categorias.map(() => '?').join(',')})`, [c.nid, ...cont.categorias])).length !== cont.categorias.length) throw fallo('Alguna categoría ya no existe.');
       };
-      const base: Contenido = { productos: ids(d['productos']), categorias: ids(d['categorias']) };
+      // modificadores que limitan a un platillo: solo los que ese platillo tiene; el platillo entra solo en la lista si no estaba
+      const permitidos = new Map<number, Set<number>>();
+      for (const f of await c.filas('SELECT pe.producto_id, pe.extra_id FROM producto_extras pe JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ?', [c.nid])) {
+        const k = Number(f['producto_id']); if (!permitidos.has(k)) permitidos.set(k, new Set()); permitidos.get(k)?.add(Number(f['extra_id']));
+      }
+      const limpiarMods = (v: unknown, productos: number[]): Record<number, number[]> => {
+        const r: Record<number, number[]> = {};
+        if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, l] of Object.entries(v as Record<string, unknown>)) {
+          const pid = Number(k); const ok = permitidos.get(pid); if (!ok || !productos.includes(pid)) continue;
+          const a = [...new Set(ids(l))].filter((x) => ok.has(x)); if (a.length) r[pid] = a;
+        }
+        return r;
+      };
+      const base: Contenido = { productos: ids(d['productos']), categorias: ids(d['categorias']), modificadores: {} };
+      base.modificadores = limpiarMods(d['modificadores'], base.productos);
       await validos(base, 'El conjunto');
       const sucs = new Set((await c.filas('SELECT id FROM sucursales WHERE negocio_id = ?', [c.nid])).map((s) => Number(s['id'])));
       const ps = (d['por_sucursal'] && typeof d['por_sucursal'] === 'object' ? d['por_sucursal'] : {}) as Record<string, Record<string, unknown>>;
@@ -67,7 +86,8 @@ export async function rutasAdminConjuntos(app: FastifyInstance): Promise<void> {
       for (const [k, v] of Object.entries(ps)) {
         const sid = Number(k);
         if (!sucs.has(sid)) throw fallo('Alguna sucursal no existe.');
-        const cont: Contenido = { productos: ids(v?.['productos']), categorias: ids(v?.['categorias']) };
+        const cont: Contenido = { productos: ids(v?.['productos']), categorias: ids(v?.['categorias']), modificadores: {} };
+        cont.modificadores = limpiarMods(v?.['modificadores'], cont.productos);
         await validos(cont, 'La lista de la sucursal');
         propias.push([sid, cont]);
       }
@@ -75,13 +95,13 @@ export async function rutasAdminConjuntos(app: FastifyInstance): Promise<void> {
       const nuevo = await enTransaccion(c, async (t) => {
         let cid = id;
         if (id > 0) {
-          const r = await t.ejecutar('UPDATE conjuntos SET nombre = ?, productos = ?, categorias = ? WHERE id = ? AND negocio_id = ?', [nombre, JSON.stringify(base.productos), JSON.stringify(base.categorias), id, c.nid]);
+          const r = await t.ejecutar('UPDATE conjuntos SET nombre = ?, productos = ?, categorias = ?, modificadores = ? WHERE id = ? AND negocio_id = ?', [nombre, JSON.stringify(base.productos), JSON.stringify(base.categorias), JSON.stringify(base.modificadores), id, c.nid]);
           if (r.affectedRows === 0 && (await t.filas('SELECT id FROM conjuntos WHERE id = ? AND negocio_id = ?', [id, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Ese conjunto ya no existe.');
         } else {
-          cid = (await t.ejecutar('INSERT INTO conjuntos (negocio_id, nombre, productos, categorias) VALUES (?,?,?,?)', [c.nid, nombre, JSON.stringify(base.productos), JSON.stringify(base.categorias)])).insertId;
+          cid = (await t.ejecutar('INSERT INTO conjuntos (negocio_id, nombre, productos, categorias, modificadores) VALUES (?,?,?,?,?)', [c.nid, nombre, JSON.stringify(base.productos), JSON.stringify(base.categorias), JSON.stringify(base.modificadores)])).insertId;
         }
         await t.ejecutar('DELETE FROM conjunto_sucursales WHERE conjunto_id = ?', [cid]);
-        for (const [sid, cont] of propias) await t.ejecutar('INSERT INTO conjunto_sucursales (conjunto_id, sucursal_id, productos, categorias) VALUES (?,?,?,?)', [cid, sid, JSON.stringify(cont.productos), JSON.stringify(cont.categorias)]);
+        for (const [sid, cont] of propias) await t.ejecutar('INSERT INTO conjunto_sucursales (conjunto_id, sucursal_id, productos, categorias, modificadores) VALUES (?,?,?,?,?)', [cid, sid, JSON.stringify(cont.productos), JSON.stringify(cont.categorias), JSON.stringify(cont.modificadores)]);
         return cid;
       });
       return { ok: true, id: nuevo };

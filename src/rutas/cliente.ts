@@ -141,14 +141,14 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
       const cfg = await configClienteDe(c.nid, c.sid);
       const modalidadCot = leerModalidad(datos['modalidad']);
       const [lineas] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidadCot);
-      const cot = await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })));
+      const cot = await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) })));
       const codigo = String(datos['cupon'] ?? '').trim();
       let cupon, cuponError: string | undefined;
       if (codigo !== '') {
         try {
           const ip = sha(`${req.ip}|cupon`).slice(0, 40);
           if ((await intentos(c, 'cupon', ip)) >= 20) throw limite();
-          try { cupon = await cotizarCupon(c, codigo, c.sid, modalidadCot, lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma })), cot.ahorro); }
+          try { cupon = await cotizarCupon(c, codigo, c.sid, modalidadCot, lineas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) })), cot.ahorro); }
           catch (e) { await ejecutar("INSERT INTO intentos_login (negocio_id, ip, usuario) VALUES (?, ?, 'cupon')", [c.nid, ip]); throw e; }   // solo los fallos cuentan: frena adivinar códigos
         } catch (e) { cuponError = e instanceof Error ? e.message : 'No se pudo revisar el cupón.'; }
       }
