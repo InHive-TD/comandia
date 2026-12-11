@@ -5144,9 +5144,9 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
           chipP.classList.toggle('activo', !completa && elegido);
         }
         if (cuerpoMods) {
-          for (const y of cuerpoMods.querySelectorAll('input[data-m]')) { y.checked = marcados.has(Number(y.dataset.m)); y.disabled = completa; }
+          for (const y of cuerpoMods.querySelectorAll('input[data-m]')) { y.checked = marcados.has(Number(y.dataset.m)); }
           const tm = cuerpoMods.querySelector('[data-todo-mods]');
-          if (tm) { tm.textContent = marcados.size === (p.modificadores || []).length && elegido ? 'Deseleccionar todo' : 'Seleccionar todo'; tm.disabled = completa; }
+          if (tm) { tm.textContent = marcados.size === (p.modificadores || []).length && elegido ? 'Deseleccionar todo' : 'Seleccionar todo'; }
         }
       }
       cuenta.textContent = completa ? 'Toda la categoría' : sueltos ? `${sueltos} de ${platillos.length}` : 'Ninguno';
