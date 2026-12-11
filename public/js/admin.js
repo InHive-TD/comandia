@@ -2662,11 +2662,20 @@ function pintarCarga(r, cuerpo) {
   if (r.categorias_nuevas.length) notas.push(`${r.confirmado ? 'Categorías creadas' : 'Se crearán las categorías'}: ${r.categorias_nuevas.join(', ')}.`);
   if (r.fotos_sin_usar.length) notas.push(`Fotos del ZIP que ningún platillo usa: ${r.fotos_sin_usar.slice(0, 12).join(', ')}${r.fotos_sin_usar.length > 12 ? ` y ${r.fotos_sin_usar.length - 12} más` : ''}.`);
   if (notas.length) cuerpo.append(impBloque('Avisos', 'aviso', notas));
+  // De cada platillo con error se muestran TODOS sus problemas, pero solo de los primeros 10 (el resto solo se cuenta: se corrige y se vuelve a validar)
+  const MAX_CON_ERROR = 10;
+  const conError = r.filas.filter((f) => f.errores.length);
+  const detallados = new Set(conError.slice(0, MAX_CON_ERROR).map((f) => f.fila));
+  if (conError.length) {
+    cuerpo.append(impBloque(`${conError.length} platillo${conError.length === 1 ? '' : 's'} con errores${conError.length > MAX_CON_ERROR ? ` (se muestran los primeros ${MAX_CON_ERROR})` : ''}`, 'error',
+      [...conError.slice(0, MAX_CON_ERROR).map((f) => `Fila ${f.fila}${f.nombre ? ' · ' + f.nombre : ''}: ${f.errores.join(' · ')}`),
+        ...(conError.length > MAX_CON_ERROR ? [`… y ${conError.length - MAX_CON_ERROR} más. Corrige estos, vuelve a validar y aparecerán los siguientes.`] : [])]));
+  }
   const filas = r.filas.map((f) => {
-    const msgs = [...f.errores.map((e) => '⛔ ' + e), ...f.avisos.map((a) => '⚠ ' + a)];
+    const msgs = [...(detallados.has(f.fila) || !f.errores.length ? f.errores.map((e) => '⛔ ' + e) : []), ...f.avisos.map((a) => '⚠ ' + a)];
     const res = el('span', ''); res.append(impChip(ETIQUETA_CARGA[f.accion], TIPO_CARGA[f.accion]));
     for (const m of msgs) res.append(el('div', 'imp-msg', m));
-    return [String(f.fila), f.nombre || '(sin nombre)', f.categoria || '—', f.precio ? dinero.format(Number(f.precio)) : '—', ETIQUETA_FOTO[f.foto] || '—', res];
+    return [String(f.fila), f.nombre || '(sin nombre)', f.categoria || '—', f.precio && Number.isFinite(Number(f.precio)) ? dinero.format(Number(f.precio)) : (f.precio || '—'), ETIQUETA_FOTO[f.foto] || '—', res];
   });
   cuerpo.append(impTabla(['Fila', 'Platillo', 'Categoría', 'Precio', 'Foto', 'Resultado'], filas, 200));
   const buenos = r.nuevos + r.actualizados;

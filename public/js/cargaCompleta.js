@@ -48,7 +48,14 @@
 
     const porHoja = new Map();
     for (const e of r.errores) porHoja.set(e.hoja, [...(porHoja.get(e.hoja) || []), e]);
-    for (const [hoja, es] of porHoja) cuerpo.append(impBloque(`Hoja «${hoja}»: corrige esto`, 'error', es.map((e) => (e.fila ? `Fila ${e.fila}: ` : '') + e.mensaje)));
+    // Por hoja: todos los errores de las primeras 10 filas con problema; del resto solo se cuenta cuántas son
+    for (const [hoja, es] of porHoja) {
+      const filas = [...new Set(es.filter((e) => e.fila).map((e) => e.fila))];
+      const visibles = new Set(filas.slice(0, 10));
+      const lineas = es.filter((e) => !e.fila || visibles.has(e.fila)).map((e) => (e.fila ? `Fila ${e.fila}: ` : '') + e.mensaje);
+      if (filas.length > 10) lineas.push(`… y ${filas.length - 10} fila(s) más con errores. Corrige estas, vuelve a validar y aparecerán las siguientes.`);
+      cuerpo.append(impBloque(`Hoja «${hoja}»: ${filas.length || es.length} con errores`, 'error', lineas));
+    }
     if (r.avisos.length) cuerpo.append(impBloque('Avisos', 'aviso', r.avisos.map((a) => `${a.hoja}${a.fila ? ' fila ' + a.fila : ''}: ${a.mensaje}`)));
     const f = r.fotos;
     const lf = [];

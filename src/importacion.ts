@@ -340,14 +340,15 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
       let extrasPrevios: number[] = [];
       let preciosPrevios: Record<number, number> = {};
       if (p.codigo !== '') {
-        if (codigosVistos.has(p.codigo)) throw fallo(`El código ${p.codigo} se repite en la planilla.`);
+        const repetido = codigosVistos.has(p.codigo);
+        if (repetido) p.errores.push(`El código ${p.codigo} se repite en la planilla.`);
         codigosVistos.add(p.codigo);
-        previo = await fila('SELECT id, nombre, categoria_id, descripcion, precio, foto, disponible, porcion, estacion_id, pedir_opciones, opciones_obligatorias, grupo_obligatorio FROM productos WHERE negocio_id = ? AND codigo = ?', [nid, p.codigo]);
+        if (!repetido) previo = await fila('SELECT id, nombre, categoria_id, descripcion, precio, foto, disponible, porcion, estacion_id, pedir_opciones, opciones_obligatorias, grupo_obligatorio FROM productos WHERE negocio_id = ? AND codigo = ?', [nid, p.codigo]);
         if (previo) {
           p.accion = 'actualizar';
           p.idExistente = Number(previo['id']);
           p.fotoActual = (previo['foto'] as string | null) ?? null;
-          await exigirProductoEditable(nid, alcance, p.idExistente);
+          try { await exigirProductoEditable(nid, alcance, p.idExistente); } catch (e) { if (e instanceof ErrorHttp) p.errores.push(e.message); else throw e; }
           for (const e of await filas('SELECT extra_id, precio FROM producto_extras WHERE producto_id = ?', [p.idExistente])) {
             extrasPrevios.push(Number(e['extra_id']));
             if (e['precio'] !== null) preciosPrevios[Number(e['extra_id'])] = Number(e['precio']);
@@ -360,18 +361,19 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
       /* Categoría: existente, nueva (solo el dueño) o error */
       let categoriaPorCrear = false;
       const idCat = cats.get(normalizar(p.categoria));
-      if (p.categoria === '') throw fallo('Falta la categoría.');
-      if (idCat) p.categoriaId = idCat;
+      let categoriaOk = true;
+      if (p.categoria === '') { categoriaOk = false; p.errores.push('Falta la categoría.'); }
+      else if (idCat) p.categoriaId = idCat;
       else if (esDueno) { categoriaPorCrear = true; if (!categoriasNuevas.has(normalizar(p.categoria))) categoriasNuevas.set(normalizar(p.categoria), p.categoria); p.avisos.push(`La categoría “${p.categoria}” se creará.`); }
-      else throw fallo(`La categoría “${p.categoria}” no existe. Pídele al dueño que la cree.`);
+      else { categoriaOk = false; p.errores.push(`La categoría “${p.categoria}” no existe. Pídele al dueño que la cree.`); }
 
       /* Parrilla */
       const tParrilla = valor(r, 'parrilla');
       let parrillaId = actualiza ? prev('estacion_id') : '';
       if (tParrilla !== '') {
         const id = parrillas.get(normalizar(tParrilla));
-        if (!id) throw fallo(`La parrilla “${tParrilla}” no existe.`);
-        parrillaId = String(id);
+        if (!id) p.errores.push(`La parrilla “${tParrilla}” no existe.`);
+        else parrillaId = String(id);
       }
 
       /* Extras (nombre o código, separados por ; o ,) */
@@ -381,7 +383,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
         extras = [];
         for (const pieza of tExtras.split(/[;,]/).map((x) => x.trim()).filter(Boolean)) {
           const id = extrasPorClave.get(normalizar(pieza));
-          if (!id) throw fallo(`El modificador “${pieza}” no existe (revisa la hoja “Listas”).`);
+          if (!id) { p.errores.push(`El modificador “${pieza}” no existe (revisa la hoja “Listas”).`); continue; }
           if (!extras.includes(id)) extras.push(id);
         }
       }
@@ -389,9 +391,9 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
       /* Sí/No */
       const sPide = siNo(valor(r, 'pide opciones')), sDisp = siNo(valor(r, 'disponible'));
       const sObl = siNo(valor(r, 'opcion obligatoria'));
-      if (sPide === 'raro') throw fallo('“Pide opciones” debe ser Sí o No.');
-      if (sObl === 'raro') throw fallo('“Opción obligatoria” debe ser Sí o No.');
-      if (sDisp === 'raro') throw fallo('“Disponible” debe ser Sí o No.');
+      if (sPide === 'raro') p.errores.push('“Pide opciones” debe ser Sí o No.');
+      if (sObl === 'raro') p.errores.push('“Opción obligatoria” debe ser Sí o No.');
+      if (sDisp === 'raro') p.errores.push('“Disponible” debe ser Sí o No.');
 
       /* Mismas reglas que el formulario de “Nuevo platillo” */
       const celda = (clave: string, anterior: string): string => { const t = valor(r, clave); return t !== '' ? t : anterior; };
@@ -410,10 +412,12 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
         ['opciones_obligatorias', [sObl ?? (actualiza ? prev('opciones_obligatorias') : '0')]],
         ['grupo_obligatorio', [sObl === '0' ? '' : celda('seccion obligatoria', actualiza ? prev('grupo_obligatorio') : '')]],
       ]), null);
-      p.campos = await leerCampos(nid, alcance, f, p.idExistente ?? 0, categoriaPorCrear);
+      // Nombre, precio, porción, etc.: se revisan aunque haya otros errores (salvo si la categoría falló: sus reglas dependen de ella)
+      if (!categoriaOk) { const pr = Number(p.precio.replace(',', '.')); if (!(pr > 0)) p.errores.push('El precio debe ser un número mayor que cero, por ejemplo 25 o 25.50.'); }
+      if (categoriaOk) { try { p.campos = await leerCampos(nid, alcance, f, p.idExistente ?? 0, categoriaPorCrear); } catch (e) { if (e instanceof ErrorHttp) p.errores.push(e.message); else throw e; } }
 
       /* Foto: la de la columna "Foto" o, si falta, <código>.jpg/.png/.webp */
-      const tFoto = valor(r, 'foto');
+      const tFoto = p.errores.length ? '' : valor(r, 'foto');   // con errores no se gasta tiempo en revisar la foto
       let clave = '';
       if (tFoto !== '') {
         clave = (tFoto.split(/[\\/]/).pop() ?? tFoto).toLowerCase();
@@ -422,7 +426,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
           p.avisos.push(zip ? `No encontré la foto “${tFoto}” en el ZIP.` : `Pide la foto “${tFoto}” pero no subiste el ZIP de fotos.`);
           clave = '';
         }
-      } else if (p.codigo !== '') {
+      } else if (p.codigo !== '' && !p.errores.length) {
         clave = EXT_FOTO.map((e) => `${p.codigo.toLowerCase()}.${e}`).find((c) => fotos.has(c)) ?? '';
       }
       if (clave !== '') {
@@ -437,6 +441,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
         }
       }
       if (p.foto === 'ninguna' && actualiza && p.fotoActual) p.foto = 'conserva';
+      if (p.errores.length) p.accion = 'error';
     } catch (e) {
       if (e instanceof ErrorHttp) { p.accion = 'error'; p.errores.push(e.message); }
       else throw e;
