@@ -1392,3 +1392,9 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 @media (max-width: 700px) { .res-kpis { grid-template-columns: repeat(2, 1fr); } }
 .falta-nota { color: #566660; }
 #rc-barra .rc-suc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* Modificadores y Recetas: sin tarjeta blanca de fondo (como Platillos, que usa el fondo natural de la plataforma) y con el mismo espaciado entre categorías */
+#dlg-extras, #dlg-recetas { background: transparent; border: 0; }
+#dlg-extras > .dialogo, #dlg-recetas > .dialogo { padding: 0; }
+.ex-lista { gap: 0; }
+.ex-lista > .cat-grupo { margin-bottom: 12px; }
