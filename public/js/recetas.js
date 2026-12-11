@@ -11,7 +11,6 @@ async function iniciarRecetas() {
   try {
     const e = await pedir(API + 'admin/inventario/estado.php');
     $('btn-menu-ajustes').hidden = esGerente;
-    pedir(API + 'admin/combos.php').then((c) => { $('btn-combos').hidden = !c.activo; }).catch(() => {});   // Combos apagado: desaparece del menú
     $('btn-recetas').hidden = !(e.activo && e.recetas_on) || esGerente; $('btn-recetas-excel').hidden = $('btn-recetas').hidden; $('btn-ex-recetas').hidden = $('btn-recetas').hidden;   // atajos dentro de Platillos y Modificadores
   } catch { $('btn-recetas').hidden = true; $('btn-recetas-excel').hidden = true; $('btn-ex-recetas').hidden = true; }
 }
@@ -475,6 +474,7 @@ function abrirPuentes(i) {
    Cada uno vive en el «Ajustes» de su sección; apagado, su entrada desaparece del menú (los datos se conservan).
    ====================================================================================================== */
 const MODS = {
+  combos: { url: 'admin/combos.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-combos'] },
   promos: { url: 'admin/promociones.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-promos'] },
   cupones: { url: 'admin/cupones.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-cupones'] },
   parrillas: { url: 'admin/parrillas.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-parrillas'] },
@@ -488,6 +488,8 @@ async function modulosCargar() {
   }));
   const off = (id, v) => { const b = $(id); if (b) b.classList.toggle('mod-off', v); };
   for (const [k, m] of Object.entries(MODS)) for (const id of m.ocultar) off(id, !modEst[k].on);
+  // Conjuntos los usan Combos y Promociones: solo se esconden cuando ambos están apagados
+  off('btn-conjuntos', !modEst.combos.on && !modEst.promos.on);
   const og = document.querySelector('[data-grupo="ofertas"]'); if (og) og.classList.toggle('mod-off', !modEst.promos.on && !modEst.cupones.on);
   for (const id of ['btn-ofertas-ajustes', 'btn-suc-ajustes']) $(id).hidden = esGerente;
 }
