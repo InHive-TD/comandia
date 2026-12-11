@@ -1307,3 +1307,19 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .imp-opc select { width: 100%; }
 dialog.dlg-ancho:has(.imp) { width: min(1000px, 94vw); max-width: none; }
 dialog:not(.pagina) .imp-cab { position: sticky; top: 0; z-index: 4; background: var(--color-tarjeta, #fff); padding: 8px 56px 8px 0; margin: -8px 0 0; }
+
+/* Faltantes de una importación (crear lo que la planilla nombra y no existe) */
+.imp-falta-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.imp-falta-fila .btn { margin-left: auto; }
+.imp-falta-t { font-weight: 600; }
+dialog.dlg-faltantes { width: min(720px, 94vw); max-width: 94vw; }
+.falta-lista { display: grid; gap: 6px; margin: 10px 0; max-height: 55vh; overflow: auto; }
+.falta-tr { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)) 32px; gap: 8px; align-items: center; }
+.falta-tr[hidden], .falta-msg[hidden] { display: none; }
+.falta-th { font-size: .8rem; font-weight: 600; color: var(--texto-suave, #666); position: sticky; top: 0; background: var(--fondo, #fff); }
+.falta-tr input, .falta-tr select { width: 100%; min-width: 0; }
+.falta-tr .mal { border-color: #c0392b; box-shadow: 0 0 0 1px #c0392b; }
+.falta-aviso { font-size: .82rem; color: #8a5a00; }
+.falta-msg { font-size: .82rem; color: #b00020; }
+.falta-msg:empty { display: none; }
+@media (max-width: 600px) { .falta-tr { grid-template-columns: 1fr 32px; } .falta-th { display: none; } }

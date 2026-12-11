@@ -2652,7 +2652,7 @@ const TIPO_CARGA = { crear: 'ok', actualizar: 'gris', error: 'err' };
 let cmDestino = null;   // «Cargar en» (solo administrador general con varias sucursales)
 
 /** Vista previa (o resultado final) de la carga de platillos, dentro del importador estándar. */
-function pintarCarga(r, cuerpo) {
+function pintarCarga(r, cuerpo, imp) {
   cuerpo.append(impResumen([
     [`${r.nuevos} ${r.confirmado ? 'creados' : 'nuevos'}`, 'ok'],
     [`${r.actualizados} ${r.confirmado ? 'actualizados' : 'se actualizan'}`, ''],
@@ -2662,6 +2662,7 @@ function pintarCarga(r, cuerpo) {
   if (r.categorias_nuevas.length) notas.push(`${r.confirmado ? 'Categorías creadas' : 'Se crearán las categorías'}: ${r.categorias_nuevas.join(', ')}.`);
   if (r.fotos_sin_usar.length) notas.push(`Fotos del ZIP que ningún platillo usa: ${r.fotos_sin_usar.slice(0, 12).join(', ')}${r.fotos_sin_usar.length > 12 ? ` y ${r.fotos_sin_usar.length - 12} más` : ''}.`);
   if (notas.length) cuerpo.append(impBloque('Avisos', 'aviso', notas));
+  if (imp && !r.confirmado) impFaltantes(r, cuerpo, imp, { sucursal: () => (esGerente ? '' : cmDestino.value) });
   // De cada platillo con error se muestran TODOS sus problemas, pero solo de los primeros 10 (el resto solo se cuenta: se corrige y se vuelve a validar)
   const MAX_CON_ERROR = 10;
   const conError = r.filas.filter((f) => f.errores.length);
@@ -2692,7 +2693,7 @@ const impPlatillos = montarImportador($('imp-platillos'), {
   opciones: [(() => { const l = el('label', 'sel-destino', 'Cargar en '); cmDestino = el('select'); l.append(cmDestino); l.hidden = true; cmDestino.cajaLabel = l; cmDestino.addEventListener('change', () => impPlatillos.invalidar()); return l; })()],
   textoValidar: 'Validar planilla',
   validar: (a) => enviarCarga(a, false),
-  pintar: (r, cuerpo) => pintarCarga(r, cuerpo),
+  pintar: (r, cuerpo, imp) => pintarCarga(r, cuerpo, imp),
   importar: (a) => enviarCarga(a, true),
   pintarFinal: (r, cuerpo) => { pintarCarga(r, cuerpo); const b = el('button', 'btn', 'Ver platillos'); b.type = 'button'; b.addEventListener('click', () => dlgCarga.close()); return { botones: [b] }; },
   alImportar: async (r) => { await cargarCatalogo(); avisar(`Listo: ${r.nuevos} creados, ${r.actualizados} actualizados`); },

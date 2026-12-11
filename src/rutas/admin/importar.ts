@@ -8,11 +8,12 @@
  * La lógica (validar filas, ligar fotos, crear/actualizar) está en src/importacion.ts.
  */
 import type { FastifyInstance } from 'fastify';
-import { exigirMetodo, requerirGestion } from '../../auth.js';
+import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { fila } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { aplicar, analizar, zipCorregido, SECCIONES, type Seccion } from '../../cargaCompleta.js';
 import { generarLibro, zipEjemploFotos, type Modo } from '../../cargaCompletaPlantilla.js';
+import { crearFaltantes } from '../../faltantes.js';
 import { aplicarCarga, analizarCarga, generarPlantilla, listasDeLaEmpresa, MAX_PLANILLA, MAX_ZIP } from '../../importacion.js';
 
 export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
@@ -66,6 +67,20 @@ export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
     const analisis = await analizarCarga(ctx, planilla, zip);
     if (!confirmar) return { ok: true, confirmado: false, ...analisis.resultado };
     return { ok: true, confirmado: true, ...(await aplicarCarga(ctx, analisis)) };
+  });
+
+  /* Crear lo que la planilla nombra y aún no existe (modificadores, parrillas…). Después la pantalla vuelve a validar. */
+  app.post('/admin/faltantes-crear', async (req) => {
+    const yo = await requerirGestion(req);
+    exigirMetodo(req, 'POST');
+    const d = cuerpoJson(req);
+    let alcance = yo.alcance;
+    const destino = Math.trunc(Number(d['sucursal'])) || 0;
+    if (alcance === null && destino > 0) {
+      if (!(await fila('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [destino, req.negocio.id]))) throw fallo('Esa sucursal no existe.');
+      alcance = destino;
+    }
+    return { ok: true, ...(await crearFaltantes({ nid: req.negocio.id, alcance }, d['items'])) };
   });
 
   /* ---- Carga completa (libro único): plantilla vacía, ejemplo, exportación ---- */

@@ -24,6 +24,7 @@ import { ejecutar, fila, filas, transaccion } from './db.js';
 import { ErrorHttp, fallo } from './errores.js';
 import { Formulario } from './formulario.js';
 import { borrarFoto, procesarFoto } from './fotos.js';
+import { definiciones, parecidoA, type DefFaltante, type Faltante, type TipoFaltante } from './faltantes.js';
 import { exigirProductoEditable, guardarExtras, leerCampos, type CamposProducto } from './rutas/admin/productos.js';
 
 /* ------------------------------------------------------------------ */
@@ -240,6 +241,9 @@ export interface ResultadoCarga {
   con_error: number;
   categorias_nuevas: string[];
   fotos_sin_usar: string[];
+  /** Lo que la planilla nombra y no existe todavía (sin repetir): se puede crear desde la pantalla. */
+  faltantes: Faltante[];
+  faltantes_def: Record<string, DefFaltante>;
 }
 interface Contexto { nid: number; alcance: number | null }
 export interface AnalisisCarga { resultado: ResultadoCarga; preparadas: FilaPreparada[] }
@@ -276,6 +280,7 @@ export function leerZip(zip: Buffer | null): Map<string, Uint8Array> {
 export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer | null): Promise<AnalisisCarga> {
   const { nid, alcance } = ctx;
   const esDueno = alcance === null;
+  const ctxFalt = { nid, alcance };
 
   /* --- Abrir el Excel --- */
   const { default: ExcelJSLib } = await import('exceljs');
@@ -307,12 +312,20 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
   const cats = new Map<string, number>();
   for (const c of await filas('SELECT id, nombre FROM categorias WHERE negocio_id = ?', [nid])) cats.set(normalizar(String(c['nombre'])), Number(c['id']));
   const parrillas = new Map<string, number>();
-  for (const e of await filas('SELECT id, nombre FROM estaciones WHERE negocio_id = ?', [nid])) parrillas.set(normalizar(String(e['nombre'])), Number(e['id']));
+  const nomParrillas: string[] = [], nomExtras: string[] = [];
+  for (const e of await filas('SELECT id, nombre FROM estaciones WHERE negocio_id = ?', [nid])) nomParrillas.push(String(e['nombre'])), parrillas.set(normalizar(String(e['nombre'])), Number(e['id']));
   const extrasPorClave = new Map<string, number>();
   for (const x of await filas('SELECT id, nombre, codigo FROM extras WHERE negocio_id = ? ORDER BY orden, id DESC', [nid])) {
+    nomExtras.push(String(x['nombre']));
     extrasPorClave.set(normalizar(String(x['nombre'])), Number(x['id']));
     if (x['codigo']) extrasPorClave.set(normalizar(String(x['codigo'])), Number(x['id']));
   }
+  const faltan = new Map<string, { tipo: TipoFaltante; nombre: string; filas: Set<number> }>();
+  const anotarFalta = (tipo: TipoFaltante, nombre: string, fi: number): void => {
+    const k = tipo + '|' + normalizar(nombre);
+    const f = faltan.get(k) ?? { tipo, nombre, filas: new Set<number>() };
+    f.filas.add(fi); faltan.set(k, f);
+  };
   const fotos = leerZip(zip);
   const fotosUsadas = new Set<string>();
 
@@ -372,7 +385,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
       let parrillaId = actualiza ? prev('estacion_id') : '';
       if (tParrilla !== '') {
         const id = parrillas.get(normalizar(tParrilla));
-        if (!id) p.errores.push(`La parrilla “${tParrilla}” no existe.`);
+        if (!id) { p.errores.push(`La parrilla “${tParrilla}” no existe.`); anotarFalta('parrilla', tParrilla, n); }
         else parrillaId = String(id);
       }
 
@@ -383,7 +396,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
         extras = [];
         for (const pieza of tExtras.split(/[;,]/).map((x) => x.trim()).filter(Boolean)) {
           const id = extrasPorClave.get(normalizar(pieza));
-          if (!id) { p.errores.push(`El modificador “${pieza}” no existe (revisa la hoja “Listas”).`); continue; }
+          if (!id) { p.errores.push(`El modificador “${pieza}” no existe (revisa la hoja “Listas”).`); anotarFalta('modificador', pieza, n); continue; }
           if (!extras.includes(id)) extras.push(id);
         }
       }
@@ -459,6 +472,11 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
     con_error: preparadas.filter((p) => p.accion === 'error').length,
     categorias_nuevas: [...categoriasNuevas.values()],
     fotos_sin_usar: [...fotos.keys()].filter((k) => !fotosUsadas.has(k)),
+    faltantes: [...faltan.values()].map((f) => ({
+      tipo: f.tipo, nombre: f.nombre, filas: f.filas.size,
+      parecido: parecidoA(f.nombre, f.tipo === 'parrilla' ? nomParrillas : nomExtras, normalizar),
+    })),
+    faltantes_def: faltan.size ? await definiciones(ctxFalt) : {},
   };
   return { resultado, preparadas };
 }

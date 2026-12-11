@@ -30,14 +30,14 @@ import { ErrorHttp, fallo } from '../../errores.js';
 import { codigoEnUso, mensajeCodigo } from '../../codigos.js';
 import { entero, largo, mayusculas, noVacio } from '../../util.js';
 
-function leerNombre(d: Record<string, unknown>): string {
+export function leerNombre(d: Record<string, unknown>): string {
   const nombre = String(d['nombre'] ?? '').trim();
   if (nombre === '' || largo(nombre) > 60) throw fallo('El nombre del modificador es obligatorio (máximo 60 caracteres).');
   return nombre;
 }
 
 /** Precio como texto "25" o "25.50" (acepta coma decimal). 0 significa "sin costo". */
-function leerPrecio(d: Record<string, unknown>): string {
+export function leerPrecio(d: Record<string, unknown>): string {
   let precio = String(d['precio'] ?? '0').trim().replace(',', '.');
   if (precio === '') precio = '0';
   if (!/^\d{1,5}(\.\d{1,2})?$/.test(precio)) throw fallo('El precio debe ser un número, por ejemplo 0 (sin costo) o 10.');
@@ -45,7 +45,7 @@ function leerPrecio(d: Record<string, unknown>): string {
 }
 
 /** Grupo opcional para agrupar extras en pantalla (Ensaladas, Salsas...). */
-function leerGrupo(d: Record<string, unknown>): string | null {
+export function leerGrupo(d: Record<string, unknown>): string | null {
   const grupo = String(d['grupo'] ?? '').trim();
   if (largo(grupo) > 40) throw fallo('El grupo no puede pasar de 40 caracteres (ej. Ensaladas, Salsas).');
   return grupo === '' ? null : grupo;
@@ -55,7 +55,7 @@ function leerGrupo(d: Record<string, unknown>): string | null {
  * Código corto opcional (ej. XQ = extra queso). No puede repetirse entre extras; sí puede coincidir con el
  * código de un producto ("VOL P" = volcán de pastor).
  */
-async function leerCodigo(nid: number, d: Record<string, unknown>, idActual = 0, alcance: number | null = null, grupoActual = '', campo = 'codigo'): Promise<string | null> {
+export async function leerCodigo(nid: number, d: Record<string, unknown>, idActual = 0, alcance: number | null = null, grupoActual = '', campo = 'codigo'): Promise<string | null> {
   const codigo = mayusculas(String(d[campo] ?? '').trim());
   if (codigo === '') return null;
   if (!/^[A-Z0-9-]{1,20}$/.test(codigo)) throw fallo('El código solo puede llevar letras, números y guion (máximo 20 caracteres).');
@@ -88,7 +88,7 @@ export async function listarGruposExtras(nid: number, alcance: number | null = n
   }));
 }
 
-function leerNombreGrupo(v: unknown): string {
+export function leerNombreGrupo(v: unknown): string {
   const n = String(v ?? '').trim();
   if (n === '' || largo(n) > 40) throw fallo('El nombre del tipo es obligatorio (máximo 40 caracteres).');
   return n;
@@ -112,7 +112,7 @@ async function extraDe(nid: number, id: number, alcance: number | null, { soloVe
 const soloSuyos = (alcance: number | null): string => (alcance === null ? '' : ` AND ${cartaOrigen(alcance)}`);
 
 /** Una sección existente debe ser general o de la sucursal de quien pide (la de otra sucursal "no existe"). */
-async function grupoUsable(nid: number, alcance: number | null, nombre: string | null): Promise<void> {
+export async function grupoUsable(nid: number, alcance: number | null, nombre: string | null): Promise<void> {
   // Todo modificador va dentro de un tipo que ya exista: primero se crea el tipo y luego el modificador.
   if (nombre === null) throw fallo('Elige el tipo del modificador. Si todavía no tienes ninguno, primero crea un tipo de modificador.');
   const g = await fila('SELECT sucursal_id FROM extra_grupos WHERE negocio_id = ? AND nombre = ?', [nid, nombre]);

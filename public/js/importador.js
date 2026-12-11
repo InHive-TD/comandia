@@ -151,7 +151,7 @@ function montarImportador(cont, cfg) {
   }
   function reiniciar() { est.fase = 'inicio'; est.files = {}; est.datos = null; est.extraBtn = []; est.resumen = null; error(''); pintarTodo(); }
 
-  const api = { reiniciar, error, archivos: () => ({ ...est.files }), setArchivo: (k, f) => poner(k, f), invalidar: () => { if (est.fase === 'validado') { est.fase = 'listo'; est.datos = null; pintarTodo(); } } };
+  const api = { reiniciar, revalidar: () => validar(), error, archivos: () => ({ ...est.files }), setArchivo: (k, f) => poner(k, f), invalidar: () => { if (est.fase === 'validado') { est.fase = 'listo'; est.datos = null; pintarTodo(); } } };
   pintarTodo();
   return api;
 }
@@ -169,3 +169,128 @@ function impTabla(cols, filas, max = 50) {
 }
 /** Bloque de avisos o errores (con sus líneas). tipo: 'error' | 'aviso' */
 function impBloque(titulo, tipo, lineas) { const b = el('div', 'imp-bloque imp-b-' + tipo); b.append(el('strong', '', titulo)); const ul = el('ul'); for (const l of lineas) ul.append(el('li', '', l)); b.append(ul); return b; }
+
+/**
+ * «Faltan en el sistema»: lo que la planilla nombra y todavía no existe (modificador, parrilla…).
+ * Estándar de todas las importaciones: el servidor manda `faltantes` + `faltantes_def` (los campos de cada tipo, con sus
+ * obligatorios) y esta ventana se arma sola. Al crear, se vuelve a validar el mismo archivo.
+ *   datos.faltantes_def[tipo] = { etiqueta, plural, puede, porque, campos: [{ clave, etiqueta, obligatorio, tipo, opciones, crearOpcion, porDefecto, ayuda }] }
+ *   opts.sucursal() → id de sucursal destino (o '')
+ */
+function impFaltantes(datos, cuerpo, imp, opts = {}) {
+  const lista = datos.faltantes || [];
+  if (!lista.length) return;
+  const porTipo = new Map();
+  for (const f of lista) { if (!porTipo.has(f.tipo)) porTipo.set(f.tipo, []); porTipo.get(f.tipo).push(f); }
+  const caja = el('div', 'imp-bloque imp-b-aviso imp-falta');
+  caja.append(el('strong', '', 'Faltan en el sistema'));
+  caja.append(el('p', 'ayuda', 'La planilla nombra cosas que todavía no existen. Puedes crearlas aquí mismo y se vuelve a validar solo.'));
+  for (const [tipo, items] of porTipo) {
+    const def = datos.faltantes_def[tipo];
+    const fila = el('div', 'imp-falta-fila');
+    const nombres = items.map((i) => `${i.nombre}${i.filas > 1 ? ` (${i.filas} filas)` : ''}`).join(', ');
+    fila.append(el('span', 'imp-falta-t', `${items.length} ${items.length === 1 ? def.etiqueta : def.plural}: `), el('span', '', nombres));
+    const b = el('button', 'btn principal', `Crear ${items.length} ${items.length === 1 ? def.etiqueta : def.plural}…`); b.type = 'button';
+    if (!def.puede) { b.disabled = true; b.title = def.porque || 'No tienes permiso para crearlo.'; }
+    b.addEventListener('click', () => dialogoFaltantes(def, items, imp, opts));
+    fila.append(b);
+    caja.append(fila);
+  }
+  cuerpo.append(caja);
+}
+
+function dialogoFaltantes(def, items, imp, opts) {
+  const d = document.createElement('dialog'); d.className = 'dlg-confirmar dlg-faltantes';
+  d.append(el('h3', '', `Crear ${def.plural}`));
+  const campos = def.campos;
+  const lista = el('div', 'falta-lista'); lista.style.setProperty('--cols', campos.length);
+  const cab = el('div', 'falta-tr falta-th');
+  for (const c of campos) { const t = el('span', '', c.etiqueta + (c.obligatorio ? ' *' : '')); if (c.ayuda) { const i = el('span', 'info-i', 'ⓘ'); i.title = c.ayuda; t.append(' ', i); } cab.append(t); }
+  cab.append(el('span', ''));
+  lista.append(cab);
+  const filas = [];
+  const errGlobal = el('p', 'confirmar-error');
+  const anadirOpcion = (sel, texto, elegir) => { const o = new Option(texto, texto); sel.insertBefore(o, sel.querySelector('option[data-nueva]')); if (elegir) sel.value = texto; };
+  for (const it of items) {
+    const tr = el('div', 'falta-tr'); const ent = {};
+    for (const c of campos) {
+      let inp;
+      if (c.tipo === 'catalogo') {
+        inp = el('select');
+        inp.append(new Option('Elige…', ''));
+        for (const o of c.opciones || []) inp.append(new Option(o, o));
+        const n = new Option(c.crearOpcion || '＋ Agregar…', '__nueva'); n.dataset.nueva = '1'; inp.append(n);
+        inp.dataset.nuevas = '';
+        inp.addEventListener('change', async () => {
+          if (inp.value === '__nueva') {
+            const nombre = await pedirTexto('Nombre nuevo', { si: 'Agregar' });
+            inp.value = '';
+            if (nombre && nombre.trim()) { const t = nombre.trim(); for (const f of filas) { const s = f.ent[c.clave]; if (s && ![...s.options].some((o) => o.value === t)) anadirOpcion(s, t, false); if (s) s.dataset.nuevas += '|' + t; } inp.value = t; }
+          }
+          // Lo que elijas en la primera fila se propone en las que sigan vacías
+          if (inp.value) for (const f of filas) { const s = f.ent[c.clave]; if (s && s !== inp && !s.value) s.value = inp.value; }
+        });
+      } else {
+        inp = el('input'); inp.type = 'text'; inp.autocomplete = 'off';
+        if (c.tipo === 'precio') { inp.inputMode = 'decimal'; inp.placeholder = '0'; }
+        inp.value = c.clave === 'nombre' ? it.nombre : (c.porDefecto || '');
+      }
+      inp.setAttribute('aria-label', c.etiqueta);
+      ent[c.clave] = inp; tr.append(inp);
+    }
+    const quitar = el('button', 'btn-icono', '✕'); quitar.type = 'button'; quitar.title = 'No crear este'; quitar.setAttribute('aria-label', 'No crear este');
+    const reg = { it, ent, tr, msg: el('div', 'falta-msg'), quitado: false };
+    quitar.addEventListener('click', () => { reg.quitado = true; tr.hidden = true; reg.msg.hidden = true; });
+    tr.append(quitar);
+    lista.append(tr);
+    if (it.parecido) { const a = el('div', 'falta-aviso', `⚠ Se parece a «${it.parecido}», que ya existe. Si fue un error de escritura, corrige tu planilla y no lo crees (✕).`); lista.append(a); reg.aviso = a; }
+    lista.append(reg.msg);
+    filas.push(reg);
+  }
+  d.append(lista, errGlobal);
+  const bts = el('div', 'confirmar-botones');
+  const bNo = el('button', 'btn', 'Cancelar'); bNo.type = 'button';
+  const bSi = el('button', 'btn principal', 'Crear y validar de nuevo'); bSi.type = 'button';
+  bts.append(bNo, bSi); d.append(bts);
+  bNo.addEventListener('click', () => d.close());
+  bSi.addEventListener('click', async () => {
+    errGlobal.textContent = '';
+    const activos = filas.filter((f) => !f.quitado);
+    if (!activos.length) { d.close(); return; }
+    let falta = false;
+    for (const f of activos) {
+      f.msg.textContent = '';
+      for (const c of campos) { const v = f.ent[c.clave].value.trim(); const mal = c.obligatorio && (v === '' || v === '__nueva'); f.ent[c.clave].classList.toggle('mal', mal); if (mal) falta = true; }
+    }
+    if (falta) { errGlobal.textContent = 'Completa los campos marcados con *.'; return; }
+    bSi.disabled = true; bSi.textContent = 'Creando…';
+    const envio = activos.map((f) => {
+      const datos = {};
+      for (const c of campos) {
+        datos[c.clave] = f.ent[c.clave].value.trim();
+        if (c.tipo === 'catalogo' && (f.ent[c.clave].dataset.nuevas || '').split('|').includes(datos[c.clave])) datos[c.clave + '_nuevo'] = true;
+      }
+      if (datos.grupo_nuevo === undefined && datos.grupo !== undefined && (f.ent.grupo.dataset.nuevas || '').split('|').includes(datos.grupo)) datos.grupo_nuevo = true;
+      return { tipo: def.tipo, datos };
+    });
+    try {
+      const r = await enviarJson(API + 'admin/faltantes-crear.php', { items: envio, sucursal: opts.sucursal ? opts.sucursal() : '' });
+      if (r.errores.length) {
+        for (const e of r.errores) { const f = activos[e.indice]; f.msg.textContent = '⛔ ' + e.mensaje; }
+        const malos = new Set(r.errores.map((e) => e.indice));
+        activos.forEach((f, i) => { if (!malos.has(i)) { f.quitado = true; f.tr.hidden = true; } });
+        errGlobal.textContent = `${r.creados} creado${r.creados === 1 ? '' : 's'}. Corrige los que quedan y vuelve a intentar.`;
+        bSi.disabled = false; bSi.textContent = 'Crear y validar de nuevo';
+        if (r.creados && typeof cargarCatalogo === 'function') cargarCatalogo();
+        return;
+      }
+      d.close();
+      if (typeof cargarCatalogo === 'function') await cargarCatalogo();
+      if (typeof avisar === 'function') avisar(`Listo: ${r.creados} ${r.creados === 1 ? def.etiqueta : def.plural} creado${r.creados === 1 ? '' : 's'}`);
+      imp.revalidar();
+    } catch (e) { errGlobal.textContent = e.message; bSi.disabled = false; bSi.textContent = 'Crear y validar de nuevo'; }
+  });
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
+  const primero = d.querySelector('input,select'); if (primero) primero.focus();
+}
