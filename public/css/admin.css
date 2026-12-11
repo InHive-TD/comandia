@@ -518,8 +518,21 @@ fieldset.extras-campo { border: 1px solid #d9c690; border-radius: 10px; padding:
 /* Botón "Categorías de platillos": mismo tamaño que Expandir/Colapsar todo, pegado a la derecha y en color propio */
 #barra-platillos { align-items: center; flex-wrap: wrap; }
 .barra-der { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
-.btn-categorias-platillos { background: var(--color-vino, #6b1020); border-color: var(--color-vino, #6b1020); color: #fff; white-space: nowrap; }
-.btn-categorias-platillos:hover { filter: brightness(1.15); }
+.buscar-platillo { min-width: 200px; max-width: 280px; flex: 1 1 200px; height: 34px; padding: 0 12px; border: 1px solid var(--color-borde, #ddd); border-radius: 10px; background: #fff; font: inherit; }
+.barra-der { align-items: center; }
+.grupo-btns { display: inline-flex; align-items: stretch; position: relative; }
+.grupo-btns > .btn, .grupo-btns > .menu-imp > summary { border-radius: 0; margin-left: -1px; white-space: nowrap; }
+.grupo-btns > .btn:first-child { border-radius: 10px 0 0 10px; margin-left: 0; }
+.grupo-btns > .menu-imp:last-child > summary { border-radius: 0 10px 10px 0; }
+.grupo-btns > .btn:last-child { border-radius: 0 10px 10px 0; }
+.menu-imp { position: relative; display: inline-flex; }
+.menu-imp > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; }
+.menu-imp > summary::-webkit-details-marker { display: none; }
+.menu-imp-lista { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 210px; background: #fff; border: 1px solid var(--color-borde, #ddd); border-radius: 10px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.14); display: flex; flex-direction: column; }
+.menu-imp-item { display: block; text-align: left; padding: 9px 12px; border: 0; border-radius: 7px; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: none; }
+.menu-imp-item[hidden] { display: none; }
+.menu-imp-item:hover, .menu-imp-item:focus-visible { background: rgba(0,0,0,.06); }
+@media (max-width: 640px) { .buscar-platillo { max-width: none; flex-basis: 100%; } .barra-der { margin-left: 0; width: 100%; } }
 #barra-expandir { margin-bottom: 0; }
 
 /* Inicio (reportes): es la página de entrada, no se cierra */

@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612111500">
+  <link rel="stylesheet" href="../css/admin.css?v=202612111620">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -192,19 +192,27 @@
         <!-- Página de Platillos: barra de acciones (categorías de platillos, expandir/colapsar) + lista por categoría -->
         <div id="vista-platillos">
           <div class="cat-barra" id="barra-platillos">
+            <input id="buscar-platillo" class="buscar-platillo" type="search" placeholder="Buscar platillo" aria-label="Buscar platillo" autocomplete="off">
             <span id="barra-expandir" class="cat-barra"></span>
             <label id="filtro-carta-caja" class="filtro-carta" hidden>Carta
               <select id="filtro-carta" aria-label="Ver la carta de"></select>
             </label>
-            <!-- Nuevo platillo y Categorías de platillos, juntos y a la derecha -->
+            <!-- Todo junto a la derecha: Categorías · Recetas · Importar ▾ · Nuevo -->
             <span class="barra-der">
-              <button id="btn-nuevo" class="btn chico principal" type="button">＋ Nuevo platillo</button>
-              <button id="btn-carga" data-titulo="Platillos · Carga masiva" class="btn chico" type="button" title="Crear o actualizar muchos platillos con una plantilla de Excel">Importar desde Excel</button>
-              <button id="btn-fotos" data-titulo="Platillos · Cargar fotos" class="btn chico" type="button" title="Sube un ZIP con fotos y se ligan a los platillos que ya tienes, sin planilla">Cargar fotos (ZIP)</button>
-              <button id="btn-carga-completa" data-titulo="Platillos · Carga completa" class="btn chico" type="button" title="Menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos">Carga completa</button>
-              <button id="btn-recetas" data-titulo="Platillos · Recetas" class="btn chico" type="button" title="Qué insumos gasta cada platillo: costo, margen y descuento de inventario" hidden>Recetas</button>
-              <a id="btn-recetas-excel" class="btn chico" href="../api/admin/recetas-plantilla.php?platillos=1" download title="Descarga un Excel con todos tus platillos (y las recetas que ya tienen) para completarlo y subirlo en Recetas → Importar Excel" hidden>📤 Excel de recetas</a>
-              <button id="btn-categorias" class="btn chico btn-categorias-platillos" type="button" title="Ver, agregar y acomodar las categorías de platillos">Categorías de platillos</button>
+              <span class="grupo-btns">
+                <button id="btn-categorias" class="btn chico btn-categorias-platillos" type="button" title="Ver, agregar y acomodar las categorías de platillos">Categorías</button>
+                <button id="btn-recetas" data-titulo="Platillos · Recetas" class="btn chico" type="button" title="Qué insumos gasta cada platillo: costo, margen y descuento de inventario" hidden>Recetas</button>
+                <details id="menu-importar" class="menu-imp">
+                  <summary class="btn chico" title="Cargar platillos o fotos">Importar ▾</summary>
+                  <div class="menu-imp-lista">
+                    <button id="btn-carga" data-titulo="Platillos · Carga masiva" class="menu-imp-item" type="button" title="Crear o actualizar muchos platillos con una plantilla de Excel">Platillos desde Excel</button>
+                    <button id="btn-fotos" data-titulo="Platillos · Cargar fotos" class="menu-imp-item" type="button" title="Sube un ZIP con fotos y se ligan a los platillos que ya tienes, sin planilla">Solo fotos (ZIP)</button>
+                    <button id="btn-carga-completa" data-titulo="Platillos · Carga completa" class="menu-imp-item" type="button" title="Menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos">Carga completa</button>
+                    <a id="btn-recetas-excel" class="menu-imp-item" href="../api/admin/recetas-plantilla.php?platillos=1" download title="Descarga un Excel con todos tus platillos (y las recetas que ya tienen) para completarlo y subirlo en Recetas → Importar Excel" hidden>Excel de recetas</a>
+                  </div>
+                </details>
+              </span>
+              <button id="btn-nuevo" class="btn chico principal" type="button">＋ Nuevo</button>
             </span>
           </div>
           <div id="lista" class="lista-cats" aria-live="polite"></div>
@@ -1326,7 +1334,7 @@
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612111500"></script>
-  <script src="../js/admin.js?v=202612111530"></script>
+  <script src="../js/admin.js?v=202612111620"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612111300"></script>
   <script src="../js/jornada.js?v=202612082130"></script>

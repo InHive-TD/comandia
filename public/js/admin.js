@@ -238,19 +238,27 @@ function pintarFiltroCarta() {
   if (![...sel.options].some((o) => o.value === filtroCarta)) filtroCarta = '';
   sel.value = filtroCarta;
 }
+$('buscar-platillo').addEventListener('input', () => { busqueda = $('buscar-platillo').value; pintarLista(); });
 $('filtro-carta').addEventListener('change', () => { filtroCarta = $('filtro-carta').value; pintarLista(); });
 
+let busqueda = '';
 function pintarLista() {
   const lista = $('lista');
   lista.replaceChildren();
   $('barra-expandir').replaceChildren();
 
-  const vista = vistaProductos();
+  const base = vistaProductos();
+  const q = sinAcentos(busqueda).trim();
+  const vista = q ? base.filter((p) => sinAcentos(`${p.nombre} ${p.codigo || ''}`).includes(q)) : base;
+  if (vista.length === 0 && q && base.length > 0) {
+    lista.append(el('p', 'vacio', `Ningún platillo coincide con “${busqueda.trim()}”.`));
+    return;
+  }
   if (vista.length === 0) {
     lista.append(el('p', 'vacio',
       categorias.length === 0
         ? 'Empieza creando una categoría (botón “Categorías de platillos”) y luego agrega tu primer platillo.'
-        : (productos.length > 0 ? 'Esta carta aún no tiene platillos propios. Toca “Nuevo platillo” o “Importar desde Excel” para agregarlos.' : 'Aún no hay platillos. Toca “Nuevo platillo” para agregar el primero.')));
+        : (productos.length > 0 ? 'Esta carta aún no tiene platillos propios. Toca “Nuevo platillo” o “Importar” para agregarlos.' : 'Aún no hay platillos. Toca “Nuevo platillo” para agregar el primero.')));
     return;
   }
 
@@ -266,17 +274,16 @@ function pintarLista() {
 
   // Barra con "Expandir todo / Colapsar todo"
   const barra = $('barra-expandir');
-  const todo = el('button', 'btn chico', 'Expandir todo');
+  const hayCerradas = visibles.some((g) => !categoriasAbiertas.has(g.clave));
+  const todo = el('button', 'btn chico', hayCerradas ? 'Expandir todo' : 'Colapsar todo');
   todo.type = 'button';
-  todo.addEventListener('click', () => { for (const g of visibles) categoriasAbiertas.add(g.clave); guardarAbiertas(); pintarLista(); });
-  const nada = el('button', 'btn chico', 'Colapsar todo');
-  nada.type = 'button';
-  nada.addEventListener('click', () => { categoriasAbiertas.clear(); guardarAbiertas(); pintarLista(); });
-  barra.append(todo, nada);
+  todo.hidden = !!q;
+  todo.addEventListener('click', () => { if (hayCerradas) for (const g of visibles) categoriasAbiertas.add(g.clave); else categoriasAbiertas.clear(); guardarAbiertas(); pintarLista(); });
+  barra.append(todo);
 
   for (const g of visibles) {
     const det = el('details', 'cat-grupo');
-    det.open = categoriasAbiertas.has(g.clave);
+    det.open = q ? true : categoriasAbiertas.has(g.clave);
     const resumen = el('summary', 'cat-resumen');
     resumen.append(el('span', 'cat-nombre', g.nombre), el('span', 'chip', g.items.length === 1 ? '1 platillo' : `${g.items.length} platillos`));
     // Botón "Agregar platillo" de la categoría (solo se ve con la categoría abierta, arriba a la derecha)
@@ -291,7 +298,7 @@ function pintarLista() {
     const rejilla = el('div', 'rejilla');
     for (const p of g.items) rejilla.append(tarjeta(p));
     det.append(rejilla);
-    det.addEventListener('toggle', () => { if (det.open) categoriasAbiertas.add(g.clave); else categoriasAbiertas.delete(g.clave); guardarAbiertas(); });
+    det.addEventListener('toggle', () => { if (q) return; if (det.open) categoriasAbiertas.add(g.clave); else categoriasAbiertas.delete(g.clave); guardarAbiertas(); });
     lista.append(det);
   }
 }
@@ -704,7 +711,7 @@ function abrirPagina(dlg, idBoton) {
   $('vista-platillos').hidden = true;
   if (!dlg.open) dlg.show();          // show() = no modal
   fijarRuta(dlg === dlgProducto ? 'btn-productos' : idBoton);
-  marcarMenu(idBoton === 'btn-categorias' || idBoton === 'btn-carga' || idBoton === 'btn-carga-completa' ? 'btn-productos' : idBoton);   // Categorías de platillos cuelga de Platillos
+  marcarMenu(idBoton === 'btn-categorias' || idBoton === 'btn-carga' || idBoton === 'btn-fotos' || idBoton === 'btn-carga-completa' ? 'btn-productos' : idBoton);   // Categorías de platillos cuelga de Platillos
   window.scrollTo({ top: 0 });
   acActualizar();
 }
@@ -805,6 +812,12 @@ function abrirFormulario(p = null, categoriaId = null) {
 }
 
 $('btn-nuevo').addEventListener('click', () => abrirFormulario());
+{
+  const menuImp = $('menu-importar');
+  menuImp.addEventListener('click', (ev) => { if (ev.target.closest('.menu-imp-item')) setTimeout(() => { menuImp.open = false; }, 0); });
+  document.addEventListener('click', (ev) => { if (menuImp.open && !menuImp.contains(ev.target)) menuImp.open = false; });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') menuImp.open = false; });
+}
 $('f-cancelar').addEventListener('click', () => dlgProducto.close());
 dlgProducto.addEventListener('close', limpiarVistaPrevia);
 // Cambios sin guardar del platillo: foto de la ficha tal como se abrió contra como está ahora
