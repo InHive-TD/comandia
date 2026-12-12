@@ -8,9 +8,11 @@ import type { Cx } from './ordenes.js';
 import { redondear } from './ordenes.js';
 import { contenidoEn, leerConjuntos, listaIds } from './conjuntos.js';
 
-export type TipoPromo = 'nxm' | 'pct';
+export type TipoPromo = 'nxm' | 'pct' | 'fijo' | 'paquete' | 'pesos' | 'nesima' | 'monto' | 'regalo';
+export const TIPOS_PROMO: TipoPromo[] = ['nxm', 'pct', 'fijo', 'paquete', 'pesos', 'nesima', 'monto', 'regalo'];
 export interface Promo {
   id: number; nombre: string; tipo: TipoPromo; n: number; m: number; pct: number;
+  valor: number; minimo: number; modo: string;   // precio fijo / precio del paquete / pesos · monto mínimo del pedido · variante (nesima: solo|enadelante · monto: pct|pesos)
   productos: number[]; categorias: number[];
   restr: Record<number, number[]>;   // platillo → modificadores que lo limitan (vienen de los conjuntos): solo cuenta si el renglón lleva alguno
   conjuntos: number[];       // conjuntos cuyo contenido (en la sucursal del pedido) se suma a productos y categorías
@@ -32,6 +34,7 @@ const aplicaA = (p: Promo, u: Unidad): boolean =>
  * (empata la de mayor prioridad) y se repite con las piezas que sobran.
  *  · NxM: las piezas elegibles se ordenan de mayor a menor precio y se forman grupos de N; en cada grupo completo salen gratis las (N−M) más baratas.
  *  · %: ese porcentaje sobre cada pieza elegible.
+ *  · fijo / pesos / paquete / N-ésima con % / monto del pedido / regalo: ver cada rama.
  */
 export function calcularPromos(unidades: Unidad[], promos: Promo[]): Reparto[] {
   let libres = unidades.map((u) => ({ ...u }));
@@ -42,6 +45,7 @@ export function calcularPromos(unidades: Unidad[], promos: Promo[]): Reparto[] {
     for (const p of pendientes) {
       const el = libres.map((u, i) => ({ u, i })).filter((x) => aplicaA(p, x.u)).sort((a, b) => b.u.precio - a.u.precio);
       const usadas = new Set<number>(); const partes: { i: number; a: number }[] = [];
+      const sinDestino = p.productos.length === 0 && p.categorias.length === 0 && Object.keys(p.restr).length === 0;
       if (p.tipo === 'nxm') {
         if (p.n < 2 || p.m < 1 || p.m >= p.n) continue;
         for (let g = 0; g + p.n <= el.length; g += p.n) {
@@ -50,6 +54,43 @@ export function calcularPromos(unidades: Unidad[], promos: Promo[]): Reparto[] {
             if (k >= p.m) partes.push({ i: x.i, a: x.u.precio });
           }
         }
+      } else if (p.tipo === 'fijo') {
+        // Precio fijo por pieza (ej. tacos a $14; el lunes otra promoción a $10 y gana la que más le ahorra al cliente)
+        if (!(p.valor > 0)) continue;
+        for (const x of el) { usadas.add(x.i); if (x.u.precio > p.valor) partes.push({ i: x.i, a: redondear(x.u.precio - p.valor) }); }
+      } else if (p.tipo === 'pesos') {
+        if (!(p.valor > 0)) continue;
+        for (const x of el) { usadas.add(x.i); partes.push({ i: x.i, a: redondear(Math.min(p.valor, x.u.precio)) }); }
+      } else if (p.tipo === 'paquete') {
+        // N piezas por $valor: se arman grupos de N (las más caras primero); el ahorro del grupo se reparte en proporción al precio
+        if (p.n < 2 || !(p.valor > 0)) continue;
+        for (let g = 0; g + p.n <= el.length; g += p.n) {
+          const grupo = el.slice(g, g + p.n); const suma = grupo.reduce((s, x) => s + x.u.precio, 0);
+          for (const x of grupo) usadas.add(x.i);
+          if (suma <= p.valor) continue;
+          let resto = redondear(suma - p.valor);
+          grupo.forEach((x, k) => { const a = k === grupo.length - 1 ? resto : redondear(((suma - p.valor) * x.u.precio) / suma); resto = redondear(resto - a); partes.push({ i: x.i, a }); });
+        }
+      } else if (p.tipo === 'nesima') {
+        // La pieza N con un % de descuento (ej. el 3.º taco al 25 %). 'solo' = la N de cada grupo de N; 'enadelante' = de la N en adelante
+        if (p.n < 2 || !(p.pct > 0)) continue;
+        const desc = (x: { u: Unidad; i: number }): void => { partes.push({ i: x.i, a: redondear((x.u.precio * Math.min(100, p.pct)) / 100) }); };
+        if (p.modo === 'enadelante') el.forEach((x, k) => { usadas.add(x.i); if (k >= p.n - 1) desc(x); });
+        else for (let g = 0; g + p.n <= el.length; g += p.n) { for (let k = 0; k < p.n; k++) usadas.add(el[g + k]!.i); desc(el[g + p.n - 1]!); }
+      } else if (p.tipo === 'monto') {
+        // Descuento si el pedido (o lo elegido) llega al monto mínimo: % o pesos, repartido entre las piezas
+        const base = sinDestino ? libres.map((u, i) => ({ u, i })) : el; const suma = base.reduce((s, x) => s + x.u.precio, 0);
+        if (suma <= 0 || suma < p.minimo) continue;
+        const total = p.modo === 'pesos' ? Math.min(p.valor, suma) : (suma * Math.min(100, p.pct)) / 100;
+        if (!(total > 0)) continue;
+        let resto = redondear(total);
+        base.forEach((x, k) => { usadas.add(x.i); const a = k === base.length - 1 ? resto : redondear((total * x.u.precio) / suma); resto = redondear(resto - a); partes.push({ i: x.i, a }); });
+      } else if (p.tipo === 'regalo') {
+        // Al llegar al monto mínimo, la pieza más barata de lo elegido (el regalo que el cliente agregó) sale gratis
+        if (el.length === 0) continue;
+        const resto = libres.filter((u) => !aplicaA(p, u)).reduce((s, u) => s + u.precio, 0);
+        if (resto < p.minimo) continue;
+        const x = el[el.length - 1]!; usadas.add(x.i); partes.push({ i: x.i, a: x.u.precio });
       } else {
         if (!(p.pct > 0)) continue;
         for (const x of el) { usadas.add(x.i); partes.push({ i: x.i, a: redondear((x.u.precio * Math.min(100, p.pct)) / 100) }); }
@@ -78,7 +119,8 @@ const csv = (v: unknown): string[] => String(v ?? '').split(',').map((x) => x.tr
 
 export function filaAPromo(f: Record<string, unknown>): Promo {
   return {
-    id: Number(f['id']), nombre: String(f['nombre']), tipo: f['tipo'] === 'pct' ? 'pct' : 'nxm', n: Number(f['n']), m: Number(f['m']), pct: Number(f['pct']),
+    id: Number(f['id']), nombre: String(f['nombre']), tipo: (TIPOS_PROMO as string[]).includes(String(f['tipo'])) ? (f['tipo'] as TipoPromo) : 'nxm', n: Number(f['n']), m: Number(f['m']), pct: Number(f['pct']),
+    valor: Number(f['valor'] ?? 0), minimo: Number(f['minimo'] ?? 0), modo: String(f['modo'] ?? ''),
     productos: lista(f['productos']), categorias: lista(f['categorias']), conjuntos: lista(f['conjuntos']), restr: {}, dias: csv(f['dias']).map(Number).filter((x) => x >= 0 && x <= 6),
     hora_ini: f['hora_ini'] ? String(f['hora_ini']) : null, hora_fin: f['hora_fin'] ? String(f['hora_fin']) : null,
     sucursales: lista(f['sucursales']), modalidades: csv(f['modalidades']), prioridad: Number(f['prioridad']), activa: Number(f['activa']) === 1,
@@ -100,10 +142,10 @@ export async function promosVigentes(c: Cx, sucursal: number, modalidad: string,
   const dia = new Date(Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7)) - 1, Number(fecha.slice(8, 10))).getDay();
   let promos = fs.map(filaAPromo);
   // Ajustes de esta sucursal: pausada ahí, o con su propio descuento
-  const propios = new Map((await c.filas('SELECT promo_id, activa, pct, n, m FROM promo_sucursales WHERE sucursal_id = ?', [sucursal])).map((f) => [Number(f['promo_id']), f]));
+  const propios = new Map((await c.filas('SELECT promo_id, activa, pct, n, m, valor FROM promo_sucursales WHERE sucursal_id = ?', [sucursal])).map((f) => [Number(f['promo_id']), f]));
   promos = promos.filter((p) => propios.get(p.id)?.['activa'] !== 0 && propios.get(p.id)?.['activa'] !== false).map((p) => {
     const o = propios.get(p.id); if (!o) return p;
-    return { ...p, pct: o['pct'] === null ? p.pct : Number(o['pct']), n: o['n'] === null ? p.n : Number(o['n']), m: o['m'] === null ? p.m : Number(o['m']) };
+    return { ...p, pct: o['pct'] === null ? p.pct : Number(o['pct']), n: o['n'] === null ? p.n : Number(o['n']), m: o['m'] === null ? p.m : Number(o['m']), valor: o['valor'] === null || o['valor'] === undefined ? p.valor : Number(o['valor']) };
   });
   // Se suma lo de cada conjunto (en esta sucursal) a los platillos y categorías de la promoción
   const usados = [...new Set(promos.flatMap((p) => p.conjuntos))];

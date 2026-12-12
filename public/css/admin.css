@@ -1472,3 +1472,21 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .desp-oblig[open] > summary::before { content: '▾ '; }
 .desp-oblig-lista { padding: 0 12px 10px; display: grid; gap: 2px; }
 .desp-oblig-lista .agm-fila, .desp-oblig-lista .agm-cab { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+
+/* Promociones: lista de renglones con editor en tres columnas, sin fondo de tarjeta */
+#dlg-promos #promo-lista { gap: 0; margin: 6px 0; }
+.promo-tarjeta { border: none; border-bottom: 1px solid var(--color-borde, #e6dccf); border-radius: 0; background: transparent; }
+.promo-tarjeta[open] { background: rgba(0,0,0,.025); }
+.promo-tarjeta > summary { padding: 8px 4px; }
+.promo-tipo { font-size: .72rem; padding: 2px 8px; border-radius: 8px; background: rgba(0,0,0,.06); white-space: nowrap; flex: none; }
+.promo-tarjeta .desp-cuerpo { padding: 6px 8px 14px; }
+.promo-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.promo-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.promo-sec { margin: 0; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; opacity: .65; }
+.promo-regla { display: flex; flex-direction: column; gap: 8px; }
+.promo-regla > [hidden] { display: none; }
+.promo-pie { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.promo-sp { flex: 1; }
+.promo-pie .promo-campo { flex-direction: row; align-items: center; gap: 6px; }
+.promo-pie .promo-campo input { width: 4.5rem; }
+@media (max-width: 860px) { .promo-cols { grid-template-columns: minmax(0, 1fr); } }

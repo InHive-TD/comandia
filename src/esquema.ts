@@ -405,6 +405,12 @@ async function actualizarV2(): Promise<void> {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   // Conjuntos: listas reutilizables de platillos y categorías (las usan las promociones). Valor global y, opcionalmente, otra lista por sucursal
   await asegurarColumna('promociones', 'conjuntos', 'TEXT NULL');
+  // Más tipos de promoción: precio fijo, paquete por precio, descuento en pesos, N-ésima pieza con %, descuento por monto del pedido y producto de regalo
+  await ejecutar('ALTER TABLE promociones MODIFY tipo VARCHAR(12) NOT NULL').catch(() => undefined);
+  await asegurarColumna('promociones', 'valor', 'DECIMAL(10,2) NOT NULL DEFAULT 0');     // precio fijo / precio del paquete / pesos de descuento
+  await asegurarColumna('promociones', 'minimo', 'DECIMAL(10,2) NOT NULL DEFAULT 0');    // monto mínimo del pedido (descuento por monto y regalo)
+  await asegurarColumna('promociones', 'modo', "VARCHAR(12) NOT NULL DEFAULT ''");       // nesima: 'solo' | 'enadelante' · monto: 'pct' | 'pesos'
+  await asegurarColumna('promo_sucursales', 'valor', 'DECIMAL(10,2) NULL');
   await ejecutar(`CREATE TABLE IF NOT EXISTS conjuntos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

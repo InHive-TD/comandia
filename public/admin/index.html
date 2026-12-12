@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612120450">
+  <link rel="stylesheet" href="../css/admin.css?v=202612130010">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -632,9 +632,8 @@
 
   <dialog id="dlg-promos" class="dlg-ancho pagina">
     <div class="formulario dialogo">
-      <h2>Promociones</h2>
-      <p class="ayuda">Promociones que se aplican solas al levantar el pedido (2x1, 3x2, un porcentaje en ciertos platillos). Nadie tiene que «aplicarlas»: el cliente, el mesero y la caja ven el descuento en cuanto el pedido las cumple.</p>
-      <label class="switch"><input id="promo-activo" type="checkbox"><span class="slider"></span><span>🎁 Promociones activadas <span class="tip" tabindex="0" data-tip="Apagado, ninguna promoción se aplica aunque estén creadas. Encendido, se aplican las que estén activas y dentro de su día y horario.">i</span></span></label>
+      <h2>Promociones <span class="tip" tabindex="0" data-tip="Descuentos que se aplican solos al levantar el pedido: 2x1, precio fijo, paquetes, porcentaje, descuento por monto o regalo. Nadie tiene que aplicarlos: el cliente, el mesero y la caja ven el descuento en cuanto el pedido los cumple.">i</span></h2>
+            <label class="switch"><input id="promo-activo" type="checkbox"><span class="slider"></span><span>🎁 Promociones activadas <span class="tip" tabindex="0" data-tip="Apagado, ninguna promoción se aplica aunque estén creadas. Encendido, se aplican las que estén activas y dentro de su día y horario.">i</span></span></label>
       <div id="promo-lista"></div>
       <div class="ex-botones"><button id="promo-nueva" class="btn" type="button">＋ Nueva promoción</button></div>
       <h3 class="fa-sub">Lo que han ahorrado tus clientes</h3>
@@ -1407,7 +1406,7 @@
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612111830"></script>
-  <script src="../js/admin.js?v=202612120450"></script>
+  <script src="../js/admin.js?v=202612130020"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612112210"></script>
   <script src="../js/jornada.js?v=202612082130"></script>

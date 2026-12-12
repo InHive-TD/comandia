@@ -4839,47 +4839,76 @@ function promoLista(titulo, opciones, marcadas, vacio, cambio) {
   return { el: d, leer: () => cs.filter((x) => x.checked).map((x) => (typeof opciones[0][0] === 'number' ? Number(x.value) : x.value)) };
 }
 
+const PROMO_TIPOS = [
+  ['nxm', 'Llevas N, pagas M (2x1, 3x2…)'], ['pct', 'Porcentaje de descuento'], ['fijo', 'Precio fijo por pieza'], ['paquete', 'Paquete por precio (3 por $40)'],
+  ['pesos', 'Descuento en pesos por pieza'], ['nesima', 'N-ésima pieza con descuento'], ['monto', 'Descuento por monto del pedido'], ['regalo', 'Producto de regalo por monto'],
+];
+const PROMO_TIPO_CORTO = { nxm: 'Llevas N, pagas M', pct: '% de descuento', fijo: 'Precio fijo', paquete: 'Paquete', pesos: '$ de descuento', nesima: 'N-ésima pieza', monto: 'Por monto', regalo: 'Regalo' };
+
 function promoTarjeta(p) {
   const cambio = () => { resumen(); acActualizar(); };
   const d = el('details', 'desplegable promo-tarjeta');
-  const sm = el('summary'); const tt = el('span', 'desp-titulo'); const rs = el('span', 'desp-resumen ayuda');
-  sm.append(tt, rs); d.append(sm);
+  const sm = el('summary'); const tt = el('span', 'desp-titulo'); const tg = el('span', 'promo-tipo'); const rs = el('span', 'desp-resumen ayuda');
+  sm.append(tt, tg, rs); d.append(sm);
   const cuerpo = el('div', 'desp-cuerpo');
-  const campo = (txt, nodo, tip) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (tip) { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = tip; t.append(i); } l.append(t, nodo); return l; };
+  const tip = (txt) => { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = txt; return i; };
+  const campo = (txt, nodo, ayuda) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (ayuda) t.append(tip(ayuda)); l.append(t, nodo); return l; };
   const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = p.nombre || ''; nombre.placeholder = 'Ej. 2x1 en tacos';
-  const tipo = document.createElement('select'); for (const [v, t] of [['nxm', 'Llevas N, pagas M (2x1, 3x2…)'], ['pct', 'Porcentaje de descuento']]) { const o = el('option', '', t); o.value = v; tipo.append(o); } tipo.value = p.tipo || 'nxm';
+  const tipo = document.createElement('select'); for (const [v, t] of PROMO_TIPOS) { const o = el('option', '', t); o.value = v; tipo.append(o); } tipo.value = p.tipo || 'nxm';
   const num = (v, min, max, step = '1') => { const i = document.createElement('input'); i.type = 'number'; i.min = min; i.max = max; i.step = step; i.value = v; i.inputMode = 'decimal'; return i; };
   const n = num(p.n ?? 2, 2, 9), m = num(p.m ?? 1, 1, 8), pct = num(p.pct || '', 1, 100, '0.01');
-  const filaNxM = el('div', 'cj-com-campos'); filaNxM.append(campo('Llevas (N)', n, 'Cuántas piezas lleva el cliente. En 2x1 es 2; en 3x2 es 3.'), campo('Pagas (M)', m, 'Cuántas paga. En 2x1 es 1; en 3x2 es 2. Salen gratis las más baratas.'));
-  const filaPct = el('div', 'cj-com-campos'); filaPct.append(campo('Porcentaje (%)', pct, 'Se descuenta este porcentaje a cada pieza de los platillos elegidos.'));
-  const cats = promoLista('Categorías que entran', promoDatos.categorias.map((c) => [c.id, c.nombre]), p.categorias || [], 'Ninguna', cambio);
-  const prods = promoLista('Platillos que entran', promoDatos.productos.map((x) => [x.id, x.nombre]), p.productos || [], 'Ninguno', cambio);
-  const conj = promoLista('Conjuntos que entran', (promoDatos.conjuntos || []).map((x) => [x.id, x.nombre]), p.conjuntos || [], (promoDatos.conjuntos || []).length ? 'Ninguno' : 'Aún no hay conjuntos (menú Conjuntos)', cambio);
+  const valor = num(p.valor || '', 0.01, 100000, '0.01'), minimo = num(p.minimo || '', 0.01, 1000000, '0.01');
+  const selOpc = (pares, v) => { const s = document.createElement('select'); for (const [a, b] of pares) { const o = el('option', '', b); o.value = a; s.append(o); } s.value = v; return s; };
+  const modoN = selOpc([['solo', 'Solo la pieza N de cada grupo'], ['enadelante', 'De la pieza N en adelante']], p.modo === 'enadelante' ? 'enadelante' : 'solo');
+  const modoM = selOpc([['pct', 'Porcentaje (%)'], ['pesos', 'Pesos ($)']], p.modo === 'pesos' ? 'pesos' : 'pct');
+  // Cada campo se muestra solo en los tipos donde sirve; su etiqueta cambia según el tipo
+  const fN = campo('', n), fM = campo('Pagas (M)', m, 'Cuántas paga. En 2x1 es 1; en 3x2 es 2. Salen gratis las más baratas.'), fP = campo('Porcentaje (%)', pct);
+  const fV = campo('', valor), fMin = campo('Monto mínimo del pedido ($)', minimo), fMN = campo('Aplica a', modoN, 'Solo la pieza N de cada grupo (la 3.ª, la 6.ª…) o de la pieza N en adelante.'), fMM = campo('Descuento en', modoM);
+  const eti = (f, txt, ayuda) => { const t = f.querySelector('.fa-et'); t.textContent = txt; if (ayuda) t.append(tip(ayuda)); };
+  const regla = el('div', 'promo-regla'); regla.append(fN, fM, fMin, fMM, fP, fV, fMN);
+  const verCampos = () => {
+    const t = tipo.value, mm = modoM.value;
+    fN.hidden = !['nxm', 'paquete', 'nesima'].includes(t); fM.hidden = t !== 'nxm';
+    fMM.hidden = t !== 'monto'; fP.hidden = !(t === 'pct' || t === 'nesima' || (t === 'monto' && mm === 'pct'));
+    fV.hidden = !(['fijo', 'pesos', 'paquete'].includes(t) || (t === 'monto' && mm === 'pesos')); fMin.hidden = !(t === 'monto' || t === 'regalo'); fMN.hidden = t !== 'nesima';
+    if (t === 'nxm') eti(fN, 'Llevas (N)', 'Cuántas piezas lleva el cliente. En 2x1 es 2; en 3x2 es 3.');
+    if (t === 'paquete') eti(fN, 'Piezas del paquete', 'Cuántas piezas entran en el paquete. Se arman grupos con las más caras primero.');
+    if (t === 'nesima') eti(fN, 'Pieza con descuento', 'Si pones 3, la tercera pieza lleva el descuento (ej. el tercer taco al 25 %).');
+    if (t === 'fijo') eti(fV, 'Precio por pieza ($)', 'Cada pieza elegida cuesta esto (con sus extras incluidos). Si hay otra promoción de precio fijo, gana la que más le ahorre al cliente: así haces «$14 diario y $10 los lunes».');
+    if (t === 'pesos') eti(fV, 'Descuento por pieza ($)', 'Pesos que se descuentan a cada pieza elegida.');
+    if (t === 'paquete') eti(fV, 'Precio del paquete ($)', 'Lo que paga el cliente por cada grupo completo de piezas.');
+    if (t === 'monto') eti(fV, 'Descuento ($)', 'Pesos que se descuentan al pedido cuando llega al monto mínimo.');
+    if (t === 'monto') eti(fMin, 'Monto mínimo del pedido ($)', 'Se cuenta lo que entra en la promoción; si no eliges nada en «Qué entra», cuenta todo el pedido.');
+    if (t === 'regalo') eti(fMin, 'Monto mínimo del pedido ($)', 'Con este monto en el resto del pedido, la pieza más barata de «Qué entra» sale gratis. El cliente o el mesero la agrega al pedido.');
+  };
+  const cats = promoLista('Categorías', promoDatos.categorias.map((c) => [c.id, c.nombre]), p.categorias || [], 'Ninguna', cambio);
+  const prods = promoLista('Platillos', promoDatos.productos.map((x) => [x.id, x.nombre]), p.productos || [], 'Ninguno', cambio);
+  const conj = promoLista('Conjuntos', (promoDatos.conjuntos || []).map((x) => [x.id, x.nombre]), p.conjuntos || [], (promoDatos.conjuntos || []).length ? 'Ninguno' : 'Aún no hay conjuntos (menú Conjuntos)', cambio);
   const dias = promoLista('Días', PROMO_DIAS, p.dias || [], 'Todos los días', cambio);
   const ini = document.createElement('input'); ini.type = 'time'; ini.value = p.hora_ini || ''; const fin = document.createElement('input'); fin.type = 'time'; fin.value = p.hora_fin || '';
   const horario = el('div', 'cj-com-campos'); horario.append(campo('Desde', ini, 'Déjalo vacío (las dos horas) para que valga todo el día. Si la hora final es menor, cruza la medianoche.'), campo('Hasta', fin));
   const sucs = promoLista('Sucursales', promoDatos.sucursales.map((s) => [s.id, s.nombre]), p.sucursales || [], 'Todas', cambio);
   const mods = promoLista('Tipos de pedido', PROMO_MODS, p.modalidades || [], 'Todos', cambio);
   const prio = num(p.prioridad || 0, -100, 100);
-  // Ajustes por sucursal: pausarla ahí o cambiar su descuento (vacío = el general). El gerente solo pausa/reactiva la suya, al momento.
+  // Ajustes por sucursal: pausarla ahí o cambiar su valor (vacío = el general). El gerente solo pausa/reactiva la suya, al momento.
   const dueno = promoDatos.alcance === null || promoDatos.alcance === undefined;
   const sucsVer = promoDatos.sucursales.filter((s) => dueno || s.id === promoDatos.alcance);
   const ajSuc = [];
   const dsuc = el('details', 'desplegable'); const smS = el('summary'); const rsS = el('span', 'desp-resumen ayuda');
-  const tipS = el('span', 'tip', 'i'); tipS.tabIndex = 0; tipS.dataset.tip = 'Cada sucursal puede pausar esta promoción o tener su propio descuento. Lo que dejes vacío usa el valor general de arriba.';
-  const tS = el('span', 'desp-titulo', 'Ajustes por sucursal'); tS.append(tipS); smS.append(tS, rsS); dsuc.append(smS);
+  const tS = el('span', 'desp-titulo', 'Ajustes por sucursal'); tS.append(tip('Cada sucursal puede pausar esta promoción o tener su propio valor. Lo que dejes vacío usa el valor general.'));
+  smS.append(tS, rsS); dsuc.append(smS);
   const cuS = el('div', 'desp-cuerpo');
   for (const s of sucsVer) {
     const a = (p.por_sucursal || {})[s.id] || {};
     const fila = el('div', 'cb-fila cb-suc' + (dueno ? '' : ' ps-gerente'));
     const on = document.createElement('input'); on.type = 'checkbox'; on.checked = a.activa !== false;
     const sw = el('label', 'switch'); sw.append(on, el('span', 'slider'), el('span', '', s.nombre + ' · activa'));
-    const vN = num(a.n ?? '', 2, 9), vM = num(a.m ?? '', 1, 8), vP = num(a.pct ?? '', 1, 100, '0.01');
-    vN.placeholder = 'N'; vM.placeholder = 'M'; vP.placeholder = '% propio';
-    vN.title = 'Llevas N en esta sucursal (vacío = el general)'; vM.title = 'Pagas M en esta sucursal (vacío = el general)'; vP.title = 'Porcentaje en esta sucursal (vacío = el general)';
-    const valores = el('span', 'cb-activa'); valores.append(vN, vM, vP);
+    const vN = num(a.n ?? '', 2, 9), vM = num(a.m ?? '', 1, 8), vP = num(a.pct ?? '', 1, 100, '0.01'), vV = num(a.valor ?? '', 0.01, 100000, '0.01');
+    vN.placeholder = 'N'; vM.placeholder = 'M'; vP.placeholder = '% propio'; vV.placeholder = '$ propio';
+    vN.title = 'Piezas en esta sucursal (vacío = el general)'; vM.title = 'Pagas M en esta sucursal (vacío = el general)'; vP.title = 'Porcentaje en esta sucursal (vacío = el general)'; vV.title = 'Monto en pesos en esta sucursal (vacío = el general)';
+    const valores = el('span', 'cb-activa'); valores.append(vN, vM, vP, vV);
     fila.append(sw); if (dueno) fila.append(valores); cuS.append(fila);
-    ajSuc.push({ id: s.id, on, vN, vM, vP });
+    ajSuc.push({ id: s.id, on, vN, vM, vP, vV });
     if (!dueno) on.addEventListener('change', async () => {
       if (!p.id) return;
       try { await enviarJson(API + 'admin/promociones.php', { accion: 'sucursal', promo_id: p.id, sucursal_id: s.id, activa: on.checked }); avisar(on.checked ? 'Promoción reactivada en tu sucursal' : 'Promoción pausada en tu sucursal'); }
@@ -4887,35 +4916,52 @@ function promoTarjeta(p) {
     });
   }
   dsuc.append(cuS);
-  const verValores = () => { for (const x of ajSuc) { x.vN.hidden = x.vM.hidden = tipo.value !== 'nxm'; x.vP.hidden = tipo.value !== 'pct'; } const pausadas = ajSuc.filter((x) => !x.on.checked).length; rsS.textContent = pausadas ? `${pausadas} pausada${pausadas > 1 ? 's' : ''}` : 'Igual en todas'; };
-  for (const x of ajSuc) for (const q of [x.on, x.vN, x.vM, x.vP]) { q.addEventListener('input', () => { verValores(); cambio(); }); q.addEventListener('change', () => { verValores(); cambio(); }); }
-  tipo.addEventListener('change', verValores);
+  const verValores = () => {
+    const t = tipo.value, mm = modoM.value;
+    for (const x of ajSuc) {
+      x.vN.hidden = !['nxm', 'paquete', 'nesima'].includes(t); x.vM.hidden = t !== 'nxm';
+      x.vP.hidden = !(t === 'pct' || t === 'nesima' || (t === 'monto' && mm === 'pct'));
+      x.vV.hidden = !(['fijo', 'pesos', 'paquete'].includes(t) || (t === 'monto' && mm === 'pesos'));
+    }
+    const pausadas = ajSuc.filter((x) => !x.on.checked).length; rsS.textContent = pausadas ? `${pausadas} pausada${pausadas > 1 ? 's' : ''}` : 'Igual en todas';
+  };
+  for (const x of ajSuc) for (const q of [x.on, x.vN, x.vM, x.vP, x.vV]) { q.addEventListener('input', () => { verValores(); cambio(); }); q.addEventListener('change', () => { verValores(); cambio(); }); }
   const activa = document.createElement('input'); activa.type = 'checkbox'; activa.checked = p.activa !== false;
   const sw = el('label', 'switch'); sw.append(activa, el('span', 'slider'), el('span', '', 'Promoción activa'));
   const borrar = el('button', 'btn peligro chico', 'Eliminar promoción'); borrar.type = 'button';
-  const conTip = (txt) => { const s = el('span', '', ''); return s; };
-  cuerpo.append(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo), filaNxM, filaPct, conj.el, cats.el, prods.el, dias.el, horario, sucs.el, mods.el, dsuc,
-    campo('Prioridad', prio, 'Si dos promociones aplican a lo mismo gana la que más le ahorra al cliente; con el mismo ahorro, la de mayor prioridad.'), sw, borrar);
+  const secc = (titulo, ...hijos) => { const c = el('div', 'promo-col'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
+  const quien = secc('Qué entra', conj.el, cats.el, prods.el);
+  const cols = el('div', 'promo-cols');
+  cols.append(
+    secc('Regla', campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo), regla),
+    quien,
+    secc('Cuándo y dónde', dias.el, horario, sucs.el, mods.el, dsuc),
+  );
+  const pie = el('div', 'promo-pie'); pie.append(borrar, el('span', 'promo-sp'), campo('Prioridad', prio, 'Si dos promociones aplican a lo mismo gana la que más le ahorra al cliente; con el mismo ahorro, la de mayor prioridad.'), sw);
+  cuerpo.append(cols, pie);
   d.append(cuerpo);
   const resumen = () => {
-    tt.textContent = nombre.value.trim() || 'Nueva promoción';
-    const regla = tipo.value === 'nxm' ? `Llevas ${n.value}, pagas ${m.value}` : `${pct.value || 0} %`;
-    rs.textContent = `${regla} · ${dias.leer().length ? dias.leer().length + ' días' : 'todos los días'}${ini.value && fin.value ? ` ${ini.value}–${fin.value}` : ''}${activa.checked ? '' : ' · en pausa'}`;
-    filaNxM.hidden = tipo.value !== 'nxm'; filaPct.hidden = tipo.value !== 'pct';
+    const t = tipo.value; const v = (x) => x.value || 0;
+    tt.textContent = nombre.value.trim() || 'Nueva promoción'; tg.textContent = PROMO_TIPO_CORTO[t] || '';
+    const regl = { nxm: `Llevas ${n.value}, pagas ${m.value}`, pct: `${v(pct)} %`, fijo: `$${v(valor)} por pieza`, pesos: `−$${v(valor)} por pieza`, paquete: `${n.value} por $${v(valor)}`,
+      nesima: `Pieza ${n.value} al ${v(pct)} %`, monto: `Desde $${v(minimo)}: ${modoM.value === 'pesos' ? '−$' + v(valor) : v(pct) + ' %'}`, regalo: `Regalo desde $${v(minimo)}` }[t];
+    rs.textContent = `${regl} · ${dias.leer().length ? dias.leer().length + ' días' : 'todos los días'}${ini.value && fin.value ? ` ${ini.value}–${fin.value}` : ''}${activa.checked ? '' : ' · en pausa'}`;
+    verCampos(); verValores();
     d.classList.toggle('promo-pausa', !activa.checked);
   };
-  for (const x of [nombre, tipo, n, m, pct, ini, fin, prio, activa]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
+  for (const x of [nombre, tipo, n, m, pct, valor, minimo, modoN, modoM, ini, fin, prio, activa]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
   const t = {
     id: p.id || null, el: d,
-    leer: () => ({ id: t.id, nombre: nombre.value.trim(), tipo: tipo.value, n: Number(n.value), m: Number(m.value), pct: Number(pct.value), productos: prods.leer(), categorias: cats.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked,
-      por_sucursal: dueno ? Object.fromEntries(ajSuc.map((x) => [x.id, { activa: x.on.checked ? null : false, n: x.vN.value === '' ? null : Number(x.vN.value), m: x.vM.value === '' ? null : Number(x.vM.value), pct: x.vP.value === '' ? null : Number(x.vP.value) }])) : undefined }),
+    leer: () => ({ id: t.id, nombre: nombre.value.trim(), tipo: tipo.value, n: Number(n.value), m: Number(m.value), pct: Number(pct.value), valor: Number(valor.value), minimo: Number(minimo.value), modo: tipo.value === 'nesima' ? modoN.value : modoM.value,
+      productos: prods.leer(), categorias: cats.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked,
+      por_sucursal: dueno ? Object.fromEntries(ajSuc.map((x) => [x.id, { activa: x.on.checked ? null : false, n: x.vN.value === '' ? null : Number(x.vN.value), m: x.vM.value === '' ? null : Number(x.vM.value), pct: x.vP.value === '' ? null : Number(x.vP.value), valor: x.vV.value === '' ? null : Number(x.vV.value) }])) : undefined }),
   };
   borrar.addEventListener('click', async () => {
     if (!(await confirmar(`¿Eliminar la promoción «${nombre.value.trim() || 'sin nombre'}»? Los pedidos ya hechos conservan su descuento.`, { si: 'Eliminar', peligro: true }))) return;
     if (t.id) promoBorrados.push(t.id);
     promoTarjetas = promoTarjetas.filter((x) => x !== t); d.remove(); acActualizar();
   });
-  verValores(); resumen();
+  resumen();
   return t;
 }
 const promoSnap = () => JSON.stringify({ a: $('promo-activo').checked, p: promoTarjetas.map((t) => t.leer()), b: promoBorrados });
