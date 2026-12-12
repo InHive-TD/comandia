@@ -873,35 +873,17 @@ function abrirOpciones(p, linea = null) {
   $('op-desc').hidden = !p.descripcion;
 
   const caja = $('op-extras');
-  caja.replaceChildren();
-  const grupos = new Map();
-  for (const x of p.extras) {
-    const g = x.grupo || 'Otros';
-    if (!grupos.has(g)) grupos.set(g, []);
-    grupos.get(g).push(x);
-  }
-  for (const [g, lista] of grupos) {
-    if (grupos.size > 1) caja.append(el('p', 'grupo-titulo', g));
-    for (const x of lista) {
-    const f = el('label', 'opcion');
-    const c = document.createElement('input');
-    c.type = 'checkbox';
-    c.value = String(x.id);
-    c.checked = !!linea && linea.extras.some((e) => e.id === x.id);
-    f.append(c, el('span', '', x.nombre));
-    if (x.codigo) f.append(el('span', 'cod-extra', x.codigo));
-    f.append(el('span', 'precio-extra', x.precio > 0 ? `+${dinero.format(x.precio)}` : ''));
-    caja.append(f);
-    }
-  }
+  pintarExtrasPlegables(caja, p, linea ? linea.extras : null, true);
   limitarCarnes(caja, p, p.extras);
   prepararDefectos(caja, p, !linea);
   $('op-extras-caja').hidden = p.extras.length === 0;
+  $('op-agregar').dataset.base = linea ? 'Guardar cambios' : 'Agregar';
+  refrescarHoja();
   dlgOpciones.showModal();
 }
 
-$('op-menos').addEventListener('click', () => { opCantidad = Math.max(1, opCantidad - 1); $('op-cantidad').textContent = String(opCantidad); });
-$('op-mas').addEventListener('click', () => { opCantidad = Math.min(50, opCantidad + 1); $('op-cantidad').textContent = String(opCantidad); });
+$('op-menos').addEventListener('click', () => { opCantidad = Math.max(1, opCantidad - 1); $('op-cantidad').textContent = String(opCantidad); refrescarHoja(); });
+$('op-mas').addEventListener('click', () => { opCantidad = Math.min(50, opCantidad + 1); $('op-cantidad').textContent = String(opCantidad); refrescarHoja(); });
 $('op-cancelar').addEventListener('click', () => dlgOpciones.close());
 /** Extras marcados en la hoja de opciones. */
 const extrasElegidos = () => {
@@ -914,7 +896,7 @@ $('form-opciones').addEventListener('submit', (ev) => {
   const extras = extrasElegidos();
   const notas = $('op-notas').value.trim();
   const falta = faltaOpcion(opProducto, extras.map((x) => x.id));
-  if (falta) { $('op-error').textContent = falta; return; }
+  if (falta) { $('op-error').textContent = falta; abrirSeccionesObligatorias(); return; }
   if (opEditando) {
     // Editar: la línea cambia sus extras/cantidad/nota en el MISMO plato; si queda igual a otra línea, se juntan
     const l = opEditando;
@@ -934,6 +916,7 @@ $('form-opciones').addEventListener('submit', (ev) => {
   $('op-notas').value = '';
   for (const c of $('op-extras').querySelectorAll('input[type=checkbox]')) { c.checked = false; c.disabled = false; }   // rehabilita las bloqueadas por el máximo de carnes
   marcarDefectos($('op-extras'), opProducto);
+  refrescarHoja();
 });
 
 /* ------------------------------------------------------------------ */

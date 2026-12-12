@@ -753,3 +753,95 @@ function selectorColapsable({ grupos, valor = '', vacio = 'Elegir…', buscar = 
   poner(valor);
   return caja;
 }
+
+
+/* ------------------------------------------------------------------ */
+/*  Hoja «Agregar al pedido» (compartida por Tomar pedidos y la pantalla del cliente)               */
+/*  Cantidad en la fila del nombre (número tocable), extras en secciones plegables con resumen,    */
+/*  «Limpiar extras», «Expandir/Colapsar todo» y el total en el botón de arriba.                    */
+/* ------------------------------------------------------------------ */
+
+/** Pinta los extras de `p` en `caja` como secciones plegables. `marcados` = ids ya elegidos (al editar una línea) o null. */
+function pintarExtrasPlegables(caja, p, marcados, conCodigo) {
+  caja.replaceChildren();
+  const grupos = new Map();
+  for (const x of p.extras) { const g = x.grupo || 'Otros'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(x); }
+  const obligatorias = p.obligatorias ? new Set(typeof gruposObligatorios === 'function' ? gruposObligatorios(p) : []) : new Set();
+  const cualquiera = !!p.obligatorias && obligatorias.size === 0;   // «Cualquier opción»: todas las secciones valen
+  for (const [g, lista] of grupos) {
+    const sec = el('details', 'op-sec');
+    const esOblig = !!p.obligatorias && (cualquiera || obligatorias.has(g));
+    sec.dataset.oblig = esOblig ? '1' : '';
+    sec.open = esOblig || grupos.size === 1;
+    const cab = el('summary', '');
+    cab.append(el('span', 'grupo-titulo', g));
+    if (esOblig) { const d = el('span', 'op-dot', ''); d.title = 'Obligatoria: hay que elegir una opción'; cab.append(d); }
+    cab.append(el('span', 'op-res', ''));
+    sec.append(cab);
+    const cuerpo = el('div', 'op-cuerpo');
+    for (const x of lista) {
+      const f = el('label', 'opcion');
+      const c = document.createElement('input');
+      c.type = 'checkbox'; c.value = String(x.id);
+      c.checked = !!marcados && marcados.some((e) => (e.id ?? e) === x.id);
+      f.append(c, el('span', '', x.nombre));
+      if (conCodigo && x.codigo) f.append(el('span', 'cod-extra', x.codigo));
+      f.append(el('span', 'precio-extra', x.precio > 0 ? `+${dinero.format(x.precio)}` : ''));
+      cuerpo.append(f);
+    }
+    sec.append(cuerpo); caja.append(sec);
+  }
+}
+
+/** Pone al día el resumen de cada sección, el contador de extras y el total del botón «Agregar». */
+function refrescarHoja() {
+  if (typeof opProducto === 'undefined' || !opProducto) return;
+  const caja = document.getElementById('op-extras');
+  const elegidos = new Set([...caja.querySelectorAll('input:checked')].map((c) => Number(c.value)));
+  const por = new Map(opProducto.extras.map((x) => [x.id, x]));
+  for (const sec of caja.querySelectorAll('.op-sec')) {
+    const nombres = [...sec.querySelectorAll('input:checked')].map((c) => (por.get(Number(c.value)) || {}).nombre).filter(Boolean);
+    sec.querySelector('.op-res').textContent = nombres.join(', ');
+    sec.classList.toggle('con-elegidos', nombres.length > 0);
+  }
+  const n = elegidos.size;
+  const cnt = document.getElementById('op-n'); if (cnt) cnt.textContent = n ? `${n} elegido${n === 1 ? '' : 's'}` : 'Sin extras';
+  const suma = [...elegidos].reduce((t, id) => t + ((por.get(id) || {}).precio || 0), 0);
+  const btn = document.getElementById('op-agregar');
+  if (btn) { if (!btn.dataset.base) btn.dataset.base = btn.textContent; btn.textContent = `${btn.dataset.base} · ${dinero.format((opProducto.precio + suma) * opCantidad)}`; }
+  const ex = document.getElementById('op-expandir'), secs = [...caja.querySelectorAll('.op-sec')];
+  if (ex) ex.textContent = secs.length && secs.every((d) => d.open) ? 'Colapsar todo' : 'Expandir todo';
+}
+/** Abre las secciones obligatorias (cuando falta elegir una opción). */
+function abrirSeccionesObligatorias() { for (const d of document.querySelectorAll('#op-extras .op-sec')) if (d.dataset.oblig) d.open = true; refrescarHoja(); }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const caja = document.getElementById('op-extras'); if (!caja) return;
+  caja.addEventListener('change', () => queueMicrotask(refrescarHoja));   // después de que las opciones «de fábrica» se acomoden
+  caja.addEventListener('toggle', () => refrescarHoja(), true);
+  document.getElementById('op-expandir').addEventListener('click', () => {
+    const secs = [...caja.querySelectorAll('.op-sec')];
+    const abrir = !secs.every((d) => d.open);
+    for (const d of secs) d.open = abrir;
+    refrescarHoja();
+  });
+  document.getElementById('op-limpiar').addEventListener('click', () => {
+    for (const c of caja.querySelectorAll('input[type=checkbox]')) { c.checked = false; c.disabled = false; }
+    document.getElementById('op-error').textContent = '';
+    refrescarHoja();
+  });
+  // Cantidad: el número se toca y se escribe (1 a 50)
+  const cant = document.getElementById('op-cantidad');
+  cant.addEventListener('focus', () => { const r = document.createRange(); r.selectNodeContents(cant); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+  cant.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); cant.blur(); return; }
+    if (ev.key.length === 1 && !/\d/.test(ev.key) && !ev.ctrlKey && !ev.metaKey) ev.preventDefault();
+  });
+  cant.addEventListener('input', () => {
+    const t = cant.textContent.replace(/\D/g, '').slice(0, 2);
+    const n = parseInt(t, 10);
+    if (cant.textContent !== t) cant.textContent = t;
+    if (n >= 1) { opCantidad = Math.min(50, n); if (n > 50) cant.textContent = '50'; refrescarHoja(); }
+  });
+  cant.addEventListener('blur', () => { cant.textContent = String(opCantidad); refrescarHoja(); });
+});

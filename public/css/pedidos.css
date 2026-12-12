@@ -526,3 +526,30 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .cupon-campo input { flex: 1; min-width: 0; text-transform: uppercase; }
 .cupon-msg { margin: 4px 0 0; font-size: .9em; color: var(--color-principal, #0a6b4e); }
 .cupon-msg.error { color: #b3261e; }
+
+/* Hoja «Agregar al pedido»: cantidad en la fila del nombre, extras en secciones plegables */
+#dlg-opciones .op-fila-titulo { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+#dlg-opciones .op-titulos { flex: 1 1 auto; min-width: 0; }
+#dlg-opciones .op-titulos h2 { margin: 0; font-size: 1.2rem; }
+#dlg-opciones .op-titulos .ayuda { margin: 2px 0 0; }
+#dlg-opciones .cantidad { flex: none; gap: 0; border: 1px solid var(--color-borde); border-radius: 10px; overflow: hidden; justify-content: flex-start; }
+#dlg-opciones .cantidad .btn.paso { min-width: 46px; min-height: 46px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 1.5rem; box-shadow: none; }
+#dlg-opciones .cantidad #op-cantidad { min-width: 46px; padding: 0 4px; text-align: center; font-size: 1.35rem; font-weight: 700; line-height: 46px; border-left: 1px solid var(--color-borde); border-right: 1px solid var(--color-borde); outline: none; cursor: text; }
+#dlg-opciones .cantidad #op-cantidad:focus { background: var(--color-suave); }
+#dlg-opciones fieldset.extras-campo { border: 0; padding: 0; margin: 8px 0 0; min-width: 0; }
+#dlg-opciones .op-barra-extras { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; }
+#dlg-opciones .op-barra-extras .op-sp { flex: 1; }
+#dlg-opciones .op-barra-extras .btn.chico { min-height: 34px; padding: 4px 10px; font-size: .85rem; }
+#dlg-opciones .op-sec { border-top: 1px solid var(--color-borde); }
+#dlg-opciones .op-sec > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 2px; cursor: pointer; list-style: none; }
+#dlg-opciones .op-sec > summary::-webkit-details-marker { display: none; }
+#dlg-opciones .op-sec > summary::before { content: '▸'; color: #8a7a6c; }
+#dlg-opciones .op-sec[open] > summary::before { content: '▾'; }
+#dlg-opciones .op-sec .grupo-titulo { margin: 0; }
+#dlg-opciones .op-dot { width: 8px; height: 8px; border-radius: 50%; background: #b3261e; flex: none; }
+#dlg-opciones .op-res { margin-left: auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; color: #6b5a4b; }
+#dlg-opciones .op-sec:not(.con-elegidos) .op-res { display: none; }
+#dlg-opciones .op-cuerpo { display: grid; gap: 6px; padding: 0 0 10px; }
+#dlg-opciones .op-barra-extras { flex-wrap: nowrap; gap: 6px; }
+#dlg-opciones .op-barra-extras .ayuda { margin: 0; white-space: nowrap; }
+#dlg-opciones .op-barra-extras .btn.chico { padding: 4px 8px; font-size: .8rem; white-space: nowrap; flex: none; }

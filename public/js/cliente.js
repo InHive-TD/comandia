@@ -451,36 +451,22 @@ function abrirOpciones(p) {
   $('op-desc').textContent = p.descripcion || '';
   $('op-desc').hidden = !p.descripcion;
   const caja = $('op-extras');
-  caja.replaceChildren();
-  const grupos = new Map();
-  for (const x of p.extras) {
-    const g = x.grupo || 'Otros';
-    if (!grupos.has(g)) grupos.set(g, []);
-    grupos.get(g).push(x);
-  }
-  for (const [g, lista] of grupos) {
-    if (grupos.size > 1) caja.append(el('p', 'grupo-titulo', g));
-    for (const x of lista) {
-      const f = el('label', 'opcion');
-      const c = document.createElement('input');
-      c.type = 'checkbox'; c.value = String(x.id);
-      f.append(c, el('span', '', x.nombre), el('span', 'precio-extra', x.precio > 0 ? `+${dinero.format(x.precio)}` : ''));
-      caja.append(f);
-    }
-  }
+  pintarExtrasPlegables(caja, p, null, false);
   limitarCarnes(caja, p, p.extras);
   prepararDefectos(caja, p, true);
   $('op-extras-caja').hidden = p.extras.length === 0;
+  $('op-agregar').dataset.base = 'Agregar';
+  refrescarHoja();
   dlgOpciones.showModal();
 }
-$('op-menos').addEventListener('click', () => { opCantidad = Math.max(1, opCantidad - 1); $('op-cantidad').textContent = String(opCantidad); });
-$('op-mas').addEventListener('click', () => { opCantidad = Math.min(50, opCantidad + 1); $('op-cantidad').textContent = String(opCantidad); });
+$('op-menos').addEventListener('click', () => { opCantidad = Math.max(1, opCantidad - 1); $('op-cantidad').textContent = String(opCantidad); refrescarHoja(); });
+$('op-mas').addEventListener('click', () => { opCantidad = Math.min(50, opCantidad + 1); $('op-cantidad').textContent = String(opCantidad); refrescarHoja(); });
 $('op-cancelar').addEventListener('click', () => dlgOpciones.close());
 $('form-opciones').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const ids = [...$('op-extras').querySelectorAll('input:checked')].map((c) => Number(c.value));
   const falta = faltaOpcion(opProducto, ids);
-  if (falta) { $('op-error').textContent = falta; return; }
+  if (falta) { $('op-error').textContent = falta; abrirSeccionesObligatorias(); return; }
   const elegidos = opProducto.extras.filter((x) => ids.includes(x.id));
   const notas = $('op-notas').value.trim();
   agregarLinea(opProducto, elegidos, opCantidad, notas);
@@ -493,6 +479,7 @@ $('form-opciones').addEventListener('submit', (ev) => {
   $('op-error').textContent = '';
   for (const c of $('op-extras').querySelectorAll('input[type=checkbox]')) { c.checked = false; c.disabled = false; }   // también rehabilita las bloqueadas por el máximo de carnes
   marcarDefectos($('op-extras'), opProducto);
+  refrescarHoja();
   dlgOpciones.scrollTop = 0;
 });
 

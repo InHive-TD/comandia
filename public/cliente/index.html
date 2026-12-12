@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/estilos.css?v=1795842000">
   <link rel="stylesheet" href="css/admin.css?v=202611292150">
-  <link rel="stylesheet" href="css/pedidos.css?v=202612012330">
+  <link rel="stylesheet" href="css/pedidos.css?v=202612122310">
   <link rel="stylesheet" href="css/cliente.css?v=202612012330">
   <link rel="stylesheet" href="css/plano.css?v=202612011800">
   <link rel="stylesheet" href="api/tema.php">
@@ -297,18 +297,26 @@
     <form id="form-opciones" class="formulario dialogo">
       <!-- Lo ya agregado en esta ventana: va arriba (bajo la barra) para verlo sin hacer scroll -->
       <ul id="op-agregados" class="op-agregados" hidden></ul>
-      <h2 id="op-titulo"></h2>
-      <p id="op-desc" class="ayuda" hidden></p>
-      <p id="op-precio" class="ayuda"></p>
-
-      <div class="cantidad" role="group" aria-label="Cantidad">
-        <button id="op-menos" class="btn paso" type="button" aria-label="Menos">−</button>
-        <output id="op-cantidad">1</output>
-        <button id="op-mas" class="btn paso" type="button" aria-label="Más">＋</button>
+      <div class="op-fila-titulo">
+        <div class="op-titulos">
+          <h2 id="op-titulo"></h2>
+          <p id="op-precio" class="ayuda"></p>
+        </div>
+        <div class="cantidad" role="group" aria-label="Cantidad">
+          <button id="op-menos" class="btn paso" type="button" aria-label="Menos">−</button>
+          <span id="op-cantidad" contenteditable="true" inputmode="numeric" role="spinbutton" aria-label="Cantidad (toca para escribirla)" title="Toca el número para escribir la cantidad">1</span>
+          <button id="op-mas" class="btn paso" type="button" aria-label="Más">＋</button>
+        </div>
       </div>
+      <p id="op-desc" class="ayuda" hidden></p>
 
       <fieldset class="extras-campo" id="op-extras-caja">
-        <legend>Opciones</legend>
+        <div class="op-barra-extras">
+          <strong>Opciones</strong> <span id="op-n" class="ayuda"></span>
+          <span class="op-sp"></span>
+          <button id="op-expandir" class="btn chico" type="button">Expandir todo</button>
+          <button id="op-limpiar" class="btn chico" type="button">Limpiar extras</button>
+        </div>
         <p id="op-requisito" class="requisito" hidden></p>
         <div id="op-extras" class="opciones-extras"></div>
       </fieldset>
@@ -336,9 +344,9 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="js/comun.js?v=202611292240"></script>
+  <script src="js/comun.js?v=202612122300"></script>
   <script src="js/eventos.js?v=1795557467"></script>
   <script src="js/selectorMesa.js?v=202612011800"></script>
-  <script src="js/cliente.js?v=202612012330"></script>
+  <script src="js/cliente.js?v=202612122300"></script>
 </body>
 </html>
