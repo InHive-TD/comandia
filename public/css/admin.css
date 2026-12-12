@@ -1532,3 +1532,6 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 #dlg-promos #promo-lista.promo-maestro { display: grid; flex-direction: unset; gap: 0; grid-template-columns: 230px minmax(0, 1fr); }
 .promo-entra { margin-bottom: 14px; }
 @media (max-width: 760px) { #dlg-promos #promo-lista.promo-maestro { grid-template-columns: minmax(0, 1fr); } }
+
+/* Un desplegable abierto de un par ocupa todo el ancho */
+.promo-par > details[open] { grid-column: 1 / -1; }

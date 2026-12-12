@@ -4883,17 +4883,9 @@ function promoTarjeta(p) {
   };
   // «Qué entra»: el mismo árbol de los conjuntos (categoría completa o platillos sueltos, con modificadores específicos; los marcados por defecto quedan fijos)
   const arbol = cnArbol(promoDatos.categorias, promoDatos.productos, p.categorias || [], p.productos || [], p.modificadores || {}, cambio);
-  // Conjuntos: casillas en línea, compactas (si no hay, una línea que lo explica)
+  // Conjuntos: un desplegable con «Seleccionar todo» (colapsado, con resumen)
   const conjOps = (promoDatos.conjuntos || []).map((x) => [x.id, x.nombre]);
-  const conjSel = new Set(p.conjuntos || []);
-  const conj = el('div', 'promo-conj');
-  if (!conjOps.length) conj.append(el('span', 'ayuda', 'Aún no hay conjuntos (menú Conjuntos).'));
-  for (const [id, nom] of conjOps) {
-    const l = el('label', 'promo-chip'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = conjSel.has(id);
-    i.addEventListener('change', () => { if (i.checked) conjSel.add(id); else conjSel.delete(id); cambio(); });
-    l.append(i, el('span', '', nom)); conj.append(l);
-  }
-  conj.leer = () => [...conjSel]; conj.el = conj;
+  const conj = promoLista('Conjuntos', conjOps, p.conjuntos || [], conjOps.length ? 'Ninguno' : 'Aún no hay conjuntos (menú Conjuntos)', cambio);
   // Días: botones Lun–Dom (sin ninguno marcado = todos los días; por eso al abrir una promoción de todos los días se ven los siete encendidos)
   const diasSel = new Set((p.dias || []).length ? p.dias : PROMO_DIAS.map(([v]) => v));
   const dias = el('div', 'promo-dias'); const diaBtns = [];
@@ -4951,19 +4943,17 @@ function promoTarjeta(p) {
   const borrar = el('button', 'btn peligro chico', 'Eliminar promoción'); borrar.type = 'button';
   const blq = (titulo, ...hijos) => { const c = el('div', 'promo-blq'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
   const par = (...hijos) => { const g = el('div', 'promo-par'); g.append(...hijos); return g; };
-  // «Qué entra»: una sola sección plegable (conjuntos + categorías y platillos) con resumen
-  const quienD = el('details', 'desplegable promo-entra'); const qs = el('summary'); const qt = el('span', 'desp-titulo', 'Qué entra'); const qr = el('span', 'desp-resumen ayuda');
+  // «Qué entra»: dos desplegables colapsados, Conjuntos y Categorías y platillos (el árbol: categoría → platillo → modificadores)
+  const quienD = el('details', 'desplegable promo-entra'); const qs = el('summary'); const qt = el('span', 'desp-titulo', 'Categorías y platillos'); const qr = el('span', 'desp-resumen ayuda');
   qs.append(qt, qr); quienD.append(qs);
-  const qc = el('div', 'desp-cuerpo');
-  if (conjOps.length) qc.append(el('p', 'promo-sub', 'Conjuntos'), conj);
-  qc.append(el('p', 'promo-sub', 'Categorías y platillos'), arbol.el); quienD.append(qc);
+  const qc = el('div', 'desp-cuerpo'); qc.append(arbol.el); quienD.append(qc);
   const resEntra = () => {
-    const v = arbol.leer(), nk = conjSel.size, nc = v.categorias.length, np = v.productos.length;
-    const partes = [nk ? `${nk} conjunto${nk === 1 ? '' : 's'}` : '', nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean);
-    qr.textContent = partes.length ? partes.join(' · ') : 'Nada elegido';
+    const v = arbol.leer(), nc = v.categorias.length, np = v.productos.length;
+    const partes = [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean);
+    qr.textContent = partes.length ? partes.join(' · ') : 'Ninguno';
   };
   const pie = el('div', 'promo-pie'); pie.append(borrar, el('span', 'promo-sp'), campo('Prioridad', prio, 'Si dos promociones aplican a lo mismo gana la que más le ahorra al cliente; con el mismo ahorro, la de mayor prioridad.'), sw);
-  cuerpo.append(blq('Regla', par(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo)), regla), quienD, blq('Cuándo', dias, horario), blq('Dónde', par(sucs.el, mods.el), dsuc), pie);
+  cuerpo.append(blq('Regla', par(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo)), regla), blq('Qué entra', par(conj.el, quienD)), blq('Cuándo', dias, horario), blq('Dónde', par(sucs.el, mods.el), dsuc), pie);
   d.append(cuerpo);
   const resumen = () => {
     const t = tipo.value; const v = (x) => x.value || 0;
