@@ -553,3 +553,6 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 #dlg-opciones .op-barra-extras { flex-wrap: nowrap; gap: 6px; }
 #dlg-opciones .op-barra-extras .ayuda { margin: 0; white-space: nowrap; }
 #dlg-opciones .op-barra-extras .btn.chico { padding: 4px 8px; font-size: .8rem; white-space: nowrap; flex: none; }
+
+.promo-selector { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-top: 4px; }
+.promo-selector select { flex: 1; min-width: 0; max-width: 70%; padding: 4px 8px; }

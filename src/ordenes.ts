@@ -644,6 +644,7 @@ export interface DatosOrden {
   costoEnvio?: number;            // ya incluido en `total`
   horaPrometida?: string | null;
   mesa?: Mesa | null;
+  promoElegida?: number | null;   // modo «elige el personal»: null = la mejor, 0 = ninguna, id = esa promoción
 }
 
 /**
@@ -677,6 +678,7 @@ export async function crearOrden(c: Cx, d: DatosOrden): Promise<OrdenCreada> {
            modalidad === 'domicilio' ? d.direccion ?? null : null, modalidad === 'domicilio' ? d.referencias ?? null : null, modalidad === 'domicilio' ? (d.costoEnvio ?? 0).toFixed(2) : '0.00'],
         );
         await insertarLineas(t, r.insertId, d.lineas);
+        if (d.promoElegida !== undefined && d.promoElegida !== null) await t.ejecutar('UPDATE ordenes SET promo_elegida = ? WHERE id = ?', [d.promoElegida, r.insertId]);
         let totalFinal = d.total;
         if (await promosEncendidas(t)) totalFinal = await recalcularTotal(t, r.insertId);   // con promociones, el total sale del cálculo del pedido
         return { id: r.insertId, turno: textoTurno(fecha, turno), nombre_cliente: d.cliente, total: totalFinal };

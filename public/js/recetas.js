@@ -470,7 +470,7 @@ function abrirPuentes(i) {
    ====================================================================================================== */
 const MODS = {
   combos: { url: 'admin/combos.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-combos'] },
-  promos: { url: 'admin/promociones.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-promos'] },
+  promos: { url: 'admin/promociones.php', leer: (d) => ({ on: !!d.activo, puede: true, modo: d.modo || 'auto' }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-promos'] },
   cupones: { url: 'admin/cupones.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-cupones'] },
   parrillas: { url: 'admin/parrillas.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-parrillas'] },
   reservas: { url: 'admin/reservas.php', leer: (d) => ({ on: !!d.global, puede: !!d.puede_global }), poner: (v) => ({ accion: 'global', activo: v }), ocultar: ['btn-reservas'] },
@@ -516,6 +516,19 @@ PAG['dlg-suc-ajustes'] = { sucio: () => modSucio(SA), guardar: () => modGuardar(
 for (const [btn, dlg, pares] of [['btn-ofertas-ajustes', 'dlg-ofertas-ajustes', OA], ['btn-suc-ajustes', 'dlg-suc-ajustes', SA]]) {
   $(btn).addEventListener('click', async () => { await modulosCargar(); modPintar(pares); abrirPagina($(dlg), btn); });
   for (const [id] of pares) $(id).addEventListener('change', () => acActualizar());
+}
+// Ofertas → Ajustes: cómo se escoge cuando varias promociones aplican al mismo pedido
+{
+  const previa = PAG['dlg-ofertas-ajustes'];
+  const modoSucio = () => !!modEst.promos && $('oa-modo').value !== (modEst.promos.modo || 'auto');
+  PAG['dlg-ofertas-ajustes'] = { sucio: () => previa.sucio() || modoSucio(), guardar: async () => {
+    const a = await previa.guardar(); if (a === false) return false;
+    if (!modoSucio()) return true;
+    try { await enviarJson(API + 'admin/promociones.php', { accion: 'modo', modo: $('oa-modo').value }); await modulosCargar(); return true; }
+    catch (e) { $('oa-error').textContent = e.message; avisar(e.message, true); return false; }
+  } };
+  $('btn-ofertas-ajustes').addEventListener('click', async () => { await modulosCargar(); $('oa-modo').value = modEst.promos.modo || 'auto'; $('oa-modo').disabled = !modEst.promos.puede; });
+  $('oa-modo').addEventListener('change', () => acActualizar());
 }
 // Cocina → Ajustes: interruptor de parrillas junto a las demás reglas de cocina
 {

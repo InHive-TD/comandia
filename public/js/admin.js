@@ -4940,6 +4940,8 @@ function promoTarjeta(p) {
   for (const x of ajSuc) for (const q of [x.on, x.vN, x.vM, x.vP, x.vV]) { q.addEventListener('input', () => { verValores(); cambio(); }); q.addEventListener('change', () => { verValores(); cambio(); }); }
   const activa = document.createElement('input'); activa.type = 'checkbox'; activa.checked = p.activa !== false;
   const sw = el('label', 'switch'); sw.append(activa, el('span', 'slider'), el('span', '', 'Promoción activa'));
+  const exclusiva = document.createElement('input'); exclusiva.type = 'checkbox'; exclusiva.checked = !!p.exclusiva;
+  const swEx = el('label', 'switch'); const txEx = el('span', '', 'Exclusiva '); txEx.append(tip('Una promoción exclusiva nunca se combina con otras en el mismo pedido: se aplica ella sola o las demás, lo que más le ahorre al cliente.')); swEx.append(exclusiva, el('span', 'slider'), txEx);
   const borrar = el('button', 'btn peligro chico', 'Eliminar promoción'); borrar.type = 'button';
   const blq = (titulo, ...hijos) => { const c = el('div', 'promo-blq'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
   const par = (...hijos) => { const g = el('div', 'promo-par'); g.append(...hijos); return g; };
@@ -4952,7 +4954,7 @@ function promoTarjeta(p) {
     const partes = [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean);
     qr.textContent = partes.length ? partes.join(' · ') : 'Ninguno';
   };
-  const pie = el('div', 'promo-pie'); pie.append(borrar, el('span', 'promo-sp'), campo('Prioridad', prio, 'Si dos promociones aplican a lo mismo gana la que más le ahorra al cliente; con el mismo ahorro, la de mayor prioridad.'), sw);
+  const pie = el('div', 'promo-pie'); pie.append(borrar, el('span', 'promo-sp'), swEx, campo('Prioridad', prio, 'Si dos promociones aplican a lo mismo gana la que más le ahorra al cliente; con el mismo ahorro, la de mayor prioridad.'), sw);
   cuerpo.append(blq('Regla', par(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo)), regla), blq('Qué entra', par(conj.el, quienD)), blq('Cuándo', dias, horario), blq('Dónde', par(sucs.el, mods.el), dsuc), pie);
   d.append(cuerpo);
   const resumen = () => {
@@ -4962,11 +4964,11 @@ function promoTarjeta(p) {
     verCampos(); verValores(); resEntra();
     item.classList.toggle('promo-pausa', !activa.checked);
   };
-  for (const x of [nombre, tipo, n, m, pct, valor, minimo, modoN, modoM, ini, fin, prio, activa]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
+  for (const x of [nombre, tipo, n, m, pct, valor, minimo, modoN, modoM, ini, fin, prio, activa, exclusiva]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
   const t = {
     id: p.id || null, el: d, item,
     leer: () => ({ id: t.id, nombre: nombre.value.trim(), tipo: tipo.value, n: Number(n.value), m: Number(m.value), pct: Number(pct.value), valor: Number(valor.value), minimo: Number(minimo.value), modo: tipo.value === 'nesima' ? modoN.value : modoM.value,
-      ...arbol.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked,
+      ...arbol.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked, exclusiva: exclusiva.checked,
       por_sucursal: dueno ? Object.fromEntries(ajSuc.map((x) => [x.id, { activa: x.on.checked ? null : false, n: x.vN.value === '' ? null : Number(x.vN.value), m: x.vM.value === '' ? null : Number(x.vM.value), pct: x.vP.value === '' ? null : Number(x.vP.value), valor: x.vV.value === '' ? null : Number(x.vV.value) }])) : undefined }),
   };
   borrar.addEventListener('click', async () => {

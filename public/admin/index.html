@@ -1245,6 +1245,8 @@
       <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
       <label class="switch"><input id="oa-combos" type="checkbox"><span class="slider"></span><span>Combos activados <span class="info-i" title="Apagado, ningún combo se vende aunque estén creados y la sección Combos desaparece del menú. Encendido, se ofrecen en la carta.">ⓘ</span></span></label>
       <label class="switch"><input id="oa-promo" type="checkbox"><span class="slider"></span><span>Promociones activadas <span class="info-i" title="Apagado, ninguna promoción se aplica aunque estén creadas.">ⓘ</span></span></label>
+      <label class="promo-campo" id="oa-modo-fila"><span class="fa-et">Cuando varias promociones aplican <span class="info-i" title="Automática: pieza por pieza gana la promoción que más ahorra (las marcadas «Exclusiva» compiten solas). Una sola por pedido: se aplica solo la que más ahorra. Elige el personal o el cliente: si hay más de una opción, se escoge cuál aplicar (o ninguna); sin elegir se aplica la mejor.">ⓘ</span></span>
+        <select id="oa-modo"><option value="auto">Automática (la mejor pieza por pieza)</option><option value="una">Una sola por pedido (la que más ahorra)</option><option value="elegir">La elige el personal o el cliente</option></select></label>
       <label class="switch"><input id="oa-cupon" type="checkbox"><span class="slider"></span><span>Cupones activados <span class="info-i" title="Apagado, ningún cupón se acepta aunque esté creado.">ⓘ</span></span></label>
       <p id="oa-error" class="error"></p>
     </div>
@@ -1406,11 +1408,11 @@
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612111830"></script>
-  <script src="../js/admin.js?v=202612130120"></script>
+  <script src="../js/admin.js?v=202612130200"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612112210"></script>
   <script src="../js/jornada.js?v=202612082130"></script>
-  <script src="../js/recetas.js?v=202612120030"></script>
+  <script src="../js/recetas.js?v=202612130200"></script>
   <script src="../js/cargaCompleta.js?v=202612112000"></script>
 </body>
 </html>

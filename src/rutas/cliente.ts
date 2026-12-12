@@ -17,7 +17,7 @@
  */
 import { verificarExistencias } from '../recetario.js';
 import { aplicarCupon, buscarCupon, cotizarCupon, cuponDeOrden, cuponesEncendidos, revisarCupon } from '../cupones.js';
-import { cotizarPromos } from '../promos.js';
+import { cotizarPromos, leerEleccionPromo } from '../promos.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
 import { prioridadDe } from '../prioridadCfg.js';
 import { createHash } from 'node:crypto';
@@ -141,7 +141,7 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
       const cfg = await configClienteDe(c.nid, c.sid);
       const modalidadCot = leerModalidad(datos['modalidad']);
       const [lineas] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidadCot);
-      const cot = await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) })));
+      const cot = await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) })), leerEleccionPromo(datos['promo']));
       const codigo = String(datos['cupon'] ?? '').trim();
       let cupon, cuponError: string | undefined;
       if (codigo !== '') {
@@ -279,7 +279,7 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         const [lineas, total] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidad);
         await verificarExistencias(c, lineas.map((l) => ({ producto: l.p.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id) })));
         const costoEnvio = modalidad === 'domicilio' ? costoEnvioDe(cfg, total) : 0;
-        const creada = await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio });
+        const creada = await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio, promoElegida: leerEleccionPromo(datos['promo']) });
         await ejecutar('INSERT INTO intentos_pedido (negocio_id, sucursal_id, ip_hash) VALUES (?, ?, ?)', [nid, c.sid, ip]);
         if (telefono !== null) {
           // Un contacto por teléfono. El consentimiento solo se activa (nunca se quita) desde aquí.

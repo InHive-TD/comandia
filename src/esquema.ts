@@ -411,6 +411,8 @@ async function actualizarV2(): Promise<void> {
   await asegurarColumna('promociones', 'minimo', 'DECIMAL(10,2) NOT NULL DEFAULT 0');    // monto mínimo del pedido (descuento por monto y regalo)
   await asegurarColumna('promociones', 'modo', "VARCHAR(12) NOT NULL DEFAULT ''");       // nesima: 'solo' | 'enadelante' · monto: 'pct' | 'pesos'
   await asegurarColumna('promo_sucursales', 'valor', 'DECIMAL(10,2) NULL');
+  await asegurarColumna('promociones', 'exclusiva', 'TINYINT(1) NOT NULL DEFAULT 0');   // exclusiva = nunca se combina con otras promociones en el mismo pedido
+  await asegurarColumna('ordenes', 'promo_elegida', 'INT NULL');   // modo «elige el personal»: NULL = la mejor, 0 = ninguna, id = esa promoción
   await asegurarColumna('promociones', 'modificadores', 'TEXT NULL');   // platillo → modificadores con los que cuenta (como en los conjuntos)
   await ejecutar(`CREATE TABLE IF NOT EXISTS conjuntos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

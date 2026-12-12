@@ -927,6 +927,7 @@ const clave = (l) => `${l.plato}|${l.producto.id}|${l.extras.map((x) => x.id).so
 const precioLinea = (l) => (l.producto.precio + l.extras.reduce((s, x) => s + x.precio, 0)) * l.cantidad;
 const subtotalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
 const envioAplicado = () => (envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde ? 0 : envioDom);
+let promoElegida = null;   // modo «la elige el personal o el cliente»: null = la mejor, 0 = ninguna, id = esa promoción
 let promoCarrito = { ahorro: 0, promos: [] };   // promociones automáticas del carrito (las calcula el servidor)
 
 /* Cupón: el cliente escribe un código; el servidor lo revisa al cotizar y lo aplica de verdad al levantar el pedido */
@@ -945,7 +946,7 @@ function pintarCupon() {
 }
 $('cupon-abrir').addEventListener('click', () => { $('cupon-campo').hidden = !$('cupon-campo').hidden; if (!$('cupon-campo').hidden) $('cupon-codigo').focus(); });
 $('cupon-aplicar').addEventListener('click', () => {
-  if (cuponInfo) { cuponCodigo = ''; cuponInfo = null; cuponError = ''; $('cupon-codigo').value = ''; pintarCupon(); pintarTotales(); return; }
+  if (cuponInfo) { cuponCodigo = ''; cuponInfo = null; cuponError = ''; $('cupon-codigo').value = ''; promoElegida = null; pintarCupon(); pintarTotales(); return; }
   cuponCodigo = $('cupon-codigo').value.trim().toUpperCase();
   cuponError = cuponCodigo ? '' : 'Escribe el código del cupón.';
   if (!cuponCodigo) { pintarCupon(); return; }
@@ -1118,6 +1119,7 @@ function pintarTotales() {
   const pl = $('promo-lineas'); pl.replaceChildren();
   for (const p of promoCarrito.promos) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🎁 ' + p.nombre), el('strong', '', '−' + dinero.format(p.ahorro))); pl.append(f); }
   if (cuponInfo && !ordenDestino) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🏷️ Cupón ' + cuponInfo.codigo), el('strong', '', '≈ −' + dinero.format(cuponInfo.monto))); pl.append(f); }
+  pintarSelectorPromo(pl, promoCarrito, promoElegida, (v) => { promoElegida = v; cotizarPromos(); });
   pl.hidden = pl.children.length === 0;
   pintarCupon();
   pintarPago();
@@ -1128,16 +1130,16 @@ let promoTimer = null, promoSolicitud = 0;
 function cotizarPromos() {
   clearTimeout(promoTimer);
   if (!carrito.length || ordenDestino) {
-    if (promoCarrito.ahorro || promoCarrito.promos.length || cuponInfo) { promoCarrito = { ahorro: 0, promos: [] }; cuponInfo = null; pintarTotales(); }
+    if (promoCarrito.ahorro || promoCarrito.promos.length || cuponInfo) { promoCarrito = { ahorro: 0, promos: [] }; promoElegida = null; cuponInfo = null; pintarTotales(); }
     return;
   }
   promoTimer = setTimeout(async () => {
     const id = ++promoSolicitud;
     let r = { ahorro: 0, promos: [] };
-    try { r = await enviarJson(API + 'ordenes-cotizar.php', { modalidad, items: itemsParaServidor(), cupon: cuponCodigo || undefined }); } catch { /* sin promociones que mostrar */ }
+    try { r = await enviarJson(API + 'ordenes-cotizar.php', { modalidad, items: itemsParaServidor(), cupon: cuponCodigo || undefined, promo: promoElegida === null ? undefined : promoElegida }); } catch { /* sin promociones que mostrar */ }
     if (id !== promoSolicitud) return;
     aplicarRespuestaCupon(r);
-    promoCarrito = { ahorro: r.ahorro || 0, promos: r.promos || [] };
+    promoCarrito = { ahorro: r.ahorro || 0, promos: r.promos || [], modo: r.modo, opciones: r.opciones || [] };
     pintarTotales();
   }, 250);
 }
@@ -1435,6 +1437,7 @@ async function levantar(pagarAhora = false) {
       notas: $('notas-orden').value.trim(),
       items: itemsParaServidor(),
       cupon: !ordenDestino && cuponInfo ? cuponCodigo : undefined,
+      promo: !ordenDestino && promoElegida !== null ? promoElegida : undefined,
     });
     if (r.cupon_aviso) avisar('Pedido levantado, pero el cupón no se aplicó: ' + r.cupon_aviso);
     cuponCodigo = ''; cuponInfo = null; cuponError = ''; $('cupon-codigo').value = '';

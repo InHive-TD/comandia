@@ -13,7 +13,7 @@ import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto } from '../../ordenes.js';
 import { ejecutar } from '../../db.js';
 import { leerConjuntos } from '../../conjuntos.js';
-import { filaAPromo, promosEncendidas, TIPOS_PROMO, type TipoPromo } from '../../promos.js';
+import { filaAPromo, promosCfg, promosEncendidas, TIPOS_PROMO, type TipoPromo } from '../../promos.js';
 
 const MODALIDADES = ['aqui', 'llevar', 'recoger', 'domicilio'];
 const hhmm = (v: unknown): string | null => {
@@ -43,7 +43,7 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
           modsDe.set(k, [...(modsDe.get(k) ?? []), { id: Number(f['id']), nombre: String(f['nombre']), grupo: String(f['grupo']), defecto: Number(f['defecto']) === 1 }]);
         }
         return {
-          ok: true, puede_editar: puedeEditar, alcance: yo.alcance, activo: await promosEncendidas(c), promos: conAjustes,
+          ok: true, puede_editar: puedeEditar, alcance: yo.alcance, activo: await promosEncendidas(c), modo: (await promosCfg(c)).modo, promos: conAjustes,
           productos: (await c.filas('SELECT id, nombre, categoria_id, precio FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), precio: Number(p['precio']), modificadores: modsDe.get(Number(p['id'])) ?? [] })),
           categorias: (await c.filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, nombre', [c.nid])).map((k) => ({ id: Number(k['id']), nombre: String(k['nombre']) })),
           conjuntos: (await leerConjuntos(c)).map((k) => ({ id: k.id, nombre: k.nombre })),
@@ -65,8 +65,15 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
       if (!puedeEditar) throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede cambiar las promociones.');
 
       if (accion === 'activo') {
-        await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, 'promos_cfg', JSON.stringify({ activo: d['activo'] === true })]);
+        const cfg = await promosCfg(c);
+        await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, 'promos_cfg', JSON.stringify({ activo: d['activo'] === true, modo: cfg.modo })]);
         return { ok: true, activo: d['activo'] === true };
+      }
+      if (accion === 'modo') {
+        const modo = d['modo'] === 'una' || d['modo'] === 'elegir' ? d['modo'] : 'auto';
+        const cfg = await promosCfg(c);
+        await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, 'promos_cfg', JSON.stringify({ activo: cfg.activo, modo })]);
+        return { ok: true, modo };
       }
       if (accion === 'pausar') {
         await ejecutar('UPDATE promociones SET activa = ? WHERE id = ? AND negocio_id = ?', [d['activa'] === true ? 1 : 0, Number(d['id'] ?? 0) || 0, c.nid]);
@@ -148,7 +155,7 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
         }
         const modalidades = [...new Set((Array.isArray(d['modalidades']) ? d['modalidades'] : []).map(String).filter((x) => MODALIDADES.includes(x)))];
         const prioridad = Math.max(-100, Math.min(100, Math.trunc(Number(d['prioridad'] ?? 0)) || 0));
-        const campos = [nombre, tipo, n, m, pct.toFixed(2), valor.toFixed(2), minimo.toFixed(2), modo, JSON.stringify(productos), JSON.stringify(categorias), dias.join(','), ini, fin, JSON.stringify(sucursales), modalidades.join(','), prioridad, JSON.stringify(conjuntos), JSON.stringify(modificadores)];
+        const campos = [nombre, tipo, n, m, pct.toFixed(2), valor.toFixed(2), minimo.toFixed(2), modo, JSON.stringify(productos), JSON.stringify(categorias), dias.join(','), ini, fin, JSON.stringify(sucursales), modalidades.join(','), prioridad, JSON.stringify(conjuntos), JSON.stringify(modificadores), d['exclusiva'] === true ? 1 : 0];
         const id = Number(d['id'] ?? 0) || 0;
         // Ajustes por sucursal: { [sucursalId]: { activa: bool|null, pct?, n?, m? } }; lo vacío usa el valor general
         const ps = (d['por_sucursal'] && typeof d['por_sucursal'] === 'object' ? d['por_sucursal'] : {}) as Record<string, Record<string, unknown>>;
@@ -175,12 +182,12 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
           for (const x of propios) await ejecutar('INSERT INTO promo_sucursales (promo_id, sucursal_id, activa, pct, n, m, valor) VALUES (?,?,?,?,?,?,?)', [pid, x.sid, x.activa, x.pct, x.n, x.m, x.valor]);
         };
         if (id > 0) {
-          const r = await ejecutar('UPDATE promociones SET nombre=?, tipo=?, n=?, m=?, pct=?, valor=?, minimo=?, modo=?, productos=?, categorias=?, dias=?, hora_ini=?, hora_fin=?, sucursales=?, modalidades=?, prioridad=?, conjuntos=?, modificadores=? WHERE id = ? AND negocio_id = ?', [...campos, id, c.nid]);
+          const r = await ejecutar('UPDATE promociones SET nombre=?, tipo=?, n=?, m=?, pct=?, valor=?, minimo=?, modo=?, productos=?, categorias=?, dias=?, hora_ini=?, hora_fin=?, sucursales=?, modalidades=?, prioridad=?, conjuntos=?, modificadores=?, exclusiva=? WHERE id = ? AND negocio_id = ?', [...campos, id, c.nid]);
           if (r.affectedRows === 0 && (await c.filas('SELECT id FROM promociones WHERE id = ? AND negocio_id = ?', [id, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa promoción ya no existe.');
           if (d['por_sucursal'] !== undefined) await guardarPropios(id);
           return { ok: true, id };
         }
-        const r = await ejecutar('INSERT INTO promociones (negocio_id, nombre, tipo, n, m, pct, valor, minimo, modo, productos, categorias, dias, hora_ini, hora_fin, sucursales, modalidades, prioridad, conjuntos, modificadores) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [c.nid, ...campos]);
+        const r = await ejecutar('INSERT INTO promociones (negocio_id, nombre, tipo, n, m, pct, valor, minimo, modo, productos, categorias, dias, hora_ini, hora_fin, sucursales, modalidades, prioridad, conjuntos, modificadores, exclusiva) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [c.nid, ...campos]);
         if (propios.length) await guardarPropios(r.insertId);
         return { ok: true, id: r.insertId };
       }

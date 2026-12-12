@@ -14,13 +14,13 @@
 import { verificarExistencias } from '../recetario.js';
 import { aplicarCupon, buscarCupon, cotizarCupon, cuponesEncendidos, revisarCupon } from '../cupones.js';
 import type { FastifyInstance } from 'fastify';
-import { cotizarPromos } from '../promos.js';
+import { cotizarPromos, leerEleccionPromo, opcionesDeOrden } from '../promos.js';
 import { cuerpoJson, exigirMetodo, requerirRol, sesionDeNegocio } from '../auth.js';
 import { ejecutar, fila, filas } from '../db.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import {
-  type OrdenCreada, agregarAOrden, calcularHoraPrometida, contexto, crearOrden, estimarNuevo, leerMesa, leerModalidad, textoTurno, validarLineas,
+  type OrdenCreada, agregarAOrden, calcularHoraPrometida, contexto, crearOrden, estimarNuevo, leerMesa, leerModalidad, recalcularTotal, textoTurno, validarLineas,
 } from '../ordenes.js';
 import { entero, largo, noVacio } from '../util.js';
 import { pedirPorMesaEn } from './admin/prioridades.js';
@@ -45,7 +45,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const modalidadCot = leerModalidad(datos['modalidad']);
       const [lineas] = await validarLineas(c, datos['items'], modalidadCot);
       const lin = lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) }));
-      const cot = await cotizarPromos(c, modalidadCot, lin);
+      const cot = await cotizarPromos(c, modalidadCot, lin, leerEleccionPromo(datos['promo']));
       // Cupón (opcional): se valida y se estima lo que descontaría; el cálculo final lo hace el servidor al levantar el pedido
       const codigo = String(datos['cupon'] ?? '').trim();
       let cupon, cuponError: string | undefined;
@@ -54,6 +54,25 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
         catch (e) { cuponError = e instanceof Error ? e.message : 'No se pudo revisar el cupón.'; }
       }
       return { ok: true, ...cot, cupon, cupon_error: cuponError, cupones: await cuponesEncendidos(c) };
+    },
+  });
+
+  // ------------------------------------------------------------------ /ordenes-promo: ver o cambiar la promoción elegida de un pedido (modo «elige el personal»)
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/ordenes-promo',
+    handler: async (req) => {
+      await requerirRol(req, ...ROLES_PERSONAL);
+      const c = contexto(req);
+      const q = req.method === 'GET' ? (req.query as Record<string, unknown>) : cuerpoJson(req);
+      const id = Math.trunc(Number(q['orden_id'] ?? 0)) || 0;
+      if ((await filas('SELECT id FROM ordenes WHERE id = ? AND negocio_id = ? AND sucursal_id = ?', [id, c.nid, c.sid])).length === 0) throw fallo('Ese pedido ya no existe.', 404);
+      if (req.method === 'POST') {
+        const e = leerEleccionPromo(q['promo']);
+        await ejecutar('UPDATE ordenes SET promo_elegida = ? WHERE id = ?', [e, id]);
+        await recalcularTotal(c, id);
+      }
+      return { ok: true, ...(await opcionesDeOrden(c, id)) };
     },
   });
 
@@ -179,7 +198,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const orden =
         agregarA > 0
           ? await agregarAOrden(c, agregarA, lineas, total)
-          : await crearOrden(c, { cliente: nombreCliente, notas: notasOrden, lineas, total: total + costoEnvio, origen: 'mostrador', creadoPor: usuario.id, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio });
+          : await crearOrden(c, { cliente: nombreCliente, notas: notasOrden, lineas, total: total + costoEnvio, origen: 'mostrador', creadoPor: usuario.id, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio, promoElegida: leerEleccionPromo(datos['promo']) });
 
       // ¿Con qué piensa pagar? (opcional; solo informativo, el cobro real se hace en Caja)
       const pagoPrevisto = String(datos['pago_previsto'] ?? '');

@@ -845,3 +845,19 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   cant.addEventListener('blur', () => { cant.textContent = String(opCantidad); refrescarHoja(); });
 });
+
+
+/** Selector «Promoción» del carrito (solo en el modo «la elige el personal o el cliente» y cuando hay más de una opción). */
+function pintarSelectorPromo(caja, cot, elegida, alCambiar) {
+  if (!cot || cot.modo !== 'elegir' || (cot.opciones || []).length < 2) return;
+  const f = document.createElement('label'); f.className = 'promo-selector';
+  const t = document.createElement('span'); t.textContent = '🎁 Promoción'; f.append(t);
+  const sel = document.createElement('select');
+  const op = (v, txt) => { const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.append(o); };
+  op('', 'La que más ahorra');
+  for (const o of cot.opciones) op(String(o.promo_id), `${o.nombre} (−${dinero.format(o.ahorro)})`);
+  op('0', 'Ninguna');
+  sel.value = elegida === null || elegida === undefined ? '' : String(elegida);
+  sel.addEventListener('change', () => alCambiar(sel.value === '' ? null : Number(sel.value)));
+  f.append(sel); caja.append(f);
+}
