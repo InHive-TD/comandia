@@ -632,7 +632,8 @@ export async function aplicar(ctx: Contexto, A: Analisis): Promise<ResultadoApli
           await guardarExtras(tx, pid, lista, precios);
           await tx.ejecutar('INSERT IGNORE INTO producto_extras (producto_id, extra_id) SELECT ?, id FROM extras WHERE negocio_id = ? AND todos = 1 AND sucursal_id IS NULL', [pid, nid]);
           const obl = vs.find((v) => v.obligatorio);
-          const grupoObl = obl ? A.extras.find((x) => x.clave === obl.extra)?.grupo ?? null : null;
+          const gruposObl = [...new Set(vs.filter((v) => v.obligatorio).map((v) => A.extras.find((x) => x.clave === v.extra)?.grupo).filter((g): g is string => !!g))];
+          const grupoObl = obl ? (gruposObl.length ? gruposObl.join('|') : null) : null;
           await tx.ejecutar('UPDATE productos SET opciones_obligatorias = ?, grupo_obligatorio = ?, pedir_opciones = CASE WHEN ? = 1 THEN 1 ELSE pedir_opciones END WHERE id = ? AND negocio_id = ?', [obl ? 1 : 0, grupoObl, obl ? 1 : 0, pid, nid]);
           for (const v of vs) {
             const eid = idsExtra.get(v.extra) ?? (await extraIdPorClave(nid, v.extra));

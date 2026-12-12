@@ -188,7 +188,7 @@ async function datosExportados(nid: number, alcance: number | null): Promise<{ m
     if (ls.length === 0) { modif.push(base(null, null, false, false)); continue; }
     for (const l of ls) {
       const pid = Number(l['producto_id']);
-      modif.push(base(String(nombreProd.get(pid)!['nombre']), l['precio'] === null ? null : Number(l['precio']), oblig.get(pid) !== undefined && oblig.get(pid) === String(x['grupo'] ?? ''), defP.some((d) => Number(d['extra_id']) === Number(x['id']) && Number(d['producto_id']) === pid)));
+      modif.push(base(String(nombreProd.get(pid)!['nombre']), l['precio'] === null ? null : Number(l['precio']), oblig.get(pid) !== undefined && oblig.get(pid)!.split('|').includes(String(x['grupo'] ?? '')), defP.some((d) => Number(d['extra_id']) === Number(x['id']) && Number(d['producto_id']) === pid)));
     }
   }
 

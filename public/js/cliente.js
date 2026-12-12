@@ -422,17 +422,19 @@ $('dt-cerrar').addEventListener('click', () => dlgDetalle.close());
 const dlgOpciones = $('dlg-opciones');
 let opProducto = null, opCantidad = 1;
 
+/** Secciones de la opción obligatoria (varias separadas por «|»; vacío = cualquier opción). */
+function gruposObligatorios(p) { return String(p.grupo_obligatorio || '').split('|').filter(Boolean); }
 /** Platillos con opción obligatoria (ej. burrito): texto de lo que falta elegir ('' si ya está completo). */
 function faltaOpcion(p, ids) {
   if (!p.obligatorias || !p.extras.length) return '';
-  const g = p.grupo_obligatorio;
-  const validas = g ? p.extras.filter((x) => (x.grupo || 'Otros') === g) : p.extras;
+  const gs = gruposObligatorios(p);
+  const validas = gs.length ? p.extras.filter((x) => gs.includes(x.grupo || 'Otros')) : p.extras;
   if (!validas.length || ids.some((id) => validas.some((x) => x.id === id))) return '';
-  return g ? `Elige una opción de «${g}».` : 'Elige una opción.';
+  return gs.length ? `Elige una opción de ${gs.map((g) => `«${g}»`).join(' o ')}.` : 'Elige una opción.';
 }
 function pintarRequisito(p) {
   const r = $('op-requisito');
-  r.textContent = p.obligatorias && p.extras.length ? (p.grupo_obligatorio ? `Obligatorio: elige una opción de «${p.grupo_obligatorio}».` : 'Obligatorio: elige una opción.') : '';
+  r.textContent = p.obligatorias && p.extras.length ? (gruposObligatorios(p).length ? `Obligatorio: elige una opción de ${gruposObligatorios(p).map((g) => `«${g}»`).join(' o ')}.` : 'Obligatorio: elige una opción.') : '';
   r.hidden = !r.textContent;
   $('op-error').textContent = '';
 }

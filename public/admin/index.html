@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612011800">
-  <link rel="stylesheet" href="../css/admin.css?v=202612120430">
+  <link rel="stylesheet" href="../css/admin.css?v=202612120450">
   <link rel="stylesheet" href="../css/tablero.css?v=202612010945">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202611261215">
@@ -277,9 +277,11 @@
             <input id="f-obligatoria" type="checkbox">
             <span>Elegir una opción es obligatorio <span class="info-i" title="Ejemplo: en un burrito hay que elegir de qué es. Las opciones se abren siempre, toquen la foto o la parte blanca.">ⓘ</span></span>
           </label>
-          <label id="f-grupo-fila" class="campo-grupo-oblig" hidden>Debe elegir una opción de
-            <select id="f-grupo-oblig"></select>
-          </label>
+          <details id="f-grupo-fila" class="desp-oblig" hidden>
+            <summary>Debe elegir una opción de <span id="f-grupo-res" class="ayuda"></span> <span class="info-i" title="Puedes marcar una o varias secciones. Basta con que elijan una opción de cualquiera de las marcadas. Sin marcar ninguna, cuenta cualquier opción.">ⓘ</span></summary>
+            <div id="f-grupo-lista" class="desp-oblig-lista"></div>
+            <input id="f-grupo-oblig" type="hidden">
+          </details>
         </div>
       </div>
 
@@ -1405,7 +1407,7 @@
   <script src="../js/login.js?v=202611242250"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612111830"></script>
-  <script src="../js/admin.js?v=202612120430"></script>
+  <script src="../js/admin.js?v=202612120450"></script>
   <script src="../js/ticketsVista.js?v=202612011600"></script>
   <script src="../js/inventario.js?v=202612112210"></script>
   <script src="../js/jornada.js?v=202612082130"></script>

@@ -126,14 +126,16 @@ export async function leerCampos(nid: number, alcance: number | null, f: Formula
   let grupoObligatorio: string | null = null;
   if (obligatorias === 1) {
     if (extras.length === 0) throw fallo('Para pedir una opción obligatoria marca al menos un modificador de este platillo (por ejemplo, las carnes del burrito).');
-    const g = f.texto('grupo_obligatorio').trim();
-    if (g !== '') {
-      if (largo(g) > 40) throw fallo('El nombre de la sección no es válido.');
+    // Una o varias secciones separadas por «|»: basta con elegir una opción de cualquiera de ellas
+    const gs = [...new Set(f.texto('grupo_obligatorio').split('|').map((x) => x.trim()).filter((x) => x !== ''))];
+    for (const g of gs) {
+      if (largo(g) > 40 || g.includes('|')) throw fallo('El nombre de la sección no es válido.');
       const marcas = extras.map(() => '?').join(',');
       const enGrupo = await fila(`SELECT COUNT(*) AS n FROM extras WHERE negocio_id = ? AND grupo = ? AND activo = 1 AND id IN (${marcas})`, [nid, g, ...extras]);
-      if (Number(enGrupo?.['n']) === 0) throw fallo(`Marca al menos un modificador de la sección “${g}” para este platillo, o elige “Cualquier opción”.`);
-      grupoObligatorio = g;
+      if (Number(enGrupo?.['n']) === 0) throw fallo(`Marca al menos un modificador de la sección “${g}” para este platillo, o quítala de las secciones obligatorias.`);
     }
+    if (gs.length) grupoObligatorio = gs.join('|');
+    if (grupoObligatorio !== null && largo(grupoObligatorio) > 255) throw fallo('Son demasiadas secciones obligatorias.');
   }
 
   let gruposOrden: string[] = [];

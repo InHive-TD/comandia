@@ -543,14 +543,15 @@ export async function validarLineas(c: Cx, entrada: unknown, modalidad?: string)
 
     // Opción obligatoria (ej. burrito): debe venir al menos una (de la sección indicada, si la hay). Solo se exige si el platillo tiene opciones que elegir.
     if (n(p['opciones_obligatorias']) === 1) {
-      const grupo = (p['grupo_obligatorio'] as string | null) ?? null;
+      const grupos = ((p['grupo_obligatorio'] as string | null) ?? '').split('|').filter((x) => x !== '');
       const hay = await una(
         c,
-        `SELECT COUNT(*) AS n FROM extras e JOIN producto_extras pe ON pe.extra_id = e.id WHERE pe.producto_id = ? AND e.negocio_id = ${c.nid} AND e.activo = 1${c.sid > 0 ? ` AND ${extraVisible(c.sid)}` : ''}${grupo === null ? '' : ' AND e.grupo = ?'}`,
-        grupo === null ? [productoId] : [productoId, grupo],
+        `SELECT COUNT(*) AS n FROM extras e JOIN producto_extras pe ON pe.extra_id = e.id WHERE pe.producto_id = ? AND e.negocio_id = ${c.nid} AND e.activo = 1${c.sid > 0 ? ` AND ${extraVisible(c.sid)}` : ''}${grupos.length === 0 ? '' : ` AND e.grupo IN (${grupos.map(() => '?').join(',')})`}`,
+        [productoId, ...grupos],
       );
-      if (n(hay?.['n']) > 0 && !extrasElegidos.some((x) => grupo === null || x.grupo === grupo)) {
-        throw fallo(grupo === null ? `Elige una opción para “${p['nombre']}”.` : `Elige una opción de “${grupo}” para “${p['nombre']}”.`);
+      if (n(hay?.['n']) > 0 && !extrasElegidos.some((x) => grupos.length === 0 || (x.grupo !== null && grupos.includes(x.grupo)))) {
+        const lista = grupos.map((g) => `“${g}”`).join(' o ');
+        throw fallo(grupos.length === 0 ? `Elige una opción para “${p['nombre']}”.` : `Elige una opción de ${lista} para “${p['nombre']}”.`);
       }
     }
 

@@ -1465,3 +1465,10 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .pf-mods .fila-extra-prod > span { flex: 1 1 auto; min-width: 0; }
 .pf-mods .fila-extra-prod .precio-extra-prod { width: 4.8rem; }
 .def-pin.tenue { opacity: .45; }
+.desp-oblig { border: 1px solid var(--color-borde, #e2e8f0); border-radius: 10px; padding: 0; }
+.desp-oblig > summary { cursor: pointer; padding: 8px 12px; list-style: none; font-weight: 600; }
+.desp-oblig > summary::-webkit-details-marker { display: none; }
+.desp-oblig > summary::before { content: '▸ '; color: #64748b; }
+.desp-oblig[open] > summary::before { content: '▾ '; }
+.desp-oblig-lista { padding: 0 12px 10px; display: grid; gap: 2px; }
+.desp-oblig-lista .agm-fila, .desp-oblig-lista .agm-cab { display: flex; align-items: center; gap: 8px; min-height: 30px; }

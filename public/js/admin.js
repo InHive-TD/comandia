@@ -429,12 +429,37 @@ function interruptor(p) {
 /* ------------------------------------------------------------------ */
 
 /** Opción obligatoria: el interruptor muestra la lista de tipos (Carne, Quitar…) de la que hay que elegir; vacío = cualquier opción. */
+let fObl = new Set();   // secciones elegidas para la opción obligatoria
 function pintarGrupoObligatorio(actual) {
-  const secciones = [...new Set([...gruposExtras, ...extras.map((x) => x.grupo).filter(Boolean)])];
-  const sel = $('f-grupo-oblig');
-  sel.replaceChildren(new Option('Cualquier opción', ''), ...secciones.map((g) => new Option(g, g)));
-  sel.value = secciones.includes(actual) ? actual : '';
+  fObl = new Set(String(actual || '').split('|').filter(Boolean));
+  renderGrupoObligatorio();
   alCambiarObligatoria();
+}
+/** Solo se ofrecen las secciones de los modificadores que el platillo tiene marcados; se refresca al marcar o quitar modificadores. */
+function renderGrupoObligatorio() {
+  const marcados = new Set(leerExtrasForm().marcados);
+  const secciones = [...new Set(extras.filter((x) => marcados.has(x.id)).map((x) => x.grupo || 'Otros'))];
+  const oculto = $('f-grupo-oblig'), lista = $('f-grupo-lista');
+  const cajas = [];
+  const actualizar = () => {
+    const v = cajas.filter(([, c]) => c.checked).map(([g]) => g);
+    fObl = new Set(v);
+    const nuevo = v.join('|'); const cambio = oculto.value !== nuevo; oculto.value = nuevo;
+    $('f-grupo-res').textContent = v.length ? v.join(', ') : 'Cualquier opción';
+    todas.checked = v.length === cajas.length && cajas.length > 0; todas.indeterminate = v.length > 0 && v.length < cajas.length;
+    return cambio;
+  };
+  const cab = el('label', 'agm-cab'); const todas = document.createElement('input'); todas.type = 'checkbox';
+  cab.append(todas, el('strong', '', 'Seleccionar todo'));
+  todas.addEventListener('change', () => { for (const [, c] of cajas) c.checked = todas.checked; actualizar(); acActualizar(); });
+  lista.replaceChildren(cab);
+  if (!secciones.length) lista.append(el('p', 'ayuda', 'Marca primero los modificadores del platillo.'));
+  for (const g of secciones) {
+    const f = el('label', 'agm-fila'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = fObl.has(g);
+    c.addEventListener('change', () => { actualizar(); acActualizar(); });
+    f.append(c, el('span', '', g)); lista.append(f); cajas.push([g, c]);
+  }
+  actualizar();
 }
 function alCambiarObligatoria() {
   const obligatoria = $('f-obligatoria').checked;
@@ -654,6 +679,7 @@ function resumenMods() {
   const ids = new Set(cajas.map((c) => Number(c.value)));
   const tipos = new Set(cajas.map((c) => (extras.find((x) => x.id === Number(c.value)) || {}).grupo || 'Otros'));
   const marc = [...ids].filter((id) => { const x = extras.find((q) => q.id === id); return x && (x.defecto || fDefectos.has(id)); }).map((id) => (extras.find((q) => q.id === id) || {}).nombre);
+  renderGrupoObligatorio();
   $('f-mods-res').textContent = ids.size ? `${ids.size} modificador${ids.size === 1 ? '' : 'es'} · ${tipos.size} tipo${tipos.size === 1 ? '' : 's'}` + (marc.length ? ' · ★ ' + marc.join(', ') : '') : 'Ninguno';
 }
 
