@@ -4881,8 +4881,8 @@ function promoTarjeta(p) {
     if (t === 'monto') eti(fMin, 'Monto mínimo del pedido ($)', 'Se cuenta lo que entra en la promoción; si no eliges nada en «Qué entra», cuenta todo el pedido.');
     if (t === 'regalo') eti(fMin, 'Monto mínimo del pedido ($)', 'Con este monto en el resto del pedido, la pieza más barata de «Qué entra» sale gratis. El cliente o el mesero la agrega al pedido.');
   };
-  const cats = promoLista('Categorías', promoDatos.categorias.map((c) => [c.id, c.nombre]), p.categorias || [], 'Ninguna', cambio);
-  const prods = promoLista('Platillos', promoDatos.productos.map((x) => [x.id, x.nombre]), p.productos || [], 'Ninguno', cambio);
+  // «Qué entra»: el mismo árbol de los conjuntos (categoría completa o platillos sueltos, con modificadores específicos; los marcados por defecto quedan fijos)
+  const arbol = cnArbol(promoDatos.categorias, promoDatos.productos, p.categorias || [], p.productos || [], p.modificadores || {}, cambio);
   const conj = promoLista('Conjuntos', (promoDatos.conjuntos || []).map((x) => [x.id, x.nombre]), p.conjuntos || [], (promoDatos.conjuntos || []).length ? 'Ninguno' : 'Aún no hay conjuntos (menú Conjuntos)', cambio);
   const dias = promoLista('Días', PROMO_DIAS, p.dias || [], 'Todos los días', cambio);
   const ini = document.createElement('input'); ini.type = 'time'; ini.value = p.hora_ini || ''; const fin = document.createElement('input'); fin.type = 'time'; fin.value = p.hora_fin || '';
@@ -4930,7 +4930,7 @@ function promoTarjeta(p) {
   const sw = el('label', 'switch'); sw.append(activa, el('span', 'slider'), el('span', '', 'Promoción activa'));
   const borrar = el('button', 'btn peligro chico', 'Eliminar promoción'); borrar.type = 'button';
   const secc = (titulo, ...hijos) => { const c = el('div', 'promo-col'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
-  const quien = secc('Qué entra', conj.el, cats.el, prods.el);
+  const quien = secc('Qué entra', conj.el, arbol.el);
   const cols = el('div', 'promo-cols');
   cols.append(
     secc('Regla', campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo), regla),
@@ -4953,7 +4953,7 @@ function promoTarjeta(p) {
   const t = {
     id: p.id || null, el: d,
     leer: () => ({ id: t.id, nombre: nombre.value.trim(), tipo: tipo.value, n: Number(n.value), m: Number(m.value), pct: Number(pct.value), valor: Number(valor.value), minimo: Number(minimo.value), modo: tipo.value === 'nesima' ? modoN.value : modoM.value,
-      productos: prods.leer(), categorias: cats.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked,
+      ...arbol.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked,
       por_sucursal: dueno ? Object.fromEntries(ajSuc.map((x) => [x.id, { activa: x.on.checked ? null : false, n: x.vN.value === '' ? null : Number(x.vN.value), m: x.vM.value === '' ? null : Number(x.vM.value), pct: x.vP.value === '' ? null : Number(x.vP.value), valor: x.vV.value === '' ? null : Number(x.vV.value) }])) : undefined }),
   };
   borrar.addEventListener('click', async () => {

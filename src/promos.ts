@@ -6,7 +6,7 @@
  */
 import type { Cx } from './ordenes.js';
 import { redondear } from './ordenes.js';
-import { contenidoEn, leerConjuntos, listaIds } from './conjuntos.js';
+import { contenidoEn, leerConjuntos, leerMods, listaIds } from './conjuntos.js';
 
 export type TipoPromo = 'nxm' | 'pct' | 'fijo' | 'paquete' | 'pesos' | 'nesima' | 'monto' | 'regalo';
 export const TIPOS_PROMO: TipoPromo[] = ['nxm', 'pct', 'fijo', 'paquete', 'pesos', 'nesima', 'monto', 'regalo'];
@@ -14,6 +14,7 @@ export interface Promo {
   id: number; nombre: string; tipo: TipoPromo; n: number; m: number; pct: number;
   valor: number; minimo: number; modo: string;   // precio fijo / precio del paquete / pesos · monto mínimo del pedido · variante (nesima: solo|enadelante · monto: pct|pesos)
   productos: number[]; categorias: number[];
+  modificadores?: Record<number, number[]>;   // platillos propios de la promoción que solo cuentan con ciertos modificadores
   restr: Record<number, number[]>;   // platillo → modificadores que lo limitan (vienen de los conjuntos): solo cuenta si el renglón lleva alguno
   conjuntos: number[];       // conjuntos cuyo contenido (en la sucursal del pedido) se suma a productos y categorías
   dias: number[];            // 0 = domingo … 6 = sábado; vacío = todos
@@ -121,7 +122,7 @@ export function filaAPromo(f: Record<string, unknown>): Promo {
   return {
     id: Number(f['id']), nombre: String(f['nombre']), tipo: (TIPOS_PROMO as string[]).includes(String(f['tipo'])) ? (f['tipo'] as TipoPromo) : 'nxm', n: Number(f['n']), m: Number(f['m']), pct: Number(f['pct']),
     valor: Number(f['valor'] ?? 0), minimo: Number(f['minimo'] ?? 0), modo: String(f['modo'] ?? ''),
-    productos: lista(f['productos']), categorias: lista(f['categorias']), conjuntos: lista(f['conjuntos']), restr: {}, dias: csv(f['dias']).map(Number).filter((x) => x >= 0 && x <= 6),
+    productos: lista(f['productos']), categorias: lista(f['categorias']), conjuntos: lista(f['conjuntos']), restr: {}, modificadores: leerMods(f['modificadores']), dias: csv(f['dias']).map(Number).filter((x) => x >= 0 && x <= 6),
     hora_ini: f['hora_ini'] ? String(f['hora_ini']) : null, hora_fin: f['hora_fin'] ? String(f['hora_fin']) : null,
     sucursales: lista(f['sucursales']), modalidades: csv(f['modalidades']), prioridad: Number(f['prioridad']), activa: Number(f['activa']) === 1,
   };
@@ -147,6 +148,12 @@ export async function promosVigentes(c: Cx, sucursal: number, modalidad: string,
     const o = propios.get(p.id); if (!o) return p;
     return { ...p, pct: o['pct'] === null ? p.pct : Number(o['pct']), n: o['n'] === null ? p.n : Number(o['n']), m: o['m'] === null ? p.m : Number(o['m']), valor: o['valor'] === null || o['valor'] === undefined ? p.valor : Number(o['valor']) };
   });
+  // Un platillo propio de la promoción limitado a ciertos modificadores no entra completo: solo cuenta cuando el renglón lleva alguno de ellos
+  for (const p of promos) {
+    const lim = p.modificadores ?? {};
+    p.productos = p.productos.filter((x) => !(lim[x] ?? []).length);
+    for (const [pid, l] of Object.entries(lim)) p.restr[Number(pid)] = [...new Set([...(p.restr[Number(pid)] ?? []), ...l])];
+  }
   // Se suma lo de cada conjunto (en esta sucursal) a los platillos y categorías de la promoción
   const usados = [...new Set(promos.flatMap((p) => p.conjuntos))];
   if (usados.length) {

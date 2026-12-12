@@ -36,9 +36,15 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
         const promos = (await c.filas('SELECT * FROM promociones WHERE negocio_id = ? ORDER BY activa DESC, id DESC', [c.nid])).map(filaAPromo);
         const ps = await c.filas(`SELECT ps.promo_id, ps.sucursal_id, ps.activa, ps.pct, ps.n, ps.m, ps.valor FROM promo_sucursales ps JOIN promociones p ON p.id = ps.promo_id WHERE p.negocio_id = ?${yo.alcance === null ? '' : ` AND ps.sucursal_id = ${Math.trunc(Number(yo.alcance))}`}`, [c.nid]);
         const conAjustes = promos.map((p) => ({ ...p, por_sucursal: Object.fromEntries(ps.filter((x) => Number(x['promo_id']) === p.id).map((x) => [Number(x['sucursal_id']), { activa: x['activa'] === null ? null : Number(x['activa']) === 1, pct: x['pct'] === null ? null : Number(x['pct']), n: x['n'] === null ? null : Number(x['n']), m: x['m'] === null ? null : Number(x['m']), valor: x['valor'] === null || x['valor'] === undefined ? null : Number(x['valor']) }])) }));
+        // Modificadores ACTIVOS de cada platillo, con su sección y si vienen marcados por defecto (para el selector en árbol de «Qué entra»)
+        const modsDe = new Map<number, { id: number; nombre: string; grupo: string; defecto: boolean }[]>();
+        for (const f of await c.filas(`SELECT pe.producto_id, e.id, e.nombre, COALESCE(NULLIF(e.grupo, ''), 'Otros') AS grupo, (e.defecto = 1 OR EXISTS (SELECT 1 FROM extra_defecto_platillo d WHERE d.extra_id = e.id AND d.producto_id = pe.producto_id)) AS defecto FROM producto_extras pe JOIN extras e ON e.id = pe.extra_id WHERE e.negocio_id = ? AND e.activo = 1 ORDER BY e.orden, e.nombre`, [c.nid])) {
+          const k = Number(f['producto_id']);
+          modsDe.set(k, [...(modsDe.get(k) ?? []), { id: Number(f['id']), nombre: String(f['nombre']), grupo: String(f['grupo']), defecto: Number(f['defecto']) === 1 }]);
+        }
         return {
           ok: true, puede_editar: puedeEditar, alcance: yo.alcance, activo: await promosEncendidas(c), promos: conAjustes,
-          productos: (await c.filas('SELECT id, nombre, categoria_id, precio FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), precio: Number(p['precio']) })),
+          productos: (await c.filas('SELECT id, nombre, categoria_id, precio FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), precio: Number(p['precio']), modificadores: modsDe.get(Number(p['id'])) ?? [] })),
           categorias: (await c.filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, nombre', [c.nid])).map((k) => ({ id: Number(k['id']), nombre: String(k['nombre']) })),
           conjuntos: (await leerConjuntos(c)).map((k) => ({ id: k.id, nombre: k.nombre })),
           sucursales: (await c.filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1 ORDER BY orden, id', [c.nid])).map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']) })),
@@ -116,6 +122,22 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
           const ok = await c.filas(`SELECT id FROM categorias WHERE negocio_id = ? AND id IN (${categorias.map(() => '?').join(',')})`, [c.nid, ...categorias]);
           if (ok.length !== categorias.length) throw fallo('Alguna categoría ya no existe.');
         }
+        // Modificadores que limitan a un platillo: solo los que ese platillo tiene; lo marcado por defecto siempre entra
+        const modificadores: Record<number, number[]> = {};
+        if (productos.length && d['modificadores'] && typeof d['modificadores'] === 'object' && !Array.isArray(d['modificadores'])) {
+          const permitidos = new Map<number, Set<number>>(), marcados = new Map<number, number[]>();
+          for (const f of await c.filas('SELECT pe.producto_id, pe.extra_id FROM producto_extras pe JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ?', [c.nid])) {
+            const k = Number(f['producto_id']); if (!permitidos.has(k)) permitidos.set(k, new Set()); permitidos.get(k)?.add(Number(f['extra_id']));
+          }
+          for (const f of await c.filas('SELECT pe.producto_id, e.id FROM producto_extras pe JOIN extras e ON e.id = pe.extra_id JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ? AND e.activo = 1 AND (e.defecto = 1 OR EXISTS (SELECT 1 FROM extra_defecto_platillo d WHERE d.extra_id = e.id AND d.producto_id = pe.producto_id))', [c.nid])) {
+            const k = Number(f['producto_id']); marcados.set(k, [...(marcados.get(k) ?? []), Number(f['id'])]);
+          }
+          for (const [k, l] of Object.entries(d['modificadores'] as Record<string, unknown>)) {
+            const pid = Number(k); const ok = permitidos.get(pid); if (!ok || !productos.includes(pid)) continue;
+            const pedidos = ids(l); if (!pedidos.length) continue;
+            modificadores[pid] = [...new Set([...pedidos, ...(marcados.get(pid) ?? [])])].filter((x) => ok.has(x));
+          }
+        }
         const dias = [...new Set((Array.isArray(d['dias']) ? d['dias'] : []).map((x) => Math.trunc(Number(x))).filter((x) => x >= 0 && x <= 6))].sort();
         const ini = hhmm(d['hora_ini']), fin = hhmm(d['hora_fin']);
         if ((ini === null) !== (fin === null)) throw fallo('Pon la hora de inicio y la de fin, o deja las dos vacías para todo el día.');
@@ -126,7 +148,7 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
         }
         const modalidades = [...new Set((Array.isArray(d['modalidades']) ? d['modalidades'] : []).map(String).filter((x) => MODALIDADES.includes(x)))];
         const prioridad = Math.max(-100, Math.min(100, Math.trunc(Number(d['prioridad'] ?? 0)) || 0));
-        const campos = [nombre, tipo, n, m, pct.toFixed(2), valor.toFixed(2), minimo.toFixed(2), modo, JSON.stringify(productos), JSON.stringify(categorias), dias.join(','), ini, fin, JSON.stringify(sucursales), modalidades.join(','), prioridad, JSON.stringify(conjuntos)];
+        const campos = [nombre, tipo, n, m, pct.toFixed(2), valor.toFixed(2), minimo.toFixed(2), modo, JSON.stringify(productos), JSON.stringify(categorias), dias.join(','), ini, fin, JSON.stringify(sucursales), modalidades.join(','), prioridad, JSON.stringify(conjuntos), JSON.stringify(modificadores)];
         const id = Number(d['id'] ?? 0) || 0;
         // Ajustes por sucursal: { [sucursalId]: { activa: bool|null, pct?, n?, m? } }; lo vacío usa el valor general
         const ps = (d['por_sucursal'] && typeof d['por_sucursal'] === 'object' ? d['por_sucursal'] : {}) as Record<string, Record<string, unknown>>;
@@ -153,12 +175,12 @@ export async function rutasAdminPromociones(app: FastifyInstance): Promise<void>
           for (const x of propios) await ejecutar('INSERT INTO promo_sucursales (promo_id, sucursal_id, activa, pct, n, m, valor) VALUES (?,?,?,?,?,?,?)', [pid, x.sid, x.activa, x.pct, x.n, x.m, x.valor]);
         };
         if (id > 0) {
-          const r = await ejecutar('UPDATE promociones SET nombre=?, tipo=?, n=?, m=?, pct=?, valor=?, minimo=?, modo=?, productos=?, categorias=?, dias=?, hora_ini=?, hora_fin=?, sucursales=?, modalidades=?, prioridad=?, conjuntos=? WHERE id = ? AND negocio_id = ?', [...campos, id, c.nid]);
+          const r = await ejecutar('UPDATE promociones SET nombre=?, tipo=?, n=?, m=?, pct=?, valor=?, minimo=?, modo=?, productos=?, categorias=?, dias=?, hora_ini=?, hora_fin=?, sucursales=?, modalidades=?, prioridad=?, conjuntos=?, modificadores=? WHERE id = ? AND negocio_id = ?', [...campos, id, c.nid]);
           if (r.affectedRows === 0 && (await c.filas('SELECT id FROM promociones WHERE id = ? AND negocio_id = ?', [id, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa promoción ya no existe.');
           if (d['por_sucursal'] !== undefined) await guardarPropios(id);
           return { ok: true, id };
         }
-        const r = await ejecutar('INSERT INTO promociones (negocio_id, nombre, tipo, n, m, pct, valor, minimo, modo, productos, categorias, dias, hora_ini, hora_fin, sucursales, modalidades, prioridad, conjuntos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [c.nid, ...campos]);
+        const r = await ejecutar('INSERT INTO promociones (negocio_id, nombre, tipo, n, m, pct, valor, minimo, modo, productos, categorias, dias, hora_ini, hora_fin, sucursales, modalidades, prioridad, conjuntos, modificadores) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [c.nid, ...campos]);
         if (propios.length) await guardarPropios(r.insertId);
         return { ok: true, id: r.insertId };
       }
