@@ -4847,10 +4847,10 @@ const PROMO_TIPO_CORTO = { nxm: 'Llevas N, pagas M', pct: '% de descuento', fijo
 
 function promoTarjeta(p) {
   const cambio = () => { resumen(); acActualizar(); };
-  const d = el('details', 'desplegable promo-tarjeta');
-  const sm = el('summary'); const tt = el('span', 'desp-titulo'); const tg = el('span', 'promo-tipo'); const rs = el('span', 'desp-resumen ayuda');
-  sm.append(tt, tg, rs); d.append(sm);
-  const cuerpo = el('div', 'desp-cuerpo');
+  // Editor de la derecha (d) y su entrada en la lista lateral (item)
+  const d = el('div', 'promo-editor');
+  const item = el('button', 'promo-item'); item.type = 'button'; const tt = el('span', 'promo-item-nombre'); const rs = el('span', 'promo-item-sub'); item.append(tt, rs);
+  const cuerpo = el('div', 'promo-cuerpo');
   const tip = (txt) => { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = txt; return i; };
   const campo = (txt, nodo, ayuda) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (ayuda) t.append(tip(ayuda)); l.append(t, nodo); return l; };
   const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = p.nombre || ''; nombre.placeholder = 'Ej. 2x1 en tacos';
@@ -4883,8 +4883,28 @@ function promoTarjeta(p) {
   };
   // «Qué entra»: el mismo árbol de los conjuntos (categoría completa o platillos sueltos, con modificadores específicos; los marcados por defecto quedan fijos)
   const arbol = cnArbol(promoDatos.categorias, promoDatos.productos, p.categorias || [], p.productos || [], p.modificadores || {}, cambio);
-  const conj = promoLista('Conjuntos', (promoDatos.conjuntos || []).map((x) => [x.id, x.nombre]), p.conjuntos || [], (promoDatos.conjuntos || []).length ? 'Ninguno' : 'Aún no hay conjuntos (menú Conjuntos)', cambio);
-  const dias = promoLista('Días', PROMO_DIAS, p.dias || [], 'Todos los días', cambio);
+  // Conjuntos: casillas en línea, compactas (si no hay, una línea que lo explica)
+  const conjOps = (promoDatos.conjuntos || []).map((x) => [x.id, x.nombre]);
+  const conjSel = new Set(p.conjuntos || []);
+  const conj = el('div', 'promo-conj');
+  if (!conjOps.length) conj.append(el('span', 'ayuda', 'Aún no hay conjuntos (menú Conjuntos).'));
+  for (const [id, nom] of conjOps) {
+    const l = el('label', 'promo-chip'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = conjSel.has(id);
+    i.addEventListener('change', () => { if (i.checked) conjSel.add(id); else conjSel.delete(id); cambio(); });
+    l.append(i, el('span', '', nom)); conj.append(l);
+  }
+  conj.leer = () => [...conjSel]; conj.el = conj;
+  // Días: botones Lun–Dom (sin ninguno marcado = todos los días; por eso al abrir una promoción de todos los días se ven los siete encendidos)
+  const diasSel = new Set((p.dias || []).length ? p.dias : PROMO_DIAS.map(([v]) => v));
+  const dias = el('div', 'promo-dias'); const diaBtns = [];
+  const pintaDias = () => { for (const [v, b] of diaBtns) { b.classList.toggle('on', diasSel.has(v)); b.setAttribute('aria-pressed', diasSel.has(v) ? 'true' : 'false'); } todosD.classList.toggle('on', diasSel.size === 7); };
+  for (const [v, nom] of PROMO_DIAS) { const b = el('button', 'promo-dia', nom); b.type = 'button'; b.addEventListener('click', () => { if (diasSel.has(v)) diasSel.delete(v); else diasSel.add(v); pintaDias(); cambio(); }); diaBtns.push([v, b]); dias.append(b); }
+  const todosD = el('button', 'promo-dia', 'Todos'); todosD.type = 'button';
+  todosD.addEventListener('click', () => { if (diasSel.size === 7) diasSel.clear(); else for (const [v] of PROMO_DIAS) diasSel.add(v); pintaDias(); cambio(); });
+  dias.append(todosD);
+  dias.leer = () => (diasSel.size === 7 ? [] : PROMO_DIAS.map(([v]) => v).filter((v) => diasSel.has(v)));
+  dias.el = dias;
+  const textoDias = () => { const l = dias.leer(); return !l.length ? 'todos los días' : l.length <= 3 ? PROMO_DIAS.filter(([v]) => l.includes(v)).map(([, n]) => n).join(', ') : l.length + ' días'; };
   const ini = document.createElement('input'); ini.type = 'time'; ini.value = p.hora_ini || ''; const fin = document.createElement('input'); fin.type = 'time'; fin.value = p.hora_fin || '';
   const horario = el('div', 'cj-com-campos'); horario.append(campo('Desde', ini, 'Déjalo vacío (las dos horas) para que valga todo el día. Si la hora final es menor, cruza la medianoche.'), campo('Hasta', fin));
   const sucs = promoLista('Sucursales', promoDatos.sucursales.map((s) => [s.id, s.nombre]), p.sucursales || [], 'Todas', cambio);
@@ -4929,29 +4949,32 @@ function promoTarjeta(p) {
   const activa = document.createElement('input'); activa.type = 'checkbox'; activa.checked = p.activa !== false;
   const sw = el('label', 'switch'); sw.append(activa, el('span', 'slider'), el('span', '', 'Promoción activa'));
   const borrar = el('button', 'btn peligro chico', 'Eliminar promoción'); borrar.type = 'button';
-  const secc = (titulo, ...hijos) => { const c = el('div', 'promo-col'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
-  const quien = secc('Qué entra', conj.el, arbol.el);
-  const cols = el('div', 'promo-cols');
-  cols.append(
-    secc('Regla', campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo), regla),
-    quien,
-    secc('Cuándo y dónde', dias.el, horario, sucs.el, mods.el, dsuc),
-  );
+  const blq = (titulo, ...hijos) => { const c = el('div', 'promo-blq'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
+  const par = (...hijos) => { const g = el('div', 'promo-par'); g.append(...hijos); return g; };
+  // «Qué entra»: una sola sección plegable (conjuntos + categorías y platillos) con resumen
+  const quienD = el('details', 'desplegable promo-entra'); const qs = el('summary'); const qt = el('span', 'desp-titulo', 'Qué entra'); const qr = el('span', 'desp-resumen ayuda');
+  qs.append(qt, qr); quienD.append(qs);
+  const qc = el('div', 'desp-cuerpo');
+  if (conjOps.length) qc.append(el('p', 'promo-sub', 'Conjuntos'), conj);
+  qc.append(el('p', 'promo-sub', 'Categorías y platillos'), arbol.el); quienD.append(qc);
+  const resEntra = () => {
+    const v = arbol.leer(), nk = conjSel.size, nc = v.categorias.length, np = v.productos.length;
+    const partes = [nk ? `${nk} conjunto${nk === 1 ? '' : 's'}` : '', nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean);
+    qr.textContent = partes.length ? partes.join(' · ') : 'Nada elegido';
+  };
   const pie = el('div', 'promo-pie'); pie.append(borrar, el('span', 'promo-sp'), campo('Prioridad', prio, 'Si dos promociones aplican a lo mismo gana la que más le ahorra al cliente; con el mismo ahorro, la de mayor prioridad.'), sw);
-  cuerpo.append(cols, pie);
+  cuerpo.append(blq('Regla', par(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Tipo', tipo)), regla), quienD, blq('Cuándo', dias, horario), blq('Dónde', par(sucs.el, mods.el), dsuc), pie);
   d.append(cuerpo);
   const resumen = () => {
     const t = tipo.value; const v = (x) => x.value || 0;
-    tt.textContent = nombre.value.trim() || 'Nueva promoción'; tg.textContent = PROMO_TIPO_CORTO[t] || '';
-    const regl = { nxm: `Llevas ${n.value}, pagas ${m.value}`, pct: `${v(pct)} %`, fijo: `$${v(valor)} por pieza`, pesos: `−$${v(valor)} por pieza`, paquete: `${n.value} por $${v(valor)}`,
-      nesima: `Pieza ${n.value} al ${v(pct)} %`, monto: `Desde $${v(minimo)}: ${modoM.value === 'pesos' ? '−$' + v(valor) : v(pct) + ' %'}`, regalo: `Regalo desde $${v(minimo)}` }[t];
-    rs.textContent = `${regl} · ${dias.leer().length ? dias.leer().length + ' días' : 'todos los días'}${ini.value && fin.value ? ` ${ini.value}–${fin.value}` : ''}${activa.checked ? '' : ' · en pausa'}`;
-    verCampos(); verValores();
-    d.classList.toggle('promo-pausa', !activa.checked);
+    tt.textContent = nombre.value.trim() || 'Nueva promoción';
+    rs.textContent = `${PROMO_TIPO_CORTO[t] || ''} · ${textoDias()}${ini.value && fin.value ? ` ${ini.value}–${fin.value}` : ''}${activa.checked ? '' : ' · en pausa'}`;
+    verCampos(); verValores(); resEntra();
+    item.classList.toggle('promo-pausa', !activa.checked);
   };
   for (const x of [nombre, tipo, n, m, pct, valor, minimo, modoN, modoM, ini, fin, prio, activa]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
   const t = {
-    id: p.id || null, el: d,
+    id: p.id || null, el: d, item,
     leer: () => ({ id: t.id, nombre: nombre.value.trim(), tipo: tipo.value, n: Number(n.value), m: Number(m.value), pct: Number(pct.value), valor: Number(valor.value), minimo: Number(minimo.value), modo: tipo.value === 'nesima' ? modoN.value : modoM.value,
       ...arbol.leer(), conjuntos: conj.leer(), dias: dias.leer(), hora_ini: ini.value, hora_fin: fin.value, sucursales: sucs.leer(), modalidades: mods.leer(), prioridad: Number(prio.value) || 0, activa: activa.checked,
       por_sucursal: dueno ? Object.fromEntries(ajSuc.map((x) => [x.id, { activa: x.on.checked ? null : false, n: x.vN.value === '' ? null : Number(x.vN.value), m: x.vM.value === '' ? null : Number(x.vM.value), pct: x.vP.value === '' ? null : Number(x.vP.value), valor: x.vV.value === '' ? null : Number(x.vV.value) }])) : undefined }),
@@ -4959,20 +4982,32 @@ function promoTarjeta(p) {
   borrar.addEventListener('click', async () => {
     if (!(await confirmar(`¿Eliminar la promoción «${nombre.value.trim() || 'sin nombre'}»? Los pedidos ya hechos conservan su descuento.`, { si: 'Eliminar', peligro: true }))) return;
     if (t.id) promoBorrados.push(t.id);
-    promoTarjetas = promoTarjetas.filter((x) => x !== t); d.remove(); acActualizar();
+    promoTarjetas = promoTarjetas.filter((x) => x !== t); d.remove(); item.remove(); promoSelec(promoTarjetas[0] || null); acActualizar();
   });
-  resumen();
+  item.addEventListener('click', () => promoSelec(t));
+  pintaDias(); resumen();
   return t;
 }
 const promoSnap = () => JSON.stringify({ a: $('promo-activo').checked, p: promoTarjetas.map((t) => t.leer()), b: promoBorrados });
 const promoSucio = () => promoBase !== null && promoSnap() !== promoBase;
+const promoBtnNueva = $('promo-nueva');
+let promoUI = null, promoActual = null;
+function promoSelec(t) {
+  promoActual = t;
+  for (const x of promoTarjetas) { x.el.hidden = x !== t; x.item.classList.toggle('sel', x === t); }
+}
 function promoPintar() {
-  const cont = $('promo-lista'); cont.replaceChildren(); promoTarjetas = []; promoBorrados = [];
+  const previo = promoActual ? promoActual.id : null;
+  const cont = $('promo-lista'); cont.replaceChildren(); promoTarjetas = []; promoBorrados = []; promoActual = null; cont.className = 'promo-maestro';
   $('promo-activo').checked = promoDatos.activo;
-  for (const p of promoDatos.promos) { const t = promoTarjeta(p); promoTarjetas.push(t); cont.append(t.el); }
-  if (!promoDatos.promos.length) cont.append(el('p', 'ayuda', 'Todavía no hay promociones. Crea la primera con «Nueva promoción».'));
+  // Barra lateral (＋ Nueva y la lista de promociones) y, a la derecha, el editor de la elegida
+  const lat = el('div', 'promo-lateral'), lista = el('div', 'promo-items'), panel = el('div', 'promo-panel');
+  lat.append(promoBtnNueva, lista); cont.append(lat, panel); promoUI = { lista, panel };
+  for (const p of promoDatos.promos) { const t = promoTarjeta(p); promoTarjetas.push(t); lista.append(t.item); panel.append(t.el); }
+  if (!promoDatos.promos.length) panel.append(el('p', 'ayuda', 'Todavía no hay promociones. Crea la primera con «＋ Nueva promoción».'));
+  promoSelec(promoTarjetas.find((x) => previo && x.id === previo) || promoTarjetas[0] || null);
   const edita = promoDatos.puede_editar;
-  for (const x of dlgPromos.querySelectorAll('input, select, button.peligro, #promo-nueva')) if (x.id !== 'promo-cerrar') x.disabled = !edita;
+  for (const x of dlgPromos.querySelectorAll('input, select, button.peligro, button.promo-dia, #promo-nueva')) if (x.id !== 'promo-cerrar') x.disabled = !edita;
   for (const x of dlgPromos.querySelectorAll('.ps-gerente input')) x.disabled = false;
   promoBase = promoSnap();
 }
@@ -4996,10 +5031,11 @@ async function promoGuardar() {
 }
 PAG['dlg-promos'] = { sucio: promoSucio, guardar: promoGuardar };
 $('promo-activo').addEventListener('change', () => acActualizar());
-$('promo-nueva').addEventListener('click', () => {
+promoBtnNueva.addEventListener('click', () => {
   const t = promoTarjeta({ nombre: '', tipo: 'nxm', n: 2, m: 1 }); promoTarjetas.push(t);
-  const cont = $('promo-lista'); if (cont.querySelector(':scope > p.ayuda')) cont.replaceChildren();
-  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); cnBarra(); acActualizar();
+  if (promoUI.panel.querySelector(':scope > p.ayuda')) promoUI.panel.replaceChildren();
+  promoUI.lista.append(t.item); promoUI.panel.append(t.el); promoSelec(t);
+  t.el.querySelector('input[type=text]').focus(); acActualizar();
 });
 $('cn-buscar').addEventListener('input', cnBarra);
 async function promoUso(rango) {
