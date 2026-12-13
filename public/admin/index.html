@@ -16,11 +16,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
-  <link rel="stylesheet" href="../css/plano.css?v=202612130610">
-  <link rel="stylesheet" href="../css/admin.css?v=202612130610">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612130610">
+  <link rel="stylesheet" href="../css/plano.css?v=202612130800">
+  <link rel="stylesheet" href="../css/admin.css?v=202612130800">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612130800">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
-  <link rel="stylesheet" href="../css/acceso.css?v=202612130610">
+  <link rel="stylesheet" href="../css/acceso.css?v=202612130800">
   <link rel="stylesheet" href="../api/tema.php">
 </head>
 <body>
@@ -89,7 +89,8 @@
             <button id="btn-productos" class="btn nav-ico i-platillos" type="button">Platillos<span class="info-i" title="Tus platillos: nombre, precio, foto, categoría y modificadores. Es lo que el cliente ve y pide en el menú.">ⓘ</span></button>
             <button id="btn-extras" class="btn nav-ico i-extras" type="button">Modificadores<span class="info-i" title="Opciones que se le agregan a un platillo (extra queso, sin cebolla, tamaño). Pueden cobrar un extra y descontar insumos.">ⓘ</span></button>
             <button id="btn-inv-recetas" data-titulo="Inventario · Recetas" class="btn nav-ico i-inventario" type="button">Recetas<span class="info-i" title="Qué insumos y cuánto usa cada platillo o modificador. Con eso se descuenta el inventario y se calcula el costo.">ⓘ</span></button>
-            <button id="btn-menu-ajustes" data-titulo="Menú · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Enciende o apaga Recetas. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
+            <button id="btn-horarios" data-titulo="Horarios del menú" class="btn nav-ico i-reloj" type="button">Horarios del menú<span class="info-i" title="Qué platillos se sirven en cada turno del día (desayuno, comida, cena…). Fuera de su horario un platillo no aparece ni se puede pedir. Lo que no tenga turno se vende todo el día.">ⓘ</span></button>
+            <button id="btn-menu-ajustes" data-titulo="Menú · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Enciende o apaga Recetas y los Horarios del menú. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
         </div>
         <div class="menu-desp" data-grupo="ofertas">
@@ -691,6 +692,20 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-horarios" class="dlg-ancho pagina">
+    <div class="formulario dialogo">
+      <h2>Horarios del menú</h2>
+      <p class="ayuda">Crea los turnos del día y elige qué se sirve en cada uno. Lo que no esté en ningún turno se vende todo el día.</p>
+      <div id="hr-barra" class="hr-barra" aria-label="Turnos a lo largo del día"></div>
+      <div class="hr-horas"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+      <p id="hr-aviso" class="ayuda hr-aviso" hidden></p>
+      <div id="hr-lista"></div>
+      <div class="ex-botones"><button id="hr-nuevo" class="btn" type="button">＋ Nuevo turno</button></div>
+      <p id="hr-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo"><button id="hr-cerrar" class="btn" type="button">Cerrar</button></div>
+    </div>
+  </dialog>
+
   <dialog id="dlg-control" class="dlg-ancho pagina">
     <div class="formulario dialogo">
       <h2>Descuentos, cortesías y cancelaciones</h2>
@@ -1249,6 +1264,7 @@
     <div class="formulario dialogo">
       <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
       <label class="switch rc-activar"><input id="rc-activo" type="checkbox"><span class="slider"></span><span>Recetas activadas <span class="tip" tabindex="0" data-tip="Enciende el recetario de esta empresa. Apagado se conservan tus recetas y ajustes, pero se detiene el descuento de inventario, el costo por platillo, el aviso de qué platillos usar primero y todo lo de abajo. Lo que se venda mientras esté apagado no se descuenta después.">i</span></span></label>
+      <label class="switch"><input id="ma-horarios" type="checkbox"><span class="slider"></span><span>Horarios del menú activados <span class="tip" tabindex="0" data-tip="Permite que cada platillo o categoría se sirva solo en ciertos turnos del día (desayuno, comida, cena…). Apagado, todo se vende todo el día y la sección Horarios del menú desaparece del menú. No se borra nada.">i</span></span></label>
       <p id="ma-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="ma-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
@@ -1387,18 +1403,18 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612130610"></script>
-  <script src="../js/selectorMesa.js?v=202612130610"></script>
-  <script src="../js/tablero.js?v=202612130610"></script>
+  <script src="../js/comun.js?v=202612130800"></script>
+  <script src="../js/selectorMesa.js?v=202612130800"></script>
+  <script src="../js/tablero.js?v=202612130800"></script>
   <script src="../js/shell.js?v=1795841000"></script>
-  <script src="../js/login.js?v=202612130610"></script>
+  <script src="../js/login.js?v=202612130800"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/importador.js?v=202612130610"></script>
-  <script src="../js/admin.js?v=202612130700"></script>
-  <script src="../js/ticketsVista.js?v=202612130610"></script>
-  <script src="../js/inventario.js?v=202612130610"></script>
-  <script src="../js/jornada.js?v=202612130610"></script>
-  <script src="../js/recetas.js?v=202612130610"></script>
-  <script src="../js/cargaCompleta.js?v=202612130610"></script>
+  <script src="../js/importador.js?v=202612130800"></script>
+  <script src="../js/admin.js?v=202612130810"></script>
+  <script src="../js/ticketsVista.js?v=202612130800"></script>
+  <script src="../js/inventario.js?v=202612130800"></script>
+  <script src="../js/jornada.js?v=202612130800"></script>
+  <script src="../js/recetas.js?v=202612130800"></script>
+  <script src="../js/cargaCompleta.js?v=202612130800"></script>
 </body>
 </html>

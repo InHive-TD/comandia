@@ -97,7 +97,8 @@ for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig', 'rc-dias']) { $(id).ad
 PAG['dlg-recetas'] = { sucio: () => false, guardar: async () => true };
 
 /* ---- Menú · Ajustes e Inventario · Ajustes: encender/apagar módulos y reglas del inventario (un solo «Guardar» fijo) ---- */
-const maSucio = () => rc.base !== null && (rcCfgSnap() !== rc.base);
+const MA = [['ma-horarios', 'horarios']];
+const maSucio = () => (rc.base !== null && (rcCfgSnap() !== rc.base)) || (typeof modSucio === 'function' && modSucio(MA));
 /** Lo que se ve en el menú depende de qué módulos estén encendidos: se vuelve a calcular al guardar y al entrar. */
 async function modulosRefrescar() {
   if (typeof iniciarInventario === 'function') await iniciarInventario();
@@ -112,6 +113,7 @@ async function maGuardar() {
       if (rc.datos.cfg.activo && !$('rc-activo').checked && !(await confirmar('¿Apagar Recetas? Se detiene el descuento automático de inventario, el frenar la venta sin existencias, las recetas obligatorias, el costo por platillo y el aviso de qué platillos usar primero. Tus recetas se conservan y Recetas desaparece del menú hasta que lo vuelvas a encender.'))) return false;
       await enviarJson(API + 'admin/recetas.php', { accion: 'config', activo: $('rc-activo').checked, cuando: $('rc-cuando').value, sin_stock: $('rc-sinstock').value, obligatorias: $('rc-oblig').checked, dias_aviso: Number($('rc-dias').value) || 3 });
     }
+    if (modSucio(MA) && !(await modGuardar(MA, 'ma-error'))) return false;
     avisar('Ajustes guardados');
     await rcCargar();
     await modulosRefrescar();
@@ -124,8 +126,10 @@ async function abrirAjustesMod(dlg, idBoton) {
   try {
     await rcCargar();
   } catch (e) { avisar(e.message, true); return; }
+  if (typeof modulosCargar === 'function') { await modulosCargar(); modPintar(MA); }
   abrirPagina(dlg, idBoton);
 }
+$('ma-horarios').addEventListener('change', () => acActualizar());
 $('btn-menu-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-menu-ajustes'), 'btn-menu-ajustes'));
 $('btn-inv-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-inv-ajustes'), 'btn-inv-ajustes'));
 $('ma-cerrar').addEventListener('click', () => $('dlg-menu-ajustes').close());
@@ -471,6 +475,7 @@ function abrirPuentes(i) {
 const MODS = {
   combos: { url: 'admin/combos.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-combos'] },
   promos: { url: 'admin/promociones.php', leer: (d) => ({ on: !!d.activo, puede: true, modo: d.modo || 'auto' }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-promos'] },
+  horarios: { url: 'admin/horarios.php', leer: (d) => ({ on: !!d.activo, puede: !!d.puede_editar }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-horarios'] },
   cupones: { url: 'admin/cupones.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-cupones'] },
   parrillas: { url: 'admin/parrillas.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-parrillas'] },
   reservas: { url: 'admin/reservas.php', leer: (d) => ({ on: !!d.global, puede: !!d.puede_global }), poner: (v) => ({ accion: 'global', activo: v }), ocultar: ['btn-reservas'] },

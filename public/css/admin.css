@@ -1117,6 +1117,7 @@ table.ctr th { white-space: nowrap; font-weight: 700; }
 .promo-casillas label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; width: auto; }
 .promo-casillas input { width: auto; min-height: 0; }
 
+.i-reloj { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22/%3E%3Cpath d=%22M12 7v5l3 2%22/%3E%3C/svg%3E"); }
 .i-combo { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 9h18l-1.5 11h-15z%22/%3E%3Cpath d=%22M5 9a7 7 0 0114 0%22/%3E%3C/svg%3E"); }
 .cb-tarjeta .desp-cuerpo { display: flex; flex-direction: column; gap: 10px; }
 .cb-tarjeta.cb-pausa > summary { opacity: .6; }
@@ -1546,3 +1547,16 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 #dlg-combos .desp-cuerpo > .btn.chico { width: auto; align-self: flex-start; }
 #dlg-combos .promo-campo .tip, #dlg-combos .desp-titulo .tip { margin-left: 6px; width: 1rem; height: 1rem; font-size: .65rem; }
 #dlg-combos .desp-cuerpo > button.btn { padding: 4px 12px; font-size: .85rem; min-height: 0; }
+
+#dlg-horarios #hr-lista.promo-maestro { display: grid; flex-direction: unset; gap: 0; grid-template-columns: 230px minmax(0, 1fr); }
+#dlg-horarios .promo-lateral #hr-nuevo { width: 100%; }
+@media (max-width: 760px) { #dlg-horarios #hr-lista.promo-maestro { grid-template-columns: minmax(0, 1fr); } }
+.hr-barra { position: relative; height: 28px; border-radius: 6px; background: rgba(0,0,0,.05); margin-top: 6px; }
+.hr-seg { position: absolute; top: 0; height: 28px; border-radius: 6px; font-size: .75rem; line-height: 28px; text-align: center; overflow: hidden; white-space: nowrap; cursor: pointer; border: 1px solid rgba(0,0,0,.12); padding: 0 4px; box-sizing: border-box; }
+.hr-seg.c0 { background: #FAEEDA; color: #633806; } .hr-seg.c1 { background: #E1F5EE; color: #085041; } .hr-seg.c2 { background: #EEEDFE; color: #3C3489; } .hr-seg.c3 { background: #FBEAF0; color: #72243E; }
+.hr-seg.sel { outline: 2px solid #1f2a24; outline-offset: -2px; }
+.hr-seg.off { opacity: .4; }
+.hr-horas { display: flex; justify-content: space-between; font-size: .7rem; opacity: .6; margin: 2px 0 10px; }
+.hr-aviso { color: #9a5b00; }
+.cb-fila.hr-suc { grid-template-columns: auto 1fr 96px 96px; }
+.cb-fila.hr-suc input[type=time] { min-height: 0; padding: 4px 6px; font-size: .85rem; }

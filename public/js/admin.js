@@ -729,7 +729,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'menu-ajustes': 'btn-menu-ajustes', 'ofertas-ajustes': 'btn-ofertas-ajustes', 'sucursales-ajustes': 'btn-suc-ajustes', 'inventario-ajustes': 'btn-inv-ajustes', 'carga-masiva': 'btn-carga', 'importacion-inicial': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'menu-ajustes': 'btn-menu-ajustes', 'ofertas-ajustes': 'btn-ofertas-ajustes', 'sucursales-ajustes': 'btn-suc-ajustes', 'inventario-ajustes': 'btn-inv-ajustes', 'carga-masiva': 'btn-carga', 'importacion-inicial': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', horarios: 'btn-horarios', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -5291,6 +5291,167 @@ $('btn-combos').addEventListener('click', async () => {
   abrirPagina(dlgCombos, 'btn-combos');
 });
 $('cb-cerrar').addEventListener('click', () => dlgCombos.close());
+
+
+/* ------------------------------------------------------------------ */
+/*  Horarios del menú: turnos del día y qué se sirve en cada uno       */
+/* ------------------------------------------------------------------ */
+const dlgHorarios = $('dlg-horarios');
+const hrNuevoBtn = $('hr-nuevo');
+let hrDatos = null, hrTarjetas = [], hrBorrados = [], hrBase = null, hrUI = null, hrActual = null;
+const hrMin = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+
+function hrTarjeta(h) {
+  const edita = hrDatos.puede_editar;
+  const cambio = () => { resumen(); hrBarra(); acActualizar(); };
+  const d = el('div', 'promo-editor');
+  const item = el('button', 'promo-item'); item.type = 'button'; const tt = el('span', 'promo-item-nombre'); const rs = el('span', 'promo-item-sub'); item.append(tt, rs);
+  const cuerpo = el('div', 'promo-cuerpo');
+  const tip = (txt) => { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = txt; return i; };
+  const campo = (txt, nodo, ayuda) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (ayuda) t.append(tip(ayuda)); l.append(t, nodo); return l; };
+  const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 40; nombre.value = h.nombre || ''; nombre.placeholder = 'Ej. Desayuno, Comida, Cena';
+  const ini = document.createElement('input'); ini.type = 'time'; ini.value = h.hora_ini || '';
+  const fin = document.createElement('input'); fin.type = 'time'; fin.value = h.hora_fin || '';
+  const horas = el('div', 'cj-com-campos'); horas.append(campo('Desde', ini), campo('Hasta', fin, 'La hora final ya no cuenta: un turno de 07:00 a 12:00 termina a las 11:59. Si la hora final es menor que la de inicio, el turno cruza la medianoche.'));
+  const diasSel = new Set((h.dias || []).length ? h.dias : PROMO_DIAS.map(([v]) => v));
+  const dias = el('div', 'promo-dias'); const diaBtns = [];
+  const pintaDias = () => { for (const [v, b] of diaBtns) { b.classList.toggle('on', diasSel.has(v)); b.setAttribute('aria-pressed', diasSel.has(v) ? 'true' : 'false'); } todosD.classList.toggle('on', diasSel.size === 7); };
+  for (const [v, nom] of PROMO_DIAS) { const b = el('button', 'promo-dia', nom); b.type = 'button'; b.addEventListener('click', () => { if (diasSel.has(v)) diasSel.delete(v); else diasSel.add(v); pintaDias(); cambio(); }); diaBtns.push([v, b]); dias.append(b); }
+  const todosD = el('button', 'promo-dia', 'Todos'); todosD.type = 'button';
+  todosD.addEventListener('click', () => { if (diasSel.size === 7) diasSel.clear(); else for (const [v] of PROMO_DIAS) diasSel.add(v); pintaDias(); cambio(); });
+  dias.append(todosD);
+  const leerDias = () => (diasSel.size === 7 ? [] : PROMO_DIAS.map(([v]) => v).filter((v) => diasSel.has(v)));
+
+  // Qué se sirve: el mismo árbol de Conjuntos y Promociones (sin modificadores)
+  const arbol = cnArbol(hrDatos.categorias, hrDatos.productos, h.categorias || [], h.productos || [], {}, () => { resumenQ(); cambio(); });
+  const dq = el('details', 'desplegable promo-entra'); const sq = el('summary'); const rq = el('span', 'desp-resumen ayuda');
+  const tq = el('span', 'desp-titulo', 'Categorías y platillos'); tq.append(tip('Lo que marques solo se sirve en este turno. Un platillo suelto manda sobre su categoría: si lo marcas en otro turno, vale solo en los turnos donde esté marcado.')); sq.append(tq, rq); dq.append(sq);
+  const cq = el('div', 'desp-cuerpo'); cq.append(arbol.el); dq.append(cq);
+  const resumenQ = () => { const v = arbol.leer(), nc = v.categorias.length, np = v.productos.length; rq.textContent = [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Ninguno'; };
+  resumenQ();
+
+  // Sucursales: dónde rige y, si hace falta, sus propias horas
+  const ds = el('details', 'desplegable'); const ss = el('summary'); const rss = el('span', 'desp-resumen ayuda');
+  const tS = el('span', 'desp-titulo', 'Sucursales y horario'); tS.append(tip('Marca dónde rige este turno. Cada sucursal puede usar sus propias horas; si las dejas vacías usa las del turno.')); ss.append(tS, rss); ds.append(ss);
+  const cs = el('div', 'desp-cuerpo'); const todoS = el('button', 'btn chico', 'Seleccionar todo'); todoS.type = 'button';
+  const filasS = hrDatos.sucursales.map((su) => {
+    const a = (h.sucursales || []).find((x) => x.sucursal_id === su.id);
+    const f = el('label', 'cb-fila hr-suc'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = h.id ? !!a : true;
+    const si = document.createElement('input'); si.type = 'time'; si.value = a && a.hora_ini ? a.hora_ini : ''; si.title = 'Desde (vacío = hora del turno)';
+    const sf = document.createElement('input'); sf.type = 'time'; sf.value = a && a.hora_fin ? a.hora_fin : ''; sf.title = 'Hasta (vacío = hora del turno)';
+    f.append(i, el('span', '', su.nombre), si, sf); cs.append(f);
+    if (!edita) { i.disabled = true; si.disabled = true; sf.disabled = true; }
+    return { su, i, si, sf };
+  });
+  const resumenS = () => { const n = filasS.filter((x) => x.i.checked).length; const prop = filasS.filter((x) => x.i.checked && x.si.value && x.sf.value).length; rss.textContent = (n === 0 ? 'Ninguna' : n === filasS.length ? 'Todas' : n === 1 ? filasS.find((x) => x.i.checked).su.nombre : n + ' sucursales') + (prop ? ` · ${prop} con horas propias` : ''); };
+  todoS.addEventListener('click', () => { const on = filasS.some((x) => !x.i.checked); filasS.forEach((x) => { x.i.checked = on; }); resumenS(); cambio(); });
+  cs.addEventListener('input', () => { resumenS(); cambio(); }); cs.addEventListener('change', () => { resumenS(); cambio(); });
+  cs.prepend(todoS); ds.append(cs); resumenS();
+
+  const activo = document.createElement('input'); activo.type = 'checkbox'; activo.checked = h.activo !== false;
+  const sw = el('label', 'switch'); sw.append(activo, el('span', 'slider'), el('span', '', 'Turno activo'));
+  const borrar = el('button', 'btn peligro chico', 'Eliminar turno'); borrar.type = 'button';
+  const blq = (titulo, ...hijos) => { const c = el('div', 'promo-blq'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
+  const par = (...hijos) => { const g = el('div', 'promo-par'); g.append(...hijos); return g; };
+  const pie = el('div', 'promo-pie'); pie.append(borrar, el('span', 'promo-sp'), sw);
+  cuerpo.append(blq('Datos', par(campo('Nombre', nombre, 'Ej. Desayuno, Comida o Cena. Es solo para ti.'), horas)), blq('Días', dias), blq('Qué se sirve', dq), blq('Dónde', ds), pie);
+  d.append(cuerpo);
+  const resumen = () => {
+    tt.textContent = nombre.value.trim() || 'Nuevo turno';
+    const l = leerDias(); const dt = !l.length ? 'todos los días' : l.length <= 3 ? PROMO_DIAS.filter(([v]) => l.includes(v)).map(([, n]) => n).join(', ') : l.length + ' días';
+    rs.textContent = `${ini.value || '--:--'} – ${fin.value || '--:--'} · ${dt}${activo.checked ? '' : ' · en pausa'}`;
+    item.classList.toggle('promo-pausa', !activo.checked);
+  };
+  for (const x of [nombre, ini, fin, activo]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
+  const t = {
+    id: h.id || null, el: d, item,
+    ini: () => ini.value, fin: () => fin.value, nombre: () => nombre.value.trim(), activo: () => activo.checked, dias: leerDias,
+    leer: () => { const v = arbol.leer(); return { id: t.id, nombre: nombre.value.trim(), hora_ini: ini.value, hora_fin: fin.value, dias: leerDias(), productos: v.productos, categorias: v.categorias,
+      sucursales: filasS.filter((x) => x.i.checked).map((x) => ({ sucursal_id: x.su.id, hora_ini: x.si.value && x.sf.value ? x.si.value : null, hora_fin: x.si.value && x.sf.value ? x.sf.value : null })), activo: activo.checked }; },
+  };
+  borrar.addEventListener('click', async () => {
+    if (!(await confirmar(`¿Eliminar el turno «${nombre.value.trim() || 'sin nombre'}»? Sus platillos dejan de tener este horario.`, { si: 'Eliminar', peligro: true }))) return;
+    if (t.id) hrBorrados.push(t.id);
+    hrTarjetas = hrTarjetas.filter((x) => x !== t); d.remove(); item.remove(); hrSelec(hrTarjetas[0] || null); hrBarra(); acActualizar();
+  });
+  item.addEventListener('click', () => hrSelec(t));
+  if (!edita) for (const x of cuerpo.querySelectorAll('input, select, button')) if (!x.closest('.promo-dias')) x.disabled = true;
+  if (!edita) for (const x of cuerpo.querySelectorAll('.promo-dia')) x.disabled = true;
+  pintaDias(); resumen();
+  return t;
+}
+const hrSnap = () => JSON.stringify({ p: hrTarjetas.map((t) => t.leer()), b: hrBorrados });
+const hrSucio = () => hrBase !== null && hrDatos && hrDatos.puede_editar && hrSnap() !== hrBase;
+function hrSelec(t) {
+  hrActual = t;
+  for (const x of hrTarjetas) { x.el.hidden = x !== t; x.item.classList.toggle('sel', x === t); }
+  hrBarra();
+}
+/** Línea del día con los turnos y aviso si dos turnos activos se traslapan. */
+function hrBarra() {
+  const barra = $('hr-barra'); barra.replaceChildren();
+  const aviso = $('hr-aviso'); const segs = [];
+  hrTarjetas.forEach((t, i) => {
+    if (!t.ini() || !t.fin()) return;
+    const a = hrMin(t.ini()), b = hrMin(t.fin());
+    const tramos = a < b ? [[a, b]] : a > b ? [[a, 1440], [0, b]] : [];
+    for (const [x, y] of tramos) {
+      const s = el('div', `hr-seg c${i % 4}${t === hrActual ? ' sel' : ''}${t.activo() ? '' : ' off'}`, t.nombre() || 'Turno');
+      s.style.left = (x / 1440 * 100) + '%'; s.style.width = ((y - x) / 1440 * 100) + '%';
+      s.addEventListener('click', () => hrSelec(t)); barra.append(s);
+    }
+    if (t.activo()) segs.push({ t, tramos });
+  });
+  // traslapes entre turnos activos que coinciden en algún día
+  const msgs = [];
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+    const di = segs[i].t.dias(), dj = segs[j].t.dias();
+    const comparten = !di.length || !dj.length || di.some((x) => dj.includes(x));
+    if (comparten && segs[i].tramos.some(([a, b]) => segs[j].tramos.some(([c, e]) => a < e && c < b))) msgs.push(`«${segs[i].t.nombre() || 'Turno'}» y «${segs[j].t.nombre() || 'Turno'}»`);
+  }
+  aviso.hidden = !msgs.length;
+  aviso.textContent = msgs.length ? `Se traslapan: ${msgs.join(', ')}. En esas horas un platillo marcado en ambos se sirve; no es un error.` : '';
+}
+function hrPintar() {
+  const previo = hrActual ? hrActual.id : null;
+  const cont = $('hr-lista'); cont.replaceChildren(); hrTarjetas = []; hrBorrados = []; hrActual = null; cont.className = 'promo-maestro';
+  const lat = el('div', 'promo-lateral'), lista = el('div', 'promo-items'), panel = el('div', 'promo-panel');
+  lat.append(hrNuevoBtn, lista); cont.append(lat, panel); hrUI = { lista, panel };
+  for (const h of hrDatos.horarios) { const t = hrTarjeta(h); hrTarjetas.push(t); lista.append(t.item); panel.append(t.el); }
+  if (!hrDatos.horarios.length) panel.append(el('p', 'ayuda', hrDatos.puede_editar ? 'Todavía no hay turnos. Crea el primero con «＋ Nuevo turno». Mientras no haya, todo se vende todo el día.' : 'Todavía no hay turnos en tu sucursal.'));
+  hrSelec(hrTarjetas.find((x) => previo && x.id === previo) || hrTarjetas[0] || null);
+  hrNuevoBtn.disabled = !hrDatos.puede_editar;
+  hrBase = hrSnap();
+}
+async function hrCargar() { hrDatos = await pedir(API + 'admin/horarios.php'); hrPintar(); }
+async function hrGuardar() {
+  $('hr-error').textContent = '';
+  try {
+    const base = JSON.parse(hrBase);
+    for (const id of hrBorrados) await enviarJson(API + 'admin/horarios.php', { accion: 'borrar', id });
+    for (const t of hrTarjetas) {
+      const x = t.leer(), antes = base.p.find((b) => b.id === t.id);
+      if (t.id && antes && JSON.stringify(antes) === JSON.stringify(x)) continue;
+      await enviarJson(API + 'admin/horarios.php', { accion: 'guardar', ...x });
+    }
+    avisar('Horarios guardados');
+    await hrCargar();
+    return true;
+  } catch (err) { $('hr-error').textContent = err.message; return false; }
+}
+PAG['dlg-horarios'] = { sucio: hrSucio, guardar: hrGuardar };
+hrNuevoBtn.addEventListener('click', () => {
+  const t = hrTarjeta({ nombre: '', hora_ini: '', hora_fin: '', activo: true }); hrTarjetas.push(t);
+  if (hrUI.panel.querySelector(':scope > p.ayuda')) hrUI.panel.replaceChildren();
+  hrUI.lista.append(t.item); hrUI.panel.append(t.el); hrSelec(t);
+  t.el.querySelector('input[type=text]').focus(); acActualizar();
+});
+$('btn-horarios').addEventListener('click', async () => {
+  $('hr-error').textContent = '';
+  try { await hrCargar(); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgHorarios, 'btn-horarios');
+});
+$('hr-cerrar').addEventListener('click', () => dlgHorarios.close());
 
 
 /* ------------------------------------------------------------------ */

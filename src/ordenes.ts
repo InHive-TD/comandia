@@ -16,6 +16,7 @@ import { mesasBloqueadas } from './reservas.js';
 import type { FastifyRequest } from 'fastify';
 import { aplicarPromos, promosEncendidas } from './promos.js';
 import { combosVigentes, precioEnSucursal } from './combos.js';
+import { productosFueraDeHorario } from './horarios.js';
 import { type Fila, type Tx, ejecutar, filas, transaccion } from './db.js';
 import { ErrorHttp, fallo } from './errores.js';
 import { CARTA_AGOTADO, CARTA_PRECIO, cartaUnir, cartaVisible, extraVisible } from './carta.js';
@@ -463,7 +464,7 @@ async function leerExtrasDe(c: Cx, p: Fila, productoId: number, listaExtras: unk
  * El precio del combo (el de la sucursal + los cargos extra de lo elegido) se reparte entre las piezas en proporción a su precio normal,
  * y la última pieza absorbe los centavos: la suma es exactamente el precio del combo, así caja, cocina y reportes no necesitan reglas nuevas.
  */
-async function armarCombo(c: Cx, reg: Record<string, unknown>, modalidad: string | undefined, grupoSiguiente: () => number): Promise<[Linea[], number]> {
+async function armarCombo(c: Cx, reg: Record<string, unknown>, modalidad: string | undefined, grupoSiguiente: () => number, fuera: Set<number>): Promise<[Linea[], number]> {
   const cantidad = entero(reg['cantidad']);
   if (cantidad < 1 || cantidad > 20) throw fallo('Los combos van de 1 a 20 por renglón.');
   const plato = reg['plato'] === undefined || reg['plato'] === null ? 1 : entero(reg['plato']);
@@ -488,6 +489,7 @@ async function armarCombo(c: Cx, reg: Record<string, unknown>, modalidad: string
     );
     if (!p) throw fallo(`Un platillo de «${k.nombre}» ya no existe. Recarga el menú.`);
     if (!n(p['disponible']) || n(p['agotado_hoy']) === 1) throw fallo(`“${p['nombre']}” está agotado.`);
+    if (fuera.has(id)) throw fallo(`“${p['nombre']}” no se sirve a esta hora.`);
     cache.set(id, p);
     return p;
   };
@@ -552,11 +554,12 @@ export async function validarLineas(c: Cx, entrada: unknown, modalidad?: string)
   const lineas: Linea[] = [];
   let total = 0;
   let grupos = 0;
+  const fueraHorario = await productosFueraDeHorario(c, c.sid);   // Horarios del menú: lo que no se sirve a esta hora
   for (const r of entrada as unknown[]) {
     if (!r || typeof r !== 'object' || Array.isArray(r)) throw fallo('Pedido mal formado.');
     const reg = r as Record<string, unknown>;
     if (reg['combo_id'] !== undefined && reg['combo_id'] !== null) {   // un combo: se convierte en sus piezas
-      const [piezas, sumaCombo] = await armarCombo(c, reg, modalidad, () => ++grupos);
+      const [piezas, sumaCombo] = await armarCombo(c, reg, modalidad, () => ++grupos, fueraHorario);
       lineas.push(...piezas);
       total += sumaCombo;
       continue;
@@ -580,6 +583,7 @@ export async function validarLineas(c: Cx, entrada: unknown, modalidad?: string)
     );
     if (!p) throw fallo('Uno de los productos ya no existe. Recarga el menú.');
     if (!n(p['disponible']) || n(p['agotado_hoy']) === 1) throw fallo(`“${p['nombre']}” está agotado.`);
+    if (fueraHorario.has(productoId)) throw fallo(`“${p['nombre']}” no se sirve a esta hora.`);
 
     const listaExtras = Array.isArray(reg['extras']) ? reg['extras'] : reg['extras'] === undefined || reg['extras'] === null ? [] : [reg['extras']];
     const { extrasElegidos, sumaExtras } = await leerExtrasDe(c, p, productoId, listaExtras);

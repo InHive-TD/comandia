@@ -17,6 +17,7 @@ import { comisionPredeterminada } from '../cajaTurnos.js';
 import { configClienteDe } from '../clienteConfig.js';
 import { contexto } from '../ordenes.js';
 import { combosVigentes, precioEnSucursal } from '../combos.js';
+import { productosFueraDeHorario } from '../horarios.js';
 import { cajaEnPedidosEn, codigoRapidoEn, pedirPorMesaEn } from './admin/prioridades.js';
 
 export async function rutasMenu(app: FastifyInstance): Promise<void> {
@@ -26,7 +27,7 @@ export async function rutasMenu(app: FastifyInstance): Promise<void> {
     await fijarSucursalAuto(req);
     const suc = req.sucursalId;
 
-    const prods = await filas(
+    const prodsTodos = await filas(
       `SELECT c.id AS categoria_id, c.nombre AS categoria, p.id, p.nombre, p.descripcion, ${CARTA_PRECIO} AS precio, p.foto, p.codigo,
               p.max_carnes, p.pedir_opciones, p.opciones_obligatorias, p.grupo_obligatorio, p.porcion, ${CARTA_AGOTADO} AS agotado
          FROM productos p
@@ -35,6 +36,9 @@ export async function rutasMenu(app: FastifyInstance): Promise<void> {
         ORDER BY c.orden, c.id, ${CARTA_AGOTADO}, p.orden, p.nombre`,
       [nid],
     );
+    // Horarios del menú: lo que no se sirve a esta hora no aparece
+    const fueraHorario = await productosFueraDeHorario(contexto(req), suc);
+    const prods = fueraHorario.size ? prodsTodos.filter((f) => !fueraHorario.has(Number(f['id']))) : prodsTodos;
 
     // Extras activos de cada producto: producto_id → [{id, nombre, precio, codigo, grupo}]
     const extras = new Map<number, unknown[]>();

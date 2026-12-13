@@ -472,6 +472,27 @@ async function actualizarV2(): Promise<void> {
     activo TINYINT(1) NOT NULL DEFAULT 1,
     PRIMARY KEY (combo_id, sucursal_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Horarios del menú (opcional): turnos del día (Desayuno, Comida, Cena…) con los platillos y categorías que se sirven en cada uno
+  await ejecutar(`CREATE TABLE IF NOT EXISTS menu_horarios (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(40) NOT NULL,
+    hora_ini CHAR(5) NOT NULL,
+    hora_fin CHAR(5) NOT NULL,
+    dias VARCHAR(20) NOT NULL DEFAULT '',
+    productos TEXT NULL,
+    categorias TEXT NULL,
+    activo TINYINT(1) NOT NULL DEFAULT 1,
+    orden SMALLINT NOT NULL DEFAULT 0,
+    KEY ix_mh_negocio (negocio_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS menu_horario_sucursales (
+    horario_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    hora_ini CHAR(5) NULL,
+    hora_fin CHAR(5) NULL,
+    PRIMARY KEY (horario_id, sucursal_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS orden_promos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     orden_id INT UNSIGNED NOT NULL,
