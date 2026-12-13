@@ -631,3 +631,17 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .cmb-aplica { font-size: .85rem; color: #6b5a4b; }
 #dlg-combo .cmb-sec-nom { font-size: 1.05rem; font-weight: 700; }
 .cmb-fila-nombre .cmb-separar { display: block; padding: 2px 0 0; font-size: .8rem; }
+
+/* Aviso fijo arriba del combo: qué falta (o «completo») */
+.cmb-estado { position: sticky; top: 56px; z-index: 9; display: flex; align-items: flex-start; gap: 10px; margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; font-size: .9rem; line-height: 1.35; }
+.cmb-estado.falta { background: #fff3dc; border: 1px solid #f0c36d; color: #6b4300; }
+.cmb-estado.listo { background: #e4f3ea; border: 1px solid #9fd1b4; color: #0a5a3f; align-items: center; font-weight: 600; }
+.cmb-estado-ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: .85rem; color: #fff; }
+.cmb-estado.falta .cmb-estado-ic { background: #d98a00; }
+.cmb-estado.listo .cmb-estado-ic { background: #1b7f3b; }
+.cmb-estado-tx { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.cmb-estado-chip { border: 1px solid #d98a00; background: #fff; color: #6b4300; border-radius: 99px; padding: 2px 10px; min-height: 28px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.cmb-estado-chip:hover { background: #ffe9bd; }
+#dlg-combo .cmb-espacio { scroll-margin-top: 120px; }
+@keyframes cmb-sacude { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+.cmb-estado.sacude { animation: cmb-sacude .35s; }

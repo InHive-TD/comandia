@@ -672,7 +672,7 @@ function cmbPintar() {
   $('cmb-cantidad').textContent = String(cmbCantidad);
   const unit = k.precio + cmbExtraTotal(k, cmbEstado, (id) => porIdCmb.get(id));
   $('cmb-agregar').textContent = 'Agregar · ' + dinero.format(unit * cmbCantidad);
-  $('cmb-error').textContent = cmbValidar(k, cmbEstado, (id) => porIdCmb.get(id));
+  $('cmb-error').textContent = '';
 }
 function abrirCombo(k) {
   cmbActual = k; cmbCantidad = 1; cmbEstado = cmbEstadoInicial(k, (id) => porIdCmb.get(id));
@@ -690,7 +690,7 @@ $('form-combo').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const k = cmbActual, elegido = cmbEleccionesDe(k, cmbEstado);
   const falta = cmbValidar(k, cmbEstado, (id) => porIdCmb.get(id));
-  if (falta) { $('cmb-error').textContent = falta; return; }
+  if (falta) { cmbAvisar(k, cmbEstado, (id) => porIdCmb.get(id)); return; }
   const nueva = lineaCombo(k, elegido, cmbCantidad, $('cmb-notas').value.trim(), platoActual);
   if (!nueva) { $('cmb-error').textContent = 'Alguno de los platillos elegidos ya no está disponible.'; return; }
   const igual = carrito.find((l) => claveLinea(l) === claveLinea(nueva));

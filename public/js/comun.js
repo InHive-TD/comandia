@@ -957,6 +957,49 @@ function cmbGrupos(o, lista) {
   return gs;
 }
 
+/** Lo que falta para poder agregar el combo: [{ espacio, texto }]. */
+function cmbPendientes(k, estado, prod) {
+  const r = [];
+  for (const e of k.espacios) {
+    const lista = estado.get(e.id) || [];
+    const vacias = lista.filter((x) => !x.producto_id).length;
+    if (vacias) { r.push({ espacio: e, texto: `${vacias} ${vacias === 1 ? 'platillo' : 'platillos'} de «${e.nombre}»` }); continue; }
+    const vistos = new Set();
+    for (const pz of lista) { const m = cmbFalta(prod(pz.producto_id), pz); if (m && !vistos.has(m)) { vistos.add(m); r.push({ espacio: e, texto: m.replace(/\.$/, '') }); } }
+  }
+  return r;
+}
+/** Lleva a la sección del espacio (la abre y la deja a la vista). */
+function cmbIrA(espacio, estado) {
+  const lista = estado.get(espacio.id); if (lista) lista.cerrada = false;
+  const sec = document.querySelector(`#cmb-espacios [data-espacio="${espacio.id}"]`);
+  if (sec) { sec.open = true; sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+/** Aviso fijo arriba de la ventana: qué falta (con botones que llevan ahí) o «Combo completo». */
+function cmbPintarEstado(k, estado, prod) {
+  const caja = document.getElementById('cmb-estado'); if (!caja) return;
+  const falta = cmbPendientes(k, estado, prod);
+  caja.replaceChildren();
+  caja.className = 'cmb-estado ' + (falta.length ? 'falta' : 'listo');
+  const barra = caja.closest('dialog') && caja.closest('dialog').querySelector('.dlg-barra');
+  if (barra) { caja.style.top = barra.offsetHeight + 'px'; requestAnimationFrame(() => { caja.style.top = barra.offsetHeight + 'px'; }); }
+  if (!falta.length) { caja.append(el('span', 'cmb-estado-ic', '✓'), el('span', 'cmb-estado-tx', 'Combo completo, listo para agregar')); return; }
+  caja.append(el('span', 'cmb-estado-ic', '!'));
+  const tx = el('span', 'cmb-estado-tx'); tx.append(el('strong', '', 'Falta elegir '));
+  falta.forEach((x, i) => {
+    const b = el('button', 'cmb-estado-chip', x.texto); b.type = 'button';
+    b.addEventListener('click', () => cmbIrA(x.espacio, estado));
+    tx.append(b);
+  });
+  caja.append(tx);
+}
+/** Al intentar agregar sin completar: sacude el aviso y lleva a lo primero que falta. */
+function cmbAvisar(k, estado, prod) {
+  const caja = document.getElementById('cmb-estado'); const falta = cmbPendientes(k, estado, prod);
+  if (caja) { caja.classList.remove('sacude'); void caja.offsetWidth; caja.classList.add('sacude'); }
+  if (falta.length) cmbIrA(falta[0].espacio, estado);
+}
+
 /** Ruta de la foto de un platillo (cada pantalla la ajusta si hace falta). */
 let cmbRutaFoto = (f) => f;
 /** Pinta los espacios del combo como un mini «Tomar pedidos»: una sección plegable por espacio, una fila por platillo (− n ＋) y sus modificadores en píldoras. */
@@ -965,7 +1008,7 @@ function cmbPintarEspacios(caja, k, estado, prod, repintar) {
   for (const e of k.espacios) {
     const lista = estado.get(e.id) || []; estado.set(e.id, lista);
     const elegidas = lista.filter((x) => x.producto_id).length;
-    const sec = el('details', 'op-sec cmb-espacio'); sec.open = !lista.cerrada;
+    const sec = el('details', 'op-sec cmb-espacio'); sec.open = !lista.cerrada; sec.dataset.espacio = String(e.id);
     sec.addEventListener('toggle', () => { lista.cerrada = !sec.open; });
     const resumen = [];
     for (const o of e.opciones) { const n = lista.filter((x) => x.producto_id === o.producto_id).length; const pp = prod(o.producto_id); if (n && pp) resumen.push((n > 1 ? n + '× ' : '') + pp.nombre); }
@@ -1070,4 +1113,5 @@ function cmbPintarEspacios(caja, k, estado, prod, repintar) {
     sec.append(cuerpo0);
     caja.append(sec);
   }
+  cmbPintarEstado(k, estado, prod);
 }
