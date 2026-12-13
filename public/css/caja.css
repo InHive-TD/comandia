@@ -140,5 +140,4 @@
 .cobro-descuentos { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
 .cobro-desc { display: flex; align-items: center; gap: 8px; font-size: .92rem; }
 .cobro-desc span { flex: 1; }
-.cobro-descuentos > .btn.chico { align-self: flex-start; min-height: 34px; padding: 2px 12px; }
-.cobro-desc .btn.chico { min-height: 30px; padding: 0 10px; }
+.cobro-descuentos > .btn.chico { align-self: flex-start; }

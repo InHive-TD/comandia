@@ -492,7 +492,7 @@ function formInsumo(i) {
       avisar(i ? 'Insumo actualizado' : 'Insumo agregado');
       await cargarInventario();
     } catch (err) { invError(err.message); }
-  }, 'btn primario'));
+  }, 'btn principal'));
   if (i) fila.append(boton('Archivar', async () => { if (await confirmar('¿Archivar ' + i.nombre + '? Conserva su historial.')) invEnviar({ accion: 'insumo_archivar', id: i.id }, 'Insumo archivado'); }));
   f.append(fila);
   return f;
@@ -561,7 +561,7 @@ function panelCorreccion(d) {
     if (!cs.length) { invError('Cambia al menos una existencia para aplicar.'); return; }
     const r = await invEnviar({ accion: 'conteo', sucursal_id: inv.sucursal, conteos: cs.map((x) => ({ insumo_id: x.i.id, contado: co.vals.get(x.i.id), motivo: co.motivo })) });
     if (r) { inv.corr = null; pintarInventario(); avisar(r.diferencias.length ? 'Existencia corregida: ' + r.diferencias.length + (r.diferencias.length === 1 ? ' insumo' : ' insumos') + ', ' + dinero.format(r.valor_total) : 'Todo coincide, sin cambios'); }
-  }, 'btn primario');
+  }, 'btn principal');
   const izq = el('div', 'inv-corr-res'); const l1 = el('div'); l1.append(cuenta, valor); izq.append(l1, ver);
   const acc = el('div', 'inv-corr-acc'); acc.append(motivo, cancelar, aplicar);
   pie.append(desg, izq, acc);
@@ -667,7 +667,7 @@ async function abrirDuplicados() {
     const todos = (inv.datos.catalogo || inv.datos.insumos).filter((x) => !x.preparacion || true);
     const opc = todos.map((x) => [x.id, `${x.nombre} (${UNIDAD_TXT[x.unidad]})`]);
     const sOr = selector(opc, ''), sDe = selector(opc, '');
-    const bm = boton('Combinar', () => { const o = todos.find((x) => String(x.id) === sOr.value), dd = todos.find((x) => String(x.id) === sDe.value); if (!o || !dd) { err.textContent = 'Elige los dos insumos.'; return; } const rz = razonNoCombina(o, dd); if (rz) { err.textContent = rz; return; } combinar(o, dd); }, 'btn primario');
+    const bm = boton('Combinar', () => { const o = todos.find((x) => String(x.id) === sOr.value), dd = todos.find((x) => String(x.id) === sDe.value); if (!o || !dd) { err.textContent = 'Elige los dos insumos.'; return; } const rz = razonNoCombina(o, dd); if (rz) { err.textContent = rz; return; } combinar(o, dd); }, 'btn principal');
     const cr = el('div', 'inv-form'); const l1 = campo('Este desaparece', sOr), l2 = campo('Y pasa a este (principal)', sDe); cr.append(l1, l2, bm); man.append(cr); lista.append(man);
   }
   rel.addEventListener('change', pintar);
@@ -816,7 +816,7 @@ function tabCompras(c, d) {
     if (!items.length) { invError('Agrega cantidades a la compra.'); return; }
     let provId; try { provId = await prov.resolver(); } catch (err) { invError(err.message); return; }
     invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: provId, referencia: ref.value, recibir: rec.checked, flete: flete.value, descuento: desc.value, iva_pct: iva.value, items }, 'Compra registrada');
-  }, 'btn primario'));
+  }, 'btn principal'));
   c.append(n);
   const ETQ = { pedida: 'Pendiente', recibida: 'Recibida', cancelada: 'Cancelada' };
   c.append(tabla(['Fecha', 'Proveedor', 'Referencia', 'Total', 'Estado', ''], d.compras.map((x) => [
@@ -831,7 +831,7 @@ function tabMermas(c, d) {
   const mot = selector(d.motivos_merma.map((m) => [m.id, m.nombre]), 'caducado');
   const nota = entrada('text', '', { maxLength: 255, placeholder: 'Opcional' });
   const f = el('div', 'inv-form');
-  f.append(campo('Insumo', ins), campo('Cantidad perdida', cant), campo('Motivo', mot), campo('Nota', nota), boton('Registrar merma', () => invEnviar({ accion: 'merma', sucursal_id: inv.sucursal, insumo_id: ins.value, cantidad: cant.value, motivo: mot.value, nota: nota.value }, 'Merma registrada'), 'btn primario'));
+  f.append(campo('Insumo', ins), campo('Cantidad perdida', cant), campo('Motivo', mot), campo('Nota', nota), boton('Registrar merma', () => invEnviar({ accion: 'merma', sucursal_id: inv.sucursal, insumo_id: ins.value, cantidad: cant.value, motivo: mot.value, nota: nota.value }, 'Merma registrada'), 'btn principal'));
   c.append(f);
   c.append(el('h3', '', 'Mermas de los últimos 30 días'));
   c.append(d.resumen.mermas_por_motivo.length ? tabla(['Motivo', 'Veces', 'Valor'], d.resumen.mermas_por_motivo.map((m) => [m.nombre, String(m.veces), dinero.format(m.valor)])) : el('p', 'ayuda', 'Sin mermas registradas.'));
@@ -850,7 +850,7 @@ function tabMermas(c, d) {
     const ti = selector(d.insumos.map((i) => [i.id, i.nombre]), d.insumos[0]?.id);
     const hacia = selector(inv.sucursales.filter((s) => String(s.id) !== String(inv.sucursal)).map((s) => [s.id, s.nombre]), '');
     const tc = entrada('number', '', { min: 0, step: '0.001' });
-    t.append(campo('Insumo', ti), campo('Cantidad', tc), campo('Hacia', hacia), boton('Traspasar', () => invEnviar({ accion: 'traspaso', desde: inv.sucursal, hacia: hacia.value, insumo_id: ti.value, cantidad: tc.value }, 'Traspaso hecho'), 'btn primario'));
+    t.append(campo('Insumo', ti), campo('Cantidad', tc), campo('Hacia', hacia), boton('Traspasar', () => invEnviar({ accion: 'traspaso', desde: inv.sucursal, hacia: hacia.value, insumo_id: ti.value, cantidad: tc.value }, 'Traspaso hecho'), 'btn principal'));
     c.append(t);
   }
 }
@@ -863,7 +863,7 @@ function formProveedor(p) {
   const f = el('div', 'inv-form');
   f.append(campo('Nombre', nombre), campo('Contacto', con), campo('Teléfono', tel), campo('Correo', cor), campo('Días de entrega', dias), campo('Compra mínima ($)', mc), campo('Notas', notas));
   const fila = el('div', 'acciones-dialogo');
-  fila.append(boton(p ? 'Guardar' : 'Agregar proveedor', () => invEnviar({ accion: p ? 'proveedor_editar' : 'proveedor_crear', id: p?.id, nombre: nombre.value, contacto: con.value, telefono: tel.value, correo: cor.value, dias_entrega: dias.value, minimo_compra: mc.value, notas: notas.value }, 'Proveedor guardado'), 'btn primario'));
+  fila.append(boton(p ? 'Guardar' : 'Agregar proveedor', () => invEnviar({ accion: p ? 'proveedor_editar' : 'proveedor_crear', id: p?.id, nombre: nombre.value, contacto: con.value, telefono: tel.value, correo: cor.value, dias_entrega: dias.value, minimo_compra: mc.value, notas: notas.value }, 'Proveedor guardado'), 'btn principal'));
   if (p) fila.append(boton('Archivar', async () => { if (await confirmar('¿Archivar a ' + p.nombre + '?')) invEnviar({ accion: 'proveedor_archivar', id: p.id }, 'Proveedor archivado'); }));
   f.append(fila);
   return f;

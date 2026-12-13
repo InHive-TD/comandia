@@ -36,7 +36,9 @@
 }
 .btn:hover { filter: brightness(.97); }
 .btn:disabled { opacity: .55; cursor: wait; }
-.btn.principal { background: var(--color-principal); border-color: var(--color-principal); color: var(--texto-boton, #fff); }
+.btn.principal, .btn.primario { background: var(--color-principal); border-color: var(--color-principal); color: var(--texto-boton, #fff); }
+/* Estándar de botones: normal 48 px; «chico» 36 px, padding 4×14, texto .9rem; verde = acción principal (una por vista), blanco = secundaria, borde rojo = peligro */
+.btn.chico { min-height: 36px; padding: 4px 14px; font-size: .9rem; border-radius: 10px; }
 .btn.peligro   { background: #fff; border-color: var(--color-error); color: var(--color-error); }
 .btn.claro     { background: rgba(255,255,255,.15); border-color: currentColor; color: var(--texto-encabezado, #fff); }
 .btn:focus-visible,
@@ -388,8 +390,7 @@ fieldset.extras-campo { border: 1px solid #d9c690; border-radius: 10px; padding:
 .lote-op input { width: 22px; height: 22px; }
 
 /* Verde = "todo bien / listo". El rojo se reserva para lo urgente o atrasado. */
-.btn.verde { background: #2f8f4e; border-color: #2f8f4e; color: #fff; font-weight: 800; }
-.btn.verde:hover, .btn.verde:active { background: #277a42; border-color: #277a42; }
+.btn.verde { background: var(--color-principal); border-color: var(--color-principal); color: #fff; font-weight: 800; }
 
 /* Confirmación propia (confirmar() en comun.js) */
 .dlg-confirmar { width: min(92vw, 420px); padding: 22px 20px 18px; border-top: 6px solid var(--color-principal); }
@@ -568,8 +569,7 @@ dialog.pagina .acciones-dialogo { position: sticky; bottom: 0; z-index: 5; backg
 .cat-grupo[open] > .cat-resumen .cat-agregar { display: inline-flex; }
 
 /* "Agregar platillo" de cada categoría: compacto y en verde (como los demás botones de confirmar) */
-.btn.cat-agregar { min-height: 0; padding: 4px 12px; font-size: .85rem; line-height: 1.2; background: var(--color-ok); border-color: var(--color-ok); color: #fff; }
-.btn.cat-agregar:hover { background: #256830; border-color: #256830; }
+.btn.cat-agregar { min-height: 36px; padding: 4px 14px; font-size: .9rem; line-height: 1.2; background: var(--color-principal); border-color: var(--color-principal); color: #fff; }
 
 /* ---------- Sucursales: bloques colapsados con aire ---------- */
 .lista-sucursales { display: grid; gap: 14px; margin-top: 14px; }
@@ -593,7 +593,6 @@ dialog.pagina .acciones-dialogo { position: sticky; bottom: 0; z-index: 5; backg
 .su-resumen { padding: 10px 16px; }
 .su-cuerpo { padding-top: 8px; gap: 12px; }
 .su-barra { margin-top: -2px; }
-.su-barra .btn.chico { min-height: 36px; padding: 4px 14px; }
 
 /* Código QR de la sucursal */
 .su-qr-img { width: 180px; height: 180px; padding: 6px; background: #fff; border: 1px solid var(--color-borde); border-radius: 10px; }
@@ -852,7 +851,7 @@ body.menu-compacto .menu-desp-items { display: block; padding-left: 0; }
 /* Inventario */
 .i-inventario { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M21 8l-9-5-9 5v8l9 5 9-5z%22/%3E%3Cpath d=%22M3 8l9 5 9-5M12 13v8%22/%3E%3C/svg%3E"); }
 .inv-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0; }
-.inv-tabs .activo { background: #601020; color: #fff; }
+.inv-tabs .activo { background: var(--color-principal); border-color: var(--color-principal); color: #fff; }
 .inv-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin-bottom: 1rem; }
 .inv-kpi { border: 1px solid #ddd; border-radius: 8px; padding: .6rem .8rem; display: flex; flex-direction: column; }
 .inv-kpi strong { font-size: 1.25rem; }
