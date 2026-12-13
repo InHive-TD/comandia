@@ -557,3 +557,5 @@ body.barra-auto main.contenedor { padding-top: 8px; min-height: 100vh; }
 .comanda.parte-lista .com-cab { background: #e1f4e6; }
 .comanda.todo-listo .com-cliente, .comanda.todo-listo .com-turno { color: #14502a; }
 .comanda.todo-listo .com-espera, .comanda.parte-lista .com-espera { box-shadow: 0 0 0 2px #fff; }   /* el tiempo conserva su color (verde/amarillo/rojo) y se separa de la franja */
+
+.combo-etq { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; font-size: .68rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; background: rgba(0,0,0,.08); color: inherit; opacity: .8; vertical-align: middle; white-space: nowrap; }

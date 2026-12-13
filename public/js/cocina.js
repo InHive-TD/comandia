@@ -731,6 +731,10 @@ function filaItem(o, i) {
     const e = estaciones.find((x) => x.id === i.estacion_id);
     b.append(el('span', 'parrilla-etiqueta', i.parrilla || (e ? e.nombre : '')));
   }
+  if (i.combo) {
+    const n = new Set((i._fusion || [i]).map((x) => x.combo_grupo)).size;
+    const e = el('span', 'combo-etq', n > 1 ? `Combo ×${n}` : 'Combo'); e.title = i.combo; b.append(e);
+  }
   if (i.notas) b.append(el('span', 'nota', `“${i.notas}”`));
 
   if (i.mio) b.addEventListener('click', () => cambiarItem(o, i, SIGUIENTE[i.estado]));

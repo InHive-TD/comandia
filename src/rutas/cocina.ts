@@ -32,6 +32,7 @@ const ESTADOS_ITEM = ['pendiente', 'preparando', 'listo'];
 
 interface ItemCocina {
   combo: string | null;   // si la pieza viene de un combo, cuál
+  combo_grupo: number | null;   // unidad de combo dentro del pedido (para saber cuántos combos son)
   usar_primero?: boolean;   // su receta usa un insumo vencido o por caducar
   id: number;
   cantidad: number;
@@ -131,6 +132,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
             const it: ItemCocina = {
               usar_primero: i['producto_id'] !== null && usarPrimero.has(Number(i['producto_id'])),
               combo: i['combo_nombre'] === null ? null : String(i['combo_nombre']),
+              combo_grupo: i['combo_grupo'] === null || i['combo_grupo'] === undefined ? null : Number(i['combo_grupo']),
               id: Number(i['id']), cantidad: Number(i['cantidad']), nombre: i['nombre_producto'], codigo: i['codigo'], notas: i['notas'], estado: String(i['estado']),
               plato: Number(i['plato']), llevar: Boolean(Number(i['llevar'])), categoria: i['categoria'], producto_id: i['producto_id'] === null ? null : Number(i['producto_id']),
               estacion_id: i['estacion_id'] === null ? null : Number(i['estacion_id']), nivel: Math.min(2, Number(i['nivel'])), extras: extrasPorItem.get(Number(i['id'])) ?? [],
