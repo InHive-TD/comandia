@@ -45,7 +45,8 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
         return {
           ok: true, puede_editar: esDueno, activo: await combosEncendidos(c), combos, sucursales,
           conjuntos: (await leerConjuntos(c)).map((k) => ({ id: k.id, nombre: k.nombre })),
-          productos: (await c.filas('SELECT id, nombre, precio FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), precio: Number(p['precio']) })),
+          productos: (await c.filas('SELECT id, nombre, categoria_id, precio, opciones_obligatorias FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), precio: Number(p['precio']), no_combo: Number(p['opciones_obligatorias']) === 1 })),
+          categorias: (await c.filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, nombre', [c.nid])).map((k2) => ({ id: Number(k2['id']), nombre: String(k2['nombre']) })),
         };
       }
       exigirMetodo(req, 'POST');

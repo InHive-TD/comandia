@@ -1535,3 +1535,14 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 
 /* Un desplegable abierto de un par ocupa todo el ancho */
 .promo-par > details[open] { grid-column: 1 / -1; }
+
+#dlg-combos #cb-lista.promo-maestro { display: grid; flex-direction: unset; gap: 0; grid-template-columns: 230px minmax(0, 1fr); }
+#dlg-combos .promo-lateral #cb-nuevo { width: 100%; }
+@media (max-width: 760px) { #dlg-combos #cb-lista.promo-maestro { grid-template-columns: minmax(0, 1fr); } }
+
+.cb-fila.cb-extra { grid-template-columns: 1fr 110px; }
+.cb-fila input[type=number] { padding: 4px 8px; font-size: .85rem; }
+.cb-fila.cb-suc input[type=number] { min-width: 0; }
+#dlg-combos .desp-cuerpo > .btn.chico { width: auto; align-self: flex-start; }
+#dlg-combos .promo-campo .tip, #dlg-combos .desp-titulo .tip { margin-left: 6px; width: 1rem; height: 1rem; font-size: .65rem; }
+#dlg-combos .desp-cuerpo > button.btn { padding: 4px 12px; font-size: .85rem; min-height: 0; }
