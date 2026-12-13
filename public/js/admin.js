@@ -348,7 +348,7 @@ function platPintarEditor() {
     titulo: $('dlg-titulo').textContent.startsWith('Nuevo platillo ·') ? $('dlg-titulo').textContent : titulo,
     extra: document.querySelector('.bp-disponible'),
     menu: p ? [{ texto: 'Eliminar', fn: () => $('f-eliminar').click() }] : null,
-    descartar: () => platIrA(() => { if (mp.nuevo) { mp.nuevo = null; mp.sel = null; platLista.pintar(); platPintarEditor(); } else abrirFormulario(productos.find((x) => x.id === mp.sel)); }),
+    descartar: () => platIrA(() => { if (mp.nuevo) { mp.nuevo = null; mp.sel = null; platLista.pintar(); platPintarEditor(); if (window.rcRegreso) rcRegresar(null); } else abrirFormulario(productos.find((x) => x.id === mp.sel)); }),
     guardar: () => $('f-guardar').click(), txtGuardar: p ? 'Guardar' : 'Agregar',
   });
   platCab = cab;
@@ -959,6 +959,7 @@ formProducto.addEventListener('submit', async (ev) => {
     const guardado = productos.find((x) => String(x.id) === String(id || (resp && resp.id)));
     if (guardado) { const y = window.scrollY; abrirFormulario(guardado); window.scrollTo({ top: y }); }
     avisar('Platillo guardado');
+    if (!id && window.rcRegreso && resp && resp.id) rcRegresar(Number(resp.id));   // venía de Recetas: vuelve ahí con el platillo ya elegido
   } catch (err) {
     error.textContent = err.message;
   } finally {
@@ -3230,7 +3231,7 @@ function exPintarEditor() {
   exCab = cabEditor({
     titulo: x ? x.nombre : 'Nuevo modificador',
     menu: x ? [{ texto: 'Eliminar', fn: async () => { if (await confirmar(`¿Eliminar el modificador “${x.nombre}”? Se quita de todos los platillos.`, { si: 'Eliminar', peligro: true })) { mx.sel = null; mx.nuevo = null; await accionExtra({ accion: 'eliminar', id: x.id }, 'Modificador eliminado'); } } }] : null,
-    descartar: () => exIrA(() => { if (mx.nuevo) { mx.nuevo = null; mx.sel = null; exLista.pintar(); exPintarEditor(); } else abrirFormExtra(extras.find((e) => e.id === mx.sel)); }),
+    descartar: () => exIrA(() => { if (mx.nuevo) { mx.nuevo = null; mx.sel = null; exLista.pintar(); exPintarEditor(); if (window.rcRegreso) rcRegresar(null); } else abrirFormExtra(extras.find((e) => e.id === mx.sel)); }),
     guardar: () => $('ef-guardar').click(), txtGuardar: x ? 'Guardar' : 'Agregar',
   });
   exEd.append(exCab, $('form-extra'));
@@ -3619,6 +3620,7 @@ async function guardarFormExtra() {
     else if (efCobroInicial === 'algunos') await enviarJson(API + 'admin/extras.php', { accion: 'precio_general', id: idExtra });   // deja de cobrar con precios propios
     await cargarCatalogo();
     pintarExtras();
+    if (!efExtra && window.rcRegreso) setTimeout(() => rcRegresar(idExtra), 0);   // venía de Recetas
     avisar(efExtra ? 'Modificador actualizado' : $('ef-modo-todos').checked ? 'Modificador creado en todos los platillos' : `Modificador creado en ${efSel.size} platillo${efSel.size === 1 ? '' : 's'}`);
     return true;
   } catch (err) {

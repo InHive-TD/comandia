@@ -204,6 +204,8 @@ function rcMontar() {
 }
 /** Crear desde Recetas, sin salir: platillo, preparado o modificador (según la pestaña). `grupo` = categoría/tipo donde se creó con el ＋ del grupo. */
 function rcNuevo(grupo) {
+  // Platillo y modificador: el formulario COMPLETO de su pestaña; al guardar se vuelve a Recetas con el nuevo ya elegido.
+  if (rc.tab === 'platillos' || (rc.tab === 'extras' && rc.datos.tipos_extra.length)) return rcNuevoCompleto(grupo);
   const tab = rc.tab, d = rc.datos;
   const q = document.createElement('dialog'); q.className = 'dlg-confirmar';
   const f = el('div', 'formulario');
@@ -261,6 +263,29 @@ function rcNuevo(grupo) {
     } catch (e) { err.textContent = e.message; si.disabled = false; }
   });
 }
+window.rcRegreso = null;
+function rcNuevoCompleto(grupo) {
+  const tab = rc.tab;
+  window.rcRegreso = { tab };
+  if (tab === 'platillos') {
+    const c = rc.datos.categorias_menu.find((x) => x.nombre === grupo);
+    $('btn-productos').click(); abrirFormulario(null, c ? c.id : null);
+  } else {
+    $('btn-extras').click(); abrirFormExtra(null, grupo && grupo !== 'Otros' ? grupo : undefined);
+  }
+  avisar('Llena el formulario; al guardar regresas a Recetas.');
+}
+/** Vuelve a Recetas (tras crear desde ahí) y deja elegido lo recién creado. */
+async function rcRegresar(id) {
+  const r = window.rcRegreso; window.rcRegreso = null; if (!r) return;
+  try { await rcCargar(); } catch (err) { avisar(err.message, true); return; }
+  rc.tab = r.tab; rc.q = ''; rc.suc = 0; rc.f = 'todos'; rc.sel = null;
+  rcPintar(); abrirPagina(dlgRecetas, 'btn-inv-recetas');
+  const x = id ? rcLista().find((y) => y.id === id) : null;
+  if (x) { rc.ab[rc.tab + '|' + (x.grupo || 'Otros')] = true; rcPintar(); rcAbrirEditor(x); }
+}
+// Si la persona se va a otra sección por su cuenta, ya no se le regresa a Recetas
+document.addEventListener('click', (ev) => { if (ev.isTrusted && window.rcRegreso && ev.target.closest && ev.target.closest('button.nav-ico')) window.rcRegreso = null; }, true);
 /** Ventanita para pedir un solo nombre (categoría o tipo nuevo). Devuelve el texto o null. */
 function rcPedirNombre(titulo, inicial) {
   return new Promise((resolver) => {
