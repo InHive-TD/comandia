@@ -1747,3 +1747,14 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-der #form-producto .vista-previa { max-height: 120px; }
 .ins-barra .filtro-carta { margin: 0; font-size: .85rem; display: inline-flex; align-items: center; gap: .3rem; }
 .ins-barra .filtro-carta select { height: 36px; max-width: 220px; padding: 0 8px; }
+.ins-der #form-extra { padding: 0; margin: 0; max-width: none; width: auto; box-shadow: none; border: 0; background: transparent; }
+.ins-der #form-extra > h2, .ins-der #form-extra > .acciones-dialogo { display: none; }
+#dlg-extras > .formulario > .acciones-dialogo { display: none; }
+.ins-der #form-extra > .dlg-barra, .ins-der #form-producto > .dlg-barra { display: none; }
+#form-extra label, #form-extra .ex-campo { margin-bottom: .4rem; }
+#form-extra .btn { white-space: normal; }
+#form-extra .ef-modo { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: .4rem; font-weight: 600; margin: 0; }
+#form-extra .ef-modo input[type=radio] { width: auto; margin: 0; flex: 0 0 auto; min-height: 0; height: auto; }
+#form-extra .ef-fila-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+#form-extra .ef-fila-3 .ef-sec { grid-column: auto; }
+@media (max-width: 700px) { #form-extra .ef-fila-3 { grid-template-columns: 1fr; } }

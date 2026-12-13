@@ -674,7 +674,7 @@ const paginasPortal = [...document.querySelectorAll('dialog.pagina')];
    { sucio(): hay cambios sin guardar, guardar(): guarda y devuelve true si todo salió bien, bloqueado?(): impide guardar,
      extra?: { texto, fn } botón secundario (ej. Restablecer) }. Estructura para todas las páginas de ajustes nuevas. */
 const PAG = {};
-const regAbierto = () => { const d = paginasPortal.find((o) => o.open && PAG[o.id]); if (d) return PAG[d.id]; return platEditando() ? PAG['dlg-producto'] : null; };
+const regAbierto = () => { const d = paginasPortal.find((o) => o.open && PAG[o.id]); if (d) return PAG[d.id]; if (platEditando()) return PAG['dlg-producto']; return exEditando() ? PAG['dlg-extras'] : null; };
 for (const d of paginasPortal) $('panel-contenido').append(d);   // dentro del área de contenido, junto a la lista
 
 /* Grupos desplegables del menú (Cliente / Tomar pedidos / Cocina): se recuerda cuáles están abiertos y el de la sección activa se abre solo */
@@ -859,6 +859,7 @@ const productoSnap = () => JSON.stringify([
   fGruposOrden || [], $('f-foto').files.length, [...fDefectos].sort(),
 ]);
 PAG['dlg-producto'] = {
+  inline: true, avisar: (s) => { if (platCab) platCab.marcar(s); },
   sucio: () => platSucio(),
   guardar: async () => {
     $('f-guardar').click();
@@ -2030,9 +2031,9 @@ function acActualizar() {
   const r = regAbierto();
   const barra = $('barra-accion');
   if (!barra) return;
-  const prod = !!r && r === PAG['dlg-producto'];
+  const prod = !!r && !!r.inline;   // páginas con su propio Guardar dentro de la pantalla (Platillos, Modificadores…)
   barra.hidden = !r || prod;
-  if (platCab) platCab.marcar(platSucio());
+  if (prod && r.avisar) r.avisar(!!r.sucio());
   if (!r || prod) return;
   const sucio = !!r.sucio();
   $('ac-guardar').disabled = !sucio || !!(r.bloqueado && r.bloqueado());
@@ -3140,117 +3141,112 @@ function resaltar(texto, q = exBusqueda) {
   return f;
 }
 const extraCuadra = (x, q) => [x.nombre, x.codigo || '', x.grupo || '', (x.grupo || '') + ' ' + x.nombre].some((t) => sinAcentos(t).includes(q));
-$('ex-buscar').addEventListener('input', () => { exBusqueda = sinAcentos($('ex-buscar').value.trim()); pintarExtras(); });
+/* ===== Modificadores: lista por tipo (izquierda) + editor (derecha), como Inventario → Insumos ===== */
+const mx = { q: '', f: 'todos', ab: {}, sel: null, nuevo: null, editando: false, montado: false };
+const EX_FILTROS = [['todos', 'Todos'], ['paga', 'Con costo'], ['gratis', 'Gratis'], ['off', 'Desactivados'], ['sin', 'Sin platillos']];
+const exPasa = (x, f) => (f === 'paga' ? x.precio > 0 : f === 'gratis' ? !(x.precio > 0) : f === 'off' ? (!x.activo || !!x.deshabilitado) : f === 'sin' ? !productos.some((p) => p.extras.includes(x.id)) : true);
+const exEditando = () => mx.editando && dlgExtras.open && !$('ex-vista-mods').hidden;
+let efBase = null, exLista = null, exEd = null, exCab = null;
+const efSnap = () => JSON.stringify([$('ef-nombre').value, $('ef-codigo').value, $('ef-grupo').value, efCobroModo(), $('ef-precio').value, [...efCobroSel].sort(), efDefModo(), [...efDefSel].sort(), $('ef-modo-todos').checked, [...efSel].sort(), $('ef-activo').checked]);
+const exSucio = () => exEditando() && efBase !== null && efSnap() !== efBase;
 
-function pintarExtras() {
-  // Sugerencias de grupo (los que ya existen)
-  $('lista-grupos').replaceChildren(...gruposExtras.map((g) => new Option(g)));
-  pintarSeccionesExtras();
-
-  const caja = $('lista-extras');
-  caja.replaceChildren();
-  if (extras.length === 0) {
-    caja.append(el('p', 'ayuda ex-vacio', 'Todavía no hay modificadores. Toca “＋ Modificador” (arriba a la derecha) para crear el primero (por ejemplo, Sin cebolla).'));
-    return;
-  }
-  if ($('ex-leyenda')) $('ex-leyenda').textContent = categorias.length ? 'Cada tarjeta muestra en qué categorías aparece el modificador (verde = en todos sus platillos, amarillo = en algunos, ej. 1/11). Para cambiarlo, toca «Editar» y elige los platillos.' : '';
-
-  // Tipos en el orden elegido (las vacías también se muestran); los extras sin tipo van al final, en "Otros"
-  const q = exBusqueda;
+/** Los tipos (Quitar, Aparte, Solo…) en el orden elegido, con sus modificadores; los que no tienen tipo van al final en «Otros». */
+function exGrupos() {
   const grupos = new Map(gruposExtras.map((g) => [g, []]));
   for (const x of extras) {
-    if (q && !extraCuadra(x, q)) continue;
     const g = x.grupo && grupos.has(x.grupo) ? x.grupo : 'Otros';
     if (!grupos.has(g)) grupos.set(g, []);
     grupos.get(g).push(x);
   }
   if (grupos.has('Otros') && grupos.get('Otros').length === 0) grupos.delete('Otros');
-  if (q) {
-    for (const [g, lista] of [...grupos]) if (lista.length === 0) grupos.delete(g);   // buscando: solo los tipos con resultados
-    if (grupos.size === 0) { caja.append(el('p', 'ayuda ex-vacio', 'Ningún modificador coincide con la búsqueda.')); return; }
-  }
-  // Un bloque desplegable por tipo; se recuerda cuáles están abiertos. Buscando, se abren los que tienen resultados.
-  const claves = [...grupos.keys()];
-  if (!tiposYaGuardados() && claves.length) { tiposAbiertos.add(claves[0]); guardarTipos(); }
-  const barra = $('ex-expandir');
-  barra.replaceChildren();
-  const hayCerrados = claves.some((k) => !tiposAbiertos.has(k));
-  const todo = el('button', 'btn chico', hayCerrados ? 'Expandir todo' : 'Colapsar todo'); todo.type = 'button';
-  todo.hidden = !!q;
-  todo.addEventListener('click', () => { if (hayCerrados) for (const k of claves) tiposAbiertos.add(k); else for (const k of claves) tiposAbiertos.delete(k); guardarTipos(); pintarExtras(); });
-  barra.append(todo);
-  for (const [g, lista] of grupos) {
-    const det = el('details', 'cat-grupo');
-    det.open = !!q || tiposAbiertos.has(g);
-    const resumen = el('summary', 'cat-resumen');
-    const nombreTipo = el('span', 'cat-nombre'); nombreTipo.append(resaltar(g));
-    resumen.append(nombreTipo, el('span', 'chip', lista.length === 0 ? 'vacío' : lista.length === 1 ? '1 modificador' : `${lista.length} modificadores`));
+  return [...grupos].map(([g, items]) => {
+    const info = gruposExtrasInfo.find((i) => i.nombre === g) || { propio: true, sucursal_id: null };
+    const acc = [];
     if (g !== 'Otros') {
-      const agregar = el('button', 'btn chico principal cat-agregar', '＋ Agregar modificador'); agregar.type = 'button';
-      agregar.title = `Agregar un modificador a ${g}`;
-      agregar.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); abrirFormExtra(null, g); });
-      resumen.append(agregar);
+      if (info.propio) acc.push({ txt: '✎', tit: 'Editar tipo', fn: () => abrirEditarSeccion(g, info) });
+      acc.push({ txt: '＋', tit: 'Nuevo modificador en ' + g, fn: () => exIrA(() => abrirFormExtra(null, g)) });
     }
-    det.append(resumen);
-    if (lista.length === 0) det.append(el('p', 'ayuda', 'Sin modificadores todavía. Usa “＋ Agregar modificador” para crear el primero.'));
-    else {
-      const rejilla = el('div', 'ex-rejilla');
-      for (const x of lista) rejilla.append(tarjetaExtra(x));
-      det.append(rejilla);
-    }
-    det.addEventListener('toggle', () => { if (q) return; if (det.open) tiposAbiertos.add(g); else tiposAbiertos.delete(g); guardarTipos(); });
-    caja.append(det);
-  }
+    return { k: g, nombre: g, items, acc };
+  });
 }
 
-function tarjetaExtra(x) {
-  const tarjeta = el('article', 'ex-tarjeta' + (x.activo && !x.deshabilitado ? '' : ' inactivo'));
-
-  // Cabecera: nombre, código y precio
-  const cab = el('div', 'ex-cab');
-  const titulo = el('div', 'ex-titulo');
-  const nom = el('strong', 'ex-nombre'); nom.append(resaltar(x.nombre)); titulo.append(nom);
-  if (x.codigo) { const cc = el('span', 'chip'); cc.append(resaltar(x.codigo)); titulo.append(cc); }
-  if (!x.activo) titulo.append(el('span', 'chip sin', 'Desactivado'));
-  if (x.deshabilitado) titulo.append(el('span', 'chip sin', 'Deshabilitado en tu sucursal'));
-  if (x.sucursal_id !== null) titulo.append(el('span', 'chip', esGerente ? 'Mío' : 'Solo ' + (sucursalesCarta.find((s) => s.id === x.sucursal_id) || { nombre: x.sucursal || 'una sucursal' }).nombre));
-  else if (!esGerente && x.todos) titulo.append(el('span', 'chip ex-res todos', 'En todos los platillos'));
-  cab.append(titulo, el('span', 'ex-precio' + (x.precio > 0 ? ' paga' : ''), x.precio > 0 ? `+${dinero.format(x.precio)}` : 'Gratis'));
-  tarjeta.append(cab);
-
-  // Dónde aparece (solo informativo; se cambia desde «Editar»)
-  if (categorias.length) tarjeta.append(resumenDisponibilidad((p) => p.extras.includes(x.id)));
-
-  // Pie: cuántos platillos lo llevan + editar / eliminar
-  const usado = productos.filter((p) => p.extras.includes(x.id)).length;
-  const pie = el('div', 'ex-pie');
-  pie.append(el('span', 'ex-cuenta', usado === 0 ? 'Aún no está en ningún platillo' : `En ${usado} platillo${usado === 1 ? '' : 's'}`));
-  if (!x.propio) {
-    // Modificador general visto por un gerente: solo se puede deshabilitar en su sucursal, no editar ni quitar.
-    const alterna = el('button', 'btn chico', x.deshabilitado ? 'Habilitar en mi sucursal' : 'Deshabilitar en mi sucursal');
-    alterna.type = 'button';
-    alterna.addEventListener('click', () => accionExtra({ accion: 'sucursal_deshabilitar', id: x.id, deshabilitar: !x.deshabilitado }, x.deshabilitado ? 'Modificador habilitado en tu sucursal' : 'Modificador deshabilitado en tu sucursal'));
-    const candado = el('button', 'btn chico', '🔒');
-    candado.type = 'button'; candado.title = 'No puedes editarlo ni quitarlo porque no fue creado por ti';
-    candado.addEventListener('click', () => avisar('No puedes editarlo ni quitarlo porque no fue creado por ti. Solo puedes deshabilitarlo en tu sucursal.', true));
-    pie.append(alterna, candado);
-    tarjeta.append(pie);
-    return tarjeta;
+async function exIrA(fn) {
+  if (exSucio()) {
+    const r = await decidirCambios('Tienes cambios sin guardar en este modificador.');
+    if (r === null) return;
+    if (r === 'guardar' && !(await PAG['dlg-extras'].guardar())) return;
   }
-  const editar = el('button', 'btn chico', '✎ Editar');
-  editar.type = 'button';
-  editar.addEventListener('click', () => abrirFormExtra(x));
-  const borrar = el('button', 'btn chico peligro', '🗑');
-  borrar.type = 'button'; borrar.title = 'Eliminar modificador'; borrar.setAttribute('aria-label', 'Eliminar modificador');
-  borrar.addEventListener('click', async () => {
-    if (await confirmar(`¿Eliminar el modificador “${x.nombre}”? Se quita de todos los platillos.`, { si: 'Eliminar', peligro: true })) {
-      accionExtra({ accion: 'eliminar', id: x.id }, 'Modificador eliminado');
-    }
-  });
-  pie.append(editar, borrar);
-  tarjeta.append(pie);
+  fn();
+}
 
-  return tarjeta;
+function exMontar() {
+  if (mx.montado) return;
+  mx.montado = true;
+  for (const k of tiposAbiertos) mx.ab[k] = true;
+  const raiz = $('lista-extras'); raiz.className = 'ins-cols plat-cols';
+  exLista = listaMaestra({
+    S: mx, placeholder: 'Buscar…', titBusca: 'Busca por nombre, código o tipo',
+    nuevo: { texto: '＋ Modificador', tit: 'Crear un modificador nuevo', fn: () => { if (!gruposExtras.length) { avisar('Primero crea un tipo de modificador (por ejemplo «Con» o «Sin»); luego podrás agregar modificadores dentro de él.', true); abrirEditarSeccion(null, null); return; } exIrA(() => abrirFormExtra(null)); } },
+    filtros: EX_FILTROS, pasa: exPasa,
+    grupos: exGrupos,
+    busqueda: (x) => `${x.nombre} ${x.codigo || ''} ${x.grupo || ''} ${(x.grupo || '')} ${x.nombre}`,
+    fila: (x) => ({ n: x.nombre + (!x.activo ? ' (desactivado)' : x.deshabilitado ? ' (deshabilitado)' : ''), c: x.precio > 0 ? `+${dinero.format(x.precio)}` : '', off: !x.activo || !!x.deshabilitado }),
+    sel: (x) => mx.sel === x.id,
+    elegir: (x) => exIrA(() => { if (!x.propio) { exCerrarForm(); mx.sel = x.id; mx.nuevo = null; exLista.pintar(); exPintarEditor(); } else abrirFormExtra(x); }),
+    vacio: 'Todavía no hay modificadores. Crea el primero con «＋ Modificador» (por ejemplo, Sin cebolla).',
+    vacioGrupo: 'Sin modificadores. Usa ＋ para crear el primero.',
+    alCambiar: () => { tiposAbiertos.clear(); for (const [k, v] of Object.entries(mx.ab)) if (v) tiposAbiertos.add(k); guardarTipos(); },
+  });
+  const barra = el('div', 'ins-barra');
+  const bRec = boton('Recetas', () => $('btn-ex-recetas').click(), 'chico'); bRec.title = $('btn-ex-recetas').title;
+  const verRec = () => { bRec.hidden = $('btn-ex-recetas').hidden; };
+  verRec(); new MutationObserver(verRec).observe($('btn-ex-recetas'), { attributes: true, attributeFilter: ['hidden'] });
+  barra.append(boton('Tipos', () => exIrA(() => $('ex-tab-secs').click()), 'chico'), bRec,
+    menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [{ texto: 'Modificadores desde Excel', fn: () => $('btn-ex-importar').click(), titulo: $('btn-ex-importar').title }]),
+    boton('＋ Tipo', () => abrirEditarSeccion(null, null), 'principal chico'));
+  exEd = el('div', 'ins-der');
+  const der = el('div', 'ins-der-col'); der.append(barra, exEd);
+  raiz.replaceChildren(exLista.el, der);
+  exPintarEditor();
+}
+
+/** Guarda (oculto) el formulario del modificador para volver a usarlo. */
+function exCerrarForm() {
+  dlgExtraForm.append($('form-extra')); exCab = null; mx.editando = false; efBase = null;
+}
+
+function exPintarEditor() {
+  if (!exEd) return;
+  exCerrarForm();
+  exEd.replaceChildren();
+  const x = mx.nuevo ? null : extras.find((e) => e.id === mx.sel);
+  if (!mx.nuevo && !x) { exEd.append(el('p', 'ayuda ins-vacio', 'Elige un modificador de la lista para editarlo, o crea uno con «＋ Modificador».')); acActualizar(); return; }
+  if (x && !x.propio) {   // modificador general visto por un gerente: solo se deshabilita en su sucursal
+    const alterna = boton(x.deshabilitado ? 'Habilitar en mi sucursal' : 'Deshabilitar en mi sucursal', () => accionExtra({ accion: 'sucursal_deshabilitar', id: x.id, deshabilitar: !x.deshabilitado }, x.deshabilitado ? 'Modificador habilitado en tu sucursal' : 'Modificador deshabilitado en tu sucursal'), 'chico');
+    exEd.append(cabEditor({ titulo: x.nombre, extra: alterna }), el('p', 'ayuda', 'Es un modificador general: no lo puedes editar ni quitar, solo deshabilitarlo en tu sucursal.'));
+    return;
+  }
+  mx.editando = true;
+  exCab = cabEditor({
+    titulo: x ? x.nombre : 'Nuevo modificador',
+    menu: x ? [{ texto: 'Eliminar', fn: async () => { if (await confirmar(`¿Eliminar el modificador “${x.nombre}”? Se quita de todos los platillos.`, { si: 'Eliminar', peligro: true })) { mx.sel = null; mx.nuevo = null; await accionExtra({ accion: 'eliminar', id: x.id }, 'Modificador eliminado'); } } }] : null,
+    descartar: () => exIrA(() => { if (mx.nuevo) { mx.nuevo = null; mx.sel = null; exLista.pintar(); exPintarEditor(); } else abrirFormExtra(extras.find((e) => e.id === mx.sel)); }),
+    guardar: () => $('ef-guardar').click(), txtGuardar: x ? 'Guardar' : 'Agregar',
+  });
+  exEd.append(exCab, $('form-extra'));
+  acActualizar();
+  if (!x) setTimeout(() => $('ef-nombre').focus(), 0);
+}
+
+function pintarExtras() {
+  // Sugerencias de grupo (los que ya existen)
+  $('lista-grupos').replaceChildren(...gruposExtras.map((g) => new Option(g)));
+  pintarSeccionesExtras();
+  exMontar();
+  const claves = exGrupos().map((g) => g.k);
+  if (!tiposYaGuardados() && claves.length) { tiposAbiertos.add(claves[0]); guardarTipos(); mx.ab[claves[0]] = true; }
+  if (mx.sel !== null && !mx.nuevo && !extras.some((x) => x.id === mx.sel)) { mx.sel = null; exPintarEditor(); }
+  exLista.pintar();
 }
 
 /** Resumen de solo lectura: en qué categorías aparece el extra y en cuántos platillos de cada una. */
@@ -3445,9 +3441,10 @@ async function accionExtra(cuerpo, mensajeOk) {
 
 $('btn-extras').addEventListener('click', () => {
   $('x-error').textContent = '';
-  $('ex-buscar').value = ''; exBusqueda = '';
   mostrarVistaExtras(false);
+  mx.sel = null; mx.nuevo = null;
   pintarExtras();
+  exPintarEditor();
   abrirPagina(dlgExtras, 'btn-extras');
 });
 $('x-cerrar').addEventListener('click', () => dlgExtras.close());
@@ -3502,6 +3499,7 @@ function efDonde() {
   pintarPreviaExtra();
   $('ef-resumen').replaceChildren(resumenDisponibilidad(efExtra ? (p) => p.extras.includes(efExtra.id) : (p) => efSel.has(p.id)));
   $('ef-igualar').hidden = !efExtra || !productos.some((p) => p.extras_precios && p.extras_precios[efExtra.id] !== undefined);
+  acActualizar();
 }
 $('ef-elegir').addEventListener('click', () => abrirExtraPlatillos(efExtra));
 for (const id of ['ef-modo-todos', 'ef-modo-elegir']) $(id).addEventListener('change', efDonde);
@@ -3584,10 +3582,14 @@ function abrirFormExtra(x, grupoInicial) {
   efSel = new Set();
   efDonde();
   pintarCobro();
-  dlgExtraForm.showModal();
-  $('ef-nombre').focus();
+  mx.sel = x ? x.id : null; mx.nuevo = x ? null : { g: grupoInicial || '' };
+  if (!x && grupoInicial) { mx.ab[grupoInicial] = true; tiposAbiertos.add(grupoInicial); guardarTipos(); }
+  exPintarEditor();
+  efBase = efSnap();
+  exLista.pintar();
 }
 
+let efGuardadoId = null;
 async function guardarFormExtra() {
   $('ef-error').textContent = '';
   const nombre = $('ef-nombre').value.trim();
@@ -3604,6 +3606,7 @@ async function guardarFormExtra() {
   try {
     const r = await enviarJson(API + 'admin/extras.php', cuerpo);
     const idExtra = efExtra ? efExtra.id : r.id;
+    efGuardadoId = idExtra;
     if (!efExtra) efSel = new Set([...efSel, ...(modoCobro === 'algunos' ? efCobroSel : []), ...(efDefModo() === 'algunos' ? efDefSel : [])]);
     if (!efExtra && efSel.size) await enviarJson(API + 'admin/extras.php', { accion: 'asignar_platillos', id: idExtra, agregar: [...efSel], quitar: [] });
     if (efExtra && (modoCobro === 'algunos' || efDefModo() === 'algunos') && !$('ef-modo-todos').checked) {   // donde se cobra o viene marcado, también aparece
@@ -3631,16 +3634,16 @@ $('ex-nuevo-abrir').addEventListener('click', () => {
   }
   abrirFormExtra(null);
 });
-$('ef-cancelar').addEventListener('click', () => dlgExtraForm.close());
-$('form-extra').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  if (await guardarFormExtra()) dlgExtraForm.close();
-});
-$('ef-otro').addEventListener('click', async () => {
-  const grupo = $('ef-grupo').value;
-  const sel = new Set(efSel);
-  if (await guardarFormExtra()) { abrirFormExtra(null); pintarOpcionesGrupo(grupo); efSel = sel; efDonde(); }   // la misma tipo se conserva para el siguiente
-});
+/** Guarda y se queda en el modificador (uno nuevo pasa a «editar»). */
+async function exGuardarYSeguir() {
+  const ok = await guardarFormExtra();
+  if (ok) { const g = extras.find((x) => x.id === efGuardadoId); abrirFormExtra(g || null); }
+  return ok;
+}
+PAG['dlg-extras'] = { inline: true, sucio: exSucio, guardar: exGuardarYSeguir, avisar: (s) => { if (exCab) exCab.marcar(s); } };
+$('form-extra').addEventListener('input', () => acActualizar());
+$('form-extra').addEventListener('change', () => acActualizar());
+$('form-extra').addEventListener('submit', async (ev) => { ev.preventDefault(); await exGuardarYSeguir(); });
 
 iniciar();
 
