@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612131521">
+  <link rel="stylesheet" href="../css/admin.css?v=202612131530">
   <link rel="stylesheet" href="../css/tablero.css?v=202612131100">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -197,7 +197,7 @@
       <div class="panel-contenido" id="panel-contenido">
         <!-- Página de Platillos: barra de acciones (categorías de platillos, expandir/colapsar) + lista por categoría -->
         <div id="vista-platillos">
-          <div class="cat-barra" id="barra-platillos">
+          <div class="cat-barra" id="barra-platillos" hidden><!-- Los controles de siempre quedan ocultos: la barra de la derecha los acciona -->
             <input id="buscar-platillo" class="buscar-platillo" type="search" placeholder="Buscar platillo" aria-label="Buscar platillo" autocomplete="off">
             <span id="barra-expandir" class="cat-barra"></span>
             <label id="filtro-carta-caja" class="filtro-carta" hidden>Carta
@@ -1412,12 +1412,13 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
+  <script src="../js/maestro.js?v=202612131530"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612131521"></script>
+  <script src="../js/admin.js?v=202612131530"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
-  <script src="../js/inventario.js?v=202612131521"></script>
+  <script src="../js/inventario.js?v=202612131530"></script>
   <script src="../js/jornada.js?v=202612131100"></script>
-  <script src="../js/recetas.js?v=202612131521"></script>
+  <script src="../js/recetas.js?v=202612131530"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>

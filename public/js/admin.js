@@ -238,124 +238,132 @@ function pintarFiltroCarta() {
   if (![...sel.options].some((o) => o.value === filtroCarta)) filtroCarta = '';
   sel.value = filtroCarta;
 }
-$('buscar-platillo').addEventListener('input', () => { busqueda = $('buscar-platillo').value; pintarLista(); });
 $('filtro-carta').addEventListener('change', () => { filtroCarta = $('filtro-carta').value; pintarLista(); });
 
-let busqueda = '';
-function pintarLista() {
-  const lista = $('lista');
-  lista.replaceChildren();
-  $('barra-expandir').replaceChildren();
-
-  const base = vistaProductos();
-  const q = sinAcentos(busqueda).trim();
-  const vista = q ? base.filter((p) => sinAcentos(`${p.nombre} ${p.codigo || ''}`).includes(q)) : base;
-  if (vista.length === 0 && q && base.length > 0) {
-    lista.append(el('p', 'vacio', `Ningún platillo coincide con “${busqueda.trim()}”.`));
-    return;
-  }
-  if (vista.length === 0) {
-    lista.append(el('p', 'vacio',
-      categorias.length === 0
-        ? 'Empieza creando una categoría (botón “Categorías de platillos”) y luego agrega tu primer platillo.'
-        : (productos.length > 0 ? 'Esta carta aún no tiene platillos propios. Toca “Nuevo platillo” o “Importar” para agregarlos.' : 'Aún no hay platillos. Toca “Nuevo platillo” para agregar el primero.')));
-    return;
-  }
-
-  // Productos agrupados por categoría, cada grupo expandible/colapsable. Los que no pertenecen a ninguna
-  // categoría conocida van al final en "Otros".
-  const grupos = categorias.map((c) => ({ clave: String(c.id), nombre: c.nombre, items: vista.filter((p) => p.categoria_id === c.id) }));
-  const conocidas = new Set(categorias.map((c) => c.id));
-  const otros = vista.filter((p) => !conocidas.has(p.categoria_id));
-  if (otros.length) grupos.push({ clave: 'otros', nombre: 'Otros', items: otros });
-  const visibles = grupos.filter((g) => g.items.length);
-  // Primera vez en este navegador: se abre solo la primera categoría para no mostrar todo cerrado
-  if (!yaGuardoAbiertas() && visibles.length) { categoriasAbiertas.add(visibles[0].clave); guardarAbiertas(); }
-
-  // Barra con "Expandir todo / Colapsar todo"
-  const barra = $('barra-expandir');
-  const hayCerradas = visibles.some((g) => !categoriasAbiertas.has(g.clave));
-  const todo = el('button', 'btn chico', hayCerradas ? 'Expandir todo' : 'Colapsar todo');
-  todo.type = 'button';
-  todo.hidden = !!q;
-  todo.addEventListener('click', () => { if (hayCerradas) for (const g of visibles) categoriasAbiertas.add(g.clave); else categoriasAbiertas.clear(); guardarAbiertas(); pintarLista(); });
-  barra.append(todo);
-
-  for (const g of visibles) {
-    const det = el('details', 'cat-grupo');
-    det.open = q ? true : categoriasAbiertas.has(g.clave);
-    const resumen = el('summary', 'cat-resumen');
-    resumen.append(el('span', 'cat-nombre', g.nombre), el('span', 'chip', g.items.length === 1 ? '1 platillo' : `${g.items.length} platillos`));
-    // Botón "Agregar platillo" de la categoría (solo se ve con la categoría abierta, arriba a la derecha)
-    if (g.clave !== 'otros') {
-      const agregar = el('button', 'btn chico principal cat-agregar', '＋ Agregar platillo');
-      agregar.type = 'button';
-      agregar.title = `Agregar un platillo a ${g.nombre}`;
-      agregar.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); abrirFormulario(null, Number(g.clave)); });
-      resumen.append(agregar);
-    }
-    det.append(resumen);
-    const rejilla = el('div', 'rejilla');
-    for (const p of g.items) rejilla.append(tarjeta(p));
-    det.append(rejilla);
-    det.addEventListener('toggle', () => { if (q) return; if (det.open) categoriasAbiertas.add(g.clave); else categoriasAbiertas.delete(g.clave); guardarAbiertas(); });
-    lista.append(det);
-  }
-}
-
+/* ===== Platillos: lista por categoría (izquierda) + editor del platillo (derecha), como Inventario → Insumos ===== */
 /* Qué categorías están abiertas: se recuerda en este navegador (solo es una comodidad visual). */
 const CLAVE_ABIERTAS = `cmd_cats_abiertas_${slugActual()}`;
 const categoriasAbiertas = new Set((() => { try { return JSON.parse(localStorage.getItem(CLAVE_ABIERTAS) || '[]'); } catch { return []; } })());
 function yaGuardoAbiertas() { try { return localStorage.getItem(CLAVE_ABIERTAS) !== null; } catch { return true; } }
 function guardarAbiertas() { try { localStorage.setItem(CLAVE_ABIERTAS, JSON.stringify([...categoriasAbiertas])); } catch { /* sin almacenamiento: no pasa nada */ } }
 
-function tarjeta(p) {
-  const card = el('article', 'prod' + (p.disponible ? '' : ' agotado'));
+const mp = { q: '', f: 'todos', ab: {}, sel: null, nuevo: null, editando: false, montado: false };
+const PLAT_FILTROS = [['todos', 'Todos'], ['agot', 'Agotados'], ['foto', 'Sin foto'], ['mod', 'Sin modificadores']];
+const platPasa = (p, f) => (f === 'agot' ? !p.disponible : f === 'foto' ? !p.foto : f === 'mod' ? !(p.extras || []).length : true);
+const platEditando = () => mp.editando && !$('vista-platillos').hidden;
+const platSucio = () => platEditando() && prBase !== null && productoSnap() !== prBase;
+let platLista = null, platEd = null, platCab = null;
 
-  const foto = el('div', 'prod-foto');
-  if (p.foto) {
-    const img = document.createElement('img');
-    img.src = RUTA_FOTOS + encodeURIComponent(p.foto);
-    img.alt = p.nombre;
-    img.loading = 'lazy';
-    foto.append(img);
-  } else {
-    foto.classList.add('vacia');
-    foto.append(el('span', 'sin-foto', '🌮'));
+/** Las categorías con sus platillos (los de categoría desconocida van al final en «Otros»). */
+function platGrupos() {
+  const vista = vistaProductos();
+  const grupos = categorias.map((c) => ({ k: String(c.id), nombre: c.nombre, items: vista.filter((p) => p.categoria_id === c.id), cat: c }));
+  const conocidas = new Set(categorias.map((c) => c.id));
+  const otros = vista.filter((p) => !conocidas.has(p.categoria_id));
+  if (otros.length) grupos.push({ k: 'otros', nombre: 'Otros', items: otros });
+  return grupos;
+}
+
+async function platIrA(fn) {
+  if (platSucio()) {
+    const r = await decidirCambios('Tienes cambios sin guardar en este platillo.');
+    if (r === null) return;
+    if (r === 'guardar' && !(await PAG['dlg-producto'].guardar())) return;
   }
+  fn();
+}
 
-  const info = el('div', 'prod-info');
-  const general = esGerente && !p.propio;     // producto de la carta general: el gerente solo lo oculta o le cambia el precio
-  const precioVisible = general && p.precio_sucursal != null ? p.precio_sucursal : p.precio;
-  info.append(el('h3', '', p.nombre), el('p', 'prod-cat', p.categoria), el('p', 'prod-precio', dinero.format(precioVisible)));
+function platMontar() {
+  if (mp.montado) return;
+  mp.montado = true;
+  for (const k of categoriasAbiertas) mp.ab[k] = true;
+  const raiz = $('lista'); raiz.className = 'ins-cols plat-cols';
+  platLista = listaMaestra({
+    S: mp, placeholder: 'Buscar…', titBusca: 'Busca por nombre o código',
+    nuevo: { texto: '＋ Platillo', tit: 'Crear un platillo nuevo', fn: () => platIrA(() => abrirFormulario()) },
+    filtros: PLAT_FILTROS, pasa: platPasa,
+    grupos: () => platGrupos().map((g) => ({
+      ...g,
+      acc: g.k === 'otros' ? [] : [
+        { txt: '✎', tit: 'Editar categorías', fn: () => $('btn-categorias').click() },
+        { txt: '＋', tit: 'Nuevo platillo en ' + g.nombre, fn: () => platIrA(() => { mp.ab[g.k] = true; categoriasAbiertas.add(g.k); guardarAbiertas(); abrirFormulario(null, Number(g.k)); }) },
+      ],
+    })),
+    busqueda: (p) => `${p.nombre} ${p.codigo || ''}`,
+    fila: (p) => {
+      const general = esGerente && !p.propio;
+      const precio = general && p.precio_sucursal != null ? p.precio_sucursal : p.precio;
+      return { n: p.nombre + (p.disponible ? '' : ' (agotado)'), c: dinero.format(precio), off: !p.disponible || (general && p.oculto) };
+    },
+    accFila: (p) => {
+      if (esGerente && !p.propio) return [];
+      const mismos = vistaProductos().filter((x) => x.categoria_id === p.categoria_id);
+      const idx = mismos.findIndex((x) => x.id === p.id);
+      return [{ txt: '▲', tit: 'Subir platillo', apagado: idx <= 0, fn: () => moverProducto(p, -1) }, { txt: '▼', tit: 'Bajar platillo', apagado: idx === mismos.length - 1, fn: () => moverProducto(p, 1) }];
+    },
+    sel: (p) => mp.sel === p.id,
+    elegir: (p) => platIrA(() => { if (esGerente && !p.propio) { platCerrarForm(); mp.sel = p.id; mp.nuevo = null; mp.editando = false; platLista.pintar(); platPintarEditor(); } else abrirFormulario(p); }),
+    vacio: 'Aún no hay platillos. Crea el primero con «＋ Platillo» o impórtalos desde Excel.',
+    vacioGrupo: 'Sin platillos. Usa ＋ para crear el primero.',
+    alCambiar: () => { categoriasAbiertas.clear(); for (const [k, v] of Object.entries(mp.ab)) if (v) categoriasAbiertas.add(k); guardarAbiertas(); },
+  });
+  // Barra de la derecha: carta (si hay varias), Categorías, Recetas e Importar ▾; los botones de siempre siguen ocultos y estos los accionan
+  const barra = el('div', 'ins-barra');
+  barra.append($('filtro-carta-caja'));
+  const bRec = boton('Recetas', () => $('btn-recetas').click(), 'chico'); bRec.title = $('btn-recetas').title;
+  const verRec = () => { bRec.hidden = $('btn-recetas').hidden; };
+  verRec(); new MutationObserver(verRec).observe($('btn-recetas'), { attributes: true, attributeFilter: ['hidden'] });
+  barra.append(bRec, menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [
+    { texto: 'Platillos desde Excel', fn: () => $('btn-carga').click(), titulo: $('btn-carga').title },
+    { texto: 'Solo fotos (ZIP)', fn: () => $('btn-fotos').click(), titulo: $('btn-fotos').title },
+    { texto: 'Excel de recetas', href: $('btn-recetas-excel').href, oculto: $('btn-recetas-excel').hidden, titulo: $('btn-recetas-excel').title },
+  ]), boton('＋ Categoría', () => { $('btn-categorias').click(); setTimeout(() => $('c-nueva').focus(), 60); }, 'principal chico'));
+  platEd = el('div', 'ins-der');
+  const der = el('div', 'ins-der-col'); der.append(barra, platEd);
+  raiz.replaceChildren(platLista.el, der);
+  platPintarEditor();
+}
 
-  const etiquetas = el('div', 'etiquetas');
-  if (p.codigo) etiquetas.append(el('span', 'chip codigo-chip', p.codigo));
-  if (esGerente) etiquetas.append(el('span', 'chip', p.propio ? '⭐ Propio de mi sucursal' : '🌐 Carta general'));
-  else if (p.sucursal) etiquetas.append(el('span', 'chip', '📍 Solo ' + p.sucursal));
-  if (general && p.oculto) etiquetas.append(el('span', 'chip sin', 'Oculto en mi sucursal'));
-  if (general && p.precio_sucursal != null) etiquetas.append(el('span', 'chip', 'Precio general: ' + dinero.format(p.precio)));
-  if (p.porcion) etiquetas.append(el('span', 'chip', p.porcion));
-  if (p.extras.length) etiquetas.append(el('span', 'chip', p.extras.length === 1 ? '1 modificador' : `${p.extras.length} modificadores`));
-  info.append(etiquetas);
+/** Saca el formulario del platillo del editor y lo guarda (oculto) para volver a usarlo. */
+function platCerrarForm() {
+  if (platCab) { const sw = document.querySelector('.bp-disponible'); if (sw) $('barra-producto').append(sw); }
+  dlgProducto.append(formProducto); platCab = null;
+  limpiarVistaPrevia();
+  mp.editando = false; prBase = null;
+}
 
-  const acciones = el('div', 'prod-acciones');
-  if (general) {
-    acciones.append(controlesSucursal(p));
-    card.append(foto, info, acciones);
-    return card;
+function platPintarEditor() {
+  if (!platEd) return;
+  platCerrarForm();
+  platEd.replaceChildren();
+  const p = mp.nuevo ? null : productos.find((x) => x.id === mp.sel);
+  if (!mp.nuevo && !p) { platEd.append(el('p', 'ayuda ins-vacio', 'Elige un platillo de la lista para editarlo, o crea uno con «＋ Platillo».')); acActualizar(); return; }
+  if (p && esGerente && !p.propio) {   // carta general vista por el gerente: solo oculta el platillo o le cambia el precio en su sucursal
+    platEd.append(cabEditor({ titulo: p.nombre }), el('p', 'ayuda', 'Es un platillo de la carta general: aquí solo lo ocultas o le pones otro precio en tu sucursal.'), controlesSucursal(p));
+    return;
   }
-  const editar = el('button', 'btn', 'Editar');
-  editar.type = 'button';
-  editar.addEventListener('click', () => abrirFormulario(p));
-  const mismos = vistaProductos().filter((x) => x.categoria_id === p.categoria_id);
-  const idx = mismos.findIndex((x) => x.id === p.id);
-  const mover = el('div', 'mover');
-  mover.append(botonMover('▲', 'Subir platillo', idx <= 0, () => moverProducto(p, -1)), botonMover('▼', 'Bajar platillo', idx === mismos.length - 1, () => moverProducto(p, 1)));
-  acciones.append(interruptor(p), editar, mover);
+  mp.editando = true;
+  const titulo = p ? p.nombre : 'Nuevo platillo';
+  const cab = cabEditor({
+    titulo: $('dlg-titulo').textContent.startsWith('Nuevo platillo ·') ? $('dlg-titulo').textContent : titulo,
+    extra: document.querySelector('.bp-disponible'),
+    menu: p ? [{ texto: 'Eliminar', fn: () => $('f-eliminar').click() }] : null,
+    descartar: () => platIrA(() => { if (mp.nuevo) { mp.nuevo = null; mp.sel = null; platLista.pintar(); platPintarEditor(); } else abrirFormulario(productos.find((x) => x.id === mp.sel)); }),
+    guardar: () => $('f-guardar').click(), txtGuardar: p ? 'Guardar' : 'Agregar',
+  });
+  platCab = cab;
+  platEd.append(cab, formProducto);
+  acActualizar();
+  if (!p) setTimeout(() => $('f-nombre').focus(), 0);
+}
 
-  card.append(foto, info, acciones);
-  return card;
+function pintarLista() {
+  platMontar();
+  // Primera vez en este navegador: se abre solo la primera categoría para no mostrar todo cerrado
+  const g0 = platGrupos().filter((g) => g.items.length);
+  if (!yaGuardoAbiertas() && g0.length) { categoriasAbiertas.add(g0[0].k); guardarAbiertas(); mp.ab[g0[0].k] = true; }
+  if (mp.sel !== null && !mp.nuevo && !productos.some((x) => x.id === mp.sel)) { mp.sel = null; if (!mp.nuevo) platPintarEditor(); }
+  platLista.pintar();
 }
 
 /** Carta general, vista del gerente: ocultar el producto o ponerle otro precio solo en su sucursal. */
@@ -395,34 +403,6 @@ function controlesSucursal(p) {
   return caja;
 }
 
-function interruptor(p) {
-  const etiqueta = el('label', 'switch');
-  const casilla = document.createElement('input');
-  casilla.type = 'checkbox';
-  casilla.checked = p.disponible;
-  const deslizador = el('span', 'slider');
-  const texto = el('span', '', p.disponible ? 'Disponible' : 'Agotado');
-
-  casilla.addEventListener('change', async () => {
-    casilla.disabled = true;
-    const datos = new FormData();
-    datos.append('accion', 'disponibilidad');
-    datos.append('id', String(p.id));
-    datos.append('disponible', casilla.checked ? '1' : '0');
-    try {
-      await pedir(API + 'admin/productos.php', { method: 'POST', body: datos });
-      p.disponible = casilla.checked;
-      pintarLista();
-    } catch (err) {
-      casilla.checked = !casilla.checked;
-      casilla.disabled = false;
-      avisar(err.message, true);
-    }
-  });
-
-  etiqueta.append(casilla, deslizador, texto);
-  return etiqueta;
-}
 
 /* ------------------------------------------------------------------ */
 /*  Formulario de producto                                             */
@@ -694,7 +674,7 @@ const paginasPortal = [...document.querySelectorAll('dialog.pagina')];
    { sucio(): hay cambios sin guardar, guardar(): guarda y devuelve true si todo salió bien, bloqueado?(): impide guardar,
      extra?: { texto, fn } botón secundario (ej. Restablecer) }. Estructura para todas las páginas de ajustes nuevas. */
 const PAG = {};
-const regAbierto = () => { const d = paginasPortal.find((o) => o.open && PAG[o.id]); return d ? PAG[d.id] : null; };
+const regAbierto = () => { const d = paginasPortal.find((o) => o.open && PAG[o.id]); if (d) return PAG[d.id]; return platEditando() ? PAG['dlg-producto'] : null; };
 for (const d of paginasPortal) $('panel-contenido').append(d);   // dentro del área de contenido, junto a la lista
 
 /* Grupos desplegables del menú (Cliente / Tomar pedidos / Cocina): se recuerda cuáles están abiertos y el de la sección activa se abre solo */
@@ -854,8 +834,11 @@ function abrirFormulario(p = null, categoriaId = null) {
   $('f-eliminar').hidden = !p;
   $('f-eliminar').dataset.nombre = p ? p.nombre : '';
   prBase = productoSnap();
-  abrirPagina(dlgProducto, 'btn-productos');
-  mostrarBarraProducto();
+  mp.sel = p ? p.id : null; mp.nuevo = p ? null : { cat: categoriaId };
+  if (categoriaId !== null && !p) { mp.ab[String(categoriaId)] = true; categoriasAbiertas.add(String(categoriaId)); guardarAbiertas(); }
+  platPintarEditor();
+  prBase = productoSnap();   // ya con el formulario dentro de la pantalla
+  platLista.pintar();
 }
 
 $('btn-nuevo').addEventListener('click', () => abrirFormulario());
@@ -865,8 +848,7 @@ $('btn-nuevo').addEventListener('click', () => abrirFormulario());
   document.addEventListener('click', (ev) => { if (menuImp.open && !menuImp.contains(ev.target)) menuImp.open = false; });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') menuImp.open = false; });
 }
-$('f-cancelar').addEventListener('click', () => dlgProducto.close());
-dlgProducto.addEventListener('close', limpiarVistaPrevia);
+$('f-cancelar').addEventListener('click', () => { if (mp.nuevo) { mp.nuevo = null; mp.sel = null; } platLista.pintar(); platPintarEditor(); });
 // Cambios sin guardar del platillo: foto de la ficha tal como se abrió contra como está ahora
 let prBase = null;
 const productoSnap = () => JSON.stringify([
@@ -877,23 +859,18 @@ const productoSnap = () => JSON.stringify([
   fGruposOrden || [], $('f-foto').files.length, [...fDefectos].sort(),
 ]);
 PAG['dlg-producto'] = {
-  sucio: () => prBase !== null && dlgProducto.open && productoSnap() !== prBase,
+  sucio: () => platSucio(),
   guardar: async () => {
     $('f-guardar').click();
-    for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 150)); if (!dlgProducto.open) return true; if (!$('f-guardar').disabled && i > 2) break; }
-    return !dlgProducto.open;
+    for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 150)); if (!$('f-guardar').disabled && i > 2) break; }
+    return !platSucio();
   },
 };
 $('form-producto').addEventListener('input', () => acActualizar());
 $('form-producto').addEventListener('change', () => acActualizar());
 $('f-disponible').addEventListener('change', () => acActualizar());
-// Guardar / Eliminar / ✕ del platillo viven en la barra superior, a la derecha
-const mostrarBarraProducto = () => { $('barra-producto').hidden = !dlgProducto.open; if (!dlgProducto.open) prBase = null; $('bp-eliminar').hidden = $('f-eliminar').hidden; };
-$('bp-guardar').addEventListener('click', () => $('f-guardar').click());
-$('bp-eliminar').addEventListener('click', () => $('f-eliminar').click());
-$('bp-cerrar').addEventListener('click', () => dlgProducto.close());
-dlgProducto.addEventListener('close', mostrarBarraProducto);
-new MutationObserver(() => { $('bp-guardar').disabled = $('f-guardar').disabled; $('bp-guardar').textContent = $('f-guardar').textContent; }).observe($('f-guardar'), { attributes: true, childList: true, characterData: true, subtree: true });
+// Guardar / Eliminar viven en el encabezado del editor (derecha de la lista); el interruptor «Disponible» se mueve ahí también
+new MutationObserver(() => { const g = platCab && platCab.querySelector('[data-rol=guardar]'); if (g) g.disabled = $('f-guardar').disabled; }).observe($('f-guardar'), { attributes: true, attributeFilter: ['disabled'] });
 
 $('f-foto').addEventListener('change', () => {
   limpiarVistaPrevia();
@@ -999,9 +976,10 @@ $('f-eliminar').addEventListener('click', async () => {
   datos.append('id', id);
   try {
     await pedir(API + 'admin/productos.php', { method: 'POST', body: datos });
-    dlgProducto.close();
+    mp.sel = null; mp.nuevo = null; platCerrarForm();
     await cargarCatalogo();
-    avisar('Producto eliminado');
+    platPintarEditor();
+    avisar('Platillo eliminado');
   } catch (err) {
     $('f-error').textContent = err.message;
   }
@@ -2054,7 +2032,7 @@ function acActualizar() {
   if (!barra) return;
   const prod = !!r && r === PAG['dlg-producto'];
   barra.hidden = !r || prod;
-  const pend = $('bp-pendiente'); if (pend) pend.hidden = !(prod && r.sucio());
+  if (platCab) platCab.marcar(platSucio());
   if (!r || prod) return;
   const sucio = !!r.sucio();
   $('ac-guardar').disabled = !sucio || !!(r.bloqueado && r.bloqueado());

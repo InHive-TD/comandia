@@ -578,34 +578,6 @@ function panelCorreccion(d) {
 /* ===== Insumos: lista por categoría (izquierda) + editor (derecha) ===== */
 const INS_FILTROS = [['todos', 'Todos'], ['costo', 'Sin costo'], ['prov', 'Sin proveedor'], ['min', 'Sin mínimo'], ['off', 'Deshabilitados']];
 const INS_EMBUDO = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-let insMenusListo = false;
-
-/** Botón con menú desplegable chico. `itemsFn` devuelve [{texto, fn|href, marcado, extra, titulo}] o 'sep'; se evalúa al abrir. */
-function menuFlotante(btn, itemsFn) {
-  if (!insMenusListo) { insMenusListo = true; document.addEventListener('click', () => document.querySelectorAll('.ins-menu').forEach((m) => { m.hidden = true; })); }
-  const env = el('span', 'ins-rel'); const caja = el('div', 'ins-menu'); caja.hidden = true;
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const abrir = caja.hidden;
-    document.querySelectorAll('.ins-menu').forEach((m) => { m.hidden = true; });
-    if (!abrir) return;
-    caja.replaceChildren();
-    for (const it of itemsFn()) {
-      if (it === 'sep') { caja.append(el('hr')); continue; }
-      const f = it.href ? el('a', 'ins-menu-it') : el('button', 'ins-menu-it');
-      if (it.href) { f.href = it.href; f.download = ''; } else f.type = 'button';
-      if (it.titulo) f.title = it.titulo;
-      f.append(el('span', '', (it.marcado ? '✓ ' : '') + it.texto));
-      if (it.extra !== undefined) f.append(el('small', '', String(it.extra)));
-      f.addEventListener('click', () => { caja.hidden = true; if (it.fn) it.fn(); });
-      caja.append(f);
-    }
-    caja.hidden = false;
-  });
-  env.append(btn, caja);
-  return env;
-}
-
 /** Ventana chica para editar una categoría de insumos: cambiar su nombre o eliminarla (sus insumos pasan a «Otros»). */
 function abrirEditarCategoria(nombreActual, cuantos, S) {
   const d = document.createElement('dialog'); d.className = 'dlg-confirmar dlg-cat';

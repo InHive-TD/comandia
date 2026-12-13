@@ -1737,3 +1737,13 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-der-col { min-width: 0; }
 .ins-barra { margin: 0 0 .4rem; min-height: 36px; }
 #inv-titulo[hidden] { display: none; }
+
+/* ===== Platillos: lista + editor (mismo formato que Insumos) ===== */
+.plat-cols .ins-arbol { max-height: calc(100vh - 210px); }
+.ins-der #form-producto { padding: 0; margin: 0; max-width: none; width: auto; box-shadow: none; border: 0; background: transparent; }
+.ins-der #form-producto > h2, .ins-der #form-producto > .acciones-dialogo { display: none; }
+.ins-der .bp-disponible { margin: 0; font-size: .88rem; }
+.ins-der #form-producto .pf-grid { gap: .6rem; }
+.ins-der #form-producto .vista-previa { max-height: 120px; }
+.ins-barra .filtro-carta { margin: 0; font-size: .85rem; display: inline-flex; align-items: center; gap: .3rem; }
+.ins-barra .filtro-carta select { height: 36px; max-width: 220px; padding: 0 8px; }
