@@ -1734,3 +1734,6 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .dlg-cat input { min-height: 36px; height: 36px; }
 .dlg-cat .acciones-dialogo { gap: 6px; margin-top: .2rem; }
 .dlg-cat .acciones-dialogo .btn { flex: 1 1 0; padding: 4px 10px; }
+.ins-der-col { min-width: 0; }
+.ins-barra { margin: 0 0 .4rem; min-height: 36px; }
+#inv-titulo[hidden] { display: none; }
