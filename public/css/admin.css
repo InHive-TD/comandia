@@ -1790,3 +1790,17 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-prod { margin-top: .8rem; padding: .6rem .8rem; border: 1px solid #e3dbd0; border-radius: 10px; display: flex; flex-direction: column; gap: .4rem; background: #fff; }
 .ins-prod-fila { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .ins-prod .ayuda { margin: 0; }
+
+/* Sección «Receta (opcional)» al final del formulario de un platillo o preparado */
+.rc-sec { margin-top: .8rem; border: 1px solid #e3dbd0; border-radius: 10px; background: #fff; }
+.rc-sec[hidden] { display: none; }
+.rc-sec-cab { display: flex; align-items: center; gap: .5rem; padding: .45rem .7rem; cursor: pointer; list-style: none; font-size: .95rem; }
+.rc-sec-cab::-webkit-details-marker { display: none; }
+.rc-sec-cab::before { content: '▸'; font-size: .8rem; }
+.rc-sec[open] > .rc-sec-cab::before { content: '▾'; }
+.rc-sec-tit { font-weight: 600; }
+.rc-sec-op { font-size: .78rem; opacity: .65; }
+.rc-sec-res { margin-left: auto; font-size: .8rem; opacity: .85; }
+.rc-sec-cuerpo { padding: .2rem .7rem .7rem; display: flex; flex-direction: column; gap: .4rem; align-items: flex-start; }
+.rc-sec-cuerpo > div { width: 100%; }
+.rc-sec-cuerpo .ayuda { margin: 0; }

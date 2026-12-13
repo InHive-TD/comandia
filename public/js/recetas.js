@@ -263,6 +263,53 @@ function rcNuevo(grupo) {
     } catch (e) { err.textContent = e.message; si.disabled = false; }
   });
 }
+/** Sección «Receta (opcional)» para el final del formulario de un platillo o de un preparado. Se guarda junto con el registro.
+ *  o = { tab: 'platillos'|'preps', id (null si es nuevo), precio(): número, rend(): número, unidad(): texto }  →  { el, sucio(), valida(), guardar(id) } */
+function rcSeccion(o) {
+  const caja = el('details', 'rc-sec'); caja.hidden = true;
+  const sm = el('summary', 'rc-sec-cab');
+  const tit = el('span', 'rc-sec-tit', o.tab === 'preps' ? 'Receta de una tanda' : 'Receta');
+  const resumen = el('span', 'rc-sec-res');
+  sm.append(tit, el('span', 'rc-sec-op', 'opcional'), tipInv(o.tab === 'preps' ? 'Los ingredientes que se gastan al preparar UNA tanda completa (la que rinde lo indicado arriba). Los platillos que lo usen descuentan la parte proporcional.' : 'Los insumos que gasta UNA porción. Sirve para calcular el costo, el margen y descontar el inventario. Puedes dejarla vacía y llenarla después.'), resumen);
+  const cuerpo = el('div', 'rc-sec-cuerpo'); const cont = el('div', 'rc-lineas'); const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+  const mas = el('button', 'btn chico', '＋ Ingrediente'); mas.type = 'button';
+  const pie = el('p', 'ayuda', 'Se guarda junto con ' + (o.tab === 'preps' ? 'el preparado' : 'el platillo') + '.');
+  cuerpo.append(cont, mas, err, pie); caja.append(sm, cuerpo);
+  let listo = false, snap = '[]';
+  const ctx = { tab: () => o.tab, editando: () => (o.id ? { id: o.id } : null), total: () => { pintaRes(); if (listo) caja.dispatchEvent(new Event('input', { bubbles: true })); } };
+  const leer = () => [...cont.children].map((f) => f.leer()).filter(Boolean);
+  const firma = () => JSON.stringify(leer().map((l) => [l.insumo_id, l.cantidad, l.unidad, l.merma]));
+  function pintaRes() {
+    const ls = leer().filter((l) => l.ok);
+    if (!ls.length) { resumen.textContent = ''; return; }
+    const costo = rcCosto(ls);
+    if (o.tab === 'preps') { const r = o.rend(); resumen.textContent = `Tanda ${rcMoneda(costo)}${r > 0 ? ` · ${rcMoneda(costo / r)} por ${RC_TXT[o.unidad()] || o.unidad()}` : ''}`; }
+    else { const pr = o.precio(); resumen.textContent = `Costo por porción ${rcMoneda(costo)}${pr > 0 ? ` · Margen ${Math.round(((pr - costo) / pr) * 100)}%` : ''}`; }
+  }
+  mas.addEventListener('click', () => cont.append(rcFila(null, ctx)));
+  (async () => {
+    try { await rcCargar(); } catch { return; }   // sin permiso o Recetas apagado: la sección no aparece
+    if ($('btn-recetas').hidden || !caja.isConnected) return;
+    const x = o.id ? (o.tab === 'preps' ? rc.datos.insumos.find((i) => i.id === o.id) : rc.datos.platillos.find((i) => i.id === o.id)) : null;
+    const ls = x ? x.lineas : [];
+    for (const l of ls) cont.append(rcFila(l, ctx));
+    cont.append(rcFila(null, ctx));
+    snap = firma(); listo = true; caja.hidden = false; caja.open = !ls.length; pintaRes();
+  })();
+  return {
+    el: caja,
+    sucio: () => listo && firma() !== snap,
+    valida: () => (listo && leer().some((l) => !l.ok) ? 'En la receta, cada ingrediente necesita un insumo, una cantidad mayor a 0 y una merma de 0 a 90 (o borra la fila).' : null),
+    refrescar: pintaRes,
+    guardar: async (id) => {
+      if (!listo || firma() === snap) return;
+      const lineas = leer().map((l) => ({ insumo_id: l.insumo_id, cantidad: l.cantidad, unidad: l.unidad, merma: l.merma }));
+      try { await enviarJson(API + 'admin/recetas.php', o.tab === 'preps' ? { accion: 'receta_prep', insumo_id: id, lineas } : { accion: 'receta_platillo', producto_id: id, lineas }); }
+      catch (e) { throw new Error('Se guardó, pero la receta no: ' + e.message); }
+      snap = firma();
+    },
+  };
+}
 window.rcRegreso = null;
 function rcNuevoCompleto(grupo) {
   const tab = rc.tab;
@@ -343,24 +390,31 @@ function rcPintar() {
 /* ---- Editor de una receta ---- */
 
 /** Selector de insumo de una línea de receta: desplegable estándar (categorías colapsables, búsqueda y «＋ Crear insumo…» al final). */
-function rcSelectorInsumo() {
+const RC_CTX_PAG = { tab: () => rc.tab, editando: () => rc.editando, total: () => rcTotal() };
+function rcSelectorInsumo(ctx = RC_CTX_PAG) {
   return selectorColapsable({
     vacio: 'Elige un insumo…',
     etiqueta: (v) => rcInsumo(Number(v))?.nombre ?? null,
     grupos: () => {
       const porCat = new Map();
       for (const i of rc.datos.insumos) {
-        if (rc.tab === 'preps' && rc.editando && i.id === rc.editando.id) continue;
+        if (ctx.tab() === 'preps' && ctx.editando() && i.id === ctx.editando().id) continue;
         const c = i.preparacion ? 'Preparados' : (i.categoria || 'Sin categoría');
         if (!porCat.has(c)) porCat.set(c, []);
         porCat.get(c).push([i.id, i.nombre]);
       }
       return [...porCat].map(([etiqueta, items]) => ({ etiqueta, items }));
     },
-    crear: { texto: '＋ Crear insumo…', fn: (q) => rcCrearInsumo(q) },
+    crear: { texto: '＋ Crear insumo…', fn: (q) => rcCrearInsumoCompleto(q) },
   });
 }
-/** Ventana para crear un insumo sin salir de la receta. Devuelve el id nuevo o null. */
+/** «＋ Crear insumo…»: abre el formulario COMPLETO de Inventario → Insumos (el mismo) y devuelve el id nuevo. */
+async function rcCrearInsumoCompleto(nombreInicial) {
+  const id = await abrirAltaInsumo(nombreInicial);
+  if (id) await rcCargar();
+  return id;
+}
+/** Ventana sencilla (ya no se usa; queda por compatibilidad) para crear un insumo sin salir de la receta. Devuelve el id nuevo o null. */
 function rcCrearInsumo(nombreInicial) {
   return new Promise((resolver) => {
     const d = document.createElement('dialog'); d.className = 'dlg-confirmar';
@@ -389,20 +443,21 @@ function rcCrearInsumo(nombreInicial) {
     });
   });
 }
-function rcFila(l) {
-  const esExtra = rc.tab === 'extras';
+function rcFila(l, ctx = RC_CTX_PAG) {
+  const esExtra = ctx.tab() === 'extras';
   const f = el('div', 'rc-linea' + (esExtra ? ' con-modo' : ''));
   let modo = null;
   if (esExtra) { modo = el('select'); modo.append(new Option('Suma', 'suma'), new Option('Resta', 'resta')); modo.value = l?.modo || 'suma'; f.append(modo); }
-  const ins = rcSelectorInsumo();
+  const ins = rcSelectorInsumo(ctx);
   const cant = el('input'); cant.type = 'text'; cant.inputMode = 'decimal'; cant.placeholder = 'Cant.'; cant.setAttribute('aria-label', 'Cantidad');
   const uni = el('select'); uni.setAttribute('aria-label', 'Unidad'); let uniPrevia = '';
   const merma = el('input'); merma.type = 'text'; merma.inputMode = 'decimal'; merma.placeholder = '% merma'; merma.title = 'Merma al limpiar o preparar: si rinde 90 %, escribe 10'; merma.setAttribute('aria-label', 'Porcentaje de merma');
-  const quitar = el('button', 'btn chico', '🗑'); quitar.type = 'button'; quitar.title = 'Quitar'; quitar.addEventListener('click', () => { f.remove(); rcTotal(); });
+  const quitar = el('button', 'btn chico', '🗑'); quitar.type = 'button'; quitar.title = 'Quitar'; quitar.addEventListener('click', () => { f.remove(); ctx.total(); });
   const poner = (idIns, unidadSel) => {
     const i = rcInsumo(Number(idIns)); uni.replaceChildren();
     for (const u of rcUnidades(i)) uni.append(new Option(RC_TXT[u] || u, u));
     if (unidadSel && [...uni.options].some((o) => o.value === unidadSel)) uni.value = unidadSel;
+    else if (i && [...uni.options].some((o) => o.value === i.unidad)) uni.value = i.unidad;   // por defecto, la unidad propia del insumo
     if (i && rcFaltanPuentes(i)) uni.append(new Option('＋ Convertir a otra medida…', '__puente'));
     uni.append(new Option('＋ Nueva unidad…', '__nueva'));
     uniPrevia = uni.value;
@@ -412,8 +467,8 @@ function rcFila(l) {
     const m = l.unidad ? { v: l.cantidad, u: l.unidad } : i ? rcMostrar(l.cantidad, i.unidad) : { v: l.cantidad, u: 'g' };
     poner(l.insumo_id, m.u); cant.value = String(m.v); if (l.merma > 0) merma.value = String(l.merma);
   } else poner('', null);
-  ins.addEventListener('change', () => { poner(ins.value, null); const mi = rcInsumo(Number(ins.value)); if (mi && mi.merma_pct > 0 && merma.value === '') merma.value = String(mi.merma_pct); rcTotal(); });
-  cant.addEventListener('input', rcTotal); uni.addEventListener('change', async () => { if (uni.value === '__puente') { const mi = rcInsumo(Number(ins.value)); if (mi && await abrirPuentes(mi)) poner(ins.value, uniPrevia); else uni.value = uniPrevia; } else if (uni.value === '__nueva') { const mi = rcInsumo(Number(ins.value)); const n = await abrirNuevaUnidad('', mi ? (U_FAMILIA[mi.unidad] || null) : null); poner(ins.value, n || uniPrevia); } else uniPrevia = uni.value; rcTotal(); }); merma.addEventListener('input', rcTotal); if (modo) modo.addEventListener('change', rcTotal);
+  ins.addEventListener('change', () => { poner(ins.value, null); const mi = rcInsumo(Number(ins.value)); if (mi && mi.merma_pct > 0 && merma.value === '') merma.value = String(mi.merma_pct); ctx.total(); });
+  cant.addEventListener('input', () => ctx.total()); uni.addEventListener('change', async () => { if (uni.value === '__puente') { const mi = rcInsumo(Number(ins.value)); if (mi && await abrirPuentes(mi)) poner(ins.value, uniPrevia); else uni.value = uniPrevia; } else if (uni.value === '__nueva') { const mi = rcInsumo(Number(ins.value)); const n = await abrirNuevaUnidad('', mi ? (U_FAMILIA[mi.unidad] || null) : null); poner(ins.value, n || uniPrevia); } else uniPrevia = uni.value; ctx.total(); }); merma.addEventListener('input', () => ctx.total()); if (modo) modo.addEventListener('change', () => ctx.total());
   f.append(ins, cant, uni, merma, quitar);
   f.leer = () => {
     const i = rcInsumo(Number(ins.value)); const v = Number(String(cant.value).replace(',', '.')); const m = Number(String(merma.value).replace(',', '.')) || 0;

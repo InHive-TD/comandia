@@ -330,7 +330,9 @@ function platCerrarForm() {
   dlgProducto.append(formProducto); platCab = null;
   limpiarVistaPrevia();
   mp.editando = false; prBase = null;
+  if (platRec) { platRec.el.remove(); platRec = null; }
 }
+let platRec = null;   // sección «Receta (opcional)» incrustada al final del formulario
 
 function platPintarEditor() {
   if (!platEd) return;
@@ -353,6 +355,11 @@ function platPintarEditor() {
   });
   platCab = cab;
   platEd.append(cab, formProducto);
+  if (!esGerente && typeof rcSeccion === 'function') {
+    platRec = rcSeccion({ tab: 'platillos', id: p ? p.id : null, precio: () => Number(String($('f-precio').value).replace(',', '.')) || 0 });
+    formProducto.append(platRec.el);
+    $('f-precio').addEventListener('input', () => platRec && platRec.refrescar());
+  }
   acActualizar();
   if (!p) setTimeout(() => $('f-nombre').focus(), 0);
 }
@@ -857,6 +864,7 @@ const productoSnap = () => JSON.stringify([
   [...$('f-extras').querySelectorAll('input[type=checkbox]')].map((c) => c.checked),
   [...$('f-extras').querySelectorAll('input.precio-extra-prod')].map((c) => c.value),
   fGruposOrden || [], $('f-foto').files.length, [...fDefectos].sort(),
+  platRec && platRec.sucio() ? 'receta' : '',
 ]);
 PAG['dlg-producto'] = {
   inline: true, avisar: (s) => { if (platCab) platCab.marcar(s); },
@@ -922,6 +930,7 @@ formProducto.addEventListener('submit', async (ev) => {
 
   try {
     const id = $('f-id').value;
+    const errRec = platRec && platRec.valida(); if (errRec) throw new Error(errRec);
     const datos = new FormData();
     datos.append('accion', id ? 'actualizar' : 'crear');
     if (id) datos.append('id', id);
@@ -953,6 +962,7 @@ formProducto.addEventListener('submit', async (ev) => {
     }
 
     const resp = await pedir(API + 'admin/productos.php', { method: 'POST', body: datos });
+    if (platRec) await platRec.guardar(Number(id || (resp && resp.id)));
     categoriasAbiertas.add($('f-categoria').value); guardarAbiertas();   // al volver a la lista, esa categoría se ve abierta con el platillo
     await cargarCatalogo();
     // Se queda dentro del platillo: se vuelve a cargar tal como quedó guardado (y un platillo nuevo pasa a ser «Editar»)

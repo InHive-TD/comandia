@@ -345,7 +345,7 @@ function formInsumo(i, opts = {}) {
   const d = inv.datos;
   const cabeza = (txt, tip) => { const h = el('span', 'ins-cab'); h.append(txt, tip); return h; };
   const paso = (n, titulo, nota) => { const h = el('p', 'ins-paso'); h.append(document.createTextNode(titulo)); if (nota) h.append(el('small', 'ayuda', nota)); return h; };
-  const nombre = entrada('text', i?.nombre, { maxLength: 80, placeholder: 'Ej. Tortilla de maíz' });
+  const nombre = entrada('text', i?.nombre ?? opts.nombre ?? '', { maxLength: 80, placeholder: 'Ej. Tortilla de maíz' });
   const cat = selectorAgregable(d.categorias.map((c) => [c, c]), i?.categoria || opts.categoria || 'Otros', { agregar: '＋ Agregar categoría…', placeholder: 'Ej. Carnes, Abarrotes, Lácteos', permitir: d.puede_editar_catalogo });
 
   /* Unidad: se guarda todo en ella (existencias, costo, recetas). Se elige por tipo de medida; el selector interno conserva toda la lógica de conversión. */
@@ -478,10 +478,14 @@ function formInsumo(i, opts = {}) {
   if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases || i.densidad || i.pieza_gramos || (i.equiv && Object.keys(i.equiv).length))) det.open = true;
   sincFamilia(); pinta();
 
+  const sal = opts.alError || invError;
+  const recSec = opts.preparado && typeof rcSeccion === 'function' ? rcSeccion({ tab: 'preps', id: i?.id ?? null, rend: () => Number(String(rend.value).replace(',', '.')) || 0, unidad: () => valorUni() }) : null;
+  if (recSec) { f.append(recSec.el); rend.addEventListener('input', () => recSec.refrescar()); f.recSec = recSec; }
   const guardar = async () => {
-    invError('');
+    sal('');
+    const errRec = recSec && recSec.valida(); if (errRec) { sal(errRec); return; }
     const lp = pres.leer();
-    if (lp.some((x) => !x.ok)) { invError('Cada presentación necesita en qué se compra y cuánto trae, en una unidad que se pueda convertir a la del insumo (o quítala).'); return; }
+    if (lp.some((x) => !x.ok)) { sal('Cada presentación necesita en qué se compra y cuánto trae, en una unidad que se pueda convertir a la del insumo (o quítala).'); return; }
     try {
       if (!i && nombre.value.trim()) {
         const par = (await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_similares', nombre: nombre.value })).similares;
@@ -490,10 +494,11 @@ function formInsumo(i, opts = {}) {
       const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, envases: envases.checked, densidad: dens.value, equiv: equivs.filter((q) => q.un.value).map((q) => ({ unidad: q.un.value, cantidad: q.ct.value, en: q.base.value })), pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: await Promise.all(lp.map(async (x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio, proveedor_id: await x.prov.resolver(), marca: x.marca, sku: x.sku, util_pct: x.util_pct }))) });
+      if (recSec) await recSec.guardar(idIns);
       if (opts.alGuardar) opts.alGuardar(idIns, cat.value);
       avisar(opts.preparado ? (i ? 'Preparado actualizado' : 'Preparado agregado') : (i ? 'Insumo actualizado' : 'Insumo agregado'));
-      await cargarInventario();
-    } catch (err) { invError(err.message); }
+      if (!opts.sinRepintar) await cargarInventario();
+    } catch (err) { sal(err.message); }
   };
   const archivar = async () => { if (await confirmar('¿Archivar ' + i.nombre + '? Conserva su historial.')) invEnviar({ accion: 'insumo_archivar', id: i.id }, 'Insumo archivado'); };
   if (opts.externo) { f.guardar = guardar; f.archivar = archivar; return f; }
@@ -502,6 +507,27 @@ function formInsumo(i, opts = {}) {
   if (i) fila.append(boton('Archivar', archivar));
   f.append(fila);
   return f;
+}
+/** Alta completa de un insumo (el MISMO formulario de Inventario → Insumos) en una ventana, desde cualquier pantalla. Devuelve el id creado o null. */
+async function abrirAltaInsumo(nombreInicial = '') {
+  try {
+    if (!inv.sucursales.length) inv.sucursales = (await pedir(API + 'admin/sucursales.php')).sucursales.filter((s) => s.activa);
+    if (!inv.sucs.length) { const pr = inv.sucursales.find((x) => x.principal) || inv.sucursales[0]; inv.sucs = [String(pr?.id ?? '')]; inv.sucursal = inv.sucs[0]; }
+    inv.datos = await pedir(API + 'admin/inventario.php?sucursal=' + inv.sucursal);
+  } catch (e) { avisar(e.message, true); return null; }
+  return new Promise((resolver) => {
+    const dlg = el('dialog', 'dlg-ancho'); const caja = el('div', 'formulario dialogo'); dlg.append(caja);
+    const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+    let nuevoId = null;
+    const form = formInsumo(null, { externo: true, nombre: nombreInicial, sinRepintar: true, alError: (m) => { err.textContent = m; }, alGuardar: (id) => { nuevoId = id; } });
+    const no = boton('Cancelar', () => dlg.close(), 'btn');
+    const si = boton('Agregar insumo', async () => { await form.guardar(); if (nuevoId) dlg.close(); }, 'btn principal');
+    const fila = el('div', 'acciones-dialogo'); fila.append(no, si);
+    caja.append(el('h3', '', 'Nuevo insumo'), form, err, fila);
+    dlg.addEventListener('close', () => { dlg.remove(); resolver(nuevoId); });
+    document.body.append(dlg); dlg.showModal();
+    setTimeout(() => { const t = form.querySelector('input[type=text]'); if (t) t.focus(); }, 0);
+  });
 }
 /** Signo de información con texto al pasar el cursor (mismo estilo que en el resto del panel). */
 function tipInv(texto) { const t = el('span', 'tip', 'i'); t.dataset.tip = texto; t.tabIndex = 0; return t; }
