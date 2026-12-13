@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612131539">
+  <link rel="stylesheet" href="../css/admin.css?v=202612131545">
   <link rel="stylesheet" href="../css/tablero.css?v=202612131100">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -668,13 +668,8 @@
 
   <dialog id="dlg-conjuntos" class="dlg-ancho pagina">
     <div class="formulario dialogo">
-      <div class="cat-barra" id="cn-barra">
-        <input id="cn-buscar" type="search" class="buscar-platillo" placeholder="Buscar conjunto" aria-label="Buscar conjunto" autocomplete="off">
-        <span id="cn-expandir" class="cat-barra"></span>
-        <span class="info-i" title="Listas con nombre de categorías y platillos que se reutilizan en reglas: los combos las usan para llenar sus espacios y las promociones y cupones para saber a qué aplican. Si cambias un conjunto, cambian todos los que lo usan. Cada sucursal puede tener su propia lista.">ⓘ</span>
-        <span class="barra-der"><button id="cn-nuevo" class="btn chico principal" type="button">＋ Nuevo</button></span>
-      </div>
-      <div id="cn-lista" class="ex-lista"></div>
+      <div id="cn-lista"></div>
+      <button id="cn-nuevo" class="btn chico principal" type="button" title="Crear un conjunto nuevo" hidden>＋ Conjunto</button>
       <p id="cn-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="cn-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
@@ -686,7 +681,7 @@
       <p class="ayuda">Un precio fijo con espacios a elegir (ej. 3 tacos + 1 refresco). Tú pones el precio base y los asignas a las sucursales donde se venden; cada sucursal puede tener su propio precio.</p>
       <label class="switch"><input id="cb-activo" type="checkbox"><span class="slider"></span><span>🍱 Combos activados <span class="tip" tabindex="0" data-tip="Apagado, ningún combo se vende aunque estén creados. Encendido, se venden los que estén activos, asignados a la sucursal y dentro de su día y horario.">i</span></span></label>
       <div id="cb-lista"></div>
-      <div class="ex-botones"><button id="cb-nuevo" class="btn" type="button">＋ Nuevo combo</button></div>
+      <div class="ex-botones" hidden><button id="cb-nuevo" class="btn chico principal" type="button" title="Crear un combo nuevo">＋ Combo</button></div>
       <p id="cb-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="cb-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
@@ -700,7 +695,7 @@
       <div class="hr-horas"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
       <p id="hr-aviso" class="ayuda hr-aviso" hidden></p>
       <div id="hr-lista"></div>
-      <div class="ex-botones"><button id="hr-nuevo" class="btn" type="button">＋ Nuevo turno</button></div>
+      <div class="ex-botones" hidden><button id="hr-nuevo" class="btn chico principal" type="button" title="Crear un turno nuevo">＋ Turno</button></div>
       <p id="hr-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="hr-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
@@ -1413,13 +1408,13 @@
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
-  <script src="../js/maestro.js?v=202612131539"></script>
+  <script src="../js/maestro.js?v=202612131540"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612131539"></script>
+  <script src="../js/admin.js?v=202612131545"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
-  <script src="../js/inventario.js?v=202612131539"></script>
+  <script src="../js/inventario.js?v=202612131545"></script>
   <script src="../js/jornada.js?v=202612131100"></script>
-  <script src="../js/recetas.js?v=202612131539"></script>
+  <script src="../js/recetas.js?v=202612131545"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>

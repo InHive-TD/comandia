@@ -5096,7 +5096,6 @@ promoBtnNueva.addEventListener('click', () => {
   promoUI.lista.append(t.item); promoUI.panel.append(t.el); promoSelec(t);
   t.el.querySelector('input[type=text]').focus(); acActualizar();
 });
-$('cn-buscar').addEventListener('input', cnBarra);
 $('btn-promos').addEventListener('click', async () => {
   $('promo-error').textContent = '';
   try { await promoCargar(); } catch (err) { avisar(err.message, true); return; }
@@ -5316,10 +5315,12 @@ function comboPintar() {
   $('cb-activo').checked = comboDatos.activo;
   // Barra lateral (＋ Nuevo combo y la lista) y, a la derecha, el editor del elegido
   const lat = el('div', 'promo-lateral'), lista = el('div', 'promo-items'), panel = el('div', 'promo-panel');
-  lat.append(comboBtnNueva, lista); cont.append(lat, panel); comboUI = { lista, panel };
+  const pb = promoBuscador(comboBtnNueva, () => comboTarjetas);
+  lat.append(pb.fila, lista); cont.append(lat, panel); comboUI = { lista, panel, pb };
   for (const k of comboDatos.combos) { const t = comboTarjeta(k); comboTarjetas.push(t); lista.append(t.item); panel.append(t.el); }
-  if (!comboDatos.combos.length) panel.append(el('p', 'ayuda', comboDatos.puede_editar ? 'Todavía no hay combos. Crea el primero con «＋ Nuevo combo».' : 'Todavía no hay combos asignados a tu sucursal.'));
+  if (!comboDatos.combos.length) panel.append(el('p', 'ayuda', comboDatos.puede_editar ? 'Todavía no hay combos. Crea el primero con «＋ Combo».' : 'Todavía no hay combos asignados a tu sucursal.'));
   comboSelec(comboTarjetas.find((x) => previo && x.id === previo) || comboTarjetas[0] || null);
+  comboUI.pb.aplicar();
   const edita = comboDatos.puede_editar;
   $('cb-activo').disabled = !edita; comboBtnNueva.disabled = !edita;
   $('cb-activo').closest('label').hidden = true;   // el interruptor vive en Ofertas → Ajustes
@@ -5354,7 +5355,7 @@ $('cb-activo').addEventListener('change', () => acActualizar());
 comboBtnNueva.addEventListener('click', () => {
   const t = comboTarjeta({ nombre: '', precio: '', activo: true }); comboTarjetas.push(t);
   if (comboUI.panel.querySelector(':scope > p.ayuda')) comboUI.panel.replaceChildren();
-  comboUI.lista.append(t.item); comboUI.panel.append(t.el); comboSelec(t);
+  comboUI.pb.limpiar(); comboUI.lista.append(t.item); comboUI.panel.append(t.el); comboSelec(t);
   t.el.querySelector('input[type=text]').focus(); acActualizar();
 });
 $('btn-combos').addEventListener('click', async () => {
@@ -5486,9 +5487,10 @@ function hrPintar() {
   const previo = hrActual ? hrActual.id : null;
   const cont = $('hr-lista'); cont.replaceChildren(); hrTarjetas = []; hrBorrados = []; hrActual = null; cont.className = 'promo-maestro';
   const lat = el('div', 'promo-lateral'), lista = el('div', 'promo-items'), panel = el('div', 'promo-panel');
-  lat.append(hrNuevoBtn, lista); cont.append(lat, panel); hrUI = { lista, panel };
+  const pb = promoBuscador(hrNuevoBtn, () => hrTarjetas);
+  lat.append(pb.fila, lista); cont.append(lat, panel); hrUI = { lista, panel, pb };
   for (const h of hrDatos.horarios) { const t = hrTarjeta(h); hrTarjetas.push(t); lista.append(t.item); panel.append(t.el); }
-  if (!hrDatos.horarios.length) panel.append(el('p', 'ayuda', hrDatos.puede_editar ? 'Todavía no hay turnos. Crea el primero con «＋ Nuevo turno». Mientras no haya, todo se vende todo el día.' : 'Todavía no hay turnos en tu sucursal.'));
+  if (!hrDatos.horarios.length) panel.append(el('p', 'ayuda', hrDatos.puede_editar ? 'Todavía no hay turnos. Crea el primero con «＋ Turno». Mientras no haya, todo se vende todo el día.' : 'Todavía no hay turnos en tu sucursal.'));
   hrSelec(hrTarjetas.find((x) => previo && x.id === previo) || hrTarjetas[0] || null);
   hrNuevoBtn.disabled = !hrDatos.puede_editar;
   hrBase = hrSnap();
@@ -5513,7 +5515,7 @@ PAG['dlg-horarios'] = { sucio: hrSucio, guardar: hrGuardar };
 hrNuevoBtn.addEventListener('click', () => {
   const t = hrTarjeta({ nombre: '', hora_ini: '', hora_fin: '', activo: true }); hrTarjetas.push(t);
   if (hrUI.panel.querySelector(':scope > p.ayuda')) hrUI.panel.replaceChildren();
-  hrUI.lista.append(t.item); hrUI.panel.append(t.el); hrSelec(t);
+  hrUI.pb.limpiar(); hrUI.lista.append(t.item); hrUI.panel.append(t.el); hrSelec(t);
   t.el.querySelector('input[type=text]').focus(); acActualizar();
 });
 $('btn-horarios').addEventListener('click', async () => {
@@ -5672,10 +5674,9 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio, opts) {
 
 function cnTarjeta(k) {
   const cambio = () => { resumen(); acActualizar(); };
-  const d = el('details', 'cat-grupo');
-  const sm = el('summary', 'cat-resumen'); const tt = el('span', 'cat-nombre'); const rs = el('span', 'chip');
-  sm.append(tt, rs); d.append(sm);
-  const cuerpo = el('div', 'desp-cuerpo');
+  const d = el('div', 'promo-editor');
+  const item = el('button', 'promo-item'); item.type = 'button'; const tt = el('span', 'promo-item-nombre'); const rs = el('span', 'promo-item-sub'); item.append(tt, rs);
+  const cuerpo = el('div', 'promo-cuerpo');
   const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 60; nombre.value = k.nombre || ''; nombre.placeholder = 'Ej. Tacos';
   const ln = el('label', 'promo-campo'); const msgNombre = el('span', 'campo-msg'); msgNombre.hidden = true; ln.append(el('span', 'fa-et', 'Nombre'), nombre, msgNombre);
   const arbol = cnArbol(cnDatos.categorias, cnDatos.productos, k.categorias || [], k.productos || [], k.modificadores || {}, cambio);
@@ -5715,13 +5716,13 @@ function cnTarjeta(k) {
   const limpiar = () => { nombre.classList.remove('campo-error'); msgNombre.hidden = true; msgArbol.hidden = true; };
   nombre.addEventListener('input', () => { limpiar(); cambio(); });
   const t = {
-    id: k.id || null, el: d,
+    id: k.id || null, el: d, item,
     /** Revisa lo obligatorio antes de guardar: marca el campo en rojo, abre la tarjeta y devuelve el aviso (o null si está completo). */
     validar: () => {
       limpiar();
       const v = arbol.leer();
-      if (!nombre.value.trim()) { nombre.classList.add('campo-error'); msgNombre.textContent = 'Falta el nombre del conjunto.'; msgNombre.hidden = false; d.open = true; nombre.focus(); return 'Falta el nombre de un conjunto.'; }
-      if (!v.categorias.length && !v.productos.length) { msgArbol.textContent = 'Elige al menos una categoría o un platillo.'; msgArbol.hidden = false; d.open = true; return `El conjunto «${nombre.value.trim()}» no tiene nada elegido.`; }
+      if (!nombre.value.trim()) { nombre.classList.add('campo-error'); msgNombre.textContent = 'Falta el nombre del conjunto.'; msgNombre.hidden = false; cnSelec(t); nombre.focus(); return 'Falta el nombre de un conjunto.'; }
+      if (!v.categorias.length && !v.productos.length) { msgArbol.textContent = 'Elige al menos una categoría o un platillo.'; msgArbol.hidden = false; cnSelec(t); return `El conjunto «${nombre.value.trim()}» no tiene nada elegido.`; }
       return null;
     },
     leer: () => {
@@ -5736,38 +5737,56 @@ function cnTarjeta(k) {
     const aviso = t.usado.length ? ` Se quitará de: ${t.usado.join(', ')}.` : '';
     if (!(await confirmar(`¿Eliminar el conjunto «${nombre.value.trim() || 'sin nombre'}»?${aviso}`, { si: 'Eliminar', peligro: true }))) return;
     if (t.id) cnBorrados.push(t.id);
-    cnTarjetas = cnTarjetas.filter((x) => x !== t); d.remove(); cnBarra(); acActualizar();
+    cnTarjetas = cnTarjetas.filter((x) => x !== t); d.remove(); item.remove(); cnSelec(cnTarjetas[0] || null); cnBarra(); acActualizar();
   });
-  d.addEventListener('toggle', () => cnBarra());
+  item.addEventListener('click', () => cnSelec(t));
   resumen();
   return t;
 }
 const cnSin = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-/** Buscador y botón único Expandir/Colapsar todo (igual que Platillos). */
+/** Fila «buscador + ＋ Nuevo» de la lista lateral (igual que Insumos); filtra los ítems por su texto. */
+function promoBuscador(btnNuevo, tarjetas) {
+  const buscar = document.createElement('input'); buscar.type = 'search'; buscar.className = 'ins-busca'; buscar.placeholder = 'Buscar…'; buscar.setAttribute('aria-label', 'Buscar'); buscar.autocomplete = 'off';
+  const fila = el('div', 'ins-fila-busca'); fila.append(buscar, btnNuevo);
+  const aplicar = () => { const q = sinAcentos(buscar.value.trim()); for (const t of tarjetas()) t.item.hidden = !!q && !sinAcentos(t.item.textContent).includes(q); };
+  buscar.addEventListener('input', aplicar);
+  return { fila, buscar, aplicar, limpiar: () => { buscar.value = ''; aplicar(); } };
+}
+let cnUI = null, cnActual = null;
+const cnBtnNuevo = $('cn-nuevo');   // referencia fija: la lista se repinta y el botón sale del DOM
+/** Muestra el editor del conjunto elegido (los demás quedan ocultos). */
+function cnSelec(t) {
+  cnActual = t;
+  for (const x of cnTarjetas) { x.el.hidden = x !== t; x.item.classList.toggle('sel', x === t); }
+  if (cnUI) cnUI.vacio.hidden = !!t || cnTarjetas.length > 0;
+}
+/** Buscador de la lista lateral: filtra por nombre y por lo que contiene el conjunto. */
 function cnBarra() {
-  const q = cnSin($('cn-buscar').value.trim());
+  const q = cnSin(cnUI ? cnUI.buscar.value.trim() : '');
   let visibles = 0;
-  for (const t of cnTarjetas) { const ok = !q || t.coincide(q); t.el.hidden = !ok; if (ok) visibles++; }
-  const hay = cnTarjetas.filter((t) => !t.el.hidden);
-  const barra = $('cn-expandir'); barra.replaceChildren();
-  if (hay.length) {
-    const hayCerrados = hay.some((t) => !t.el.open);
-    const b = el('button', 'btn chico', hayCerrados ? 'Expandir todo' : 'Colapsar todo'); b.type = 'button';
-    b.addEventListener('click', () => { for (const t of hay) t.el.open = hayCerrados; cnBarra(); });
-    barra.append(b);
-  }
-  const vacio = $('cn-lista').querySelector('.cn-sin'); if (vacio) vacio.remove();
-  if (cnTarjetas.length && !visibles) $('cn-lista').append(el('p', 'ayuda cn-sin', 'Ningún conjunto coincide con la búsqueda.'));
+  for (const t of cnTarjetas) { const ok = !q || t.coincide(q); t.item.hidden = !ok; if (ok) visibles++; }
+  if (!cnUI) return;
+  cnUI.sin.hidden = !(cnTarjetas.length && !visibles);
 }
 const cnSnap = () => JSON.stringify({ p: cnTarjetas.map((t) => t.leer()), b: cnBorrados });
 const cnSucio = () => cnBase !== null && cnSnap() !== cnBase;
 function cnPintar() {
-  const cont = $('cn-lista'); cont.replaceChildren(); cnTarjetas = []; cnBorrados = [];
-  for (const k of cnDatos.conjuntos) { const t = cnTarjeta(k); cnTarjetas.push(t); cont.append(t.el); }
-  if (!cnDatos.conjuntos.length) cont.append(el('p', 'ayuda', 'Todavía no hay conjuntos. Crea el primero con «＋ Nuevo».'));
+  const previo = cnActual ? cnActual.id : null;
+  const cont = $('cn-lista'); cont.replaceChildren(); cnTarjetas = []; cnBorrados = []; cnActual = null; cont.className = 'promo-maestro';
+  const lat = el('div', 'promo-lateral'), lista = el('div', 'promo-items'), panel = el('div', 'promo-panel');
+  const buscar = document.createElement('input'); buscar.type = 'search'; buscar.className = 'ins-busca'; buscar.placeholder = 'Buscar…'; buscar.title = 'Busca por nombre o por lo que contiene'; buscar.setAttribute('aria-label', 'Buscar conjunto'); buscar.autocomplete = 'off';
+  buscar.addEventListener('input', () => cnBarra());
+  const nuevo = cnBtnNuevo; nuevo.hidden = false;
+  const fila = el('div', 'ins-fila-busca'); fila.append(buscar, nuevo);   // buscador + ＋ Conjunto, como en Insumos
+  const sin = el('p', 'ayuda', 'Ningún conjunto coincide con la búsqueda.'); sin.hidden = true;
+  const vacio = el('p', 'ayuda', 'Todavía no hay conjuntos. Crea el primero con «＋ Conjunto».'); vacio.hidden = true;
+  lat.append(fila, sin, lista); cont.append(lat, panel); cnUI = { lista, panel, buscar, sin, vacio };
+  panel.append(vacio);
+  for (const k of cnDatos.conjuntos) { const t = cnTarjeta(k); cnTarjetas.push(t); lista.append(t.item); panel.append(t.el); }
+  cnSelec(cnTarjetas.find((x) => previo && x.id === previo) || cnTarjetas[0] || null);
   const edita = cnDatos.puede_editar;
   cnBarra();
-  for (const x of dlgConjuntos.querySelectorAll('input:not(#cn-buscar), button.peligro, #cn-nuevo')) x.disabled = !edita;
+  for (const x of dlgConjuntos.querySelectorAll('input:not(.ins-busca), button.peligro, #cn-nuevo')) x.disabled = !edita;
   cnBase = cnSnap();
 }
 async function cnCargar() { cnDatos = await pedir(API + 'admin/conjuntos.php'); cnPintar(); }
@@ -5793,10 +5812,11 @@ async function cnGuardar() {
   } catch (err) { $('cn-error').textContent = err.message; avisar(err.message, true); return false; }
 }
 PAG['dlg-conjuntos'] = { sucio: cnSucio, guardar: cnGuardar };
-$('cn-nuevo').addEventListener('click', () => {
+cnBtnNuevo.addEventListener('click', () => {
   const t = cnTarjeta({ nombre: '' }); cnTarjetas.push(t);
-  const cont = $('cn-lista'); if (cont.querySelector(':scope > p.ayuda:not(.cn-sin)')) cont.replaceChildren();   // solo el aviso de «no hay conjuntos», nunca las tarjetas
-  cont.append(t.el); t.el.open = true; t.el.scrollIntoView({ block: 'center' }); cnBarra(); acActualizar();
+  if (cnUI.buscar.value) { cnUI.buscar.value = ''; }
+  cnUI.lista.append(t.item); cnUI.panel.append(t.el); cnSelec(t); cnBarra(); acActualizar();
+  const ent = t.el.querySelector('input[type=text]'); if (ent) ent.focus();
 });
 $('btn-conjuntos').addEventListener('click', async () => {
   $('cn-error').textContent = '';

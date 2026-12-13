@@ -1768,3 +1768,20 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-barra .rc-suc { margin: 0; font-size: .85rem; display: inline-flex; align-items: center; gap: .3rem; }
 .ins-barra .rc-suc select { height: 36px; padding: 0 8px; }
 #dlg-recetas > .formulario > .acciones-dialogo { display: none; }
+
+/* ===== Conjuntos, Combos, Horarios (y Promociones): misma lista lateral que Insumos ===== */
+.promo-maestro, #dlg-promos #promo-lista.promo-maestro, #dlg-combos #cb-lista.promo-maestro, #dlg-horarios #hr-lista.promo-maestro, #dlg-conjuntos #cn-lista.promo-maestro { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: .8rem; }
+.promo-lateral { border-right: 0; padding: 0; gap: .3rem; }
+.promo-lateral .ins-fila-busca { margin-bottom: .2rem; }
+.promo-lateral .ins-fila-busca .btn { white-space: nowrap; flex: none; }
+.promo-items { gap: 0; max-height: calc(100vh - 220px); overflow-y: auto; }
+.promo-item { width: 100%; flex-direction: row; justify-content: space-between; align-items: center; gap: .5rem; padding: .3rem .5rem; font-size: .92rem; }
+.promo-item:hover { background: #f4efe8; }
+.promo-item.sel { background: #e6f2ee; color: var(--color-principal); }
+.promo-item.sel .promo-item-nombre { font-weight: 700; }
+.promo-item-nombre { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.promo-item-sub { font-size: .75rem; white-space: nowrap; flex: none; }
+.promo-panel { padding: 0; }
+.promo-panel > .promo-editor, .promo-panel > .promo-cuerpo { border: 1px solid #e3dbd0; border-radius: 10px; padding: .6rem .8rem; }
+#dlg-combos .promo-lateral #cb-nuevo, #dlg-horarios .promo-lateral #hr-nuevo, #dlg-promos .promo-lateral #promo-nueva { width: auto; }
+@media (max-width: 760px) { .promo-maestro, #dlg-promos #promo-lista.promo-maestro, #dlg-combos #cb-lista.promo-maestro, #dlg-horarios #hr-lista.promo-maestro, #dlg-conjuntos #cn-lista.promo-maestro { grid-template-columns: minmax(0, 1fr); } .promo-items { max-height: 40vh; } }
