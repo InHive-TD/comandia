@@ -1003,6 +1003,12 @@ function cmbPintarEspacios(caja, k, estado, prod, repintar) {
         nom.append(el('small', '', detalle.join(' · ')));
         cab.append(nom);
         const posibles = p ? cmbExtrasPermitidos(o, p) : [];
+        if (n > 1 && posibles.length && !pz0.sep) {
+          const sp = el('button', 'cmb-enlace cmb-separar', 'Separar por pieza'); sp.type = 'button';
+          sp.title = `Dar modificadores distintos a cada una de las ${n} piezas`;
+          sp.addEventListener('click', () => { piezas.forEach((x) => { x.sep = true; x.abierto = true; }); repintar(); });
+          nom.append(sp);
+        }
         const falta = pz0 && p ? cmbFalta(p, pz0) : '';
         if (n && posibles.length) {
           const abierto = piezas.some((x) => x.abierto);

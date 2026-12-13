@@ -630,3 +630,4 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .cmb-chip .cmb-extra { font-size: .78rem; }
 .cmb-aplica { font-size: .85rem; color: #6b5a4b; }
 #dlg-combo .cmb-sec-nom { font-size: 1.05rem; font-weight: 700; }
+.cmb-fila-nombre .cmb-separar { display: block; padding: 2px 0 0; font-size: .8rem; }
