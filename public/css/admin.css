@@ -1702,3 +1702,25 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
   .menu-lateral .nav-ico .info-i { margin-left: auto; padding-left: 4px; font-size: .75em; }
   .menu-lateral .menu-fijo > .btn.principal { min-height: 36px; }
 }
+
+/* Insumos: columna izquierda angosta y editor compacto */
+.ins-cols { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: .8rem; }
+.ins-der { padding: .5rem .7rem .6rem; }
+.ins-der input:not([type="checkbox"]):not([type="radio"]), .ins-der select { min-height: 34px; height: 34px; padding: 2px 10px; font-size: .9rem; border-radius: 8px; }
+.ins-der .ins-form { gap: .35rem; margin-top: .2rem; }
+.ins-der .ins-paso { margin: .45rem 0 .1rem; font-size: .9rem; }
+.ins-der .ins-fila { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem; }
+.ins-der .ins-c { font-size: .76rem; gap: .1rem; }
+.ins-der .ins-c > input, .ins-der .ins-c > select, .ins-der .ins-c > .inv-unidad { font-size: .9rem; }
+.ins-der .ins-form > .ins-c { max-width: calc(50% - .25rem); }
+.ins-der .ins-chips { gap: .3rem; }
+.ins-der .ins-chip { padding: .25rem .65rem; font-size: .86rem; border-radius: 8px; }
+.ins-der .ins-pres-fila { padding: .4rem; gap: .4rem; margin: 0 0 .3rem; }
+.ins-der .ins-pres-fila > button, .ins-der .btn { min-height: 34px; }
+.ins-der .ins-sep { margin: .15rem 0; }
+.ins-der summary { font-size: .88rem; }
+.ins-der .ins-cab .tip, .ins-der .tip { transform: scale(.9); }
+@media (max-width: 700px) { .ins-cols { grid-template-columns: minmax(0, 1fr); } .ins-der .ins-form > .ins-c { max-width: 100%; } }
+.ins-der .sc-btn { min-height: 34px; padding: 2px 10px; font-size: .9rem; border-radius: 8px; }
+.ins-grp { padding: .3rem .5rem; font-size: .92rem; }
+.ins-it { padding-top: .28rem; padding-bottom: .28rem; font-size: .92rem; }

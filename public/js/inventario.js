@@ -642,7 +642,7 @@ function tabInsumos(c, d) {
 
   /* Columna izquierda: buscador + ＋ Insumo + filtro, y la lista por categorías */
   const izq = el('div', 'ins-izq'); const der = el('div', 'ins-der');
-  const busca = entrada('search', S.q, { placeholder: 'Buscar nombre, SKU…' }); busca.className = 'ins-busca'; busca.title = 'Busca por nombre, SKU o ubicación';
+  const busca = entrada('search', S.q, { placeholder: 'Buscar…' }); busca.className = 'ins-busca'; busca.title = 'Busca por nombre, SKU o ubicación';
   busca.addEventListener('input', () => { S.q = busca.value; pintaIzq(); });
   const bNuevo = boton('＋ Insumo', () => irA(() => { S.nuevo = { cat: 'Otros' }; S.sel = null; pintaArbol(); pintaEditor(); }), 'principal chico');
   const bFil = boton('', () => {}, 'chico ins-fbtn'); bFil.innerHTML = INS_EMBUDO; bFil.title = 'Filtrar'; bFil.setAttribute('aria-label', 'Filtrar');
