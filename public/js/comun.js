@@ -985,13 +985,14 @@ function cmbPintarEstado(k, estado, prod) {
   if (barra) { caja.style.top = barra.offsetHeight + 'px'; requestAnimationFrame(() => { caja.style.top = barra.offsetHeight + 'px'; }); }
   if (!falta.length) { caja.append(el('span', 'cmb-estado-ic', '✓'), el('span', 'cmb-estado-tx', 'Combo completo, listo para agregar')); return; }
   caja.append(el('span', 'cmb-estado-ic', '!'));
-  const tx = el('span', 'cmb-estado-tx'); tx.append(el('strong', '', 'Falta elegir '));
-  falta.forEach((x, i) => {
+  const tx = el('div', 'cmb-estado-tx'); tx.append(el('strong', 'cmb-estado-tit', 'Falta elegir'));
+  const lis = el('div', 'cmb-estado-lista');
+  for (const x of falta) {
     const b = el('button', 'cmb-estado-chip', x.texto); b.type = 'button';
     b.addEventListener('click', () => cmbIrA(x.espacio, estado));
-    tx.append(b);
-  });
-  caja.append(tx);
+    lis.append(b);
+  }
+  tx.append(lis); caja.append(tx);
 }
 /** Al intentar agregar sin completar: sacude el aviso y lleva a lo primero que falta. */
 function cmbAvisar(k, estado, prod) {

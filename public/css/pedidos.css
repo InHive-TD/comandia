@@ -645,3 +645,10 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 #dlg-combo .cmb-espacio { scroll-margin-top: 120px; }
 @keyframes cmb-sacude { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
 .cmb-estado.sacude { animation: cmb-sacude .35s; }
+.cmb-estado { align-items: flex-start; padding: 10px 12px; }
+.cmb-estado-ic { margin-top: 1px; }
+.cmb-estado-tx { display: block; flex: 1; min-width: 0; }
+.cmb-estado.listo .cmb-estado-tx { display: flex; align-items: center; }
+.cmb-estado-tit { display: block; font-size: .95rem; line-height: 22px; margin: 0 0 6px; }
+.cmb-estado-lista { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cmb-estado-chip { text-align: left; max-width: 100%; }

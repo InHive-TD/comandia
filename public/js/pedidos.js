@@ -721,7 +721,7 @@ function pintarCategorias() {
     caja.append(b);
   });
   if (combosVisibles().length) {
-    const b = el('button', 'cat', '🍱 Combos'); b.type = 'button'; b.setAttribute('aria-pressed', String(categoriaActiva === menu.length));
+    const b = el('button', 'cat', 'Combos'); b.type = 'button'; b.setAttribute('aria-pressed', String(categoriaActiva === menu.length));
     b.addEventListener('click', () => { categoriaActiva = menu.length; pintarCategorias(); pintarProductos(); });
     caja.append(b);
   }
