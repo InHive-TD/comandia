@@ -5017,7 +5017,7 @@ async function promoGuardar() {
     }
     if ($('promo-activo').checked !== base.a) await enviarJson(API + 'admin/promociones.php', { accion: 'activo', activo: $('promo-activo').checked });
     avisar('Promociones guardadas');
-    await promoCargar(); promoUso();
+    await promoCargar();
     return true;
   } catch (err) { $('promo-error').textContent = err.message; return false; }
 }
@@ -5030,21 +5030,10 @@ promoBtnNueva.addEventListener('click', () => {
   t.el.querySelector('input[type=text]').focus(); acActualizar();
 });
 $('cn-buscar').addEventListener('input', cnBarra);
-async function promoUso(rango) {
-  const hoy = new Date(); let a = new Date(hoy);
-  if (rango === '7') a.setDate(a.getDate() - 6); else if (rango === '30') a.setDate(a.getDate() - 29); else if (rango === 'mes') a = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-  let r; try { r = await pedir(API + `admin/promociones-reporte.php?desde=${isoLocal(a)}&hasta=${isoLocal(hoy)}`); } catch (e) { $('promo-error').textContent = e.message; return; }
-  const cont = $('promo-uso'); cont.replaceChildren();
-  if (!r.filas.length) { cont.append(el('p', 'ayuda', 'Sin promociones usadas en este periodo.')); return; }
-  const tb = el('table', 'ctr'); const cab = el('tr'); for (const h of ['Promoción', 'Pedidos', 'Ahorro de clientes']) cab.append(el('th', '', h)); tb.append(cab);
-  for (const f of r.filas) { const tr = el('tr'); for (const v of [f.nombre, String(f.pedidos), dinero.format(f.ahorro)]) tr.append(el('td', '', v)); tb.append(tr); }
-  const sc = el('div', 'ctr-scroll'); sc.append(tb); cont.append(sc);
-}
-document.querySelectorAll('[data-promo-rango]').forEach((b) => b.addEventListener('click', () => promoUso(b.dataset.promoRango)));
 $('btn-promos').addEventListener('click', async () => {
   $('promo-error').textContent = '';
   try { await promoCargar(); } catch (err) { avisar(err.message, true); return; }
-  abrirPagina(dlgPromos, 'btn-promos'); promoUso('hoy');
+  abrirPagina(dlgPromos, 'btn-promos');
 });
 $('promo-cerrar').addEventListener('click', () => dlgPromos.close());
 

@@ -221,19 +221,32 @@ const Tablero = (() => {
 
   /* ---------- el tablero ---------- */
   function montar(raiz, { alCargar } = {}) {
-    const estado = { desc: { f: { modalidad: '', origen: '', estado: 'activas', descuento: 'todos', promo: '', motivo: '', metodo: '', q: '' }, ordenar: 'fecha', pagina: 1, datos: null, cargando: false, error: '', abiertos: new Set(), detalle: {} }, extra: { personal: { f: { persona: '', tipo: '' }, datos: null, cargando: false, error: '' }, control: { datos: null, cargando: false, error: '' }, inventario: { datos: null, cargando: false, error: '' }, reservas: { datos: null, cargando: false, error: '' } }, tab: 'resumen', metDia: 'vendido', comparar: true, metCalor: 'pedidos', ordenProd: 'unidades', prodSel: null, dia: null, busca: '', expl: { fuente: 'ordenes', dimension: 'dia', metrica: 'vendido', vista: 'barras', datos: null, cargando: false } };
+    const estado = { desc: { f: { modalidad: '', origen: '', estado: 'activas', descuento: 'todos', promo: '', motivo: '', metodo: '', q: '' }, ordenar: 'fecha', pagina: 1, datos: null, cargando: false, error: '', abiertos: new Set(), detalle: {} }, extra: { personal: { f: { persona: '', tipo: '' }, datos: null, cargando: false, error: '' }, control: { datos: null, cargando: false, error: '' }, inventario: { datos: null, cargando: false, error: '' }, reservas: { datos: null, cargando: false, error: '' }, promo_uso: { url: 'admin/promociones-reporte.php', repinta: 'descuentos', datos: null, cargando: false, error: '' }, 'x-ofertas': { cruce: 'ofertas', datos: null, cargando: false, error: '' }, 'x-perdidas': { cruce: 'perdidas', datos: null, cargando: false, error: '' }, 'x-inventario': { cruce: 'inventario', datos: null, cargando: false, error: '' }, 'x-reservas': { cruce: 'reservas', datos: null, cargando: false, error: '' }, 'x-personal': { cruce: 'personal', datos: null, cargando: false, error: '' }, 'x-hora': { cruce: 'hora', datos: null, cargando: false, error: '' }, 'x-clientes': { cruce: 'clientes', datos: null, cargando: false, error: '' } }, tab: 'resumen', grupos: {}, metDia: 'vendido', comparar: true, metCalor: 'pedidos', ordenProd: 'unidades', prodSel: null, dia: null, busca: '', expl: { fuente: 'ordenes', dimension: 'dia', metrica: 'vendido', vista: 'barras', datos: null, cargando: false } };
     let D = null;
-    const cabecera = el('div', 'tb-cab'), tabs = el('div', 'tb-tabs'), cuerpo = el('div', 'tb-cuerpo');
-    tabs.setAttribute('role', 'tablist');
-    raiz.replaceChildren(cabecera, tabs, cuerpo);
-    const TABS = [['resumen', '📊 Resumen'], ['ventas', '💰 Ventas'], ['productos', '🌮 Productos'], ['operacion', '⏱ Operación'], ['clientes', '👥 Clientes'], ['descuentos', '🏷 Descuentos'], ['personal', '💵 Caja y personal'], ['control', '🛡 Control'], ['inventario', '📦 Inventario'], ['reservas', '📅 Reservas'], ['explorar', '🔎 Explorar']];
-
+    const cabecera = el('div', 'tb-cab'), tabs = el('nav', 'tb-lateral'), cuerpo = el('div', 'tb-cuerpo'), marco = el('div', 'tb-marco');
+    tabs.setAttribute('aria-label', 'Reportes');
+    marco.append(tabs, cuerpo);
+    raiz.replaceChildren(cabecera, marco);
+    const TEMAS = [['resumen', 'Resumen'], ['ventas', 'Ventas'], ['productos', 'Productos'], ['operacion', 'Operación'], ['clientes', 'Clientes'], ['descuentos', 'Descuentos y ofertas'], ['personal', 'Caja y personal'], ['control', 'Control'], ['inventario', 'Inventario'], ['reservas', 'Reservas'], ['explorar', 'Explorar']];
+    const CRUCES = [['x-ofertas', 'Ofertas y ventas', '¿Venden más?'], ['x-perdidas', 'Descuentos e inventario', '¿Cuánto pierdo?'], ['x-inventario', 'Inventario y ventas', '¿Qué se acaba?'], ['x-reservas', 'Reservas y ocupación', '¿Llenan el salón?'], ['x-personal', 'Personal y control', '¿Quién cancela?'], ['x-hora', 'Hora pico y cocina', '¿Cuándo se atora?'], ['x-clientes', 'Clientes y ofertas', '¿Regresan?']];
+    const GRUPOS = [{ id: 'temas', nombre: 'Por tema', items: TEMAS.map(([k, t]) => [k, t, '']) }, { id: 'cruces', nombre: 'Cruces', items: CRUCES }];
     function pintarTabs() {
       tabs.replaceChildren();
-      for (const [k, t] of TABS) {
-        const b = el('button', 'tb-tab', t); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === estado.tab));
-        b.addEventListener('click', () => { estado.tab = k; pintar(); });
-        tabs.append(b);
+      for (const g of GRUPOS) {
+        const activo = g.items.some((x) => x[0] === estado.tab);
+        if (estado.grupos[g.id] === undefined) estado.grupos[g.id] = g.id === 'temas' || activo;
+        const abierto = estado.grupos[g.id] || activo && estado.grupos[g.id] !== false;
+        const gh = el('button', 'tb-grupo', ''); gh.type = 'button'; gh.setAttribute('aria-expanded', String(abierto));
+        gh.append(el('span', 'tb-flecha', abierto ? '▾' : '▸'), el('span', '', g.nombre), el('span', 'tb-n', String(g.items.length)));
+        gh.addEventListener('click', () => { estado.grupos[g.id] = !abierto; pintarTabs(); });
+        tabs.append(gh);
+        if (!abierto) continue;
+        for (const [k, t, pista] of g.items) {
+          const b = el('button', 'tb-item', ''); b.type = 'button'; b.setAttribute('aria-current', String(k === estado.tab));
+          b.append(el('span', '', t)); if (pista) b.append(el('em', '', pista));
+          b.addEventListener('click', () => { estado.tab = k; pintar(); });
+          tabs.append(b);
+        }
       }
     }
     function pintarCab() {
@@ -579,8 +592,20 @@ const Tablero = (() => {
       try { d.detalle[id] = await pedir(API + 'admin/ventas-detalle.php?orden=' + id); } catch (err) { d.detalle[id] = { error: err.message }; }
       if (estado.tab === 'descuentos') pintar();
     }
+    function tarjetaPromoUso() {
+      const e = estado.extra.promo_uso, caja = el('div');
+      if (!e.datos && !e.cargando && !e.error) cargarExtra('promo_uso');
+      if (e.cargando) caja.append(el('p', 'tb-vacio', 'Calculando…'));
+      else if (e.error) caja.append(el('p', 'msg-error', e.error));
+      else if (e.datos) {
+        if (!e.datos.filas.length) caja.append(el('p', 'tb-vacio', 'Sin promociones usadas en este periodo.'));
+        else caja.append(tablaScroll(['Promoción', 'Pedidos', 'Ahorro de clientes'], e.datos.filas.map((x) => [x.nombre, String(x.pedidos), dinero.format(x.ahorro)])));
+      }
+      return tarjeta('Lo que han ahorrado tus clientes', 'Cuánto se descontó por cada promoción en el periodo.', caja);
+    }
     function tabDescuentos() {
       const frag = document.createDocumentFragment(), d = estado.desc, f = d.f;
+      frag.append(tarjetaPromoUso());
       const cambia = () => { d.pagina = 1; d.datos = null; d.abiertos.clear(); d.detalle = {}; pintar(); };
       const sel = (rotulo, opciones, clave) => {
         const l = el('label', 'tb-sel'); l.append(el('span', '', rotulo));
@@ -706,12 +731,13 @@ const Tablero = (() => {
 
     async function cargarExtra(sec) {
       const e = estado.extra[sec]; e.cargando = true; e.error = '';
-      const q = new URLSearchParams({ seccion: sec, desde: D.desde, hasta: D.hasta });
+      const q = new URLSearchParams(e.url ? { desde: D.desde, hasta: D.hasta } : { seccion: e.cruce ? 'cruce' : sec, desde: D.desde, hasta: D.hasta });
+      if (e.cruce) q.set('cruce', e.cruce);
       if (D.sucursal) q.set('sucursal', D.sucursal);
       for (const [k, v] of Object.entries(e.f || {})) if (v !== '') q.set(k, v);
-      try { e.datos = await pedir(API + 'admin/reportes-extra.php?' + q); } catch (err) { e.datos = null; e.error = err.message; }
+      try { e.datos = await pedir(API + (e.url || 'admin/reportes-extra.php') + '?' + q); } catch (err) { e.datos = null; e.error = err.message; }
       e.cargando = false;
-      if (estado.tab === sec) pintar();
+      if (estado.tab === sec || estado.tab === e.repinta) pintar();
     }
     /** Devuelve los datos de la sección o un aviso (cargando / error); null si hay datos listos. */
     function esperar(sec, frag) {
@@ -860,7 +886,72 @@ const Tablero = (() => {
       return frag;
     }
 
-    const VISTAS = { resumen: tabResumen, ventas: tabVentas, productos: tabProductos, operacion: tabOperacion, clientes: tabClientes, descuentos: tabDescuentos, personal: tabPersonal, control: tabControl, inventario: tabInventario, reservas: tabReservas, explorar: tabExplorar };
+
+    /* ----- Cruces ----- */
+    const sinDatos = (frag, txt) => { frag.append(el('p', 'tb-ayuda', txt)); return frag; };
+    function tabXOfertas() {
+      const frag = document.createDocumentFragment(), d = esperar('x-ofertas', frag); if (!d) return frag;
+      const g = el('div', 'tb-kpis');
+      g.append(kpi({ titulo: 'Ticket con oferta', valor: dinero.format(d.con.ticket), nota: `${n0.format(d.con.pedidos)} pedidos` }), kpi({ titulo: 'Ticket sin oferta', valor: dinero.format(d.sin.ticket), nota: `${n0.format(d.sin.pedidos)} pedidos` }),
+        kpi({ titulo: 'Pedidos con oferta', valor: d.con.pedidos + d.sin.pedidos ? n0.format((d.con.pedidos / (d.con.pedidos + d.sin.pedidos)) * 100) + '%' : '0%', nota: 'del total' }), kpi({ titulo: 'Ahorro dado', valor: dinero.format(d.con.ahorro), color: 'var(--mal)' }));
+      frag.append(g);
+      if (d.con.pedidos && d.sin.pedidos) { const dif = d.con.ticket - d.sin.ticket; frag.append(el('p', 'tb-ayuda', dif >= 0 ? `Los pedidos con oferta dejan ${dinero.format(dif)} más por pedido que los demás.` : `Los pedidos con oferta dejan ${dinero.format(-dif)} menos por pedido que los demás.`)); }
+      const gp = el('div'); frag.append(tarjeta('Por promoción', 'Pedidos, ahorro y ticket promedio de cada una.', gp));
+      hbarras(gp, { filas: d.por_promo.map((x) => ({ clave: x.id, etiqueta: x.nombre, v: x.ahorro, nombreV: 'Ahorro', extra: [['Pedidos', String(x.pedidos)], ['Ticket', dinero.format(x.ticket)]] })), formato: 'dinero', vacio: 'Sin promociones usadas.' });
+      return frag;
+    }
+    function tabXPerdidas() {
+      const frag = document.createDocumentFragment(), d = esperar('x-perdidas', frag); if (!d) return frag;
+      const por = Object.fromEntries(d.control.map((x) => [x.tipo, x]));
+      const total = d.control.reduce((a, x) => a + x.monto, 0) + d.merma_total;
+      const g = el('div', 'tb-kpis');
+      for (const k of Object.keys(TIPO_CTRL)) { const x = por[k]; if (x) g.append(kpi({ titulo: TIPO_CTRL[k], valor: dinero.format(x.monto), nota: `${x.n} veces` })); }
+      if (d.inventario_activo) g.append(kpi({ titulo: 'Mermas de inventario', valor: dinero.format(d.merma_total), color: d.merma_total ? 'var(--mal)' : undefined }));
+      g.append(kpi({ titulo: 'Total perdido o regalado', valor: dinero.format(total), color: total ? 'var(--mal)' : undefined }));
+      frag.append(g);
+      if (!d.inventario_activo) frag.append(el('p', 'tb-ayuda', 'Activa Inventario para sumar también las mermas en pesos de insumo.'));
+      const gm = el('div'); frag.append(tarjeta('Insumos que más se tiran', 'Cuánto se perdió de cada uno por merma.', gm));
+      hbarras(gm, { filas: d.mermas.map((x) => ({ clave: x.nombre, etiqueta: x.nombre, v: x.valor, color: 'var(--mal)', nombreV: 'Costo', extra: [['Cantidad', `${n0.format(x.cantidad)} ${x.unidad}`]] })), formato: 'dinero', vacio: 'Sin mermas en este periodo.' });
+      return frag;
+    }
+    function tabXInventario() {
+      const frag = document.createDocumentFragment(), d = esperar('x-inventario', frag); if (!d) return frag;
+      if (!d.activo) return sinDatos(frag, 'Activa Inventario en Inventario → Ajustes para ver qué insumos se acaban según lo que vendes.');
+      if (!d.lista.length) return sinDatos(frag, 'Aún no hay consumo de insumos en este periodo (hacen falta recetas y ventas).');
+      frag.append(tarjeta('Insumos que se acaban primero', `Existencia actual entre lo que se consume al día (promedio de ${d.dias} ${d.dias === 1 ? 'día' : 'días'}).`,
+        tablaScroll(['Insumo', 'Existencia', 'Consumo al día', 'Alcanza para'], d.lista.map((x) => [x.nombre, `${n0.format(x.existe)} ${x.unidad}`, `${x.diario} ${x.unidad}`, x.dias_restan === null ? '—' : x.dias_restan < 1 ? 'Menos de 1 día' : `${x.dias_restan} días`]))));
+      return frag;
+    }
+    function tabXReservas() {
+      const frag = document.createDocumentFragment(), d = esperar('x-reservas', frag); if (!d) return frag;
+      const g = el('div', 'tb-kpis');
+      g.append(kpi({ titulo: 'Reservaciones', valor: n0.format(d.total) }), kpi({ titulo: 'No llegaron', valor: n0.format(d.no_llego), nota: `${d.pct_no_llego}% de las reservaciones`, color: d.no_llego ? 'var(--mal)' : undefined }));
+      frag.append(g);
+      frag.append(tarjeta('Por hora: reservaciones y pedidos', 'Cuánto pesan las reservaciones en cada hora frente a todos los pedidos.',
+        d.por_hora.length ? tablaScroll(['Hora', 'Reservaciones', 'Personas', 'Pedidos', 'Vendido'], d.por_hora.map((x) => [horaTxt(x.h), String(x.reservas), String(x.personas), String(x.pedidos), dinero.format(x.vendido)])) : el('p', 'tb-vacio', 'Sin datos en este periodo.')));
+      return frag;
+    }
+    function tabXPersonal() {
+      const frag = document.createDocumentFragment(), d = esperar('x-personal', frag); if (!d) return frag;
+      frag.append(tarjeta('Quién cancela o regala más', 'Lo cancelado, descontado o regalado frente a lo que cobró cada persona.',
+        d.lista.length ? tablaScroll(['Persona', 'Cobrado', 'Cancelado, descontado o regalado', 'Veces', '% de lo cobrado'], d.lista.map((x) => [`${x.nombre} · ${ROL_TXT[x.rol] || x.rol || '—'}`, dinero.format(x.cobrado), dinero.format(x.monto_control), String(x.controles), x.pct === null ? '—' : x.pct + '%'])) : el('p', 'tb-vacio', 'Sin registros en este periodo.')));
+      return frag;
+    }
+    function tabXHora() {
+      const frag = document.createDocumentFragment(), d = esperar('x-hora', frag); if (!d) return frag;
+      frag.append(tarjeta('Por hora: pedidos y tiempo de cocina', 'Cuando más pedidos entran, ¿se tarda más en entregar?',
+        d.por_hora.length ? tablaScroll(['Hora', 'Pedidos', 'Minutos promedio', 'Atrasados'], d.por_hora.map((x) => [horaTxt(x.h), String(x.pedidos), x.entregas ? String(x.min) : '—', x.entregas ? `${x.atrasados} de ${x.entregas}` : '—'])) : el('p', 'tb-vacio', 'Sin pedidos en este periodo.')));
+      return frag;
+    }
+    function tabXClientes() {
+      const frag = document.createDocumentFragment(), d = esperar('x-clientes', frag); if (!d) return frag;
+      const g = el('div', 'tb-kpis');
+      g.append(kpi({ titulo: 'Regresan (con oferta)', valor: d.con.pct + '%', nota: `${d.con.regresan} de ${d.con.clientes} clientes` }), kpi({ titulo: 'Regresan (sin oferta)', valor: d.sin.pct + '%', nota: `${d.sin.regresan} de ${d.sin.clientes} clientes` }));
+      frag.append(g, el('p', 'tb-ayuda', 'Solo cuenta clientes que dejaron su teléfono; «regresan» = hicieron 2 pedidos o más en el periodo.'));
+      return frag;
+    }
+
+    const VISTAS = { 'x-ofertas': tabXOfertas, 'x-perdidas': tabXPerdidas, 'x-inventario': tabXInventario, 'x-reservas': tabXReservas, 'x-personal': tabXPersonal, 'x-hora': tabXHora, 'x-clientes': tabXClientes, resumen: tabResumen, ventas: tabVentas, productos: tabProductos, operacion: tabOperacion, clientes: tabClientes, descuentos: tabDescuentos, personal: tabPersonal, control: tabControl, inventario: tabInventario, reservas: tabReservas, explorar: tabExplorar };
     function pintar() {
       pintarTabs(); pintarCab(); ocultarTip();
       cuerpo.replaceChildren();

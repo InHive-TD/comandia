@@ -132,7 +132,7 @@
           <button class="nav-sum" type="button" aria-expanded="false"><span>Caja<span class="info-i" title="Cobros, cortes, y quién puede dar descuentos o cancelar.">ⓘ</span></span></button>
           <div class="menu-desp-items">
             <button id="btn-caja-cfg" data-titulo="Ajustes de caja" class="btn nav-ico i-caja" type="button">Ajustes<span class="info-i" title="Reglas de la caja: turnos y corte, conteo ciego, fondo, propina, terminales de cobro y quién autoriza descuentos.">ⓘ</span></button>
-            <button id="btn-control" data-titulo="Descuentos y cancelaciones" class="btn nav-ico i-control" type="button">Descuentos y cancelaciones<span class="info-i" title="Bitácora de descuentos, cortesías y cancelaciones: quién los hizo, cuándo y por qué.">ⓘ</span></button>
+            <button id="btn-control" data-titulo="Descuentos y cancelaciones" class="btn nav-ico i-control" type="button" hidden>Descuentos y cancelaciones<span class="info-i" title="Bitácora de descuentos, cortesías y cancelaciones: quién los hizo, cuándo y por qué.">ⓘ</span></button>
           </div>
         </div>
         <div class="menu-desp" data-grupo="cocina">
@@ -636,16 +636,6 @@
             <label class="switch"><input id="promo-activo" type="checkbox"><span class="slider"></span><span>🎁 Promociones activadas <span class="tip" tabindex="0" data-tip="Apagado, ninguna promoción se aplica aunque estén creadas. Encendido, se aplican las que estén activas y dentro de su día y horario.">i</span></span></label>
       <div id="promo-lista"></div>
       <div class="ex-botones"><button id="promo-nueva" class="btn" type="button">＋ Nueva promoción</button></div>
-      <h3 class="fa-sub">Lo que han ahorrado tus clientes</h3>
-      <div class="tb-filtros">
-        <div class="rep-rapidos" role="group" aria-label="Periodos">
-          <button class="btn chico" type="button" data-promo-rango="hoy">Hoy</button>
-          <button class="btn chico" type="button" data-promo-rango="7">7 días</button>
-          <button class="btn chico" type="button" data-promo-rango="30">30 días</button>
-          <button class="btn chico" type="button" data-promo-rango="mes">Este mes</button>
-        </div>
-      </div>
-      <div id="promo-uso" class="ctr-tabla"></div>
       <p id="promo-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="promo-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>

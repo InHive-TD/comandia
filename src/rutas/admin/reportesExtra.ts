@@ -182,6 +182,93 @@ export async function rutasReportesExtra(app: FastifyInstance): Promise<void> {
       return { ok: true, desde, hasta, por_estado: porEstado, por_origen: porOrigen, por_dia: porDia, por_hora: porHora, por_mesa: mesas, total: ent(tot?.['n']), personas: ent(tot?.['personas']), promedio: Math.round(Number(tot?.['prom'] ?? 0) * 10) / 10 };
     }
 
+    // ======================= Cruces (dos temas en una sola respuesta) =======================
+    if (seccion === 'cruce') {
+      const cruce = String(q['cruce'] ?? '');
+      const dias = Math.max(1, Math.round((Date.parse(hasta) - Date.parse(desde)) / 86400000) + 1);
+      const sO = suc ? ' AND o.sucursal_id = ?' : '';
+      const condO = `o.negocio_id = ? AND o.fecha_turno BETWEEN ? AND ?${sO} AND o.estado <> 'cancelada'`;
+
+      if (cruce === 'ofertas') {
+        const grupos = (await filas(`SELECT (o.desc_promo > 0) AS con, COUNT(*) AS pedidos, COALESCE(SUM(o.total), 0) AS vendido, COALESCE(SUM(o.desc_promo), 0) AS ahorro FROM ordenes o WHERE ${condO} GROUP BY con`, par));
+        const g = (v: number) => { const f = grupos.find((x) => Number(x['con']) === v); const n = ent(f?.['pedidos']); const vend = num(f?.['vendido']); return { pedidos: n, vendido: vend, ticket: n > 0 ? num(vend / n) : 0, ahorro: num(f?.['ahorro']) }; };
+        const porPromo = (await filas(
+          `SELECT op.promo_id AS id, MAX(op.nombre) AS nombre, COUNT(DISTINCT op.orden_id) AS pedidos, COALESCE(SUM(op.ahorro), 0) AS ahorro, COALESCE(SUM(o.total) / COUNT(DISTINCT op.orden_id), 0) AS ticket
+             FROM orden_promos op JOIN ordenes o ON o.id = op.orden_id WHERE ${condO} GROUP BY op.promo_id ORDER BY ahorro DESC LIMIT 20`, par))
+          .map((f) => ({ id: Number(f['id']), nombre: String(f['nombre']), pedidos: ent(f['pedidos']), ahorro: num(f['ahorro']), ticket: num(f['ticket']) }));
+        return { ok: true, desde, hasta, con: g(1), sin: g(0), por_promo: porPromo };
+      }
+
+      if (cruce === 'perdidas') {
+        const cb = (await filas(`SELECT b.tipo, COUNT(*) AS n, COALESCE(SUM(b.monto), 0) AS monto FROM control_bitacora b WHERE b.negocio_id = ? AND DATE(b.creado_en) BETWEEN ? AND ?${suc ? ' AND b.sucursal_id = ?' : ''} GROUP BY b.tipo`, par))
+          .map((f) => ({ tipo: String(f['tipo']), n: ent(f['n']), monto: num(f['monto']) }));
+        const flag = (await filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'inventario_activo'", [nid]))[0];
+        const invActivo = !!flag && String(flag['valor']) === '1';
+        let mermas: { nombre: string; unidad: string; cantidad: number; valor: number }[] = [];
+        let mermaTotal = 0;
+        if (invActivo) {
+          const cond = `m.negocio_id = ? AND DATE(m.creado_en) BETWEEN ? AND ?${suc ? ' AND m.sucursal_id = ?' : ''} AND m.tipo = 'merma'`;
+          mermas = (await filas(`SELECT i.nombre, i.unidad, SUM(ABS(m.cantidad)) AS cantidad, COALESCE(SUM(ABS(m.cantidad) * m.costo), 0) AS valor FROM inv_movimientos m JOIN inv_insumos i ON i.id = m.insumo_id WHERE ${cond} GROUP BY i.id ORDER BY valor DESC LIMIT 10`, par))
+            .map((f) => ({ nombre: String(f['nombre']), unidad: String(f['unidad']), cantidad: Math.round(Number(f['cantidad']) * 1000) / 1000, valor: num(f['valor']) }));
+          mermaTotal = num((await filas(`SELECT COALESCE(SUM(ABS(m.cantidad) * m.costo), 0) AS v FROM inv_movimientos m WHERE ${cond}`, par))[0]?.['v']);
+        }
+        return { ok: true, desde, hasta, control: cb, inventario_activo: invActivo, mermas, merma_total: mermaTotal };
+      }
+
+      if (cruce === 'inventario') {
+        const flag = (await filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'inventario_activo'", [nid]))[0];
+        if (!flag || String(flag['valor']) !== '1') return { ok: true, activo: false };
+        const sM = suc ? ' AND m.sucursal_id = ?' : '';
+        const filasI = await filas(
+          `SELECT i.id, i.nombre, i.unidad, i.minimo,
+                  COALESCE((SELECT SUM(e.cantidad) FROM inv_existencias e WHERE e.insumo_id = i.id${suc ? ' AND e.sucursal_id = ?' : ''}), 0) AS existe,
+                  COALESCE((SELECT SUM(ABS(m.cantidad)) FROM inv_movimientos m WHERE m.insumo_id = i.id AND m.tipo = 'consumo' AND DATE(m.creado_en) BETWEEN ? AND ?${sM}), 0) AS consumo
+             FROM inv_insumos i WHERE i.negocio_id = ? AND i.activo = 1`,
+          suc ? [sucFiltro, desde, hasta, sucFiltro, nid] : [desde, hasta, nid]);
+        const lista = filasI.map((f) => {
+          const existe = Math.round(Number(f['existe']) * 1000) / 1000, consumo = Number(f['consumo']), diario = consumo / dias;
+          return { nombre: String(f['nombre']), unidad: String(f['unidad']), existe, minimo: Number(f['minimo']), diario: Math.round(diario * 100) / 100, dias_restan: diario > 0 ? Math.round((existe / diario) * 10) / 10 : null };
+        }).filter((x) => x.diario > 0).sort((a, b) => (a.dias_restan ?? 1e9) - (b.dias_restan ?? 1e9)).slice(0, 15);
+        return { ok: true, activo: true, desde, hasta, dias, lista };
+      }
+
+      if (cruce === 'reservas') {
+        const horasP = (await filas(`SELECT HOUR(o.creado_en) AS h, COUNT(*) AS n, COALESCE(SUM(o.total), 0) AS vendido FROM ordenes o WHERE ${condO} GROUP BY h ORDER BY h`, par));
+        const horasR = (await filas(`SELECT HOUR(r.inicio) AS h, COUNT(*) AS n, COALESCE(SUM(r.personas), 0) AS personas FROM reservas r WHERE r.negocio_id = ? AND DATE(r.inicio) BETWEEN ? AND ?${suc ? ' AND r.sucursal_id = ?' : ''} AND r.estado NOT IN ('cancelada') GROUP BY h ORDER BY h`, par));
+        const est = (await filas(`SELECT r.estado, COUNT(*) AS n FROM reservas r WHERE r.negocio_id = ? AND DATE(r.inicio) BETWEEN ? AND ?${suc ? ' AND r.sucursal_id = ?' : ''} GROUP BY r.estado`, par));
+        const total = est.reduce((a, f) => a + ent(f['n']), 0), noLlego = ent(est.find((f) => String(f['estado']) === 'no_llego')?.['n']);
+        const hs = new Set<number>([...horasP.map((f) => ent(f['h'])), ...horasR.map((f) => ent(f['h']))]);
+        const porHora = [...hs].sort((a, b) => a - b).map((h) => ({ h, pedidos: ent(horasP.find((f) => ent(f['h']) === h)?.['n']), vendido: num(horasP.find((f) => ent(f['h']) === h)?.['vendido']), reservas: ent(horasR.find((f) => ent(f['h']) === h)?.['n']), personas: ent(horasR.find((f) => ent(f['h']) === h)?.['personas']) }));
+        return { ok: true, desde, hasta, por_hora: porHora, total, no_llego: noLlego, pct_no_llego: total > 0 ? Math.round((noLlego / total) * 100) : 0 };
+      }
+
+      if (cruce === 'personal') {
+        const mapa = new Map<number, { id: number; nombre: string; rol: string; cobros: number; cobrado: number; controles: number; monto_control: number }>();
+        const de = (u: unknown) => { const k = Number(u); if (!mapa.has(k)) mapa.set(k, { id: k, ...quien(k), cobros: 0, cobrado: 0, controles: 0, monto_control: 0 }); return mapa.get(k)!; };
+        for (const f of await filas(`SELECT p.creado_por AS u, COUNT(*) AS n, COALESCE(SUM(p.monto), 0) AS monto FROM pagos p WHERE p.negocio_id = ? AND DATE(p.creado_en) BETWEEN ? AND ?${suc ? ' AND p.sucursal_id = ?' : ''} AND p.anulado = 0 AND p.creado_por IS NOT NULL GROUP BY p.creado_por`, par)) { const r = de(f['u']); r.cobros = ent(f['n']); r.cobrado = num(f['monto']); }
+        for (const f of await filas(`SELECT b.usuario_id AS u, COUNT(*) AS n, COALESCE(SUM(b.monto), 0) AS monto FROM control_bitacora b WHERE b.negocio_id = ? AND DATE(b.creado_en) BETWEEN ? AND ?${suc ? ' AND b.sucursal_id = ?' : ''} GROUP BY b.usuario_id`, par)) { const r = de(f['u']); r.controles = ent(f['n']); r.monto_control = num(f['monto']); }
+        const lista = [...mapa.values()].map((r) => ({ ...r, pct: r.cobrado > 0 ? Math.round((r.monto_control / r.cobrado) * 1000) / 10 : null })).sort((a, b) => b.monto_control - a.monto_control);
+        return { ok: true, desde, hasta, lista };
+      }
+
+      if (cruce === 'hora') {
+        const filasH = await filas(
+          `SELECT HOUR(o.creado_en) AS h, COUNT(*) AS pedidos, COALESCE(AVG(t.duracion_seg), 0) / 60 AS min, COALESCE(SUM(t.resultado = 'atrasado'), 0) AS atrasados, COUNT(t.id) AS entregas
+             FROM ordenes o LEFT JOIN tiempos_pedido t ON t.orden_id = o.id WHERE ${condO} GROUP BY h ORDER BY h`, par);
+        return { ok: true, desde, hasta, por_hora: filasH.map((f) => ({ h: ent(f['h']), pedidos: ent(f['pedidos']), min: Math.round(Number(f['min']) * 10) / 10, atrasados: ent(f['atrasados']), entregas: ent(f['entregas']) })) };
+      }
+
+      if (cruce === 'clientes') {
+        const f = await filas(
+          `SELECT x.con, COUNT(*) AS clientes, SUM(x.n >= 2) AS regresan FROM (
+             SELECT o.telefono, MAX(o.desc_promo > 0) AS con, COUNT(*) AS n FROM ordenes o WHERE ${condO} AND o.telefono IS NOT NULL AND o.telefono <> '' GROUP BY o.telefono) x GROUP BY x.con`, par);
+        const g = (v: number) => { const r = f.find((y) => Number(y['con']) === v); const c = ent(r?.['clientes']); return { clientes: c, regresan: ent(r?.['regresan']), pct: c > 0 ? Math.round((ent(r?.['regresan']) / c) * 100) : 0 }; };
+        return { ok: true, desde, hasta, con: g(1), sin: g(0) };
+      }
+
+      throw fallo('Cruce desconocido.');
+    }
+
     throw fallo('Sección desconocida.');
   });
 }
