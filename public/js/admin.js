@@ -5109,7 +5109,7 @@ function comboEspacio(e, cambio, quitar) {
   const prods = comboDatos.productos;
   const extras = new Map((e.opciones || []).filter((o) => o.extra).map((o) => [o.producto_id, o.extra]));
   const modsIni = {}; for (const o of e.opciones || []) if ((o.extras || []).length) modsIni[o.producto_id] = o.extras;
-  const arbol = cnArbol(comboDatos.categorias, prods, [], (e.opciones || []).map((o) => o.producto_id), modsIni, () => { pintaExtras(); cambio(); });
+  const arbol = cnArbol(comboDatos.categorias, prods, [], (e.opciones || []).map((o) => o.producto_id), modsIni, () => { pintaExtras(); cambio(); }, { soloDefectos: true });
   const elegidos = () => { const v = arbol.leer(); const ids = new Set(v.productos); for (const c of v.categorias) for (const p of prods) if (p.categoria_id === c) ids.add(p.id); return prods.filter((p) => ids.has(p.id)); };
   const quienD = el('details', 'desplegable promo-entra'); const qs = el('summary'); const qr = el('span', 'desp-resumen ayuda');
   qs.append(el('span', 'desp-titulo', 'Categorías y platillos'), qr); quienD.append(qs);
@@ -5307,7 +5307,7 @@ function cnVisiblesDe(sm, sp, sc, p, mods) {
   if (!lim) return mods.map((m) => m.id);
   return mods.filter((m) => lim.has(m.id)).map((m) => m.id);
 }
-function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
+function cnArbol(cats, prods, selCats, selProds, selMods, cambio, opts) {
   const sc = new Set(selCats), sp = new Set(selProds), sm = new Map();   // sm: platillo → Set de modificadores que lo limitan
   for (const [k, l] of Object.entries(selMods || {})) { sm.set(Number(k), new Set(l)); sp.add(Number(k)); }
   const visibles = (p, mods) => cnVisiblesDe(sm, sp, sc, p, mods);
@@ -5385,7 +5385,11 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
       }
       x.addEventListener('change', () => {
         descomponer();
-        if (x.checked) sp.add(p.id); else { sp.delete(p.id); sm.delete(p.id); }
+        if (x.checked) {
+          sp.add(p.id);
+          // en combos: un platillo con modificadores por defecto (★) arranca solo con ellos; con «Seleccionar todo» se abre el resto
+          if (opts && opts.soloDefectos && !sm.has(p.id) && mods.some((m) => m.defecto)) sm.set(p.id, new Set(mods.filter((m) => m.defecto).map((m) => m.id)));
+        } else { sp.delete(p.id); sm.delete(p.id); }
         if (platillos.every((q) => sp.has(q.id) && !(sm.get(q.id) || new Set()).size)) { sc.add(c.id); for (const q of platillos) sp.delete(q.id); }   // todos marcados = categoría completa
         pintar(); cambio();
       });

@@ -98,6 +98,10 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
       if (espacios.length < 1 || espacios.length > 8) throw fallo('El combo necesita de 1 a 8 espacios (ej. «Tacos», «Bebida»).');
       const prods = await c.filas('SELECT id, nombre, opciones_obligatorias FROM productos WHERE negocio_id = ?', [c.nid]);
       const validos = new Set(prods.map((p) => Number(p['id'])));
+      const grupoDe = new Map<number, string>();
+      for (const f of await c.filas('SELECT id, grupo FROM extras WHERE negocio_id = ?', [c.nid])) grupoDe.set(Number(f['id']), String(f['grupo'] ?? ''));
+      const obligDe = new Map<number, string[] & { nombre?: string }>();
+      for (const f of await c.filas('SELECT id, nombre, grupo_obligatorio FROM productos WHERE negocio_id = ? AND opciones_obligatorias = 1', [c.nid])) { const g: string[] & { nombre?: string } = String(f['grupo_obligatorio'] ?? '').split('|').filter((x) => x !== ''); g.nombre = String(f['nombre']); obligDe.set(Number(f['id']), g); }
       const extrasDe = new Map<number, Set<number>>();
       for (const f of await c.filas('SELECT pe.producto_id, pe.extra_id FROM producto_extras pe JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ?', [c.nid])) { const k = Number(f['producto_id']); if (!extrasDe.has(k)) extrasDe.set(k, new Set()); extrasDe.get(k)?.add(Number(f['extra_id'])); }
       const conjuntosValidos = new Set((await c.filas('SELECT id FROM conjuntos WHERE negocio_id = ?', [c.nid])).map((f) => Number(f['id'])));
@@ -114,6 +118,9 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
           if (!validos.has(pid)) throw fallo(`En «${en}», algún platillo ya no existe.`);
           const ok = extrasDe.get(pid) ?? new Set<number>();
           const extras = [...new Set((Array.isArray(p['extras']) ? p['extras'] : []).map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => ok.has(x)))];
+          // Si el platillo exige elegir una opción, las permitidas deben incluir al menos una de esa sección
+          const oblig = obligDe.get(pid);
+          if (oblig && extras.length && !extras.some((x) => { const g = grupoDe.get(x) ?? ''; return oblig.length === 0 || oblig.includes(g); })) throw fallo(`En «${en}», «${oblig.nombre}» exige elegir ${oblig.length ? oblig.join(' o ') : 'una opción'} y no dejaste ninguna disponible. Marca al menos una (por ejemplo con «Seleccionar todo»).`);
           return { producto_id: pid, extra: dinero(p['extra'] ?? 0, `El cargo extra en «${en}»`, true), extras };
         }).filter((p) => (vistos.has(p.producto_id) ? false : (vistos.add(p.producto_id), true)));
         const conjuntos = [...new Set((Array.isArray(o['conjuntos']) ? o['conjuntos'] : []).map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => Number.isFinite(x) && x > 0))] as number[];
