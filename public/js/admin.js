@@ -1691,6 +1691,17 @@ const NOMBRE_METODO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia:
 const NOMBRE_MODALIDAD = { aqui: 'Comer aquí', llevar: 'Llevar', recoger: 'Recoger', domicilio: 'A domicilio' };
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+const RP_NOMBRES = { hoy: 'Hoy', ayer: 'Ayer', '7': 'Últimos 7 días', '30': 'Últimos 30 días', mes: 'Este mes', mesant: 'Mes anterior' };
+let rpPreset = '7';
+const rpFecha = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+const rpCorta = (d, conAnio) => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', ...(conAnio ? { year: 'numeric' } : {}) }).replace('.', '');
+function rpEtiqueta() {
+  const a = rpFecha($('rp-desde').value), b = rpFecha($('rp-hasta').value);
+  const mismoMes = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  const rango = a.getTime() === b.getTime() ? rpCorta(a, a.getFullYear() !== new Date().getFullYear())
+    : mismoMes ? `${a.getDate()} – ${rpCorta(b, b.getFullYear() !== new Date().getFullYear())}` : `${rpCorta(a)} – ${rpCorta(b, b.getFullYear() !== new Date().getFullYear())}`;
+  $('rp-periodo-t').textContent = RP_NOMBRES[rpPreset] ? `${RP_NOMBRES[rpPreset]} · ${rango}` : rango;
+}
 function fijarRango(r) {
   const hoy = new Date();
   let a = new Date(hoy), b = new Date(hoy);
@@ -1701,15 +1712,51 @@ function fijarRango(r) {
   else if (r === 'mesant') { a = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1); b = new Date(hoy.getFullYear(), hoy.getMonth(), 0); }
   $('rp-desde').value = isoLocal(a);
   $('rp-hasta').value = isoLocal(b);
+  rpPreset = r; rpEtiqueta();
 }
+
+/* Selector de periodo: atajos a la izquierda y calendario a la derecha (toca un día de inicio y uno de fin) */
+let rpMes = null, rpInicio = null;
+function rpPintarPop() {
+  const lista = $('rp-pop-lista'); lista.replaceChildren();
+  for (const [k, t] of [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['mes', 'Este mes'], ['mesant', 'Mes anterior'], ['custom', 'Personalizado']]) {
+    const b = el('button', 'rp-op' + (rpPreset === k || (k === 'custom' && !RP_NOMBRES[rpPreset]) ? ' on' : ''), t); b.type = 'button';
+    b.addEventListener('click', () => {
+      if (k === 'custom') { rpInicio = null; $('rp-cal-pista').textContent = 'Toca el primer día y luego el último.'; return; }
+      rangoBase = null; fijarRango(k); rpCerrar(); cargarReporte();
+    });
+    lista.append(b);
+  }
+  const m = rpMes, desde = $('rp-desde').value, hasta = $('rp-hasta').value;
+  { const t = m.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }).replace(' de ', ' '); $('rp-mes-t').textContent = t.charAt(0).toUpperCase() + t.slice(1); }
+  const cal = $('rp-cal'); cal.replaceChildren();
+  for (const d of ['L', 'M', 'M', 'J', 'V', 'S', 'D']) cal.append(el('b', '', d));
+  const primero = (new Date(m.getFullYear(), m.getMonth(), 1).getDay() + 6) % 7, dias = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), hoyIso = isoLocal(new Date());
+  for (let i = 0; i < primero; i++) cal.append(el('i', 'rp-vacio', ''));
+  for (let d = 1; d <= dias; d++) {
+    const iso = isoLocal(new Date(m.getFullYear(), m.getMonth(), d));
+    const ini = rpInicio || desde, fin = rpInicio ? rpInicio : hasta;
+    const dentro = iso >= ini && iso <= fin;
+    const c = el('button', 'rp-dia' + (dentro ? ' r' : '') + (iso === ini || iso === fin ? ' e' : '') + (iso === hoyIso ? ' hoy' : ''), String(d)); c.type = 'button';
+    c.addEventListener('click', () => {
+      if (!rpInicio) { rpInicio = iso; $('rp-cal-pista').textContent = 'Ahora toca el último día.'; rpPintarPop(); return; }
+      const a = rpInicio < iso ? rpInicio : iso, b = rpInicio < iso ? iso : rpInicio; rpInicio = null;
+      $('rp-desde').value = a; $('rp-hasta').value = b; rpPreset = 'custom'; rpEtiqueta(); rangoBase = null; rpCerrar(); cargarReporte();
+    });
+    cal.append(c);
+  }
+}
+function rpAbrir() { const h = rpFecha($('rp-hasta').value); rpMes = new Date(h.getFullYear(), h.getMonth(), 1); rpInicio = null; $('rp-cal-pista').textContent = ''; $('rp-pop').hidden = false; $('rp-periodo').setAttribute('aria-expanded', 'true'); rpPintarPop(); }
+function rpCerrar() { $('rp-pop').hidden = true; $('rp-periodo').setAttribute('aria-expanded', 'false'); rpInicio = null; }
 
 let tablero = null;
 let rangoBase = null;          // rango elegido antes de entrar a un solo día
 let cargaRep = 0;
 async function cargarReporte(dia) {
   if (!tablero) tablero = Tablero.montar($('rp-contenido'), { alCargar: (d) => {
-    if (d) { rangoBase = { desde: $('rp-desde').value, hasta: $('rp-hasta').value }; $('rp-desde').value = d; $('rp-hasta').value = d; }
-    else if (rangoBase) { $('rp-desde').value = rangoBase.desde; $('rp-hasta').value = rangoBase.hasta; rangoBase = null; }
+    if (d) { rangoBase = { desde: $('rp-desde').value, hasta: $('rp-hasta').value, preset: rpPreset }; $('rp-desde').value = d; $('rp-hasta').value = d; rpPreset = 'custom'; }
+    else if (rangoBase) { $('rp-desde').value = rangoBase.desde; $('rp-hasta').value = rangoBase.hasta; rpPreset = rangoBase.preset; rangoBase = null; }
+    rpEtiqueta();
     cargarReporte(d || null);
   } });
   $('rp-error').textContent = '';
@@ -1739,8 +1786,12 @@ $('btn-reportes').addEventListener('click', () => {
   cargarReporte();
 });
 $('rp-cerrar').addEventListener('click', () => dlgReportes.close());
-document.querySelectorAll('.rep-rapidos [data-rango]').forEach((b) => b.addEventListener('click', () => { rangoBase = null; fijarRango(b.dataset.rango); cargarReporte(); }));
-['rp-desde', 'rp-hasta', 'rp-sucursal'].forEach((id) => $(id).addEventListener('change', () => { rangoBase = null; cargarReporte(); }));
+$('rp-periodo').addEventListener('click', () => { if ($('rp-pop').hidden) rpAbrir(); else rpCerrar(); });
+$('rp-mes-ant').addEventListener('click', () => { rpMes = new Date(rpMes.getFullYear(), rpMes.getMonth() - 1, 1); rpPintarPop(); });
+$('rp-mes-sig').addEventListener('click', () => { rpMes = new Date(rpMes.getFullYear(), rpMes.getMonth() + 1, 1); rpPintarPop(); });
+document.addEventListener('click', (e) => { if (!$('rp-pop').hidden && !e.composedPath().some((n) => n.id === 'rp-pop' || n.id === 'rp-periodo')) rpCerrar(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('rp-pop').hidden) rpCerrar(); });
+$('rp-sucursal').addEventListener('change', () => { rangoBase = null; cargarReporte(); });
 $('rp-actualizar').addEventListener('click', () => cargarReporte(rangoBase ? $('rp-desde').value : null));
 
 /* ------------------------------------------------------------------ */
