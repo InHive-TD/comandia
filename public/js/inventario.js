@@ -178,7 +178,7 @@ function pintarInventario() {
   $('inv-catalogo-aviso').hidden = d.puede_editar_catalogo || inv.tab !== 'proveedores';
   const varias = inv.sucs.length > 1;
   if (inv.tab !== 'existencias' || varias) inv.corr = null;
-  $('inv-corregir').hidden = inv.tab !== 'existencias' || !!inv.corr || varias;
+  $('inv-corregir').hidden = inv.tab !== 'existencias' || !!inv.corr;
   if (varias && SOLO_UNA.includes(inv.tab)) { c.append(el('p', 'ayuda', 'Esta pantalla trabaja con una sola sucursal: deja marcada solo una arriba.')); return; }
   const r = d.resumen;
   const res = el('div', 'inv-resumen');
@@ -981,7 +981,9 @@ async function abrirInventario(pagina = 'existencias') {
 }
 for (const [k, p] of Object.entries(INV_PAGINAS)) $(p.boton).addEventListener('click', () => abrirInventario(k));
 $('inv-cerrar').addEventListener('click', () => dlgInventario.close());
-$('inv-corregir').addEventListener('click', () => { inv.corr = { vals: new Map(), solo: false, desglose: false, motivo: 'conteo' }; pintarInventario(); });
+$('inv-corregir').addEventListener('click', () => {
+  if (inv.sucs.length > 1) { invError('Para corregir existencia deja marcada una sola sucursal en «Viendo».'); const d = document.querySelector('#inv-suc-fila details'); if (d) d.open = true; return; }
+  invError(''); inv.corr = { vals: new Map(), solo: false, desglose: false, motivo: 'conteo' }; pintarInventario(); });
 $('inv-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; inv.tab = b.dataset.tab; if (inv.datos) pintarInventario(); });
 
 /* Por caducar: lotes vencidos (se dan de baja como merma con confirmación) y los que caducan pronto, con los platillos que los usan */
