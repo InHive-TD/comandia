@@ -1724,3 +1724,6 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-der .sc-btn { min-height: 34px; padding: 2px 10px; font-size: .9rem; border-radius: 8px; }
 .ins-grp { padding: .3rem .5rem; font-size: .92rem; }
 .ins-it { padding-top: .28rem; padding-bottom: .28rem; font-size: .92rem; }
+.ins-mini2 { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #d9d2c8; background: #fff; color: #6b6055; border-radius: 8px; cursor: pointer; }
+.ins-mini2:hover:not(:disabled) { color: var(--color-principal); border-color: var(--color-principal); }
+.ins-mini2:disabled { opacity: .4; cursor: default; }

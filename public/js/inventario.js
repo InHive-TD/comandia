@@ -605,10 +605,48 @@ function menuFlotante(btn, itemsFn) {
   return env;
 }
 
+/** Ventana chica para editar una categoría de insumos: cambiar su nombre o eliminarla (sus insumos pasan a «Otros»). */
+function abrirEditarCategoria(nombreActual, cuantos, S) {
+  const d = document.createElement('dialog'); d.className = 'dlg-confirmar';
+  const f = el('div', 'formulario');
+  f.append(el('h3', '', 'Editar categoría'));
+  const nombre = entrada('text', nombreActual, { maxLength: 40 });
+  const lab = el('label', '', 'Nombre'); lab.append(nombre);
+  const nota = el('small', 'ef-nota', cuantos ? `Tiene ${cuantos} ${cuantos === 1 ? 'insumo' : 'insumos'}. Si la eliminas, pasan a «Otros».` : 'No tiene insumos.');
+  const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+  const fin = () => { d.close(); d.remove(); };
+  const no = boton('Cancelar', fin, 'btn');
+  const del = boton('Eliminar categoría', async () => {
+    err.textContent = '';
+    if (!(await confirmar(`¿Eliminar la categoría ${nombreActual}? ${cuantos ? 'Sus insumos pasan a «Otros».' : ''}`.trim(), { si: 'Eliminar', peligro: true }))) return;
+    try { await enviarJson(API + 'admin/inventario.php', { accion: 'categoria_eliminar', nombre: nombreActual }); fin(); avisar('Categoría eliminada'); await cargarInventario(); }
+    catch (e) { err.textContent = e.message; }
+  }, 'btn peligro');
+  const si = boton('Guardar', async () => {
+    err.textContent = '';
+    const nuevo = nombre.value.trim();
+    if (!nuevo) { err.textContent = 'Escribe el nombre de la categoría.'; return; }
+    if (nuevo === nombreActual) { fin(); return; }
+    try {
+      await enviarJson(API + 'admin/inventario.php', { accion: 'categoria_renombrar', actual: nombreActual, nombre: nuevo });
+      S.ab[nuevo] = S.ab[nombreActual]; delete S.ab[nombreActual];
+      fin(); avisar('Categoría renombrada'); await cargarInventario();
+    } catch (e) { err.textContent = e.message; }
+  }, 'btn principal');
+  nombre.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); si.click(); } });
+  const fila = el('div', 'acciones-dialogo');
+  if (nombreActual !== 'Otros') fila.append(del);
+  fila.append(no, si);
+  f.append(lab, nota, err, fila);
+  d.append(f);
+  d.addEventListener('cancel', (e) => { e.preventDefault(); fin(); });
+  document.body.append(d); d.showModal(); nombre.focus(); nombre.select();
+}
+
 function tabInsumos(c, d) {
   const dueno = d.puede_editar_catalogo;
   const todos = d.catalogo || d.insumos;
-  const cats = d.categorias.includes('Otros') ? d.categorias : [...d.categorias, 'Otros'];
+  const cats = [...d.categorias.filter((k) => k !== 'Otros'), 'Otros'];   // «Otros» siempre al final
   const catDe = (i) => (i.categoria && cats.includes(i.categoria) ? i.categoria : 'Otros');
   const S = inv.ins || (inv.ins = { sel: null, nuevo: null, q: '', f: 'todos', ab: {}, nc: false });
   S.sucio = false;
@@ -649,9 +687,12 @@ function tabInsumos(c, d) {
   const fila = el('div', 'ins-fila-busca');
   fila.append(busca, bNuevo, menuFlotante(bFil, () => INS_FILTROS.map(([k, t]) => ({ texto: t, marcado: S.f === k, extra: todos.filter((i) => pasa(i, k)).length, fn: () => { S.f = k; pintaIzq(); } }))));
   const sub = el('div', 'ins-sub'); const etq = el('span'); const relleno = el('span', 'ins-sp');
-  const bExp = el('button', 'ins-enlace'); bExp.type = 'button';
-  bExp.addEventListener('click', () => { const t = cats.some((k) => !S.ab[k]); for (const k of cats) S.ab[k] = t; pintaIzq(); });
-  sub.append(etq, relleno, bExp);
+  const dobleFlecha = (arriba) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${arriba ? 'M4 7l4-4 4 4M4 13l4-4 4 4' : 'M4 3l4 4 4-4M4 9l4 4 4-4'}"/></svg>`;
+  const bExp = el('button', 'ins-mini2'); bExp.type = 'button'; bExp.innerHTML = dobleFlecha(false); bExp.title = 'Expandir todo'; bExp.setAttribute('aria-label', 'Expandir todo');
+  const bCol = el('button', 'ins-mini2'); bCol.type = 'button'; bCol.innerHTML = dobleFlecha(true); bCol.title = 'Colapsar todo'; bCol.setAttribute('aria-label', 'Colapsar todo');
+  bExp.addEventListener('click', () => { for (const k of cats) S.ab[k] = true; pintaIzq(); });
+  bCol.addEventListener('click', () => { for (const k of cats) S.ab[k] = false; pintaIzq(); });
+  sub.append(etq, relleno, bExp, bCol);
   const cajaNC = el('div'); const arbol = el('div', 'ins-arbol');
   izq.append(fila, sub, cajaNC, arbol);
 
@@ -664,7 +705,7 @@ function tabInsumos(c, d) {
       t.append(INS_FILTROS.find((x) => x[0] === S.f)[1] + ' ×'); t.addEventListener('click', () => { S.f = 'todos'; pintaIzq(); });
       etq.append(t);
     }
-    bExp.hidden = filtrando; bExp.textContent = cats.some((k) => !S.ab[k]) ? 'Expandir todo' : 'Colapsar todo';
+    bExp.hidden = bCol.hidden = filtrando; bExp.disabled = cats.every((k) => S.ab[k]); bCol.disabled = !cats.some((k) => S.ab[k]);
     cajaNC.replaceChildren();
     if (S.nc) {
       const nom = entrada('text', '', { maxLength: 40, placeholder: 'Nombre de la categoría' });
@@ -695,9 +736,7 @@ function tabInsumos(c, d) {
       const acc = el('span', 'ins-grp-acc');
       const mini = (txt, tit, fn) => { const b = el('button', 'ins-mini', txt); b.type = 'button'; b.title = tit; b.setAttribute('aria-label', tit); b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
       if (dueno && k !== 'Otros') {
-        acc.append(
-          mini('✎', 'Renombrar categoría', () => { const n = prompt('Nuevo nombre de la categoría', k); if (n && n.trim() && n.trim() !== k) { S.ab[n.trim()] = true; invEnviar({ accion: 'categoria_renombrar', actual: k, nombre: n.trim() }, 'Categoría renombrada'); } }),
-          mini('✕', 'Eliminar categoría', async () => { if (await confirmar(`¿Eliminar la categoría ${k}? Sus insumos pasan a «Otros».`, { si: 'Eliminar', peligro: true })) invEnviar({ accion: 'categoria_eliminar', nombre: k }, 'Categoría eliminada'); }));
+        acc.append(mini('✎', 'Editar categoría', () => abrirEditarCategoria(k, todos.filter((i) => catDe(i) === k).length, S)));
       }
       acc.append(mini('＋', 'Nuevo insumo en ' + k, () => irA(() => { S.ab[k] = true; S.nuevo = { cat: k }; S.sel = null; pintaArbol(); pintaEditor(); })));
       g.append(acc); arbol.append(g);

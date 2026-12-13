@@ -157,7 +157,7 @@ async function listarCategorias(nid: number): Promise<string[]> {
     `INSERT IGNORE INTO inv_categorias (negocio_id, nombre) SELECT DISTINCT ?, categoria FROM inv_insumos WHERE negocio_id = ? AND categoria IS NOT NULL AND categoria <> ''`,
     [nid, nid],
   );
-  return (await filas('SELECT nombre FROM inv_categorias WHERE negocio_id = ? ORDER BY nombre', [nid])).map((c) => String(c['nombre']));
+  return (await filas('SELECT nombre FROM inv_categorias WHERE negocio_id = ? ORDER BY (nombre = ?), nombre', [nid, CATEGORIA_DEFECTO])).map((c) => String(c['nombre']));   // «Otros» siempre al final
 }
 
 export async function rutasAdminInventario(app: FastifyInstance): Promise<void> {
