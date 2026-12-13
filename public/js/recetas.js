@@ -61,16 +61,15 @@ $('btn-recetas').addEventListener('click', () => $('btn-inv-recetas').click()); 
 $('btn-inv-recetas').addEventListener('click', async () => {
   $('rc-error').textContent = '';
   try { await rcCargar(); } catch (err) { avisar(err.message, true); return; }
-  rc.q = ''; $('rc-buscar').value = ''; rc.suc = 0;
+  rc.q = ''; $('rc-buscar').value = ''; rc.suc = 0; rc.sel = null; rc.f = 'todos';
   rcPintar();
   abrirPagina(dlgRecetas, 'btn-inv-recetas');
 });
 $('rc-cerrar').addEventListener('click', () => dlgRecetas.close());
 for (const [id, tab] of [['rc-tab-platillos', 'platillos'], ['rc-tab-preps', 'preps'], ['rc-tab-extras', 'extras']]) {
-  $(id).addEventListener('click', () => { rc.tab = tab; rcPintar(); });
+  $(id).addEventListener('click', () => rcIrA(() => { if (rc.tab !== tab) { rc.tab = tab; rc.sel = null; rc.f = 'todos'; if (rcUI.montado) rcEditorVacio(); } rcPintar(); }));
 }
-$('rc-buscar').addEventListener('input', () => { rc.q = rcSin($('rc-buscar').value.trim()); rcPintar(); });
-$('rc-sucursal').addEventListener('change', () => { rc.suc = Number($('rc-sucursal').value) || 0; rcPintar(); });
+$('rc-sucursal').addEventListener('change', () => rcIrA(() => { rc.suc = Number($('rc-sucursal').value) || 0; rc.sel = null; rcEditorVacio(); rcPintar(); }));
 
 /* ---- Ajustes (con el «Guardar» fijo de la página) ---- */
 const rcCfgSnap = () => JSON.stringify([$('rc-activo').checked, $('rc-cuando').value, $('rc-sinstock').value, $('rc-oblig').checked, Number($('rc-dias').value) || 3]);
@@ -94,7 +93,7 @@ function rcDepPintar() {
 }
 $('rc-activo').addEventListener('change', () => { rcDepPintar(); acActualizar(); });
 for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig', 'rc-dias']) { $(id).addEventListener('input', () => acActualizar()); $(id).addEventListener('change', () => acActualizar()); }
-PAG['dlg-recetas'] = { sucio: () => false, guardar: async () => true };
+PAG['dlg-recetas'] = { inline: true, sucio: () => rcSucio(), guardar: () => rcGuardarReceta(), avisar: (s) => { if (rcUI.cab) rcUI.cab.marcar(s); } };
 
 /* ---- Menú · Ajustes e Inventario · Ajustes: encender/apagar módulos y reglas del inventario (un solo «Guardar» fijo) ---- */
 const MA = [['ma-horarios', 'horarios']];
@@ -156,6 +155,59 @@ function rcLista() {
   if (rc.tab === 'preps') return d.insumos.filter((i) => i.preparacion).map((i) => ({ ...i, precio: 0, grupo: 'Preparaciones' }));
   return d.extras.map((x) => ({ ...x, grupo: x.grupo || 'Otros' }));
 }
+/* ===== Recetas: lista por categoría (izquierda) + editor de la receta (derecha), como Inventario → Insumos ===== */
+const RC_FILTROS = [['todos', 'Todos'], ['sin', 'Sin receta'], ['con', 'Con receta']];
+const rcUI = { montado: false, lista: null, ed: null, cab: null, base: null, activo: false };
+rc.f = 'todos'; rc.ab = {}; rc.sel = null;
+const rcSnap = () => JSON.stringify(rcLineasEditor());
+function rcEditando() { return rcUI.activo && dlgRecetas.open; }
+const rcSucio = () => rcEditando() && rcUI.base !== null && rcSnap() !== rcUI.base;
+async function rcIrA(fn) {
+  if (rcSucio()) {
+    const r = await decidirCambios('Tienes cambios sin guardar en esta receta.');
+    if (r === null) return;
+    if (r === 'guardar' && !(await PAG['dlg-recetas'].guardar())) return;
+  }
+  fn();
+}
+function rcGrupos() {
+  const todos = rcLista();
+  if (rc.tab === 'preps') return [{ k: null, nombre: 'Preparaciones', items: todos }];
+  const m = new Map();
+  for (const x of todos) { const g = x.grupo || 'Otros'; if (!m.has(g)) m.set(g, []); m.get(g).push(x); }
+  return [...m].map(([g, items]) => ({ k: rc.tab + '|' + g, nombre: g, items }));
+}
+function rcMontar() {
+  if (rcUI.montado) return;
+  rcUI.montado = true;
+  const raiz = $('rc-lista'); raiz.className = 'ins-cols plat-cols';
+  rcUI.lista = listaMaestra({
+    S: rc, placeholder: 'Buscar…', titBusca: 'Busca por nombre o categoría',
+    filtros: RC_FILTROS, pasa: (x, f) => (f === 'sin' ? !x.lineas.length : f === 'con' ? x.lineas.length > 0 : true),
+    grupos: rcGrupos,
+    busqueda: (x) => `${x.nombre} ${x.grupo || ''}`,
+    fila: (x) => ({ n: x.nombre, c: x.lineas.length ? rcMoneda(rcCosto(x.lineas)) : el('span', 'ins-pill aviso', 'Sin receta') }),
+    sel: (x) => rc.sel === x.id,
+    elegir: (x) => rcIrA(() => rcAbrirEditor(x)),
+    vacio: 'Aún no hay nada con receta en esta pestaña.',
+  });
+  const barra = el('div', 'ins-barra');
+  barra.append($('rc-suc-caja'), menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [
+    { texto: 'Recetas desde Excel', fn: () => $('rc-importar').click() },
+    { texto: 'Excel de recetas', href: API + 'admin/recetas-plantilla.php?platillos=1', titulo: 'Descarga un Excel con todos tus platillos (y las recetas que ya tienen) para completarlo y subirlo' },
+  ]));
+  rcUI.ed = el('div', 'ins-der');
+  const der = el('div', 'ins-der-col'); der.append(barra, rcUI.ed);
+  raiz.replaceChildren(rcUI.lista.el, der);
+}
+/** Guarda (oculto) el formulario de la receta para volver a usarlo. */
+function rcCerrarForm() { dlgRecetaEd.append($('form-receta')); rcUI.cab = null; rcUI.activo = false; rcUI.base = null; }
+function rcEditorVacio() {
+  rcCerrarForm(); rc.editando = null; rc.sel = null;
+  const txt = rc.tab === 'platillos' ? 'Elige un platillo de la lista para crear o editar su receta.' : rc.tab === 'preps' ? 'Elige una preparación de la lista para ver o editar su receta.' : 'Elige un modificador de la lista para crear o editar su receta.';
+  rcUI.ed.replaceChildren(el('p', 'ayuda ins-vacio', txt));
+  acActualizar();
+}
 function rcPintar() {
   const d = rc.datos;
   const tabs = { platillos: 'rc-tab-platillos', preps: 'rc-tab-preps', extras: 'rc-tab-extras' };
@@ -163,56 +215,21 @@ function rcPintar() {
     $(id).classList.toggle('principal', rc.tab === t); $(id).setAttribute('aria-selected', String(rc.tab === t));
     $(id).disabled = false; $(id).title = $(id).dataset.ayuda || $(id).title;
   }
-  acActualizar();
   const esP = rc.tab === 'platillos';
   const sc = $('rc-suc-caja'); sc.hidden = !esP || d.sucursales.length < 2;
   const sel = $('rc-sucursal');
   if (!sc.hidden && sel.options.length !== d.sucursales.length + 1) { sel.replaceChildren(new Option('General (todas)', '0'), ...d.sucursales.map((s) => new Option('Solo ' + s.nombre, String(s.id)))); }
   sel.value = String(rc.suc);
-  const lista = $('rc-lista'); lista.replaceChildren();
   const todos = rcLista();
-  const items = todos.filter((x) => !rc.q || rcSin(x.nombre + ' ' + (x.grupo || '')).includes(rc.q));
   const conReceta = todos.filter((x) => x.lineas.length).length;
   $('rc-resumen').textContent = `${conReceta} de ${todos.length} con receta`;
-  if (d.insumos.length === 0) lista.append(el('p', 'ayuda ex-vacio', 'Primero crea tus insumos en Inventario (cada uno con su unidad y costo); después los usas aquí.'));
-  if (rc.tab === 'preps' && todos.length === 0) lista.append(el('p', 'ayuda ex-vacio', 'Aún no hay preparaciones. En Inventario → Insumos marca un insumo como «preparación» (ej. Salsa roja, con cuánto rinde) y aquí le pones su receta.'));
-  const grupos = new Map();
-  for (const x of items) { const g = x.grupo || 'Otros'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(x); }
-  const claves = [...grupos.keys()];
-  const barra = $('rc-expandir'); barra.replaceChildren();
-  const hayCerradas = claves.some((k) => !rc.abiertas.has(rc.tab + k));
-  const todo = el('button', 'btn chico', hayCerradas ? 'Expandir todo' : 'Colapsar todo'); todo.type = 'button'; todo.hidden = !!rc.q;
-  todo.addEventListener('click', () => { for (const k of claves) { if (hayCerradas) rc.abiertas.add(rc.tab + k); else rc.abiertas.delete(rc.tab + k); } rcPintar(); });
-  barra.append(todo);
-  for (const [g, arr] of grupos) {
-    const det = el('details', 'cat-grupo'); det.open = !!rc.q || rc.abiertas.has(rc.tab + g);
-    const sum = el('summary', 'cat-resumen');
-    const hechas = arr.filter((x) => x.lineas.length).length;
-    sum.append(el('span', 'cat-nombre', g), el('span', 'chip', `${hechas}/${arr.length} con receta`));
-    det.append(sum);
-    for (const x of arr) {
-      const f = el('div', 'rc-fila');
-      f.append(el('span', 'rc-nombre', x.nombre));
-      if (x.lineas.length) {
-        const costo = rcCosto(x.lineas);
-        f.append(el('span', 'chip', `${x.lineas.length} ingrediente${x.lineas.length === 1 ? '' : 's'}`));
-        if (esP) {
-          const margen = x.precio > 0 ? Math.round(((x.precio - costo) / x.precio) * 100) : null;
-          f.append(el('span', 'chip ex-res todos', `Costo ${rcMoneda(costo)}`));
-          if (margen !== null) f.append(el('span', 'chip' + (margen < 30 ? ' sin' : ''), `Margen ${margen}%`));
-          if (rc.suc && x.propia) f.append(el('span', 'chip', 'Receta propia'));
-        } else if (rc.tab === 'preps') f.append(el('span', 'chip', `Rinde ${x.rendimiento ?? '?'} ${RC_TXT[x.unidad] || x.unidad} · ${rcMoneda(x.rendimiento > 0 ? costo / x.rendimiento : 0)} por ${RC_TXT[x.unidad] || x.unidad}`));
-        else f.append(el('span', 'chip', (costo >= 0 ? '+' : '−') + rcMoneda(Math.abs(costo))));
-      } else f.append(el('span', 'chip sin', 'Sin receta'));
-      const b = el('button', 'btn chico', x.lineas.length ? '✎ Editar receta' : '＋ Crear receta'); b.type = 'button';
-      b.addEventListener('click', () => rcAbrirEditor(x));
-      f.append(b);
-      det.append(f);
-    }
-    det.addEventListener('toggle', () => { if (rc.q) return; if (det.open) rc.abiertas.add(rc.tab + g); else rc.abiertas.delete(rc.tab + g); });
-    lista.append(det);
-  }
-  if (items.length === 0 && d.insumos.length && rc.tab !== 'preps') lista.append(el('p', 'ayuda ex-vacio', 'Nada coincide con la búsqueda.'));
+  rcMontar();
+  $('rc-tab-resumen').textContent = $('rc-resumen').textContent;
+  if (rc.sel !== null && !todos.some((x) => x.id === rc.sel)) rcEditorVacio();
+  else if (rc.sel === null && !rcUI.activo) rcEditorVacio();
+  rcUI.lista.pintar();
+  acActualizar();
+  if (d.insumos.length === 0) $('rc-error').textContent = 'Primero crea tus insumos en Inventario (cada uno con su unidad y costo); después los usas aquí.'; else $('rc-error').textContent = '';
 }
 
 /* ---- Editor de una receta ---- */
@@ -306,6 +323,7 @@ function rcTotal() {
   else if (rc.tab === 'preps') t = `Costo de una preparación completa: ${rcMoneda(costo)}${rc.editando.rendimiento > 0 ? ` · ${rcMoneda(costo / rc.editando.rendimiento)} por ${RC_TXT[rc.editando.unidad] || rc.editando.unidad}` : ''}`;
   else t = `Efecto en el costo: ${costo >= 0 ? '+' : '−'}${rcMoneda(Math.abs(costo))}`;
   $('rc-ed-total').textContent = ls.length ? t : '';
+  acActualizar();
 }
 function rcAbrirEditor(x) {
   rc.editando = x;
@@ -325,8 +343,18 @@ function rcAbrirEditor(x) {
   if (!x.lineas.length) cont.append(rcFila(null));
   $('rc-ed-error').textContent = '';
   $('rc-ed-sin-insumos').hidden = rc.datos.insumos.some((i) => !(rc.tab === 'preps' && x.id === i.id));
-  rcTotal();
-  dlgRecetaEd.showModal();
+  rc.sel = x.id;
+  rcCerrarForm(); rcUI.activo = true;
+  const m = [];
+  if (!$('rc-ed-general').hidden) m.push({ texto: 'Usar la receta general', fn: () => $('rc-ed-general').click() });
+  rcUI.cab = cabEditor({
+    titulo: $('rc-ed-titulo').textContent, menu: m,
+    descartar: () => rcIrA(() => rcAbrirEditor(rcLista().find((z) => z.id === x.id) || x)),
+    guardar: () => $('form-receta').requestSubmit(), txtGuardar: 'Guardar',
+  });
+  rcUI.ed.replaceChildren(rcUI.cab, $('form-receta'));
+  rcUI.base = null; rcTotal(); rcUI.base = rcSnap();
+  rcUI.lista.pintar(); acActualizar();
 }
 $('rc-ed-copiar').addEventListener('change', () => {
   const pool = rc.tab === 'platillos' ? rc.datos.platillos : rc.tab === 'preps' ? rc.datos.insumos.filter((i) => i.preparacion) : rc.datos.extras;
@@ -337,28 +365,29 @@ $('rc-ed-copiar').addEventListener('change', () => {
   $('rc-ed-copiar').value = ''; rcTotal();
 });
 $('rc-ed-mas').addEventListener('click', () => { $('rc-ed-lineas').append(rcFila(null)); });
-$('rc-ed-cancelar').addEventListener('click', () => dlgRecetaEd.close());
-$('rc-ed-ir-insumos').addEventListener('click', () => { dlgRecetaEd.close(); $('btn-inv-insumos').click(); });
+$('rc-ed-ir-insumos').addEventListener('click', () => { $('btn-inv-insumos').click(); });
 $('rc-ed-general').addEventListener('click', async () => {
   if (!(await confirmar('¿Quitar la receta propia de esta sucursal y usar la general?', { si: 'Usar la general' }))) return;
-  try { await enviarJson(API + 'admin/recetas.php', { accion: 'receta_platillo', producto_id: rc.editando.id, sucursal_id: rc.suc, lineas: [] }); dlgRecetaEd.close(); await rcCargar(); rcPintar(); avisar('Ahora usa la receta general'); }
+  try { const id = rc.editando.id; await enviarJson(API + 'admin/recetas.php', { accion: 'receta_platillo', producto_id: id, sucursal_id: rc.suc, lineas: [] }); await rcCargar(); rcPintar(); const z = rcLista().find((q) => q.id === id); if (z) rcAbrirEditor(z); avisar('Ahora usa la receta general'); }
   catch (err) { $('rc-ed-error').textContent = err.message; }
 });
-$('form-receta').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
+async function rcGuardarReceta() {
   const ls = rcLineasEditor();
-  if (ls.some((l) => !l.ok)) { $('rc-ed-error').textContent = 'Cada ingrediente necesita un insumo, una cantidad mayor a 0 y una merma de 0 a 90 (o borra la fila).'; return; }
+  if (ls.some((l) => !l.ok)) { $('rc-ed-error').textContent = 'Cada ingrediente necesita un insumo, una cantidad mayor a 0 y una merma de 0 a 90 (o borra la fila).'; return false; }
   const lineas = ls.map((l) => ({ insumo_id: l.insumo_id, cantidad: l.cantidad, unidad: l.unidad, merma: l.merma, modo: l.modo }));
   try {
     await enviarJson(API + 'admin/recetas.php', rc.tab === 'platillos'
       ? { accion: 'receta_platillo', producto_id: rc.editando.id, sucursal_id: rc.suc || undefined, lineas }
       : rc.tab === 'preps' ? { accion: 'receta_prep', insumo_id: rc.editando.id, lineas }
         : { accion: 'receta_extra', extra_id: rc.editando.id, lineas });
-    dlgRecetaEd.close();
+    const id = rc.editando.id;
     await rcCargar(); rcPintar();
+    const z = rcLista().find((q) => q.id === id); if (z) rcAbrirEditor(z);   // se queda en la receta, ya guardada
     avisar('Receta guardada');
-  } catch (err) { $('rc-ed-error').textContent = err.message; }
-});
+    return true;
+  } catch (err) { $('rc-ed-error').textContent = err.message; return false; }
+}
+$('form-receta').addEventListener('submit', async (ev) => { ev.preventDefault(); await rcGuardarReceta(); });
 
 /* ---- Importar desde Excel (vista previa → decisiones → guardar), con el importador estándar ---- */
 const dlgImp = $('dlg-rc-importar');

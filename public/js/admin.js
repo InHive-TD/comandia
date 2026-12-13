@@ -674,7 +674,7 @@ const paginasPortal = [...document.querySelectorAll('dialog.pagina')];
    { sucio(): hay cambios sin guardar, guardar(): guarda y devuelve true si todo salió bien, bloqueado?(): impide guardar,
      extra?: { texto, fn } botón secundario (ej. Restablecer) }. Estructura para todas las páginas de ajustes nuevas. */
 const PAG = {};
-const regAbierto = () => { const d = paginasPortal.find((o) => o.open && PAG[o.id]); if (d) return PAG[d.id]; if (platEditando()) return PAG['dlg-producto']; return exEditando() ? PAG['dlg-extras'] : null; };
+const regAbierto = () => { const d = paginasPortal.find((o) => o.open && PAG[o.id]); if (d) return PAG[d.id]; if (platEditando()) return PAG['dlg-producto']; if (exEditando()) return PAG['dlg-extras']; return typeof rcEditando === 'function' && rcEditando() ? PAG['dlg-recetas'] : null; };
 for (const d of paginasPortal) $('panel-contenido').append(d);   // dentro del área de contenido, junto a la lista
 
 /* Grupos desplegables del menú (Cliente / Tomar pedidos / Cocina): se recuerda cuáles están abiertos y el de la sección activa se abre solo */

@@ -1758,3 +1758,13 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 #form-extra .ef-fila-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
 #form-extra .ef-fila-3 .ef-sec { grid-column: auto; }
 @media (max-width: 700px) { #form-extra .ef-fila-3 { grid-template-columns: 1fr; } }
+
+/* ===== Recetas: pestañas chicas arriba + lista/editor ===== */
+.rc-tabs { display: flex; align-items: center; gap: .4rem; margin: 0 0 .5rem; }
+.rc-tabs .btn { min-height: 36px; padding: 2px 14px; font-size: .92rem; }
+.rc-tab-resumen { margin-left: auto; }
+.ins-der #form-receta { padding: 0; margin: 0; max-width: none; width: auto; box-shadow: none; border: 0; background: transparent; }
+.ins-der #form-receta > h2, .ins-der #form-receta > .acciones-dialogo, .ins-der #form-receta > .dlg-barra { display: none; }
+.ins-barra .rc-suc { margin: 0; font-size: .85rem; display: inline-flex; align-items: center; gap: .3rem; }
+.ins-barra .rc-suc select { height: 36px; padding: 0 8px; }
+#dlg-recetas > .formulario > .acciones-dialogo { display: none; }
