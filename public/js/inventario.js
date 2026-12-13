@@ -421,17 +421,17 @@ function formInsumo(i, opts = {}) {
   f.append(
     paso(1, '¿Qué es?'), fila1,
     paso(2, '¿Cómo lo usas en tus recetas?'), fila2, ayudaOtra,
-    paso(3, '¿Cómo lo compras?', 'Cada presentación calcula sola el costo.'), pres.nodo, etqCosto,
+    ...(opts.preparado ? [] : [paso(3, '¿Cómo lo compras?', 'Cada presentación calcula sola el costo.'), pres.nodo, etqCosto]),
     el('div', 'ins-sep'), fila4, ...(puedeElegirAlcance ? [etqAlcance] : (!i && !d.puede_editar_catalogo ? [notaAlcance] : [])));
-  if (!i && pres.vacia()) pres.agregar();
+  if (!i && pres.vacia() && !opts.preparado) pres.agregar();   // un preparado no se compra: su costo sale de su receta
 
   // Más opciones (todo opcional)
   const vidaUtil = entrada('number', i?.vida_util ?? '', { min: 1, step: '1', placeholder: 'Días (opc.)' });
   const vidaAb = entrada('number', i?.vida_abierto ?? '', { min: 1, step: '1', placeholder: 'Días (opc.)' });
   const paquete = entrada('number', i?.paquete ?? '', { min: 0, step: 'any', placeholder: 'Ej. 400 (en la unidad del insumo)' });
-  const esPrep = el('input'); esPrep.type = 'checkbox'; esPrep.checked = !!i?.preparacion;
+  const esPrep = el('input'); esPrep.type = 'checkbox'; esPrep.checked = !!i?.preparacion || !!opts.preparado;   // desde la pestaña Preparados siempre es un preparado
   const rend = entrada('number', i?.rendimiento ?? '', { min: 0, step: 'any', placeholder: 'Cuánto rinde (en la unidad del insumo)' });
-  const lblRend = campo('Rinde una preparación completa', rend);
+  const lblRend = campo(opts.preparado ? 'Una tanda completa rinde' : 'Rinde una preparación completa', rend);
   const sincPrep = () => { lblRend.hidden = !esPrep.checked; };
   esPrep.addEventListener('change', sincPrep); sincPrep();
   const sku = entrada('text', i?.sku ?? '', { maxLength: 40, placeholder: 'Clave interna o código (opc.)' });
@@ -463,7 +463,7 @@ function formInsumo(i, opts = {}) {
   for (const [u, [fam, fac]] of Object.entries(i?.equiv || {})) { const en = fam === 'peso' ? 'g' : fam === 'vol' ? 'ml' : 'pza'; agregarEq(u, String(Math.round((fac / 1) * 1e6) / 1e6), en); }
   const etqEq = el('div', 'ins-c'); etqEq.style.gridColumn = '1 / -1';
   etqEq.append(cabeza(document.createTextNode('Equivalencias de este insumo '), tipInv('Solo para este insumo, con prioridad sobre las de la empresa. Ej.: 1 taza = 120 g de harina, 1 caja = 24 pza, 1 lata = 140 g. Así cualquier receta o compra puede usar esa medida.')), cajaEq, boton('＋ Equivalencia', () => agregarEq(), 'btn chico'));
-  const etqPrep = el('label', 'inv-check'); etqPrep.append(esPrep, document.createTextNode(' Es una preparación (salsa, marinado…) '), tipInv('Una preparación se hace con otros insumos (su receta se arma en Recetas → Preparaciones) y luego los platillos la usan: 30 ml de salsa descuentan la parte proporcional de sus ingredientes.'));
+  const etqPrep = el('label', 'inv-check'); etqPrep.append(esPrep, document.createTextNode(' Es una preparación (salsa, marinado…) '), tipInv('Una preparación se hace con otros insumos (su receta se arma en Recetas → Preparados) y luego los platillos la usan: 30 ml de salsa descuentan la parte proporcional de sus ingredientes.'));
   const etq = (t, tip, nodo) => { const l = el('label', 'ins-c'); l.append(cabeza(document.createTextNode(t + ' '), tipInv(tip)), nodo); return l; };
   g.append(etq('SKU del insumo', 'Tu clave interna. También puedes poner códigos de barras por presentación (en «Cómo lo compras»). Se puede buscar por él en las listas.', sku), etq('Ubicación', 'Dónde se guarda: bodega, refri, congelador… El conteo físico se ordena por ubicación para recorrerlo más rápido.', ubic), (() => { const t = etq('Temporada', 'Si solo hay en ciertos meses (por ejemplo, de noviembre a febrero), se marca «fuera de temporada» el resto del año.', tempo); t.style.gridColumn = 'span 2'; return t; })(), etq('Control', 'Básico: no se descuenta con las recetas ni se cuenta; sirve para lo que solo compras (sal, aceite de freír, servilletas).', control), etq('Merma de limpieza (%)', 'Lo que pierdes al limpiarlo (cáscara, hueso). Se propone como merma al usarlo en una receta.', mermaPct));
   const envases = el('input'); envases.type = 'checkbox'; envases.checked = !!i?.envases;
@@ -474,6 +474,7 @@ function formInsumo(i, opts = {}) {
   const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto y contenido del envase solo aplican con «Controlar envases (beta)» activado.');
   g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
   det.append(g); f.append(det);
+  if (opts.preparado) { etqPrep.hidden = true; f.insertBefore(lblRend, fila4.previousSibling); lblRend.hidden = false; }   // el rendimiento se ve de entrada, no escondido en «Más opciones»
   if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases || i.densidad || i.pieza_gramos || (i.equiv && Object.keys(i.equiv).length))) det.open = true;
   sincFamilia(); pinta();
 
@@ -490,7 +491,7 @@ function formInsumo(i, opts = {}) {
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: await Promise.all(lp.map(async (x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio, proveedor_id: await x.prov.resolver(), marca: x.marca, sku: x.sku, util_pct: x.util_pct }))) });
       if (opts.alGuardar) opts.alGuardar(idIns, cat.value);
-      avisar(i ? 'Insumo actualizado' : 'Insumo agregado');
+      avisar(opts.preparado ? (i ? 'Preparado actualizado' : 'Preparado agregado') : (i ? 'Insumo actualizado' : 'Insumo agregado'));
       await cargarInventario();
     } catch (err) { invError(err.message); }
   };
@@ -999,40 +1000,97 @@ function tabProveedores(c, d) {
   if (d.puede_editar_catalogo) { const n = el('details', 'inv-nuevo'); n.append(el('summary', '', '+ Nuevo proveedor'), formProveedor(null)); c.append(n); }
 }
 
-/* Preparados (bases y salsas): los que llevan existencia propia se producen desde aquí y se venden descontando de lo ya preparado. */
-async function tabPreparados(c) {
+/* Preparados (bases y salsas): misma estructura que Insumos (categorías a la izquierda, editor a la derecha). Los que llevan existencia propia se producen desde aquí y se venden descontando de lo ya preparado. */
+async function tabPreparados(c, d) {
   let r;
   try { r = await pedir(API + 'admin/produccion.php?sucursal=' + inv.sucursal); } catch (err) { c.append(el('p', 'ayuda', err.message)); return; }
   const m = (n, u) => num(n) + ' ' + UNIDAD_TXT[u];
-  c.append(el('p', 'ayuda', 'Con «existencia propia» el preparado se produce (gasta sus ingredientes) y los platillos descuentan de lo ya preparado. Sin ella, cada venta descuenta directo los ingredientes.'));
-  if (!r.preparados.length) { c.append(el('p', 'ayuda', 'Aún no hay preparados. En Inventario → Insumos marca un insumo como «preparación» y captura su receta en Recetas.')); return; }
-  const tb = el('table', 'tabla'); tb.append(el('thead', '')); tb.firstChild.append(...['Preparado', 'Existencia propia', 'Hay', 'Costo', ''].map((t) => el('th', '', t)));
-  const cuerpo = el('tbody', '');
-  for (const p of r.preparados) {
-    const tr = el('tr', '');
+  const dueno = d.puede_editar_catalogo;
+  const S = inv.prep || (inv.prep = { sel: null, nuevo: null, q: '', f: 'todos', ab: {}, cats: [] }); S.sucio = false;
+  const pp = new Map(r.preparados.map((p) => [p.id, p]));
+  const todos = (d.catalogo || d.insumos).filter((i) => i.preparacion).map((i) => ({ ...i, prod: pp.get(i.id) || null }));
+  if (S.sel !== null && !todos.some((i) => i.id === S.sel)) S.sel = null;
+  const cats = [...d.categorias.filter((k) => k !== 'Otros'), 'Otros'];
+  const catDe = (i) => (i.categoria && cats.includes(i.categoria) ? i.categoria : 'Otros');
+  const FILTROS = [['todos', 'Todos'], ['prod', 'Con existencia propia'], ['sinrec', 'Sin receta']];
+  const irA = async (fn) => {
+    if (S.sucio && !(await confirmar('Tienes cambios sin guardar en este preparado. ¿Descartarlos?', { si: 'Descartar', peligro: true }))) return;
+    S.sucio = false; fn();
+  };
+  const nuevoEn = (cat) => irA(() => { S.nuevo = { cat }; S.sel = null; S.ab[cat] = true; lista.pintar(); pintaEditor(); });
+  const lista = listaMaestra({
+    S, placeholder: 'Buscar…', titBusca: 'Busca por nombre o categoría',
+    filtros: FILTROS, pasa: (i, f) => (f === 'prod' ? !!(i.prod && i.prod.con_existencia) : f === 'sinrec' ? !(i.prod && i.prod.tiene_receta) : true),
+    grupos: () => {
+      const mapa = new Map();
+      for (const i of todos) { const k = catDe(i); if (!mapa.has(k)) mapa.set(k, []); mapa.get(k).push(i); }
+      for (const k of S.cats) if (!mapa.has(k)) mapa.set(k, []);
+      return cats.filter((k) => mapa.has(k)).map((k) => ({ k, nombre: k, items: mapa.get(k), acc: [{ txt: '＋', tit: 'Nuevo preparado en esta categoría', fn: () => nuevoEn(k) }] }));
+    },
+    busqueda: (i) => `${i.nombre} ${catDe(i)}`,
+    fila: (i) => ({ n: i.nombre, c: !(i.prod && i.prod.tiene_receta) ? el('span', 'ins-pill aviso', 'Sin receta') : (i.prod.con_existencia ? m(i.prod.existencia, i.unidad) : ''), off: !!i.deshabilitado }),
+    sel: (i) => S.sel === i.id && !S.nuevo,
+    elegir: (i) => irA(() => { S.sel = i.id; S.nuevo = null; lista.pintar(); pintaEditor(); }),
+    vacio: 'Aún no hay preparados. Crea el primero con «＋ Preparado».', vacioGrupo: 'Sin preparados. Usa ＋ para crear el primero.',
+    nuevo: dueno || !d.puede_editar_catalogo ? { texto: '＋ Preparado', tit: 'Crear un preparado (salsa, base, marinado…)', fn: () => nuevoEn('Otros') } : null,
+  });
+  const barra = el('div', 'ins-barra');
+  if (dueno) barra.append(boton('＋ Categoría', async () => {
+    const n = await rcPedirNombre('Nueva categoría de preparados (ej. Salsas, Aguas)', '');
+    if (!n) return;
+    S.cats.push(n); S.ab[n] = true;
+    invEnviar({ accion: 'categoria_crear', nombre: n }, 'Categoría agregada');
+  }, 'principal chico'));
+  const ed = el('div', 'ins-der'); const der = el('div', 'ins-der-col'); der.append(barra, ed);
+
+  function pintaEditor() {
+    ed.replaceChildren(); S.sucio = false;
+    const i = S.nuevo ? null : todos.find((x) => x.id === S.sel);
+    if (!S.nuevo && !i) { ed.append(el('p', 'ayuda ins-vacio', 'Elige un preparado de la lista para editarlo, o crea uno con «＋ Preparado».' + (todos.length ? '' : ' Un preparado se hace con otros insumos (salsa macha, base de horchata…): aquí lo creas y su receta la armas en Recetas.'))); return; }
+    if (i && !i.propio) { ed.append(el('strong', 'ins-ed-tit', i.nombre), el('p', 'ayuda', 'Este preparado es general o de otra sucursal: solo lo edita el administrador de la empresa o su sucursal.')); if (i.prod) ed.append(bloqueProduccion(i)); return; }
+    const form = formInsumo(i, { externo: true, preparado: true, categoria: S.nuevo ? S.nuevo.cat : undefined, alGuardar: (id, cat) => { S.sucio = false; S.sel = id; S.nuevo = null; if (cat) S.ab[cat] = true; } });
+    const cab = cabEditor({
+      titulo: i ? i.nombre : 'Nuevo preparado',
+      menu: i ? [{ texto: 'Archivar', fn: form.archivar }] : null,
+      descartar: () => irA(() => { if (S.nuevo) { S.nuevo = null; lista.pintar(); } pintaEditor(); }),
+      guardar: () => form.guardar(), txtGuardar: i ? 'Guardar' : 'Agregar',
+    });
+    const marcar = () => { S.sucio = true; cab.marcar(true); };
+    form.addEventListener('input', marcar); form.addEventListener('change', marcar);
+    ed.append(cab, form);
+    if (i && i.prod) ed.append(bloqueProduccion(i));
+    if (!i) setTimeout(() => { const f = form.querySelector('input[type=text]'); if (f) f.focus(); }, 0);
+  }
+  function bloqueProduccion(i) {
+    const p = i.prod;
+    const caja = el('div', 'ins-prod'); caja.append(el('strong', '', 'Producción y receta'));
     const sw = el('label', 'switch'); const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = p.con_existencia; ck.disabled = !r.gestion;
     sw.append(ck, el('span', 'switch-barra'));
     ck.addEventListener('change', async () => {
       try { await enviarJson(API + 'admin/produccion.php', { accion: 'existencia', insumo_id: p.id, activo: ck.checked }); avisar(ck.checked ? 'Existencia propia activada' : 'Existencia propia apagada'); await cargarInventario(); }
       catch (err) { ck.checked = !ck.checked; invError(err.message); }
     });
-    const costo = el('td', '', p.con_existencia ? dinero.format(p.costo) + ' / ' + UNIDAD_TXT[p.unidad] : (p.costo_teorico ? dinero.format(p.costo_teorico) + ' / ' + UNIDAD_TXT[p.unidad] + ' (receta)' : '—'));
-    if (p.con_existencia && (p.producido || p.comprado)) {
-      const det = [p.producido && 'Producido ' + dinero.format(p.producido.costo), p.comprado && 'Comprado ' + dinero.format(p.comprado.costo), p.ultima != null && 'Última tanda ' + dinero.format(p.ultima)].filter(Boolean).join(' · ');
-      costo.append(el('span', 'info-i', 'ⓘ')); costo.lastChild.title = 'Costo ponderado de todo lo que entró. ' + det;
-    }
-    const acc = el('td', '');
-    if (p.con_existencia) acc.append(boton('Producir', () => dialogoProducir(r, p)));
-    tr.append(el('td', '', p.nombre + (p.rendimiento ? ' · rinde ' + m(p.rendimiento, p.unidad) : '')), el('td', ''), el('td', '', p.con_existencia ? m(p.existencia, p.unidad) : '—'), costo, acc);
-    tr.children[1].append(sw);
-    if (!p.tiene_receta) { tr.children[0].append(el('span', 'info-i', 'ⓘ')); tr.children[0].lastChild.title = 'Sin receta: captúrala en Recetas → Preparaciones.'; }
-    cuerpo.append(tr);
+    const fila = el('div', 'ins-prod-fila'); fila.append(sw, el('span', '', 'Llevar existencia propia'), tipInv('Con existencia propia el preparado se produce (gasta sus ingredientes) y los platillos descuentan de lo ya preparado. Sin ella, cada venta descuenta directo los ingredientes.'));
+    caja.append(fila);
+    const costo = p.con_existencia ? dinero.format(p.costo) + ' / ' + UNIDAD_TXT[p.unidad] : (p.costo_teorico ? dinero.format(p.costo_teorico) + ' / ' + UNIDAD_TXT[p.unidad] + ' (según su receta)' : '—');
+    const info = el('p', 'ayuda', (p.con_existencia ? `Hay ${m(p.existencia, p.unidad)} · ` : '') + 'Costo: ' + costo + (p.rendimiento ? ' · una tanda rinde ' + m(p.rendimiento, p.unidad) : ''));
+    if (p.con_existencia && (p.producido || p.comprado)) info.title = 'Costo ponderado de todo lo que entró. ' + [p.producido && 'Producido ' + dinero.format(p.producido.costo), p.comprado && 'Comprado ' + dinero.format(p.comprado.costo), p.ultima != null && 'Última tanda ' + dinero.format(p.ultima)].filter(Boolean).join(' · ');
+    caja.append(info);
+    const acc = el('div', 'ins-prod-fila');
+    if (p.con_existencia) acc.append(boton('Producir', () => dialogoProducir(r, p), 'principal chico'));
+    if (!$('btn-inv-recetas').hidden && typeof rcAbrirEn === 'function') acc.append(boton(p.tiene_receta ? 'Editar receta' : 'Capturar receta', () => irA(() => rcAbrirEn('preps', i.id)), 'chico'));
+    if (!p.tiene_receta) acc.append(el('span', 'ayuda', 'Aún no tiene receta: sin ella no se descuentan sus ingredientes.'));
+    caja.append(acc);
+    return caja;
   }
-  tb.append(cuerpo); c.append(tb);
+
+  const raiz = el('div', 'ins-cols'); raiz.append(lista.el, der);
+  c.append(raiz);
   if (r.historial.length) {
     c.append(el('h3', '', 'Producido hoy'));
     c.append(tabla(['Hora', 'Preparado', 'Cantidad', 'Quién'], r.historial.map((h) => [new Date(h.creado_en).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }), h.nombre, m(h.cantidad, h.unidad), h.quien || '—'])));
   }
+  lista.pintar(); pintaEditor();
 }
 /** Producir una tanda: pide cuánto salió y muestra la cuenta (qué se gasta y cuánto cuesta) antes de confirmar. */
 function dialogoProducir(r, p) {

@@ -275,6 +275,11 @@ function rcNuevoCompleto(grupo) {
   }
   avisar('Llena el formulario; al guardar regresas a Recetas.');
 }
+/** Abre Recetas directo en una pestaña y deja elegido un elemento (p. ej. desde Inventario → Preparados). */
+async function rcAbrirEn(tab, id) {
+  window.rcRegreso = { tab };
+  return rcRegresar(id);
+}
 /** Vuelve a Recetas (tras crear desde ahí) y deja elegido lo recién creado. */
 async function rcRegresar(id) {
   const r = window.rcRegreso; window.rcRegreso = null; if (!r) return;

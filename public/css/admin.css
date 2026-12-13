@@ -1785,3 +1785,8 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .promo-panel > .promo-editor, .promo-panel > .promo-cuerpo { border: 1px solid #e3dbd0; border-radius: 10px; padding: .6rem .8rem; }
 #dlg-combos .promo-lateral #cb-nuevo, #dlg-horarios .promo-lateral #hr-nuevo, #dlg-promos .promo-lateral #promo-nueva { width: auto; }
 @media (max-width: 760px) { .promo-maestro, #dlg-promos #promo-lista.promo-maestro, #dlg-combos #cb-lista.promo-maestro, #dlg-horarios #hr-lista.promo-maestro, #dlg-conjuntos #cn-lista.promo-maestro { grid-template-columns: minmax(0, 1fr); } .promo-items { max-height: 40vh; } }
+
+/* Preparados: bloque de producción y receta bajo el formulario */
+.ins-prod { margin-top: .8rem; padding: .6rem .8rem; border: 1px solid #e3dbd0; border-radius: 10px; display: flex; flex-direction: column; gap: .4rem; background: #fff; }
+.ins-prod-fila { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.ins-prod .ayuda { margin: 0; }
