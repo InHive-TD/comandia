@@ -945,58 +945,132 @@ function cmbLinea(k, elecciones, cantidad, notas, plato, prod) {
   return { combo: k, elecciones, producto: { id: -k.id, nombre: k.nombre, precio: unitario, extras: [] }, extras: [], resumen: partes.join(' + '), cantidad, notas: notas || '', plato: plato || 1 };
 }
 
-/** Pinta los espacios del combo: por cada pieza, el platillo (lista) y sus modificadores (casillas por sección, con su costo). */
+/** Firma de los modificadores de una pieza (para juntar las piezas iguales en una sola fila). */
+const cmbFirma = (pz) => [...pz.extras].sort((a, b) => a - b).join(',');
+/** Piezas elegidas de una opción, juntadas en filas: las iguales van juntas, salvo las que se «separaron». */
+function cmbGrupos(o, lista) {
+  const gs = [];
+  for (const pz of lista.filter((x) => x.producto_id === o.producto_id)) {
+    const g = pz.sep ? null : gs.find((x) => !x.piezas[0].sep && cmbFirma(x.piezas[0]) === cmbFirma(pz));
+    if (g) g.piezas.push(pz); else gs.push({ piezas: [pz] });
+  }
+  return gs;
+}
+
+/** Pinta los espacios del combo como un mini «Tomar pedidos»: una sección por espacio, una fila por platillo (− n +) y sus modificadores plegables. */
 function cmbPintarEspacios(caja, k, estado, prod, repintar) {
   caja.replaceChildren();
+  if (!estado.gab) estado.gab = new Set();
+  const todas = k.espacios.flatMap((e) => estado.get(e.id) || []);
+  const total = k.espacios.reduce((t, e) => t + e.cantidad, 0), hechas = todas.filter((x) => x.producto_id).length;
+  const top = el('div', 'cmb-barra cmb-barra-top');
+  top.append(el('strong', '', 'Incluye'), el('span', 'ayuda', `${hechas} de ${total}`), el('span', 'op-sp'));
+  const tExp = el('button', 'btn chico', 'Expandir todo'); tExp.type = 'button';
+  tExp.addEventListener('click', () => {
+    const abrir = todas.some((x) => x.producto_id && !x.abierto) || k.espacios.some((e) => (estado.get(e.id) || {}).cerrada);
+    for (const e of k.espacios) { const l = estado.get(e.id) || []; l.cerrada = !abrir; l.forEach((x) => { if (x.producto_id) x.abierto = abrir; }); }
+    if (abrir) { for (const e of k.espacios) for (const o of e.opciones) { const pp = prod(o.producto_id); if (pp) for (const x of cmbExtrasPermitidos(o, pp)) estado.gab.add(o.producto_id + '|' + (x.grupo || 'Otros')); } } else estado.gab.clear();
+    repintar();
+  });
+  const tLim = el('button', 'btn chico', 'Limpiar'); tLim.type = 'button';
+  tLim.addEventListener('click', () => { const ini = cmbEstadoInicial(k, prod); for (const e of k.espacios) estado.set(e.id, ini.get(e.id)); estado.gab.clear(); repintar(); });
+  top.append(tExp, tLim); caja.append(top);
   for (const e of k.espacios) {
     const lista = estado.get(e.id) || []; estado.set(e.id, lista);
-    const sec = el('fieldset', 'extras-campo cmb-espacio');
-    sec.append(el('legend', '', `${e.nombre} · ${e.cantidad === 1 ? 'elige 1' : 'elige ' + e.cantidad}`));
-    lista.forEach((pz, i) => {
-      const fila = el('div', 'cmb-pieza');
-      const cab = el('div', 'cmb-pieza-cab');
-      if (e.cantidad > 1) cab.append(el('span', 'cmb-pieza-n', `${i + 1}.`));
-      const sel = document.createElement('select'); sel.setAttribute('aria-label', `${e.nombre} ${i + 1}`);
-      if (e.opciones.length > 1 || !pz.producto_id) sel.append(new Option('Elige…', ''));
-      for (const o of e.opciones) {
-        const p = prod(o.producto_id);
-        const op = new Option((p ? p.nombre : 'No disponible') + (o.extra ? ` (+${dinero.format(o.extra)})` : '') + (p && p.agotado ? ' · agotado hoy' : ''), String(o.producto_id));
-        op.disabled = !p || p.agotado; sel.append(op);
-      }
-      sel.value = pz.producto_id ? String(pz.producto_id) : '';
-      sel.disabled = e.opciones.length === 1;
-      sel.addEventListener('change', () => {
-        pz.producto_id = sel.value ? Number(sel.value) : null;
-        const p = prod(pz.producto_id); pz.extras = p ? (p.extras || []).filter((x) => x.defecto).map((x) => x.id) : [];
-        repintar();
-      });
-      cab.append(sel);
-      if (i > 0 && lista[0].producto_id) {
-        const igual = el('button', 'btn chico', 'Igual a la 1'); igual.type = 'button';
-        igual.addEventListener('click', () => { pz.producto_id = lista[0].producto_id; pz.extras = [...lista[0].extras]; repintar(); });
-        cab.append(igual);
-      }
-      fila.append(cab);
-      const p = prod(pz.producto_id), o = e.opciones.find((x) => x.producto_id === pz.producto_id);
-      if (p && o) {
-        const posibles = cmbExtrasPermitidos(o, p);
-        const grupos = new Map(); for (const x of posibles) grupos.set(x.grupo || 'Otros', [...(grupos.get(x.grupo || 'Otros') || []), x]);
-        const oblig = (p.grupo_obligatorio || '').split('|').filter(Boolean);
-        for (const [g, xs] of grupos) {
-          const bloque = el('div', 'cmb-mods'); bloque.append(el('span', 'cmb-mods-t', g + (p.obligatorias && (oblig.length === 0 || oblig.includes(g)) ? ' *' : '')));
-          for (const x of xs) {
-            const l = el('label', 'cmb-mod'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = pz.extras.includes(x.id);
-            c.addEventListener('change', () => { pz.extras = c.checked ? [...new Set([...pz.extras, x.id])] : pz.extras.filter((id) => id !== x.id); repintar(); });
-            l.append(c, el('span', '', x.nombre + (x.defecto ? ' ★' : '')));
-            if (x.precio) l.append(el('span', 'cmb-extra', '+' + dinero.format(x.precio)));
-            bloque.append(l);
-          }
-          fila.append(bloque);
+    const elegidas = lista.filter((x) => x.producto_id).length;
+    const sec = el('details', 'op-sec cmb-espacio'); sec.open = !lista.cerrada;
+    sec.addEventListener('toggle', () => { lista.cerrada = !sec.open; });
+    const resumen = [];
+    for (const o of e.opciones) { const n = lista.filter((x) => x.producto_id === o.producto_id).length; const pp = prod(o.producto_id); if (n && pp) resumen.push((n > 1 ? n + '× ' : '') + pp.nombre); }
+    const sum = el('summary', '');
+    sum.append(el('strong', 'grupo-titulo', e.nombre), el('span', 'ayuda' + (elegidas === e.cantidad ? ' cmb-ok' : ''), `${elegidas} de ${e.cantidad}`));
+    if (elegidas < e.cantidad) sum.append(el('span', 'op-dot'));
+    sum.append(el('span', 'op-res', resumen.join(', ')));
+    if (resumen.length) sec.classList.add('con-elegidos');
+    sec.append(sum);
+    const cuerpo0 = el('div', 'op-cuerpo');
+
+    for (const o of e.opciones) {
+      const p = prod(o.producto_id);
+      const grupos = cmbGrupos(o, lista);
+      const filas = grupos.length ? grupos : [null];   // sin elegidas: una sola fila en 0 para poder empezar
+      for (const g of filas) {
+        const piezas = g ? g.piezas : [], n = piezas.length, pz0 = piezas[0];
+        const fila = el('div', 'cmb-fila-op' + (!p || p.agotado ? ' agotado' : ''));
+        const cab = el('div', 'cmb-fila-cab');
+        const nom = el('div', 'cmb-fila-nombre');
+        nom.append(el('span', '', p ? p.nombre : 'No disponible'));
+        const detalle = [];
+        if (o.extra) detalle.push('+' + dinero.format(o.extra) + ' c/u');
+        if (p && p.agotado) detalle.push('agotado hoy');
+        if (pz0 && p) { const t = (p.extras || []).filter((x) => pz0.extras.includes(x.id) && !x.defecto).map((x) => x.nombre); if (t.length) detalle.push(t.join(' · ')); }
+        if (pz0 && pz0.sep) detalle.unshift('pieza aparte');
+        if (detalle.length) nom.append(el('small', '', detalle.join(' · ')));
+        cab.append(nom);
+        const posibles = p ? cmbExtrasPermitidos(o, p) : [];
+        const falta = pz0 && p ? cmbFalta(p, pz0) : '';
+        if (n && posibles.length) {
+          const abierto = piezas.some((x) => x.abierto);
+          const en = el('button', 'cmb-enlace', (abierto ? 'Ocultar' : 'Modificadores') + (falta ? ' ●' : '')); en.type = 'button';
+          en.addEventListener('click', () => { piezas.forEach((x) => { x.abierto = !abierto; }); repintar(); });
+          cab.append(en);
         }
-        const falta = cmbFalta(p, pz); if (falta) fila.append(el('p', 'ayuda cmb-falta', falta));
+        const paso = el('div', 'cmb-paso');
+        const menos = el('button', 'btn paso', '−'); menos.type = 'button'; menos.setAttribute('aria-label', 'Menos ' + (p ? p.nombre : ''));
+        const mas = el('button', 'btn paso', '＋'); mas.type = 'button'; mas.setAttribute('aria-label', 'Más ' + (p ? p.nombre : ''));
+        menos.disabled = n === 0;
+        menos.addEventListener('click', () => { const x = piezas[piezas.length - 1]; if (x) { x.producto_id = null; x.extras = []; x.sep = false; x.abierto = false; repintar(); } });
+        mas.disabled = !p || p.agotado || elegidas >= e.cantidad;
+        mas.addEventListener('click', () => {
+          const libre = lista.find((x) => !x.producto_id); if (!libre || !p) return;
+          libre.producto_id = o.producto_id;
+          libre.extras = pz0 ? [...pz0.extras] : (p.extras || []).filter((x) => x.defecto).map((x) => x.id);
+          libre.sep = pz0 ? !!pz0.sep : false;
+          if (!pz0 && cmbFalta(p, libre)) libre.abierto = true;   // si hay una opción obligatoria, se abre sola para elegirla
+          repintar();
+        });
+        paso.append(menos, el('output', '', String(n)), mas);
+        cab.append(paso);
+        fila.append(cab);
+
+        if (n && posibles.length && piezas.some((x) => x.abierto)) {
+          const cuerpo = el('div', 'cmb-fila-cuerpo');
+          if (pz0.sep) {
+            const j = el('button', 'cmb-enlace', 'Juntar las iguales'); j.type = 'button';
+            j.addEventListener('click', () => { lista.forEach((x) => { if (x.producto_id === o.producto_id) x.sep = false; }); repintar(); });
+            cuerpo.append(el('span', 'ayuda', 'Esta pieza lleva sus propios modificadores. '), j);
+          } else if (n > 1) {
+            const s = el('button', 'cmb-enlace', 'Separar por pieza'); s.type = 'button';
+            s.addEventListener('click', () => { piezas.forEach((x) => { x.sep = true; x.abierto = true; }); repintar(); });
+            cuerpo.append(el('span', 'ayuda', `Aplica a las ${n} piezas. `), s);
+          }
+          const grupos2 = new Map(); for (const x of posibles) grupos2.set(x.grupo || 'Otros', [...(grupos2.get(x.grupo || 'Otros') || []), x]);
+          const oblig = (p.grupo_obligatorio || '').split('|').filter(Boolean);
+          for (const [gn, xs] of grupos2) {
+            const esOb = !!p.obligatorias && (oblig.length === 0 || oblig.includes(gn));
+            const clave = o.producto_id + '|' + gn;
+            const sg = el('details', 'op-sec'); sg.open = estado.gab.has(clave) || esOb || grupos2.size === 1 || xs.some((x) => pz0.extras.includes(x.id) && !x.defecto);
+            sg.addEventListener('toggle', () => { if (sg.open) estado.gab.add(clave); else estado.gab.delete(clave); });
+            const sm = el('summary', ''); sm.append(el('span', 'grupo-titulo', gn));
+            if (esOb) sm.append(el('span', 'op-dot'));
+            sg.append(sm);
+            const cg = el('div', 'op-cuerpo opciones-extras');
+            for (const x of xs) {
+              const l = el('label', 'opcion'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = pz0.extras.includes(x.id);
+              c.addEventListener('change', () => { for (const q of piezas) q.extras = c.checked ? [...new Set([...q.extras, x.id])] : q.extras.filter((id) => id !== x.id); repintar(); });
+              l.append(c, el('span', '', x.nombre + (x.defecto ? ' ★' : '')));
+              l.append(el('span', 'precio-extra', x.precio > 0 ? '+' + dinero.format(x.precio) : ''));
+              cg.append(l);
+            }
+            sg.append(cg); cuerpo.append(sg);
+          }
+          if (falta) cuerpo.append(el('p', 'ayuda cmb-falta', falta));
+          fila.append(cuerpo);
+        }
+        cuerpo0.append(fila);
       }
-      sec.append(fila);
-    });
+    }
+    sec.append(cuerpo0);
     caja.append(sec);
   }
 }

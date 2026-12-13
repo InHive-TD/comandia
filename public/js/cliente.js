@@ -670,12 +670,16 @@ function cmbPintar() {
   cmbPintarEspacios($('cmb-espacios'), k, cmbEstado, (id) => porIdCmb.get(id), cmbPintar);
   $('cmb-precio').textContent = `${dinero.format(k.precio + cmbExtraTotal(k, cmbEstado, (id) => porIdCmb.get(id)))} por combo`;
   $('cmb-cantidad').textContent = String(cmbCantidad);
+  const unit = k.precio + cmbExtraTotal(k, cmbEstado, (id) => porIdCmb.get(id));
+  $('cmb-agregar').textContent = 'Agregar · ' + dinero.format(unit * cmbCantidad);
+  $('cmb-error').textContent = cmbValidar(k, cmbEstado, (id) => porIdCmb.get(id));
 }
 function abrirCombo(k) {
   cmbActual = k; cmbCantidad = 1; cmbEstado = cmbEstadoInicial(k, (id) => porIdCmb.get(id));
   $('cmb-titulo').textContent = k.nombre;
   $('cmb-desc').textContent = k.descripcion || ''; $('cmb-desc').hidden = !k.descripcion;
   $('cmb-notas').value = ''; $('cmb-error').textContent = '';
+  const fo = $('cmb-foto'); fo.hidden = !k.foto; if (k.foto) fo.src = k.foto;
   cmbPintar();
   dlgCombo.showModal();
 }

@@ -570,3 +570,45 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .cmb-mod { flex-direction: row !important; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
 .cmb-mod input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
 .cmb-mods { gap: 6px 14px; }
+
+/* Ventana del combo: cantidad arriba, una sección por espacio, filas − n ＋ y modificadores plegables */
+#dlg-combo .op-fila-titulo { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+#dlg-combo .op-titulos { flex: 1 1 auto; min-width: 0; }
+#dlg-combo .op-titulos h2 { margin: 0; font-size: 1.2rem; }
+#dlg-combo .op-titulos .ayuda { margin: 2px 0 0; }
+#dlg-combo .cmb-foto { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }
+#dlg-combo .cantidad { flex: none; gap: 0; border: 1px solid var(--color-borde); border-radius: 10px; overflow: hidden; justify-content: flex-start; }
+#dlg-combo .cantidad .btn.paso { min-width: 46px; min-height: 46px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 1.5rem; box-shadow: none; }
+#dlg-combo .cantidad output { min-width: 46px; padding: 0 4px; text-align: center; font-size: 1.35rem; font-weight: 700; line-height: 46px; border-left: 1px solid var(--color-borde); border-right: 1px solid var(--color-borde); }
+#dlg-combo .dialogo { padding: 12px; }
+#dlg-combo .op-sec { border-top: 1px solid var(--color-borde); }
+#dlg-combo .op-sec > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 2px; cursor: pointer; list-style: none; }
+#dlg-combo .op-sec > summary::-webkit-details-marker { display: none; }
+#dlg-combo .op-sec > summary::before { content: '▸'; color: #8a7a6c; }
+#dlg-combo .op-sec[open] > summary::before { content: '▾'; }
+#dlg-combo .op-sec .grupo-titulo { margin: 0; }
+#dlg-combo .op-sec > summary .ayuda { margin: 0; white-space: nowrap; }
+#dlg-combo .op-dot { width: 8px; height: 8px; border-radius: 50%; background: #b3261e; flex: none; }
+#dlg-combo .op-res { margin-left: auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; color: #6b5a4b; }
+#dlg-combo .op-sec[open] .op-res { display: none; }
+#dlg-combo .op-cuerpo { display: grid; gap: 6px; padding: 0 0 10px; }
+.cmb-barra { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; flex-wrap: nowrap; }
+.cmb-barra .ayuda { margin: 0; white-space: nowrap; }
+.cmb-barra .cmb-ok { color: var(--ok, #1b7f3b); font-weight: 700; }
+.cmb-barra .op-sp { flex: 1; }
+.cmb-barra .btn.chico { min-height: 34px; padding: 4px 8px; font-size: .8rem; white-space: nowrap; flex: none; }
+.cmb-fila-op { border: 1px solid var(--color-borde); border-radius: 10px; margin-top: 8px; overflow: hidden; }
+.cmb-fila-op.agotado { opacity: .55; }
+.cmb-fila-cab { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.cmb-fila-nombre { flex: 1; min-width: 0; font-weight: 600; }
+.cmb-fila-nombre small { display: block; font-weight: 400; font-size: .8rem; color: #6b5a4b; }
+.cmb-enlace { background: none; border: 0; padding: 4px 2px; color: var(--color-principal, #0a6b4e); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+.cmb-paso { display: flex; align-items: center; border: 1px solid var(--color-borde); border-radius: 8px; overflow: hidden; flex: none; }
+.cmb-paso .btn.paso { min-width: 38px; min-height: 38px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.cmb-paso output { min-width: 28px; text-align: center; font-weight: 700; }
+.cmb-fila-cuerpo { border-top: 1px solid var(--color-borde); padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 2px; }
+#dlg-combo .opciones-extras label.opcion { min-width: 0; flex-wrap: nowrap; gap: 8px; padding-left: 8px; padding-right: 8px; }
+#dlg-combo .opciones-extras label.opcion > span:first-of-type { min-width: 0; flex: 1 1 auto; }
+.cmb-barra-top { margin: 8px 0 0; }
+.cmb-barra-top strong { font-size: 1rem; }
+.cmb-fila-cuerpo .ayuda { margin: 0; display: inline; }
