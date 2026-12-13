@@ -607,7 +607,7 @@ function menuFlotante(btn, itemsFn) {
 
 /** Ventana chica para editar una categoría de insumos: cambiar su nombre o eliminarla (sus insumos pasan a «Otros»). */
 function abrirEditarCategoria(nombreActual, cuantos, S) {
-  const d = document.createElement('dialog'); d.className = 'dlg-confirmar';
+  const d = document.createElement('dialog'); d.className = 'dlg-confirmar dlg-cat';
   const f = el('div', 'formulario');
   f.append(el('h3', '', 'Editar categoría'));
   const nombre = entrada('text', nombreActual, { maxLength: 40 });
@@ -615,13 +615,13 @@ function abrirEditarCategoria(nombreActual, cuantos, S) {
   const nota = el('small', 'ef-nota', cuantos ? `Tiene ${cuantos} ${cuantos === 1 ? 'insumo' : 'insumos'}. Si la eliminas, pasan a «Otros».` : 'No tiene insumos.');
   const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
   const fin = () => { d.close(); d.remove(); };
-  const no = boton('Cancelar', fin, 'btn');
-  const del = boton('Eliminar categoría', async () => {
+  const no = boton('Cancelar', fin, 'btn chico');
+  const del = boton('Eliminar', async () => {
     err.textContent = '';
     if (!(await confirmar(`¿Eliminar la categoría ${nombreActual}? ${cuantos ? 'Sus insumos pasan a «Otros».' : ''}`.trim(), { si: 'Eliminar', peligro: true }))) return;
     try { await enviarJson(API + 'admin/inventario.php', { accion: 'categoria_eliminar', nombre: nombreActual }); fin(); avisar('Categoría eliminada'); await cargarInventario(); }
     catch (e) { err.textContent = e.message; }
-  }, 'btn peligro');
+  }, 'btn chico peligro');
   const si = boton('Guardar', async () => {
     err.textContent = '';
     const nuevo = nombre.value.trim();

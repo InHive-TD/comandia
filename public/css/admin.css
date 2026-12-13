@@ -1727,3 +1727,10 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-mini2 { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #d9d2c8; background: #fff; color: #6b6055; border-radius: 8px; cursor: pointer; }
 .ins-mini2:hover:not(:disabled) { color: var(--color-principal); border-color: var(--color-principal); }
 .ins-mini2:disabled { opacity: .4; cursor: default; }
+/* Ventana «Editar categoría»: compacta */
+.dlg-cat { max-width: 340px; width: calc(100vw - 32px); padding: 14px 16px; }
+.dlg-cat .formulario { gap: .35rem; }
+.dlg-cat .formulario h3 { margin: 0 0 .1rem; font-size: 1.05rem; }
+.dlg-cat input { min-height: 36px; height: 36px; }
+.dlg-cat .acciones-dialogo { gap: 6px; margin-top: .2rem; }
+.dlg-cat .acciones-dialogo .btn { flex: 1 1 0; padding: 4px 10px; }
