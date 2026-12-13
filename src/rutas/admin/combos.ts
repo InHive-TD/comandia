@@ -10,7 +10,10 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
-import { combosEncendidos, leerCombos } from '../../combos.js';
+import { combosEncendidos, estadoCombo, leerCombos } from '../../combos.js';
+import { type Formulario, leerFormulario } from '../../formulario.js';
+import { borrarFoto, procesarFoto } from '../../fotos.js';
+import { fila } from '../../db.js';
 import { ejecutar } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto, enTransaccion } from '../../ordenes.js';
@@ -48,8 +51,11 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
           const k = Number(f['producto_id']);
           modsDe.set(k, [...(modsDe.get(k) ?? []), { id: Number(f['id']), nombre: String(f['nombre']), grupo: String(f['grupo']), defecto: Number(f['defecto']) === 1 }]);
         }
+        const ahora = String((await c.filas("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS f"))[0]?.['f']);
+        const enc = await combosEncendidos(c);
+        const nombresSuc = esDueno ? sucursales : sucursales;
         return {
-          ok: true, puede_editar: esDueno, activo: await combosEncendidos(c), combos, sucursales,
+          ok: true, puede_editar: esDueno, activo: enc, combos: combos.map((k) => ({ ...k, estado: estadoCombo(k, enc, ahora, nombresSuc) })), sucursales,
           conjuntos: (await leerConjuntos(c)).map((k) => ({ id: k.id, nombre: k.nombre })),
           productos: (await c.filas('SELECT id, nombre, categoria_id, precio, opciones_obligatorias FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), precio: Number(p['precio']), obligatorias: Number(p['opciones_obligatorias']) === 1, modificadores: modsDe.get(Number(p['id'])) ?? [] })),
           categorias: (await c.filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, nombre', [c.nid])).map((k2) => ({ id: Number(k2['id']), nombre: String(k2['nombre']) })),
@@ -79,8 +85,9 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
       }
       if (accion === 'borrar') {   // los pedidos ya hechos conservan el nombre y el precio del combo
         await enTransaccion(c, async (t) => {
-          const k = (await t.filas('SELECT id FROM combos WHERE id = ? AND negocio_id = ?', [id, c.nid]))[0];
+          const k = (await t.filas('SELECT id, foto FROM combos WHERE id = ? AND negocio_id = ?', [id, c.nid]))[0];
           if (!k) return;
+          await borrarFoto((k['foto'] as string | null) ?? null, c.nid);
           await t.ejecutar('DELETE o FROM combo_opciones o JOIN combo_espacios e ON e.id = o.espacio_id WHERE e.combo_id = ?', [id]);
           await t.ejecutar('DELETE FROM combo_espacios WHERE combo_id = ?', [id]);
           await t.ejecutar('DELETE FROM combo_sucursales WHERE combo_id = ?', [id]);
@@ -94,6 +101,7 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
       if (nombre === '') throw fallo('Ponle un nombre al combo (ej. Combo 3 tacos + refresco).');
       const descripcion = [...String(d['descripcion'] ?? '').trim()].slice(0, 200).join('');
       const precio = dinero(d['precio'], 'El precio del combo');
+      const auto = d['auto'] === true ? 1 : 0;
       const espacios = Array.isArray(d['espacios']) ? d['espacios'] : [];
       if (espacios.length < 1 || espacios.length > 8) throw fallo('El combo necesita de 1 a 8 espacios (ej. «Tacos», «Bebida»).');
       const prods = await c.filas('SELECT id, nombre, opciones_obligatorias FROM productos WHERE negocio_id = ?', [c.nid]);
@@ -146,13 +154,13 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
       const idFinal = await enTransaccion(c, async (t) => {
         let kid = id;
         if (kid > 0) {
-          const r = await t.ejecutar('UPDATE combos SET nombre=?, descripcion=?, precio=?, dias=?, hora_ini=?, hora_fin=?, modalidades=? WHERE id = ? AND negocio_id = ?', [nombre, descripcion || null, precio.toFixed(2), dias.join(','), ini, fin, modalidades.join(','), kid, c.nid]);
+          const r = await t.ejecutar('UPDATE combos SET nombre=?, descripcion=?, precio=?, dias=?, hora_ini=?, hora_fin=?, modalidades=?, auto=? WHERE id = ? AND negocio_id = ?', [nombre, descripcion || null, precio.toFixed(2), dias.join(','), ini, fin, modalidades.join(','), auto, kid, c.nid]);
           if (r.affectedRows === 0) throw new ErrorHttp(404, 'validacion', 'Ese combo ya no existe.');
           await t.ejecutar('DELETE o FROM combo_opciones o JOIN combo_espacios e ON e.id = o.espacio_id WHERE e.combo_id = ?', [kid]);
           await t.ejecutar('DELETE FROM combo_espacios WHERE combo_id = ?', [kid]);
           await t.ejecutar('DELETE FROM combo_sucursales WHERE combo_id = ?', [kid]);
         } else {
-          const r = await t.ejecutar('INSERT INTO combos (negocio_id, nombre, descripcion, precio, dias, hora_ini, hora_fin, modalidades) VALUES (?,?,?,?,?,?,?,?)', [c.nid, nombre, descripcion || null, precio.toFixed(2), dias.join(','), ini, fin, modalidades.join(',')]);
+          const r = await t.ejecutar('INSERT INTO combos (negocio_id, nombre, descripcion, precio, dias, hora_ini, hora_fin, modalidades, auto) VALUES (?,?,?,?,?,?,?,?,?)', [c.nid, nombre, descripcion || null, precio.toFixed(2), dias.join(','), ini, fin, modalidades.join(','), auto]);
           kid = r.insertId;
         }
         let orden = 0;
@@ -164,6 +172,30 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
         return kid;
       });
       return { ok: true, id: idFinal };
+    },
+  });
+
+  // Foto del combo (multipart): subir o quitar. Solo el dueño.
+  app.route({
+    method: 'POST',
+    url: '/admin/combos-foto',
+    handler: async (req) => {
+      const yo = await requerirGestion(req);
+      if (yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede configurar los combos.');
+      const c = contexto(req);
+      const f: Formulario = await leerFormulario(req);
+      const id = Math.trunc(Number(f.texto('id'))) || 0;
+      const k = await fila('SELECT foto FROM combos WHERE id = ? AND negocio_id = ?', [id, c.nid]);
+      if (!k) throw new ErrorHttp(404, 'validacion', 'Ese combo ya no existe.');
+      const anterior = (k['foto'] as string | null) ?? null;
+      let nueva: string | null = anterior;
+      if (f.foto) nueva = await procesarFoto(f.foto, c.nid);
+      else if (f.texto('accion') === 'quitar') nueva = null;
+      if (nueva !== anterior) {
+        await ejecutar('UPDATE combos SET foto = ? WHERE id = ? AND negocio_id = ?', [nueva, id, c.nid]);
+        await borrarFoto(anterior, c.nid);
+      }
+      return { ok: true, foto: nueva };
     },
   });
 }

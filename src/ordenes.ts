@@ -14,7 +14,7 @@
 import { montoCuponDeOrden } from './cupones.js';
 import { mesasBloqueadas } from './reservas.js';
 import type { FastifyRequest } from 'fastify';
-import { aplicarPromos, promosEncendidas } from './promos.js';
+import { aplicarPromos, cotizarPromos, promosEncendidas } from './promos.js';
 import { combosVigentes, precioEnSucursal } from './combos.js';
 import { productosFueraDeHorario } from './horarios.js';
 import { type Fila, type Tx, ejecutar, filas, transaccion } from './db.js';
@@ -543,13 +543,108 @@ async function armarCombo(c: Cx, reg: Record<string, unknown>, modalidad: string
   return [lineas, redondear(total)];
 }
 
+export interface AutoCombo { combo_id: number; nombre: string; ahorro: number; cantidad: number }
+
+/**
+ * Combos con «aplicar automáticamente»: si el pedido trae sueltas todas las piezas de un combo (platillos y modificadores permitidos),
+ * esas piezas se convierten en el combo, siempre que así salga más barato para el cliente (contando lo que ya le ahorrarían las promociones).
+ * Trabaja sobre los renglones de entrada: los renglones sueltos se reducen y se agregan renglones de combo que armarCombo valida y reparte como siempre.
+ */
+async function combosAutomaticos(c: Cx, entrada: unknown[], modalidad: string | undefined, autos: AutoCombo[]): Promise<unknown[]> {
+  const ahora = String((await una(c, "SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS f"))?.['f']);
+  const combos = (await combosVigentes(c, c.sid, modalidad ?? '', ahora)).filter((k) => k.auto);
+  if (!combos.length) return entrada;
+  const num = (v: unknown): number => { const x = Math.trunc(Number(v)); return Number.isFinite(x) ? x : 0; };
+  interface Suelto { idx: number; reg: Record<string, unknown>; pid: number; extras: number[]; resto: number }
+  const sueltos: Suelto[] = [];
+  entrada.forEach((r, idx) => {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return;
+    const reg = r as Record<string, unknown>;
+    if (reg['combo_id'] !== undefined && reg['combo_id'] !== null) return;
+    if (String(reg['notas'] ?? '').trim() !== '') return;   // una nota es de ese renglón: no se junta
+    const cant = num(reg['cantidad']);
+    if (cant < 1 || cant > 50) return;
+    const ex = Array.isArray(reg['extras']) ? reg['extras'] : reg['extras'] === undefined || reg['extras'] === null ? [] : [reg['extras']];
+    sueltos.push({ idx, reg, pid: num(reg['producto_id']), extras: ex.map(num).filter((x) => x > 0), resto: cant });
+  });
+  if (!sueltos.length) return entrada;
+  const nuevos = new Map<string, { entrada: Record<string, unknown>; ahorro: number; nombre: string; id: number }>();
+
+  for (let vuelta = 0; vuelta < 30; vuelta++) {
+    let mejor: { k: (typeof combos)[number]; consumo: Map<Suelto, number>; elecciones: unknown[]; ahorro: number; neto: number; plato: unknown; llevar: unknown } | null = null;
+    for (const k of combos) {
+      const slots = k.espacios.flatMap((e) => Array.from({ length: e.cantidad }, () => e));
+      if (!slots.length) continue;
+      const unidades: Suelto[] = [];
+      for (const sl of sueltos) for (let i = 0; i < sl.resto && unidades.length < 150; i++) unidades.push(sl);
+      if (unidades.length < slots.length) continue;
+      const sirve = (u: Suelto, e: (typeof slots)[number]): boolean => {
+        const o = e.opciones.find((x) => x.producto_id === u.pid);
+        return !!o && (o.extras.length === 0 || u.extras.every((x) => o.extras.includes(x)));
+      };
+      const deSlot: number[] = new Array(unidades.length).fill(-1);   // unidad → slot
+      const intentar = (si: number, vistos: boolean[]): boolean => {
+        for (let ui = 0; ui < unidades.length; ui++) {
+          if (vistos[ui] || !sirve(unidades[ui]!, slots[si]!)) continue;
+          vistos[ui] = true;
+          if (deSlot[ui] === -1 || intentar(deSlot[ui]!, vistos)) { deSlot[ui] = si; return true; }
+        }
+        return false;
+      };
+      let completo = true;
+      for (let si = 0; si < slots.length && completo; si++) completo = intentar(si, new Array(unidades.length).fill(false));
+      if (!completo) continue;
+      const porEspacio = new Map<number, { producto_id: number; extras: number[] }[]>();
+      const consumo = new Map<Suelto, number>();
+      let primero: Suelto | null = null;
+      slots.forEach((e, si) => {
+        const ui = deSlot.indexOf(si); const u = unidades[ui]!;
+        porEspacio.set(e.id, [...(porEspacio.get(e.id) ?? []), { producto_id: u.pid, extras: u.extras }]);
+        consumo.set(u, (consumo.get(u) ?? 0) + 1);
+        primero = primero ?? u;
+      });
+      const elecciones = k.espacios.map((e) => ({ espacio_id: e.id, piezas: porEspacio.get(e.id) ?? [] }));
+      const sueltasEntrada = [...consumo.entries()].map(([u, cant]) => ({ producto_id: u.pid, cantidad: cant, extras: u.extras, plato: 1 }));
+      try {
+        const [lineasSueltas, totalSuelto] = await validarLineas(c, sueltasEntrada, modalidad, undefined, false);
+        const [, totalCombo] = await validarLineas(c, [{ combo_id: k.id, elecciones, cantidad: 1 }], modalidad, undefined, false);
+        const cot = await cotizarPromos(c, modalidad ?? '', lineasSueltas.map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) })), null);
+        const ahorro = redondear(totalSuelto - totalCombo);
+        const neto = redondear(totalSuelto - cot.ahorro - totalCombo);   // a favor del cliente: solo si gana contra lo suelto con sus promociones
+        if (neto > 0.009 && (!mejor || neto > mejor.neto)) mejor = { k, consumo, elecciones, ahorro, neto, plato: (primero as Suelto | null)?.reg['plato'], llevar: (primero as Suelto | null)?.reg['llevar'] };
+      } catch { /* no cuadra (opción obligatoria, agotado…): este combo no se aplica solo */ }
+    }
+    if (!mejor) break;
+    for (const [u, cant] of mejor.consumo) u.resto -= cant;
+    const clave = `${mejor.k.id}|${JSON.stringify(mejor.elecciones)}|${mejor.plato}|${mejor.llevar}`;
+    const previo = nuevos.get(clave);
+    if (previo && Number(previo.entrada['cantidad']) < 20) { previo.entrada['cantidad'] = Number(previo.entrada['cantidad']) + 1; previo.ahorro = redondear(previo.ahorro + mejor.ahorro); }
+    else nuevos.set(clave + '#' + nuevos.size, { entrada: { combo_id: mejor.k.id, elecciones: mejor.elecciones, cantidad: 1, plato: mejor.plato ?? 1, llevar: mejor.llevar }, ahorro: mejor.ahorro, nombre: mejor.k.nombre, id: mejor.k.id });
+  }
+  if (!nuevos.size) return entrada;
+  const salida: unknown[] = [];
+  entrada.forEach((r, idx) => {
+    const sl = sueltos.find((x) => x.idx === idx);
+    if (!sl || sl.resto === Number(sl.reg['cantidad'])) { salida.push(r); return; }
+    if (sl.resto > 0) salida.push({ ...sl.reg, cantidad: sl.resto });
+  });
+  for (const v of nuevos.values()) { salida.push(v.entrada); autos.push({ combo_id: v.id, nombre: v.nombre, ahorro: v.ahorro, cantidad: Number(v.entrada['cantidad']) }); }
+  return salida;
+}
+
+/** Los combos que se aplicaron solos se muestran en el desglose como un ahorro más (el carrito suma los platillos sueltos). */
+export function sumarCombosAuto(cot: { ahorro: number; promos: { nombre: string; ahorro: number }[] }, autos: AutoCombo[]): void {
+  for (const a of autos) { cot.promos.push({ nombre: `${/^combo/i.test(a.nombre) ? '' : 'Combo '}${a.nombre}${a.cantidad > 1 ? ` ×${a.cantidad}` : ''}`, ahorro: a.ahorro }); cot.ahorro = Math.round((cot.ahorro + a.ahorro) * 100) / 100; }
+}
+
 /**
  * Valida los renglones contra la base de datos: producto existente, visible en la sucursal, no agotado,
  * extras ligados al producto y activos, máximo de carnes, cantidades. Devuelve [líneas, total].
  */
-export async function validarLineas(c: Cx, entrada: unknown, modalidad?: string): Promise<[Linea[], number]> {
+export async function validarLineas(c: Cx, entrada: unknown, modalidad?: string, autos?: AutoCombo[], aplicarAuto = true): Promise<[Linea[], number]> {
   if (!Array.isArray(entrada) || entrada.length === 0) throw fallo('Agrega al menos un producto al pedido.');
   if (entrada.length > 60) throw fallo('Un pedido no puede tener más de 60 renglones.');
+  if (aplicarAuto) entrada = await combosAutomaticos(c, entrada, modalidad, autos ?? []);
 
   const lineas: Linea[] = [];
   let total = 0;

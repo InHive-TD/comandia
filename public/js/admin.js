@@ -5206,12 +5206,44 @@ function comboTarjeta(k) {
 
   const activo = document.createElement('input'); activo.type = 'checkbox'; activo.checked = k.activo !== false;
   const sw = el('label', 'switch'); sw.append(activo, el('span', 'slider'), el('span', '', 'Combo activo'));
+  // Foto del combo: se sube al guardar (igual que la de un platillo)
+  let fotoArchivo = null, fotoQuitar = false, fotoActual = k.foto || null, fotoUrl = null;
+  const fotoCaja = el('div', 'cb-foto'); const fotoVista = el('div', 'cb-foto-vista');
+  const fotoIn = document.createElement('input'); fotoIn.type = 'file'; fotoIn.accept = 'image/jpeg,image/png,image/webp'; fotoIn.hidden = true;
+  const fotoSubir = el('button', 'btn chico', 'Subir foto'); fotoSubir.type = 'button';
+  const fotoQuitarB = el('button', 'btn chico', 'Quitar'); fotoQuitarB.type = 'button';
+  const pintaFoto = () => {
+    fotoVista.replaceChildren();
+    const src = fotoArchivo ? fotoUrl : fotoQuitar || !fotoActual ? null : RUTA_FOTOS + fotoActual;
+    if (src) { const im = document.createElement('img'); im.src = src; im.alt = ''; fotoVista.append(im); } else fotoVista.append(el('span', '', '🍱'));
+    fotoSubir.textContent = src ? 'Cambiar foto' : 'Subir foto'; fotoQuitarB.hidden = !src;
+  };
+  fotoSubir.addEventListener('click', () => fotoIn.click());
+  fotoIn.addEventListener('change', () => {
+    const f = fotoIn.files[0]; if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { avisar('La foto pesa más de 8 MB', true); fotoIn.value = ''; return; }
+    if (fotoUrl) URL.revokeObjectURL(fotoUrl);
+    fotoArchivo = f; fotoUrl = URL.createObjectURL(f); fotoQuitar = false; pintaFoto(); cambio();
+  });
+  fotoQuitarB.addEventListener('click', () => { fotoArchivo = null; fotoIn.value = ''; fotoQuitar = true; pintaFoto(); cambio(); });
+  const fotoBtns = el('div', 'cb-foto-btns'); fotoBtns.append(fotoSubir, fotoQuitarB);
+  fotoCaja.append(fotoVista, fotoBtns, fotoIn);
+  // Aplicar solo cuando piden los platillos sueltos (apagado por defecto)
+  const auto = document.createElement('input'); auto.type = 'checkbox'; auto.checked = !!k.auto;
+  const swAuto = el('label', 'switch'); const txtAuto = el('span', '', 'Aplicar solo si piden los platillos sueltos'); txtAuto.append(tip('Si en un pedido agregan por separado todas las piezas de este combo (platillos y modificadores permitidos), se cobra al precio del combo, siempre que así le salga más barato al cliente. En el desglose aparece como «Combo …».'));
+  swAuto.append(auto, el('span', 'slider'), txtAuto);
+  // Estado: dónde se vende ahora y, si no, por qué
+  const estado = el('p', 'cb-estado');
+  if (k.estado) {
+    if (k.estado.vende.length) { estado.classList.add('ok'); estado.textContent = `Se vende ahora en: ${k.estado.vende.join(', ')}.${k.estado.nota ? ' ' + k.estado.nota : ''}`; }
+    else { estado.classList.add('no'); estado.textContent = `No se vende ahora: ${k.estado.motivos.join('; ')}.`; }
+  } else { estado.classList.add('no'); estado.textContent = 'Todavía no se guarda: asígnale sucursales y guarda para venderlo.'; }
   const borrar = el('button', 'btn peligro chico', 'Eliminar combo'); borrar.type = 'button';
   const blq = (titulo, ...hijos) => { const c = el('div', 'promo-blq'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
   const par = (...hijos) => { const g = el('div', 'promo-par'); g.append(...hijos); return g; };
   const pie = el('div', 'promo-pie'); pie.append(borrar, el('span', 'promo-sp'), sw);
   const regla = el('div', 'promo-regla'); regla.append(campo('Precio base ($)', precio, 'Precio del combo en las sucursales que no tengan precio propio.'));
-  cuerpo.append(blq('Datos', par(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Descripción', desc)), regla), blq('Qué incluye', espCont, masEsp), blq('Cuándo', dias, horario), blq('Dónde', par(ds, mods.el)), pie);
+  cuerpo.append(estado, blq('Datos', par(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Descripción', desc)), regla, fotoCaja, swAuto), blq('Qué incluye', espCont, masEsp), blq('Cuándo', dias, horario), blq('Dónde', par(ds, mods.el)), pie);
   d.append(cuerpo);
   const resumen = () => {
     tt.textContent = nombre.value.trim() || 'Nuevo combo';
@@ -5219,10 +5251,11 @@ function comboTarjeta(k) {
     rs.textContent = `${precio.value ? dinero.format(Number(precio.value)) : 'Sin precio'} · ${n ? n + (n === 1 ? ' sucursal' : ' sucursales') : 'sin sucursales'}${activo.checked ? '' : ' · en pausa'}`;
     item.classList.toggle('promo-pausa', !activo.checked);
   };
-  for (const x of [nombre, desc, precio, ini, fin, activo]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
+  for (const x of [nombre, desc, precio, ini, fin, activo, auto]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
   const t = {
     id: k.id || null, el: d, item,
-    leer: () => ({ id: t.id, nombre: nombre.value.trim(), descripcion: desc.value.trim(), precio: Number(precio.value), espacios: espacios.map((e) => e.leer()), dias: leerDias(), hora_ini: ini.value, hora_fin: fin.value, modalidades: mods.leer(),
+    foto: () => ({ archivo: fotoArchivo, quitar: fotoQuitar }),
+    leer: () => ({ id: t.id, auto: auto.checked, _foto: fotoArchivo ? 'nueva:' + fotoArchivo.name + fotoArchivo.size : fotoQuitar ? 'quitar' : '', nombre: nombre.value.trim(), descripcion: desc.value.trim(), precio: Number(precio.value), espacios: espacios.map((e) => e.leer()), dias: leerDias(), hora_ini: ini.value, hora_fin: fin.value, modalidades: mods.leer(),
       sucursales: filasS.filter((x) => x.i.checked).map((x) => ({ sucursal_id: x.s.id, precio: x.pr.value === '' ? null : Number(x.pr.value), activo: x.ac.checked })), activo: activo.checked }),
   };
   borrar.addEventListener('click', async () => {
@@ -5233,7 +5266,7 @@ function comboTarjeta(k) {
   item.addEventListener('click', () => comboSelec(t));
   if (!edita) for (const x of cuerpo.querySelectorAll('input, select, button')) if (!x.closest('.cb-suc') && !x.closest('.promo-dias') ) x.disabled = true;
   if (!edita) for (const x of cuerpo.querySelectorAll('.promo-dia')) x.disabled = true;
-  pintaDias(); resumen();
+  pintaDias(); pintaFoto(); resumen();
   return t;
 }
 const comboSnap = () => JSON.stringify({ a: $('cb-activo').checked, p: comboTarjetas.map((t) => t.leer()), b: comboBorrados });
@@ -5270,6 +5303,12 @@ async function comboGuardar() {
       if (t.id && antes && JSON.stringify(antes) === JSON.stringify(x)) continue;
       const r = await enviarJson(API + 'admin/combos.php', { accion: 'guardar', ...x });
       if (!x.activo || (antes && antes.activo !== x.activo)) await enviarJson(API + 'admin/combos.php', { accion: 'pausar', id: r.id, activo: x.activo });
+      const fo = t.foto();
+      if (fo.archivo || fo.quitar) {
+        const fd = new FormData(); fd.append('id', String(r.id));
+        if (fo.archivo) fd.append('foto', fo.archivo); else fd.append('accion', 'quitar');
+        await pedir(API + 'admin/combos-foto.php', { method: 'POST', body: fd });
+      }
     }
     if ($('cb-activo').checked !== base.a) await enviarJson(API + 'admin/combos.php', { accion: 'activo', activo: $('cb-activo').checked });
     avisar('Combos guardados');

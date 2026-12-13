@@ -650,7 +650,9 @@ function pintarCombos(caja) {
   for (const k of combosVisibles()) {
     const b = el('button', 'pr'); b.type = 'button';
     if (!pedidosActivos) b.disabled = true;
-    const foto = el('div', 'pr-foto vacia'); foto.append(el('span', 'sin-foto', '🍱'));
+    const foto = el('div', 'pr-foto');
+    if (k.foto) { const img = document.createElement('img'); img.src = k.foto; img.alt = ''; img.loading = 'lazy'; foto.append(img); }
+    else { foto.classList.add('vacia'); foto.append(el('span', 'sin-foto', '🍱')); }
     const info = el('div', 'pr-info');
     info.append(el('span', 'pr-nombre', k.nombre));
     if (k.descripcion) info.append(el('span', 'pr-desc', k.descripcion));

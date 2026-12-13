@@ -14,7 +14,7 @@ export interface ComboEspacio { id: number; nombre: string; cantidad: number; op
 export interface ComboSuc { sucursal_id: number; precio: number | null; activo: boolean }
 export interface Combo {
   id: number; nombre: string; descripcion: string; precio: number; dias: number[]; hora_ini: string | null; hora_fin: string | null;
-  modalidades: string[]; activo: boolean; espacios: ComboEspacio[]; sucursales: ComboSuc[];
+  modalidades: string[]; activo: boolean; foto: string | null; auto: boolean; espacios: ComboEspacio[]; sucursales: ComboSuc[];
 }
 
 export async function combosEncendidos(c: Cx): Promise<boolean> {
@@ -37,6 +37,7 @@ export async function leerCombos(c: Cx, soloId?: number): Promise<Combo[]> {
     dias: String(b['dias'] ?? '').split(',').filter((x) => x !== '').map(Number),
     hora_ini: b['hora_ini'] === null ? null : String(b['hora_ini']), hora_fin: b['hora_fin'] === null ? null : String(b['hora_fin']),
     modalidades: String(b['modalidades'] ?? '').split(',').filter((x) => x !== ''), activo: Number(b['activo']) === 1,
+    foto: b['foto'] === null || b['foto'] === undefined ? null : String(b['foto']), auto: Number(b['auto']) === 1,
     espacios: esp.filter((e) => Number(e['combo_id']) === Number(b['id'])).map((e) => ({
       id: Number(e['id']), nombre: String(e['nombre']), cantidad: Number(e['cantidad']), conjuntos: listaIds(e['conjuntos']),
       opciones: opc.filter((o) => Number(o['espacio_id']) === Number(e['id'])).map((o) => ({ producto_id: Number(o['producto_id']), extra: redondear(Number(o['extra'])), extras: listaIds(o['extras']) })),
@@ -101,3 +102,26 @@ async function resolverConjuntos(c: Cx, combos: Combo[], sucursal: number): Prom
   }));
 }
 
+
+const NOMBRES_MODALIDAD: Record<string, string> = { aqui: 'para comer aquí', llevar: 'para llevar', recoger: 'para recoger', domicilio: 'a domicilio' };
+const NOMBRES_DIA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
+/** Para el editor: dónde se vende AHORA el combo y, si no, por qué (interruptor, pausa, horario, día, sucursales). */
+export function estadoCombo(k: Combo, encendidos: boolean, cuando: string, sucursales: { id: number; nombre: string }[]): { vende: string[]; motivos: string[]; nota: string } {
+  const motivos: string[] = [];
+  if (!encendidos) motivos.push('los combos están apagados (Ofertas → Ajustes)');
+  if (!k.activo) motivos.push('el combo está en pausa');
+  const [fecha, hora] = [cuando.slice(0, 10), cuando.slice(11, 16)];
+  const dia = new Date(Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7)) - 1, Number(fecha.slice(8, 10))).getDay();
+  if (k.dias.length && !k.dias.includes(dia)) motivos.push(`hoy (${NOMBRES_DIA[dia]}) no es día del combo`);
+  if (k.hora_ini && k.hora_fin) {
+    const dentro = k.hora_ini <= k.hora_fin ? hora >= k.hora_ini && hora <= k.hora_fin : hora >= k.hora_ini || hora <= k.hora_fin;
+    if (!dentro) motivos.push(`ahora (${hora}) está fuera de su horario (${k.hora_ini}–${k.hora_fin})`);
+  }
+  const asignadas = sucursales.filter((s) => k.sucursales.some((x) => x.sucursal_id === s.id));
+  if (!asignadas.length) motivos.push('no tiene sucursales marcadas');
+  const activas = asignadas.filter((s) => k.sucursales.find((x) => x.sucursal_id === s.id)?.activo);
+  if (asignadas.length && !activas.length) motivos.push('está pausado en todas sus sucursales');
+  const nota = k.modalidades.length ? `Solo ${k.modalidades.map((m) => NOMBRES_MODALIDAD[m] ?? m).join(', ')}.` : '';
+  return { vende: motivos.length ? [] : activas.map((s) => s.nombre), motivos, nota };
+}

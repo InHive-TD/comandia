@@ -20,7 +20,7 @@ import { ejecutar, fila, filas } from '../db.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import {
-  type OrdenCreada, agregarAOrden, calcularHoraPrometida, contexto, crearOrden, estimarNuevo, leerMesa, leerModalidad, recalcularTotal, textoTurno, validarLineas,
+  type AutoCombo, type OrdenCreada, agregarAOrden, calcularHoraPrometida, contexto, crearOrden, estimarNuevo, leerMesa, leerModalidad, recalcularTotal, sumarCombosAuto, textoTurno, validarLineas,
 } from '../ordenes.js';
 import { entero, largo, noVacio } from '../util.js';
 import { pedirPorMesaEn } from './admin/prioridades.js';
@@ -43,9 +43,11 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const c = contexto(req);
       const datos = cuerpoJson(req);
       const modalidadCot = leerModalidad(datos['modalidad']);
-      const [lineas] = await validarLineas(c, datos['items'], modalidadCot);
+      const autos: AutoCombo[] = [];
+      const [lineas] = await validarLineas(c, datos['items'], modalidadCot, autos);
       const lin = lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) }));
       const cot = await cotizarPromos(c, modalidadCot, lin, leerEleccionPromo(datos['promo']));
+      sumarCombosAuto(cot, autos);
       // Cupón (opcional): se valida y se estima lo que descontaría; el cálculo final lo hace el servidor al levantar el pedido
       const codigo = String(datos['cupon'] ?? '').trim();
       let cupon, cuponError: string | undefined;

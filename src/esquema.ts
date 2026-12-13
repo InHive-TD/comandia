@@ -89,6 +89,8 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('productos', 'opciones_obligatorias', 'TINYINT(1) NOT NULL DEFAULT 0');
   await asegurarColumna('productos', 'grupo_obligatorio', 'VARCHAR(40) NULL');
   // Combos: modificadores que se pueden elegir en cada platillo del combo (ids separados por coma; vacío = todos los del platillo)
+  await asegurarColumna('combos', 'foto', 'VARCHAR(60) NULL');
+  await asegurarColumna('combos', 'auto', 'TINYINT(1) NOT NULL DEFAULT 0');   // aplicar solo cuando piden los platillos sueltos
   await asegurarColumna('combo_opciones', 'extras', "VARCHAR(500) NOT NULL DEFAULT ''");
   // Varias secciones obligatorias separadas por «|» (basta elegir una opción de cualquiera de ellas)
   await ejecutar('ALTER TABLE productos MODIFY grupo_obligatorio VARCHAR(255) NULL').catch(() => undefined);

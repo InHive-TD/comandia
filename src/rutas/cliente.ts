@@ -26,8 +26,8 @@ import { cuerpoJson, exigirMetodo, fijarSucursalAuto, fijarSucursalPublica } fro
 import { ejecutar, filas as consultar, type Fila } from '../db.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import {
-  type Cx, ESTADOS_ACTIVOS, activarAgendados, agregarAOrden, calcularHoraPrometida, cambiarCantidad, colaActiva, contexto, crearOrden, enTransaccion,
-  estimarNuevo, leerMesa, leerModalidad, minutosEstimados, quitarRenglon, textoTurno, validarLineas,
+  type AutoCombo, type Cx, ESTADOS_ACTIVOS, activarAgendados, agregarAOrden, calcularHoraPrometida, cambiarCantidad, colaActiva, contexto, crearOrden, enTransaccion,
+  estimarNuevo, leerMesa, leerModalidad, minutosEstimados, quitarRenglon, sumarCombosAuto, textoTurno, validarLineas,
 } from '../ordenes.js';
 import { clientePuedePedir } from '../pedidosClientes.js';
 import { entero, largo } from '../util.js';
@@ -140,8 +140,10 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
       const datos = cuerpoJson(req);
       const cfg = await configClienteDe(c.nid, c.sid);
       const modalidadCot = leerModalidad(datos['modalidad']);
-      const [lineas] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidadCot);
+      const autos: AutoCombo[] = [];
+      const [lineas] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidadCot, autos);
       const cot = await cotizarPromos(c, modalidadCot, lineas.filter((l) => !l.combo).map((l) => ({ productoId: l.p.id, cantidad: l.cantidad, precio: Number(l.p.precio) + l.suma, extras: l.extras.map((x) => x.id) })), leerEleccionPromo(datos['promo']));
+      sumarCombosAuto(cot, autos);
       const codigo = String(datos['cupon'] ?? '').trim();
       let cupon, cuponError: string | undefined;
       if (codigo !== '') {
