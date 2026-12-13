@@ -171,10 +171,19 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
       if (!s) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
       return id;
     };
+    /** Una o varias sucursales separadas por coma (solo para ver existencias y caducidad); un gerente siempre trabaja con la suya. */
+    const sucursalesDe = async (pedidas: unknown): Promise<number[]> => {
+      if (yo.alcance !== null) return [await sucursal(pedidas)];
+      const ids = [...new Set(String(pedidas ?? '').split(',').map((x) => entero(x.trim())).filter((x) => x > 0))];
+      if (ids.length === 0) return [await sucursal(pedidas)];
+      if (ids.length > 50) throw fallo('Demasiadas sucursales.');
+      for (const id of ids) await sucursal(id);
+      return ids;
+    };
     const soloDueno = (): void => {
       if (yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el administrador de la empresa puede cambiar el catálogo de inventario.');
     };
-    return { yo, nid, activo, recetas, sucursal, soloDueno };
+    return { yo, nid, activo, recetas, sucursal, sucursalesDe, soloDueno };
   };
 
   app.get('/admin/inventario/estado', async (req) => {
@@ -231,17 +240,13 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
 
   /** «Por usar primero»: lo vencido y lo que caduca pronto (abierto o no) de una sucursal, o de todas agrupado por sucursal (solo el administrador de la empresa). */
   app.get('/admin/inventario/urgentes', async (req) => {
-    const { nid, yo, sucursal, soloDueno } = await entrada(req);
+    const { nid, sucursalesDe } = await entrada(req);
     const q = req.query as Record<string, unknown>;
     const dias = await diasAvisoDe(nid);
-    if (String(q['alcance'] ?? '') !== 'global') {
-      const sid = await sucursal(q['sucursal']);
-      return { ok: true, dias_aviso: dias, grupos: [{ sucursal_id: sid, sucursal: null, lotes: await lotesUrgentes(nid, sid, dias) }] };
-    }
-    if (yo.alcance !== null) soloDueno();
-    const ss = await filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? ORDER BY id', [nid]);
+    const sids = await sucursalesDe(q['sucursal']);
+    const nombres = new Map((await filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ?', [nid])).map((x) => [Number(x['id']), String(x['nombre'])]));
     const grupos = [];
-    for (const s of ss) grupos.push({ sucursal_id: Number(s['id']), sucursal: String(s['nombre']), lotes: await lotesUrgentes(nid, Number(s['id']), dias) });
+    for (const sid of sids) grupos.push({ sucursal_id: sid, sucursal: sids.length > 1 ? nombres.get(sid) ?? null : null, lotes: await lotesUrgentes(nid, sid, dias) });
     return { ok: true, dias_aviso: dias, grupos };
   });
 
@@ -269,21 +274,23 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
     method: ['GET', 'POST'],
     url: '/admin/inventario',
     handler: async (req, reply) => {
-      const { yo, nid, activo, recetas, sucursal, soloDueno } = await entrada(req, req.method === 'POST');
+      const { yo, nid, activo, recetas, sucursal, sucursalesDe, soloDueno } = await entrada(req, req.method === 'POST');
 
       if (req.method === 'GET') {
         if (!activo) return { ok: true, activo: false, recetas: false };
-        const sid = await sucursal((req.query as Record<string, unknown>)['sucursal']);
+        const sids = await sucursalesDe((req.query as Record<string, unknown>)['sucursal']);
+        const sid = sids[0]!;
+        const ph = sids.map(() => '?').join(',');
         const insumos = await filas(
           `SELECT i.id, i.nombre, i.categoria, i.unidad, i.costo, i.minimo, i.proveedor_id, i.activo, i.sucursal_id, i.estandar, i.factor_estandar, i.vida_util, i.preparacion, i.rendimiento, i.vida_abierto, i.paquete, i.pieza_gramos, i.sku, i.ubicacion, i.temp_ini, i.temp_fin, i.control, i.merma_pct, i.envases, i.densidad, i.equiv,
-                  (SELECT MIN(l.caduca) FROM inv_lotes l WHERE l.insumo_id = i.id AND l.sucursal_id = ? AND l.cantidad > 0) AS proxima,
-                  su.nombre AS sucursal_nombre, COALESCE(e.cantidad, 0) AS existencia,
-                  EXISTS(SELECT 1 FROM inv_insumo_off o WHERE o.insumo_id = i.id AND o.sucursal_id = ?) AS deshabilitado
-             FROM inv_insumos i LEFT JOIN inv_existencias e ON e.insumo_id = i.id AND e.sucursal_id = ?
+                  (SELECT MIN(l.caduca) FROM inv_lotes l WHERE l.insumo_id = i.id AND l.sucursal_id IN (${ph}) AND l.cantidad > 0) AS proxima,
+                  su.nombre AS sucursal_nombre, COALESCE((SELECT SUM(e.cantidad) FROM inv_existencias e WHERE e.insumo_id = i.id AND e.sucursal_id IN (${ph})), 0) AS existencia,
+                  (SELECT COUNT(*) FROM inv_insumo_off o WHERE o.insumo_id = i.id AND o.sucursal_id IN (${ph})) >= ${sids.length} AS deshabilitado
+             FROM inv_insumos i
              LEFT JOIN sucursales su ON su.id = i.sucursal_id
             WHERE i.negocio_id = ? AND i.activo = 1${yo.alcance === null ? '' : ' AND (i.sucursal_id IS NULL OR i.sucursal_id = ?)'}
             ORDER BY i.categoria IS NULL, i.categoria, i.nombre`,
-          yo.alcance === null ? [sid, sid, sid, nid] : [sid, sid, sid, nid, yo.alcance],
+          yo.alcance === null ? [...sids, ...sids, ...sids, nid] : [...sids, ...sids, ...sids, nid, yo.alcance],
         );
         const proveedores = await filas('SELECT id, nombre, contacto, telefono, correo, dias_entrega, minimo_compra, notas FROM inv_proveedores WHERE negocio_id = ? AND activo = 1 ORDER BY nombre', [nid]);
         const compras = await filas(
@@ -308,10 +315,10 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const minimo = Number(i['minimo']);
           const origen = i['sucursal_id'] === null ? null : Number(i['sucursal_id']);
           const ti = i['temp_ini'] === null ? null : Number(i['temp_ini']); const tf = i['temp_fin'] === null ? null : Number(i['temp_fin']);
-          return { sku: (i['sku'] as string | null) ?? null, ubicacion: (i['ubicacion'] as string | null) ?? null, temp_ini: ti, temp_fin: tf, fuera_temporada: fueraDeTemporada(ti, tf), control: String(i['control']), merma_pct: Number(i['merma_pct']), envases: Number(i['envases']) === 1, densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']), sucursal_id: origen, sucursal: (i['sucursal_nombre'] as string | null) ?? null, deshabilitado: Number(i['deshabilitado']) === 1, propio: yo.alcance === null || origen === yo.alcance, estandar: (i['estandar'] as string | null) ?? String(i['unidad']), factor_estandar: Number(i['factor_estandar']), vida_util: i['vida_util'] === null ? null : Number(i['vida_util']), vida_abierto: i['vida_abierto'] === null ? null : Number(i['vida_abierto']), paquete: i['paquete'] === null ? null : Number(i['paquete']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), proxima_caducidad: i['proxima'] === null ? null : String(i['proxima']).slice(0, 10), id: Number(i['id']), presentaciones: pres.get(Number(i['id'])) ?? [], nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), minimo, proveedor_id: i['proveedor_id'] === null ? null : Number(i['proveedor_id']), existencia, bajo: minimo > 0 && existencia <= minimo };
+          return { sku: (i['sku'] as string | null) ?? null, ubicacion: (i['ubicacion'] as string | null) ?? null, temp_ini: ti, temp_fin: tf, fuera_temporada: fueraDeTemporada(ti, tf), control: String(i['control']), merma_pct: Number(i['merma_pct']), envases: Number(i['envases']) === 1, densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']), sucursal_id: origen, sucursal: (i['sucursal_nombre'] as string | null) ?? null, deshabilitado: Number(i['deshabilitado']) === 1, propio: yo.alcance === null || origen === yo.alcance, estandar: (i['estandar'] as string | null) ?? String(i['unidad']), factor_estandar: Number(i['factor_estandar']), vida_util: i['vida_util'] === null ? null : Number(i['vida_util']), vida_abierto: i['vida_abierto'] === null ? null : Number(i['vida_abierto']), paquete: i['paquete'] === null ? null : Number(i['paquete']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), preparacion: Number(i['preparacion']) === 1, rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), proxima_caducidad: i['proxima'] === null ? null : String(i['proxima']).slice(0, 10), id: Number(i['id']), presentaciones: pres.get(Number(i['id'])) ?? [], nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), minimo, proveedor_id: i['proveedor_id'] === null ? null : Number(i['proveedor_id']), existencia, bajo: minimo > 0 && existencia <= minimo * sids.length };
         });
         // Catálogo = todo lo que esta persona gestiona; lista de trabajo = lo habilitado y propio de la sucursal (generales + los de esa sucursal).
-        const lista = todos.filter((i) => !i.deshabilitado && (i.sucursal_id === null || i.sucursal_id === sid));
+        const lista = todos.filter((i) => !i.deshabilitado && (i.sucursal_id === null || sids.includes(i.sucursal_id)));
         return {
           ok: true,
           activo: true,
@@ -327,7 +334,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           unidades_propias: (await filas('SELECT nombre FROM inv_unidades WHERE negocio_id = ? ORDER BY nombre', [nid])).map((u) => String(u['nombre'])),
           puede_crear_insumos: true,
           insumos: lista,
-          catalogo: todos.filter((i) => i.sucursal_id === null || i.sucursal_id === sid || yo.alcance === null),
+          catalogo: todos.filter((i) => i.sucursal_id === null || sids.includes(i.sucursal_id) || yo.alcance === null),
           proveedores: proveedores.map((p) => ({ id: Number(p['id']), nombre: p['nombre'], contacto: p['contacto'], telefono: p['telefono'], correo: p['correo'], dias_entrega: Number(p['dias_entrega']), minimo_compra: Number(p['minimo_compra']), notas: p['notas'] })),
           compras: compras.map((c) => ({ id: Number(c['id']), estado: c['estado'], referencia: c['referencia'], nota: c['nota'], total: Number(c['total']), fecha: c['creado_en'], recibida: c['recibida_en'], proveedor: c['proveedor'] ?? null })),
           resumen: {

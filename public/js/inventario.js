@@ -1,6 +1,6 @@
 /* Inventario y proveedores (módulo opcional, solo aparece si la plataforma lo activó para la empresa). Se carga después de admin.js. */
 const dlgInventario = $('dlg-inventario');
-const inv = { datos: null, sucursal: null, tab: 'existencias', pagina: 'existencias', sucursales: [] };
+const inv = { datos: null, sucursal: null, sucs: [], tab: 'existencias', pagina: 'existencias', sucursales: [] };
 /* Cada página del grupo «Inventario» del menú muestra sus propias pestañas (si son más de una). */
 const INV_PAGINAS = {
   existencias: { titulo: 'Existencias', boton: 'btn-inv-existencias', tabs: ['existencias', 'caducidad'], kpi: true },
@@ -133,7 +133,7 @@ async function invEnviar(cuerpo, aviso, ruta = 'admin/inventario.php') {
 }
 
 async function cargarInventario() {
-  const q = inv.sucursal ? '?sucursal=' + inv.sucursal : '';
+  const q = inv.sucs.length ? '?sucursal=' + inv.sucs.join(',') : (inv.sucursal ? '?sucursal=' + inv.sucursal : '');
   inv.datos = await pedir(API + 'admin/inventario.php' + q);
   pintarInventario();
 }
@@ -176,8 +176,10 @@ function pintarInventario() {
   $('inv-tabs').hidden = pg.tabs.length < 2;
   for (const b of document.querySelectorAll('#inv-tabs [data-tab]')) { b.hidden = !pg.tabs.includes(b.dataset.tab); b.classList.toggle('activo', b.dataset.tab === inv.tab); }
   $('inv-catalogo-aviso').hidden = d.puede_editar_catalogo || inv.tab !== 'proveedores';
-  if (inv.tab !== 'existencias') inv.corr = null;
-  $('inv-corregir').hidden = inv.tab !== 'existencias' || !!inv.corr;
+  const varias = inv.sucs.length > 1;
+  if (inv.tab !== 'existencias' || varias) inv.corr = null;
+  $('inv-corregir').hidden = inv.tab !== 'existencias' || !!inv.corr || varias;
+  if (varias && SOLO_UNA.includes(inv.tab)) { c.append(el('p', 'ayuda', 'Esta pantalla trabaja con una sola sucursal: deja marcada solo una arriba.')); return; }
   const r = d.resumen;
   const res = el('div', 'inv-resumen');
   for (const [t, v] of [['Valor del inventario', dinero.format(r.valor_inventario)], ['Insumos por debajo del mínimo', String(r.bajo_minimo)], ['Mermas (30 días)', dinero.format(r.mermas_30d)]]) {
@@ -570,7 +572,7 @@ function tabInsumos(c, d) {
     const acc = el('span', 'inv-acc');
     if (i.propio) acc.append(boton('Editar', () => abrir(i)));
     // Deshabilitar solo afecta a la sucursal que se está viendo; los generales nunca se borran desde una sucursal.
-    if (i.sucursal_id === null || i.sucursal_id === Number(inv.sucursal)) acc.append(boton(i.deshabilitado ? 'Habilitar' : 'Deshabilitar', () => invEnviar({ accion: 'insumo_toggle', id: i.id, sucursal_id: inv.sucursal, habilitado: i.deshabilitado }, i.deshabilitado ? 'Insumo habilitado' : 'Insumo deshabilitado')));
+    if (inv.sucs.length < 2 && (i.sucursal_id === null || i.sucursal_id === Number(inv.sucursal))) acc.append(boton(i.deshabilitado ? 'Habilitar' : 'Deshabilitar', () => invEnviar({ accion: 'insumo_toggle', id: i.id, sucursal_id: inv.sucursal, habilitado: i.deshabilitado }, i.deshabilitado ? 'Insumo habilitado' : 'Insumo deshabilitado')));
     const u = UNIDAD_TXT[i.unidad];
     const est = i.estandar && i.estandar !== i.unidad ? el('small', 'inv-est', ' ≈ ' + num(i.factor_estandar) + ' ' + UNIDAD_TXT[i.estandar]) : '';
     const nom = el('span', i.deshabilitado ? 'inv-off' : ''); nom.append(i.nombre, i.deshabilitado ? ' (deshabilitado)' : '');
@@ -931,6 +933,23 @@ async function tabMovimientos(c) {
   c.append(r.movimientos.length ? tabla(['Fecha', 'Insumo', 'Tipo', 'Cantidad', 'Detalle', 'Quién'], r.movimientos.map((m) => [new Date(m.fecha).toLocaleString('es-MX'), m.insumo, T[m.tipo] || m.tipo, (m.cantidad > 0 ? '+' : '') + num(m.cantidad) + ' ' + UNIDAD_TXT[m.unidad], m.motivo_texto || m.nota || '', m.usuario || ''])) : el('p', 'ayuda', 'Sin movimientos todavía.'));
 }
 
+/** Sucursales: un desplegable colapsado con «Todas las sucursales» y cada una con su casilla (se pueden marcar varias para ver existencias y caducidad juntas). */
+function pintarSelectorSucursales() {
+  const fila = $('inv-suc-fila'); fila.replaceChildren();
+  fila.hidden = inv.sucursales.length < 2;
+  if (fila.hidden) return;
+  let previo = [...inv.sucs];
+  const lp = listaPadre('Todas las sucursales', inv.sucursales.map((s) => ({ valor: String(s.id), nombre: s.nombre + (s.principal ? ' (principal)' : ''), marcado: inv.sucs.includes(String(s.id)) })), () => {
+    const sel = lp.checks.filter((x) => x.input.checked).map((x) => String(x.valor));
+    if (!sel.length) { for (const x of lp.checks) x.input.checked = previo.includes(String(x.valor)); lp.resumen(); return; }   // siempre queda al menos una
+    previo = sel; inv.sucs = sel; inv.sucursal = sel[0];
+    cargarInventario().catch((x) => invError(x.message));
+  }, { resumen: (n, cs) => (n === cs.length ? 'todas' : null) });
+  fila.append(lp.el);
+}
+/** Las pantallas que registran algo (compras, mermas, movimientos, producción) trabajan con una sola sucursal. */
+const SOLO_UNA = ['compras', 'mermas', 'movimientos', 'preparados'];
+
 async function abrirInventario(pagina = 'existencias') {
   inv.pagina = pagina;
   inv.tab = INV_PAGINAS[pagina].tabs[0];
@@ -938,31 +957,24 @@ async function abrirInventario(pagina = 'existencias') {
   invError('');
   try {
     if (!inv.sucursales.length) inv.sucursales = (await pedir(API + 'admin/sucursales.php')).sucursales.filter((s) => s.activa);
-    const sel = $('inv-sucursal'); sel.replaceChildren();
-    for (const s of inv.sucursales) sel.append(new Option(s.nombre, String(s.id)));
-    if (!inv.sucursal || !inv.sucursales.some((s) => String(s.id) === String(inv.sucursal))) inv.sucursal = inv.sucursales[0]?.id;
-    sel.value = String(inv.sucursal);
-    $('inv-suc-fila').hidden = inv.sucursales.length < 2;
+    const validas = inv.sucs.filter((x) => inv.sucursales.some((s) => String(s.id) === x));
+    inv.sucs = validas.length ? validas : [String((inv.sucursales.find((s) => s.principal) || inv.sucursales[0])?.id ?? '')];
+    inv.sucursal = inv.sucs[0];
+    pintarSelectorSucursales();
     await cargarInventario();
   } catch (err) { invError(err.message); }
 }
 for (const [k, p] of Object.entries(INV_PAGINAS)) $(p.boton).addEventListener('click', () => abrirInventario(k));
 $('inv-cerrar').addEventListener('click', () => dlgInventario.close());
-$('inv-sucursal').addEventListener('change', (e) => { inv.sucursal = e.target.value; cargarInventario().catch((x) => invError(x.message)); });
 $('inv-corregir').addEventListener('click', () => { inv.corr = { vals: new Map(), solo: false, desglose: false, motivo: 'conteo' }; pintarInventario(); });
 $('inv-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; inv.tab = b.dataset.tab; if (inv.datos) pintarInventario(); });
 
 /* Por caducar: lotes vencidos (se dan de baja como merma con confirmación) y los que caducan pronto, con los platillos que los usan */
 async function tabCaducidad(c) {
   c.append(el('p', 'ayuda', 'Por usar primero: lotes vencidos o por caducar (estén abiertos o no). El inventario gasta primero lo que caduca antes.'));
-  const global = !!inv.cadGlobal;
-  if (!inv.sucursales || inv.sucursales.length > 1) {
-    const sel = selector([['0', 'Esta sucursal'], ['1', 'Todas las sucursales']], global ? '1' : '0');
-    sel.addEventListener('change', () => { inv.cadGlobal = sel.value === '1'; cargarInventario(); });
-    c.append(sel);
-  }
+  const global = inv.sucs.length > 1;
   let r;
-  try { r = await pedir(API + 'admin/inventario/urgentes.php?' + (global ? 'alcance=global' : 'sucursal=' + (inv.sucursal || ''))); } catch (err) { invError(err.message); return; }
+  try { r = await pedir(API + 'admin/inventario/urgentes.php?' + 'sucursal=' + (inv.sucs.join(',') || inv.sucursal || '')); } catch (err) { invError(err.message); return; }
   if (!r.grupos.some((g) => g.lotes.length)) { c.append(el('p', 'ayuda', `Nada vencido ni por caducar en los próximos ${r.dias_aviso} días. 👍`)); return; }
   const fmt = (f) => new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
   const txtDias = (n) => (n < 0 ? `Venció hace ${-n} día${n === -1 ? '' : 's'}` : n === 0 ? 'Caduca hoy' : `En ${n} día${n === 1 ? '' : 's'}`);
