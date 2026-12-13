@@ -660,58 +660,17 @@ function pintarCombos(caja) {
     caja.append(b);
   }
 }
-function lineaCombo(k, elecciones, cantidad, notas, plato) {
-  let unitario = k.precio; const partes = [];
-  for (const e of k.espacios) {
-    const dado = (elecciones || []).find((x) => x.espacio_id === e.id);
-    const ids = dado ? dado.productos : [];
-    if (ids.length !== e.cantidad) return null;
-    const cuenta = new Map();
-    for (const pid of ids) {
-      const o = e.opciones.find((x) => x.producto_id === pid);
-      const p = porIdCmb.get(pid);
-      if (!o || !p || p.agotado) return null;
-      unitario += o.extra; cuenta.set(pid, (cuenta.get(pid) || 0) + 1);
-    }
-    partes.push([...cuenta].map(([pid, n]) => `${n > 1 ? n + '× ' : ''}${porIdCmb.get(pid).nombre}`).join(', '));
-  }
-  return { combo: k, elecciones, producto: { id: -k.id, nombre: k.nombre, precio: unitario, extras: [] }, extras: [], resumen: partes.join(' + '), cantidad, notas: notas || '', plato: plato || 1 };
-}
+function lineaCombo(k, elecciones, cantidad, notas, plato) { return cmbLinea(k, elecciones, cantidad, notas, plato, (id) => porIdCmb.get(id)); }
 const dlgCombo = $('dlg-combo');
-let cmbActual = null, cmbCantidad = 1, cmbConteo = new Map();
-const cmbElecciones = (k) => k.espacios.map((e) => ({ espacio_id: e.id, productos: [...(cmbConteo.get(e.id) || new Map())].flatMap(([pid, n]) => Array(n).fill(pid)) }));
+let cmbActual = null, cmbCantidad = 1, cmbEstado = new Map();   // estado: espacio_id → [{ producto_id, extras }] (una por pieza)
 function cmbPintar() {
-  const k = cmbActual, caja = $('cmb-espacios');
-  caja.replaceChildren();
-  let extra = 0;
-  for (const e of k.espacios) {
-    const mapa = cmbConteo.get(e.id) || new Map(); cmbConteo.set(e.id, mapa);
-    const elegidas = [...mapa.values()].reduce((s, v) => s + v, 0);
-    const sec = el('fieldset', 'extras-campo'); sec.append(el('legend', '', `${e.nombre} · elige ${e.cantidad} (${elegidas}/${e.cantidad})`));
-    for (const o of e.opciones) {
-      const p = porIdCmb.get(o.producto_id); const n = mapa.get(o.producto_id) || 0; extra += n * o.extra;
-      const f = el('div', 'cmb-fila' + (!p || p.agotado ? ' agotado' : ''));
-      f.append(el('span', 'cmb-nombre', p ? p.nombre : 'No disponible'));
-      if (o.extra) f.append(el('span', 'cmb-extra', '+' + dinero.format(o.extra)));
-      if (!p || p.agotado) f.append(el('span', 'pr-agotado', 'Agotado por hoy'));
-      else {
-        const menos = el('button', 'btn paso chico', '−'); menos.type = 'button'; menos.disabled = n === 0;
-        const num = el('output', '', String(n));
-        const mas = el('button', 'btn paso chico', '＋'); mas.type = 'button'; mas.disabled = elegidas >= e.cantidad;
-        menos.addEventListener('click', () => { if (n > 1) mapa.set(o.producto_id, n - 1); else mapa.delete(o.producto_id); cmbPintar(); });
-        mas.addEventListener('click', () => { mapa.set(o.producto_id, n + 1); cmbPintar(); });
-        f.append(menos, num, mas);
-      }
-      sec.append(f);
-    }
-    caja.append(sec);
-  }
-  $('cmb-precio').textContent = `${dinero.format(k.precio + extra)} por combo`;
+  const k = cmbActual;
+  cmbPintarEspacios($('cmb-espacios'), k, cmbEstado, (id) => porIdCmb.get(id), cmbPintar);
+  $('cmb-precio').textContent = `${dinero.format(k.precio + cmbExtraTotal(k, cmbEstado, (id) => porIdCmb.get(id)))} por combo`;
   $('cmb-cantidad').textContent = String(cmbCantidad);
 }
 function abrirCombo(k) {
-  cmbActual = k; cmbCantidad = 1; cmbConteo = new Map();
-  for (const e of k.espacios) if (e.opciones.length === 1) cmbConteo.set(e.id, new Map([[e.opciones[0].producto_id, e.cantidad]]));
+  cmbActual = k; cmbCantidad = 1; cmbEstado = cmbEstadoInicial(k, (id) => porIdCmb.get(id));
   $('cmb-titulo').textContent = k.nombre;
   $('cmb-desc').textContent = k.descripcion || ''; $('cmb-desc').hidden = !k.descripcion;
   $('cmb-notas').value = ''; $('cmb-error').textContent = '';
@@ -723,10 +682,9 @@ $('cmb-mas').addEventListener('click', () => { cmbCantidad = Math.min(20, cmbCan
 $('cmb-cancelar').addEventListener('click', () => dlgCombo.close());
 $('form-combo').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  const k = cmbActual, elegido = cmbElecciones(k);
-  for (const e of k.espacios) {
-    if (elegido.find((x) => x.espacio_id === e.id).productos.length !== e.cantidad) { $('cmb-error').textContent = `Elige ${e.cantidad} en «${e.nombre}».`; return; }
-  }
+  const k = cmbActual, elegido = cmbEleccionesDe(k, cmbEstado);
+  const falta = cmbValidar(k, cmbEstado, (id) => porIdCmb.get(id));
+  if (falta) { $('cmb-error').textContent = falta; return; }
   const nueva = lineaCombo(k, elegido, cmbCantidad, $('cmb-notas').value.trim(), platoActual);
   if (!nueva) { $('cmb-error').textContent = 'Alguno de los platillos elegidos ya no está disponible.'; return; }
   const igual = carrito.find((l) => claveLinea(l) === claveLinea(nueva));

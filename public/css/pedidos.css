@@ -556,3 +556,17 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 
 .promo-selector { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-top: 4px; }
 .promo-selector select { flex: 1; min-width: 0; max-width: 70%; padding: 4px 8px; }
+
+.cmb-pieza { border-top: 1px solid var(--borde, #e3e3e3); padding: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.cmb-pieza:first-of-type { border-top: 0; }
+.cmb-pieza-cab { display: flex; align-items: center; gap: 8px; }
+.cmb-pieza-cab select { flex: 1; min-width: 0; }
+.cmb-pieza-n { font-weight: 700; }
+.cmb-mods { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.cmb-mods-t { font-size: .8rem; font-weight: 700; opacity: .7; min-width: 5.5em; }
+.cmb-mod { display: inline-flex; align-items: center; gap: 4px; font-size: .9rem; }
+.cmb-mod input { width: auto; min-height: 0; }
+.cmb-falta { color: var(--error, #b3261e); margin: 0; font-size: .85rem; }
+.cmb-mod { flex-direction: row !important; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
+.cmb-mod input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
+.cmb-mods { gap: 6px 14px; }

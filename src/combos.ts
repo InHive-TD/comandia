@@ -9,7 +9,7 @@ import type { Cx } from './ordenes.js';
 import { redondear } from './ordenes.js';
 import { contenidoEn, leerConjuntos, listaIds } from './conjuntos.js';
 
-export interface ComboOpcion { producto_id: number; extra: number }
+export interface ComboOpcion { producto_id: number; extra: number; extras: number[] }
 export interface ComboEspacio { id: number; nombre: string; cantidad: number; opciones: ComboOpcion[]; conjuntos: number[] }
 export interface ComboSuc { sucursal_id: number; precio: number | null; activo: boolean }
 export interface Combo {
@@ -30,7 +30,7 @@ export async function leerCombos(c: Cx, soloId?: number): Promise<Combo[]> {
   const ids = base.map((b) => Number(b['id']));
   const marcas = ids.map(() => '?').join(',');
   const esp = await c.filas(`SELECT id, combo_id, nombre, cantidad, conjuntos FROM combo_espacios WHERE combo_id IN (${marcas}) ORDER BY orden, id`, ids);
-  const opc = esp.length ? await c.filas(`SELECT espacio_id, producto_id, extra FROM combo_opciones WHERE espacio_id IN (${esp.map(() => '?').join(',')}) ORDER BY id`, esp.map((e) => Number(e['id']))) : [];
+  const opc = esp.length ? await c.filas(`SELECT espacio_id, producto_id, extra, extras FROM combo_opciones WHERE espacio_id IN (${esp.map(() => '?').join(',')}) ORDER BY id`, esp.map((e) => Number(e['id']))) : [];
   const suc = await c.filas(`SELECT combo_id, sucursal_id, precio, activo FROM combo_sucursales WHERE combo_id IN (${marcas})`, ids);
   return base.map((b) => ({
     id: Number(b['id']), nombre: String(b['nombre']), descripcion: b['descripcion'] === null ? '' : String(b['descripcion']), precio: redondear(Number(b['precio'])),
@@ -39,7 +39,7 @@ export async function leerCombos(c: Cx, soloId?: number): Promise<Combo[]> {
     modalidades: String(b['modalidades'] ?? '').split(',').filter((x) => x !== ''), activo: Number(b['activo']) === 1,
     espacios: esp.filter((e) => Number(e['combo_id']) === Number(b['id'])).map((e) => ({
       id: Number(e['id']), nombre: String(e['nombre']), cantidad: Number(e['cantidad']), conjuntos: listaIds(e['conjuntos']),
-      opciones: opc.filter((o) => Number(o['espacio_id']) === Number(e['id'])).map((o) => ({ producto_id: Number(o['producto_id']), extra: redondear(Number(o['extra'])) })),
+      opciones: opc.filter((o) => Number(o['espacio_id']) === Number(e['id'])).map((o) => ({ producto_id: Number(o['producto_id']), extra: redondear(Number(o['extra'])), extras: listaIds(o['extras']) })),
     })),
     sucursales: suc.filter((s) => Number(s['combo_id']) === Number(b['id'])).map((s) => ({ sucursal_id: Number(s['sucursal_id']), precio: s['precio'] === null ? null : redondear(Number(s['precio'])), activo: Number(s['activo']) === 1 })),
   }));
@@ -74,13 +74,11 @@ export async function combosVigentes(c: Cx, sucursal: number, modalidad: string,
 /**
  * A las opciones de cada espacio se suman los platillos de sus conjuntos (con la lista que ese conjunto tenga en esta sucursal; las categorías
  * se abren en sus platillos). Lo que ya estaba elegido a mano conserva su cargo extra; lo que viene del conjunto no lleva cargo.
- * Los platillos que exigen elegir opciones no pueden ir en un combo y se omiten.
  */
 async function resolverConjuntos(c: Cx, combos: Combo[], sucursal: number): Promise<Combo[]> {
   const usados = [...new Set(combos.flatMap((k) => k.espacios.flatMap((e) => e.conjuntos)))];
   if (!usados.length) return combos;
   const porId = new Map((await leerConjuntos(c, usados)).map((k) => [k.id, k]));
-  const conObl = new Set((await c.filas('SELECT id FROM productos WHERE negocio_id = ? AND opciones_obligatorias = 1', [c.nid])).map((f) => Number(f['id'])));
   const deCategoria = new Map<number, number[]>();
   const cats = [...new Set([...porId.values()].flatMap((k) => contenidoEn(k, sucursal).categorias))];
   if (cats.length) for (const f of await c.filas(`SELECT id, categoria_id FROM productos WHERE negocio_id = ? AND categoria_id IN (${cats.map(() => '?').join(',')}) ORDER BY id`, [c.nid, ...cats])) {
@@ -94,8 +92,8 @@ async function resolverConjuntos(c: Cx, combos: Combo[], sucursal: number): Prom
         const cj = porId.get(id); if (!cj) continue;
         const cont = contenidoEn(cj, sucursal);
         for (const pid of [...cont.productos, ...cont.categorias.flatMap((ct) => deCategoria.get(ct) ?? [])]) {
-          if (conObl.has(pid) || opciones.some((o) => o.producto_id === pid)) continue;
-          opciones.push({ producto_id: pid, extra: 0 });
+          if (opciones.some((o) => o.producto_id === pid)) continue;
+          opciones.push({ producto_id: pid, extra: 0, extras: [] });
         }
       }
       return { ...e, opciones };

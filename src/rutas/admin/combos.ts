@@ -42,10 +42,16 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
           .map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']) }));
         let combos = await leerCombos(c);
         if (!esDueno) combos = combos.filter((k) => k.sucursales.some((s) => s.sucursal_id === yo.alcance)).map((k) => ({ ...k, sucursales: k.sucursales.filter((s) => s.sucursal_id === yo.alcance) }));
+        // Modificadores ACTIVOS de cada platillo, con su sección y si vienen marcados por defecto (para el selector en árbol)
+        const modsDe = new Map<number, { id: number; nombre: string; grupo: string; defecto: boolean }[]>();
+        for (const f of await c.filas(`SELECT pe.producto_id, e.id, e.nombre, COALESCE(NULLIF(e.grupo, ''), 'Otros') AS grupo, (e.defecto = 1 OR EXISTS (SELECT 1 FROM extra_defecto_platillo d WHERE d.extra_id = e.id AND d.producto_id = pe.producto_id)) AS defecto FROM producto_extras pe JOIN extras e ON e.id = pe.extra_id JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ? AND e.activo = 1 ORDER BY e.grupo, e.nombre`, [c.nid])) {
+          const k = Number(f['producto_id']);
+          modsDe.set(k, [...(modsDe.get(k) ?? []), { id: Number(f['id']), nombre: String(f['nombre']), grupo: String(f['grupo']), defecto: Number(f['defecto']) === 1 }]);
+        }
         return {
           ok: true, puede_editar: esDueno, activo: await combosEncendidos(c), combos, sucursales,
           conjuntos: (await leerConjuntos(c)).map((k) => ({ id: k.id, nombre: k.nombre })),
-          productos: (await c.filas('SELECT id, nombre, categoria_id, precio, opciones_obligatorias FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), precio: Number(p['precio']), no_combo: Number(p['opciones_obligatorias']) === 1 })),
+          productos: (await c.filas('SELECT id, nombre, categoria_id, precio, opciones_obligatorias FROM productos WHERE negocio_id = ? ORDER BY nombre', [c.nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']), categoria_id: Number(p['categoria_id']), precio: Number(p['precio']), obligatorias: Number(p['opciones_obligatorias']) === 1, modificadores: modsDe.get(Number(p['id'])) ?? [] })),
           categorias: (await c.filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, nombre', [c.nid])).map((k2) => ({ id: Number(k2['id']), nombre: String(k2['nombre']) })),
         };
       }
@@ -92,7 +98,8 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
       if (espacios.length < 1 || espacios.length > 8) throw fallo('El combo necesita de 1 a 8 espacios (ej. «Tacos», «Bebida»).');
       const prods = await c.filas('SELECT id, nombre, opciones_obligatorias FROM productos WHERE negocio_id = ?', [c.nid]);
       const validos = new Set(prods.map((p) => Number(p['id'])));
-      const conObligatorias = new Map(prods.filter((p) => Number(p['opciones_obligatorias']) === 1).map((p) => [Number(p['id']), String(p['nombre'])]));
+      const extrasDe = new Map<number, Set<number>>();
+      for (const f of await c.filas('SELECT pe.producto_id, pe.extra_id FROM producto_extras pe JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ?', [c.nid])) { const k = Number(f['producto_id']); if (!extrasDe.has(k)) extrasDe.set(k, new Set()); extrasDe.get(k)?.add(Number(f['extra_id'])); }
       const conjuntosValidos = new Set((await c.filas('SELECT id FROM conjuntos WHERE negocio_id = ?', [c.nid])).map((f) => Number(f['id'])));
       const espLimpios = espacios.map((e: unknown, i: number) => {
         const o = (e ?? {}) as Record<string, unknown>;
@@ -105,8 +112,9 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
           const p = (x ?? {}) as Record<string, unknown>;
           const pid = Math.trunc(Number(p['producto_id']));
           if (!validos.has(pid)) throw fallo(`En «${en}», algún platillo ya no existe.`);
-          if (conObligatorias.has(pid)) throw fallo(`«${conObligatorias.get(pid)}» exige elegir opciones y todavía no puede ir dentro de un combo. Quítalo de «${en}».`);
-          return { producto_id: pid, extra: dinero(p['extra'] ?? 0, `El cargo extra en «${en}»`, true) };
+          const ok = extrasDe.get(pid) ?? new Set<number>();
+          const extras = [...new Set((Array.isArray(p['extras']) ? p['extras'] : []).map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => ok.has(x)))];
+          return { producto_id: pid, extra: dinero(p['extra'] ?? 0, `El cargo extra en «${en}»`, true), extras };
         }).filter((p) => (vistos.has(p.producto_id) ? false : (vistos.add(p.producto_id), true)));
         const conjuntos = [...new Set((Array.isArray(o['conjuntos']) ? o['conjuntos'] : []).map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => Number.isFinite(x) && x > 0))] as number[];
         if (conjuntos.some((x) => !conjuntosValidos.has(x))) throw fallo(`En «${en}», algún conjunto ya no existe.`);
@@ -143,7 +151,7 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
         let orden = 0;
         for (const e of espLimpios) {
           const re = await t.ejecutar('INSERT INTO combo_espacios (combo_id, nombre, cantidad, orden, conjuntos) VALUES (?,?,?,?,?)', [kid, e.nombre, e.cantidad, orden++, JSON.stringify(e.conjuntos)]);
-          for (const o of e.opciones) await t.ejecutar('INSERT INTO combo_opciones (espacio_id, producto_id, extra) VALUES (?,?,?)', [re.insertId, o.producto_id, o.extra.toFixed(2)]);
+          for (const o of e.opciones) await t.ejecutar('INSERT INTO combo_opciones (espacio_id, producto_id, extra, extras) VALUES (?,?,?,?)', [re.insertId, o.producto_id, o.extra.toFixed(2), JSON.stringify(o.extras)]);
         }
         for (const [sid, v] of asignadas) await t.ejecutar('INSERT INTO combo_sucursales (combo_id, sucursal_id, precio, activo) VALUES (?,?,?,?)', [kid, sid, v.precio === null ? null : v.precio.toFixed(2), v.activo ? 1 : 0]);
         return kid;

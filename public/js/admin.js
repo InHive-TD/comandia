@@ -5105,11 +5105,12 @@ function comboEspacio(e, cambio, quitar) {
   const campo = (txt, nodo, ayuda) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (ayuda) t.append(tip(ayuda)); l.append(t, nodo); return l; };
   const cab = el('div', 'cb-espacio-cab'); cab.append(campo('Espacio', nombre, 'El nombre que verá quien arma el combo. Con un solo platillo a elegir, ese platillo va fijo.'), campo('Piezas', cant, 'Cuántas piezas elige el cliente en este espacio (ej. 3 tacos).'), quita);
 
-  // Categorías y platillos: el mismo árbol de Conjuntos y Promociones (sin modificadores, que los combos todavía no limitan)
-  const prods = comboDatos.productos.map((p) => ({ ...p, modificadores: [], bloqueado: p.no_combo ? 'Este platillo exige elegir una opción (modificador obligatorio) y todavía no puede ir dentro de un combo.' : '' }));
+  // Categorías y platillos: el mismo árbol de Conjuntos y Promociones; dentro de cada platillo se eligen los modificadores que el cliente podrá escoger
+  const prods = comboDatos.productos;
   const extras = new Map((e.opciones || []).filter((o) => o.extra).map((o) => [o.producto_id, o.extra]));
-  const arbol = cnArbol(comboDatos.categorias, prods, [], (e.opciones || []).map((o) => o.producto_id), {}, () => { pintaExtras(); cambio(); });
-  const elegidos = () => { const v = arbol.leer(); const ids = new Set(v.productos); for (const c of v.categorias) for (const p of prods) if (p.categoria_id === c) ids.add(p.id); return prods.filter((p) => ids.has(p.id) && !p.bloqueado); };
+  const modsIni = {}; for (const o of e.opciones || []) if ((o.extras || []).length) modsIni[o.producto_id] = o.extras;
+  const arbol = cnArbol(comboDatos.categorias, prods, [], (e.opciones || []).map((o) => o.producto_id), modsIni, () => { pintaExtras(); cambio(); });
+  const elegidos = () => { const v = arbol.leer(); const ids = new Set(v.productos); for (const c of v.categorias) for (const p of prods) if (p.categoria_id === c) ids.add(p.id); return prods.filter((p) => ids.has(p.id)); };
   const quienD = el('details', 'desplegable promo-entra'); const qs = el('summary'); const qr = el('span', 'desp-resumen ayuda');
   qs.append(el('span', 'desp-titulo', 'Categorías y platillos'), qr); quienD.append(qs);
   const qc = el('div', 'desp-cuerpo'); qc.append(arbol.el); quienD.append(qc);
@@ -5142,7 +5143,7 @@ function comboEspacio(e, cambio, quitar) {
   quita.addEventListener('click', () => { caja.remove(); quitar(t); cambio(); });
   const t = { el: caja, leer: () => {
     for (const i of cx.querySelectorAll('input')) { const id = Number(i.dataset.id); if (i.value === '') extras.delete(id); else extras.set(id, Number(i.value) || 0); }
-    return { nombre: nombre.value.trim(), cantidad: Number(cant.value) || 1, opciones: elegidos().map((p) => ({ producto_id: p.id, extra: extras.get(p.id) || 0 })), conjuntos: conj.leer() };
+    return { nombre: nombre.value.trim(), cantidad: Number(cant.value) || 1, opciones: elegidos().map((p) => ({ producto_id: p.id, extra: extras.get(p.id) || 0, extras: arbol.leer().modificadores[p.id] || [] })), conjuntos: conj.leer() };
   } };
   return t;
 }
@@ -5381,12 +5382,11 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
         nodo.append(cuerpoMods);
       } else {
         nodo = el('label', 'lote-op'); nodo.append(x, el('span', '', p.nombre));
-        if (p.bloqueado) { x.disabled = true; nodo.title = p.bloqueado; nodo.classList.add('cn-fijo'); nodo.append(el('span', 'chip', 'No disponible')); }
       }
       x.addEventListener('change', () => {
         descomponer();
         if (x.checked) sp.add(p.id); else { sp.delete(p.id); sm.delete(p.id); }
-        if (platillos.filter((q) => !q.bloqueado).every((q) => sp.has(q.id) && !(sm.get(q.id) || new Set()).size)) { sc.add(c.id); for (const q of platillos) sp.delete(q.id); }   // todos marcados = categoría completa
+        if (platillos.every((q) => sp.has(q.id) && !(sm.get(q.id) || new Set()).size)) { sc.add(c.id); for (const q of platillos) sp.delete(q.id); }   // todos marcados = categoría completa
         pintar(); cambio();
       });
       cuerpo.append(nodo); return { p, x, chipP, cuerpoMods };
@@ -5401,7 +5401,7 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
       for (const { p, x, chipP, cuerpoMods } of casillas) {
         const lim = sm.get(p.id) || new Set();
         const elegido = completa || sp.has(p.id);
-        x.checked = elegido && !p.bloqueado;
+        x.checked = elegido;
         const marcados = new Set(elegido ? [...visibles(p, p.modificadores || []), ...(p.modificadores || []).filter((m) => m.defecto).map((m) => m.id)] : []);
         if (chipP) {
           const nombres = (p.modificadores || []).filter((m) => lim.has(m.id)).map((m) => m.nombre);

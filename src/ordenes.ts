@@ -398,6 +398,66 @@ export interface Linea {
 const COLUMNAS_PRODUCTO = (c: Cx): string => `p.id, p.nombre, ${CARTA_PRECIO} AS precio, COALESCE(p.codigo_cocina, p.codigo) AS codigo, p.max_carnes, p.disponible, p.opciones_obligatorias, p.grupo_obligatorio,
               ${CARTA_AGOTADO} AS agotado_hoy, p.estacion_id, c.nombre AS categoria`;
 
+async function esDefecto(c: Cx, productoId: number, extraId: number): Promise<boolean> {
+  const f = await una(c, 'SELECT (e.defecto = 1 OR EXISTS (SELECT 1 FROM extra_defecto_platillo d WHERE d.extra_id = e.id AND d.producto_id = ?)) AS d FROM extras e WHERE e.id = ? AND e.negocio_id = ?', [productoId, extraId, c.nid]);
+  return n(f?.['d']) === 1;
+}
+
+/**
+ * Valida los extras (modificadores) elegidos para un platillo: ligados al platillo, activos, con la opción obligatoria y el máximo de carnes.
+ * `permitidos` (combos) limita a esos extras; los marcados por defecto del platillo siempre entran.
+ */
+async function leerExtrasDe(c: Cx, p: Fila, productoId: number, listaExtras: unknown[], permitidos?: number[]): Promise<{ extrasElegidos: ExtraLinea[]; sumaExtras: number }> {
+  const extrasElegidos: ExtraLinea[] = [];
+  let sumaExtras = 0;
+  const vistos = new Set<number>();
+  for (const e of listaExtras) {
+    const extraId = entero(e);
+    if (extraId < 1 || vistos.has(extraId)) continue;
+    vistos.add(extraId);
+    if (permitidos && permitidos.length && !permitidos.includes(extraId) && !(await esDefecto(c, productoId, extraId))) throw fallo(`Esa opción no está disponible para “${p['nombre']}” en este combo.`);
+    const x = await una(
+      c,
+      `SELECT e.id, e.nombre, e.codigo, COALESCE(pe.precio, e.precio) AS precio, e.activo, e.grupo, g.codigo AS grupo_codigo, g.prefijo AS grupo_prefijo
+         FROM extras e JOIN producto_extras pe ON pe.extra_id = e.id
+         LEFT JOIN extra_grupos g ON g.negocio_id = e.negocio_id AND g.nombre = e.grupo
+        WHERE e.id = ? AND pe.producto_id = ? AND e.negocio_id = ${c.nid}${c.sid > 0 ? ` AND ${extraVisible(c.sid)}` : ''}
+          AND EXISTS (SELECT 1 FROM productos px WHERE px.id = pe.producto_id AND px.negocio_id = e.negocio_id)`,
+      [extraId, productoId],
+    );
+    if (!x) throw fallo(`Ese extra no está disponible para “${p['nombre']}”.`);
+    if (!n(x['activo'])) throw fallo(`El extra “${x['nombre']}” ya no está activo.`);
+    // Lectura completa: "Sin" + "cebolla" = "Sin cebolla" (siempre se lee junto a su sección); la cocina ve la combinación de códigos ("S CEB").
+    const leeJunto = !!x['grupo'] && !String(x['nombre']).toLowerCase().startsWith(String(x['grupo']).toLowerCase() + ' ');   // siempre junto a su sección (salvo que el nombre ya la incluya)
+    const nombreCompleto = (leeJunto ? `${x['grupo']} ${x['nombre']}` : String(x['nombre'])).slice(0, 60);   // la columna admite 60
+    const gcod = (x['grupo_codigo'] as string | null) ?? null;
+    const codigoCompleto = gcod ? `${gcod} ${(x['codigo'] as string | null) || String(x['nombre']).toUpperCase()}`.slice(0, 20) : ((x['codigo'] as string | null) ?? null);   // la columna admite 20
+    extrasElegidos.push({ id: n(x['id']), nombre: nombreCompleto, codigo: codigoCompleto, precio: String(x['precio']), grupo: (x['grupo'] as string | null) ?? null });
+    sumaExtras += Number(x['precio']);
+  }
+
+  // Opción obligatoria (ej. burrito): debe venir al menos una (de la sección indicada, si la hay). Solo se exige si el platillo tiene opciones que elegir.
+  if (n(p['opciones_obligatorias']) === 1) {
+    const grupos = ((p['grupo_obligatorio'] as string | null) ?? '').split('|').filter((x) => x !== '');
+    const hay = await una(
+      c,
+      `SELECT COUNT(*) AS n FROM extras e JOIN producto_extras pe ON pe.extra_id = e.id WHERE pe.producto_id = ? AND e.negocio_id = ${c.nid} AND e.activo = 1${c.sid > 0 ? ` AND ${extraVisible(c.sid)}` : ''}${grupos.length === 0 ? '' : ` AND e.grupo IN (${grupos.map(() => '?').join(',')})`}`,
+      [productoId, ...grupos],
+    );
+    if (n(hay?.['n']) > 0 && !extrasElegidos.some((x) => grupos.length === 0 || (x.grupo !== null && grupos.includes(x.grupo)))) {
+      const lista = grupos.map((g) => `“${g}”`).join(' o ');
+      throw fallo(grupos.length === 0 ? `Elige una opción para “${p['nombre']}”.` : `Elige una opción de ${lista} para “${p['nombre']}”.`);
+    }
+  }
+
+  if (p['max_carnes'] !== null) {
+    const nCarnes = extrasElegidos.filter((x) => x.grupo === 'Carne a elegir').length;
+    const max = n(p['max_carnes']);
+    if (nCarnes > max) throw fallo(`“${p['nombre']}” lleva máximo ${max} carne${max === 1 ? '' : 's'}.`);
+  }
+  return { extrasElegidos, sumaExtras };
+}
+
 /**
  * Convierte un combo pedido ({ combo_id, elecciones:[{espacio_id, productos:[ids]}], cantidad }) en renglones normales, una pieza por elección.
  * El precio del combo (el de la sucursal + los cargos extra de lo elegido) se reparte entre las piezas en proporción a su precio normal,
@@ -432,19 +492,26 @@ async function armarCombo(c: Cx, reg: Record<string, unknown>, modalidad: string
     return p;
   };
 
-  // Piezas del combo, en el orden de sus espacios
-  const piezas: { p: Fila; extra: number }[] = [];
+  // Piezas del combo, en el orden de sus espacios. Cada pieza trae su platillo y los modificadores que se eligieron para ella.
+  const piezas: { p: Fila; extra: number; extras: ExtraLinea[]; sumaExtras: number }[] = [];
   for (const e of k.espacios) {
     const dado = elecciones.map((x) => (x ?? {}) as Record<string, unknown>).find((x) => entero(x['espacio_id']) === e.id);
-    const lista = dado && Array.isArray(dado['productos']) ? (dado['productos'] as unknown[]).map(entero) : [];
+    // formato nuevo: piezas [{ producto_id, extras: [ids] }]; formato anterior: productos [ids] (sin modificadores)
+    const lista: { pid: number; extras: unknown[] }[] = dado && Array.isArray(dado['piezas'])
+      ? (dado['piezas'] as unknown[]).map((x) => { const o = (x ?? {}) as Record<string, unknown>; return { pid: entero(o['producto_id']), extras: Array.isArray(o['extras']) ? o['extras'] : [] }; })
+      : dado && Array.isArray(dado['productos']) ? (dado['productos'] as unknown[]).map((x) => ({ pid: entero(x), extras: [] })) : [];
     if (lista.length !== e.cantidad) throw fallo(`En «${k.nombre}» elige ${e.cantidad} en «${e.nombre}».`);
-    for (const pid of lista) {
-      const o = e.opciones.find((x) => x.producto_id === pid);
+    for (const it of lista) {
+      const o = e.opciones.find((x) => x.producto_id === it.pid);
       if (!o) throw fallo(`Ese platillo no se puede elegir en «${e.nombre}».`);
-      piezas.push({ p: await leerProducto(pid), extra: o.extra });
+      const p = await leerProducto(it.pid);
+      const { extrasElegidos, sumaExtras } = await leerExtrasDe(c, p, it.pid, it.extras, o.extras);
+      piezas.push({ p, extra: o.extra, extras: extrasElegidos, sumaExtras });
     }
   }
+  // Precio del combo = el de la sucursal + cargos extra por platillo; los modificadores con costo se cobran aparte, como en cualquier platillo
   const precioCombo = redondear(precioEnSucursal(k, c.sid) + piezas.reduce((s, x) => s + x.extra, 0));
+  const sumaModificadores = redondear(piezas.reduce((s, x) => s + x.sumaExtras, 0));
   const pesos = piezas.map((x) => Number(x.p['precio']) + x.extra);
   const sumaPesos = pesos.reduce((s, v) => s + v, 0);
   const lineas: Linea[] = [];
@@ -459,16 +526,17 @@ async function armarCombo(c: Cx, reg: Record<string, unknown>, modalidad: string
     });
     for (const { x, parte } of partes) {
       const previa = lineas[lineas.length - 1];
-      if (previa && previa.combo?.grupo === grupo && previa.p.id === n(x.p['id']) && Number(previa.p.precio) === parte) { previa.cantidad += 1; continue; }   // piezas iguales con el mismo precio van juntas
+      const claveExtras = (l: ExtraLinea[]): string => l.map((e) => e.id).sort((a, b) => a - b).join(',');
+      if (previa && previa.combo?.grupo === grupo && previa.p.id === n(x.p['id']) && Number(previa.p.precio) === parte && claveExtras(previa.extras) === claveExtras(x.extras)) { previa.cantidad += 1; continue; }   // piezas iguales (mismos modificadores y precio) van juntas
       lineas.push({
         p: {
           id: n(x.p['id']), nombre: String(x.p['nombre']), precio: parte.toFixed(2), codigo: (x.p['codigo'] as string | null) ?? null, categoria: String(x.p['categoria']),
           estacion_id: x.p['estacion_id'] === null ? null : n(x.p['estacion_id']), max_carnes: null,
         },
-        plato, llevar, cantidad: 1, notas, extras: [], suma: 0, combo: { id: k.id, nombre: k.nombre, grupo },
+        plato, llevar, cantidad: 1, notas, extras: x.extras, suma: x.sumaExtras, combo: { id: k.id, nombre: k.nombre, grupo },
       });
     }
-    total += precioCombo;
+    total += redondear(precioCombo + sumaModificadores);
   }
   return [lineas, redondear(total)];
 }
@@ -513,53 +581,8 @@ export async function validarLineas(c: Cx, entrada: unknown, modalidad?: string)
     if (!p) throw fallo('Uno de los productos ya no existe. Recarga el menú.');
     if (!n(p['disponible']) || n(p['agotado_hoy']) === 1) throw fallo(`“${p['nombre']}” está agotado.`);
 
-    const extrasElegidos: ExtraLinea[] = [];
-    let sumaExtras = 0;
-    const vistos = new Set<number>();
     const listaExtras = Array.isArray(reg['extras']) ? reg['extras'] : reg['extras'] === undefined || reg['extras'] === null ? [] : [reg['extras']];
-    for (const e of listaExtras) {
-      const extraId = entero(e);
-      if (extraId < 1 || vistos.has(extraId)) continue;
-      vistos.add(extraId);
-      const x = await una(
-        c,
-        `SELECT e.id, e.nombre, e.codigo, COALESCE(pe.precio, e.precio) AS precio, e.activo, e.grupo, g.codigo AS grupo_codigo, g.prefijo AS grupo_prefijo
-           FROM extras e JOIN producto_extras pe ON pe.extra_id = e.id
-           LEFT JOIN extra_grupos g ON g.negocio_id = e.negocio_id AND g.nombre = e.grupo
-          WHERE e.id = ? AND pe.producto_id = ? AND e.negocio_id = ${c.nid}${c.sid > 0 ? ` AND ${extraVisible(c.sid)}` : ''}
-            AND EXISTS (SELECT 1 FROM productos px WHERE px.id = pe.producto_id AND px.negocio_id = e.negocio_id)`,
-        [extraId, productoId],
-      );
-      if (!x) throw fallo(`Ese extra no está disponible para “${p['nombre']}”.`);
-      if (!n(x['activo'])) throw fallo(`El extra “${x['nombre']}” ya no está activo.`);
-      // Lectura completa: "Sin" + "cebolla" = "Sin cebolla" (siempre se lee junto a su sección); la cocina ve la combinación de códigos ("S CEB").
-      const leeJunto = !!x['grupo'] && !String(x['nombre']).toLowerCase().startsWith(String(x['grupo']).toLowerCase() + ' ');   // siempre junto a su sección (salvo que el nombre ya la incluya)
-      const nombreCompleto = (leeJunto ? `${x['grupo']} ${x['nombre']}` : String(x['nombre'])).slice(0, 60);   // la columna admite 60
-      const gcod = (x['grupo_codigo'] as string | null) ?? null;
-      const codigoCompleto = gcod ? `${gcod} ${(x['codigo'] as string | null) || String(x['nombre']).toUpperCase()}`.slice(0, 20) : ((x['codigo'] as string | null) ?? null);   // la columna admite 20
-      extrasElegidos.push({ id: n(x['id']), nombre: nombreCompleto, codigo: codigoCompleto, precio: String(x['precio']), grupo: (x['grupo'] as string | null) ?? null });
-      sumaExtras += Number(x['precio']);
-    }
-
-    // Opción obligatoria (ej. burrito): debe venir al menos una (de la sección indicada, si la hay). Solo se exige si el platillo tiene opciones que elegir.
-    if (n(p['opciones_obligatorias']) === 1) {
-      const grupos = ((p['grupo_obligatorio'] as string | null) ?? '').split('|').filter((x) => x !== '');
-      const hay = await una(
-        c,
-        `SELECT COUNT(*) AS n FROM extras e JOIN producto_extras pe ON pe.extra_id = e.id WHERE pe.producto_id = ? AND e.negocio_id = ${c.nid} AND e.activo = 1${c.sid > 0 ? ` AND ${extraVisible(c.sid)}` : ''}${grupos.length === 0 ? '' : ` AND e.grupo IN (${grupos.map(() => '?').join(',')})`}`,
-        [productoId, ...grupos],
-      );
-      if (n(hay?.['n']) > 0 && !extrasElegidos.some((x) => grupos.length === 0 || (x.grupo !== null && grupos.includes(x.grupo)))) {
-        const lista = grupos.map((g) => `“${g}”`).join(' o ');
-        throw fallo(grupos.length === 0 ? `Elige una opción para “${p['nombre']}”.` : `Elige una opción de ${lista} para “${p['nombre']}”.`);
-      }
-    }
-
-    if (p['max_carnes'] !== null) {
-      const nCarnes = extrasElegidos.filter((x) => x.grupo === 'Carne a elegir').length;
-      const max = n(p['max_carnes']);
-      if (nCarnes > max) throw fallo(`“${p['nombre']}” lleva máximo ${max} carne${max === 1 ? '' : 's'}.`);
-    }
+    const { extrasElegidos, sumaExtras } = await leerExtrasDe(c, p, productoId, listaExtras);
 
     total += redondear((Number(p['precio']) + sumaExtras) * cantidad);
     lineas.push({
