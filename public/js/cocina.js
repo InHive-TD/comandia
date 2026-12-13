@@ -649,7 +649,7 @@ function comanda(o, carril = '') {
   }
   const lista = el('div', 'com-items');
   let platoVisto = 0;
-  for (const i of o.items) {
+  for (const i of fusionarCombos(o.items)) {
     const oculto = !verTodos && i.estado === 'listo' && nListos < o.items.length;
     if (rotular && i.plato !== platoVisto) {
       platoVisto = i.plato;
@@ -703,6 +703,20 @@ function estadoIcono(estado) {
   e.title = ETIQUETA[estado];
   e.setAttribute('aria-label', ETIQUETA[estado]);
   return e;
+}
+
+/** Piezas iguales de combos distintos del mismo pedido (2 combos = 6 tacos y 2 burritos) se muestran como un solo renglón.
+ *  Se juntan solo si son idénticas (platillo, modificadores, nota, plato, estado…); al tocarlo cambian todas a la vez. */
+function fusionarCombos(items) {
+  const salida = [], vistos = new Map();
+  for (const i of items) {
+    if (!i.combo) { salida.push(i); continue; }
+    const k = JSON.stringify([i.combo, i.producto_id, i.nombre, i.notas || '', i.plato, !!i.llevar, i.estacion_id, i.estado, !!i.mio, i.nivel, (i.extras || []).map((x) => x.nombre).sort()]);
+    const g = vistos.get(k);
+    if (g) { g.cantidad += i.cantidad; g._fusion.push(i); }
+    else { const p = { ...i, _fusion: [i] }; vistos.set(k, p); salida.push(p); }
+  }
+  return salida.map((x) => (x._fusion && x._fusion.length === 1 ? x._fusion[0] : x));
 }
 
 function filaItem(o, i) {
@@ -796,13 +810,14 @@ setInterval(textoEntradaAgendados, 1000);
 /*  Acciones                                                           */
 /* ------------------------------------------------------------------ */
 async function cambiarItem(o, i, nuevo, esDeshacer = false) {
-  const antes = i.estado;
-  i.estado = nuevo;                       // se ve de inmediato; el servidor confirma
+  const grupo = i._fusion || [i];
+  const antes = grupo.map((x) => x.estado);
+  grupo.forEach((x) => { x.estado = nuevo; }); i.estado = nuevo;   // se ve de inmediato; el servidor confirma
   firma = ''; pintar(); avanzarReloj();
   try {
-    const r = await enviarJson(API + 'cocina.php', { accion: 'item', item_id: i.id, estado: nuevo, desde: antes, parrillas: vistaParrillas });
-    if (!r.cambio) avisar('Otra tablet ya lo había cambiado');
-    else if (!esDeshacer) avisar(`${textoItem(i)} → ${ETIQUETA[nuevo].toLowerCase()}`, () => cambiarItem(o, i, antes, true));
+    const rs = await Promise.all(grupo.map((x, n) => enviarJson(API + 'cocina.php', { accion: 'item', item_id: x.id, estado: nuevo, desde: antes[n], parrillas: vistaParrillas })));
+    if (rs.some((r) => !r.cambio)) avisar('Otra tablet ya lo había cambiado');
+    else if (!esDeshacer) avisar(`${textoItem(i)} → ${ETIQUETA[nuevo].toLowerCase()}`, () => cambiarItem(o, i, antes[0], true));
   } catch (err) {
     avisar(err.message);
   }
