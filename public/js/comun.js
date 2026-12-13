@@ -957,24 +957,11 @@ function cmbGrupos(o, lista) {
   return gs;
 }
 
-/** Pinta los espacios del combo como un mini «Tomar pedidos»: una sección por espacio, una fila por platillo (− n +) y sus modificadores plegables. */
+/** Ruta de la foto de un platillo (cada pantalla la ajusta si hace falta). */
+let cmbRutaFoto = (f) => f;
+/** Pinta los espacios del combo como un mini «Tomar pedidos»: una sección plegable por espacio, una fila por platillo (− n ＋) y sus modificadores en píldoras. */
 function cmbPintarEspacios(caja, k, estado, prod, repintar) {
   caja.replaceChildren();
-  if (!estado.gab) estado.gab = new Set();
-  const todas = k.espacios.flatMap((e) => estado.get(e.id) || []);
-  const total = k.espacios.reduce((t, e) => t + e.cantidad, 0), hechas = todas.filter((x) => x.producto_id).length;
-  const top = el('div', 'cmb-barra cmb-barra-top');
-  top.append(el('strong', '', 'Incluye'), el('span', 'ayuda', `${hechas} de ${total}`), el('span', 'op-sp'));
-  const tExp = el('button', 'btn chico', 'Expandir todo'); tExp.type = 'button';
-  tExp.addEventListener('click', () => {
-    const abrir = todas.some((x) => x.producto_id && !x.abierto) || k.espacios.some((e) => (estado.get(e.id) || {}).cerrada);
-    for (const e of k.espacios) { const l = estado.get(e.id) || []; l.cerrada = !abrir; l.forEach((x) => { if (x.producto_id) x.abierto = abrir; }); }
-    if (abrir) { for (const e of k.espacios) for (const o of e.opciones) { const pp = prod(o.producto_id); if (pp) for (const x of cmbExtrasPermitidos(o, pp)) estado.gab.add(o.producto_id + '|' + (x.grupo || 'Otros')); } } else estado.gab.clear();
-    repintar();
-  });
-  const tLim = el('button', 'btn chico', 'Limpiar'); tLim.type = 'button';
-  tLim.addEventListener('click', () => { const ini = cmbEstadoInicial(k, prod); for (const e of k.espacios) estado.set(e.id, ini.get(e.id)); estado.gab.clear(); repintar(); });
-  top.append(tExp, tLim); caja.append(top);
   for (const e of k.espacios) {
     const lista = estado.get(e.id) || []; estado.set(e.id, lista);
     const elegidas = lista.filter((x) => x.producto_id).length;
@@ -983,29 +970,37 @@ function cmbPintarEspacios(caja, k, estado, prod, repintar) {
     const resumen = [];
     for (const o of e.opciones) { const n = lista.filter((x) => x.producto_id === o.producto_id).length; const pp = prod(o.producto_id); if (n && pp) resumen.push((n > 1 ? n + '× ' : '') + pp.nombre); }
     const sum = el('summary', '');
-    sum.append(el('strong', 'grupo-titulo', e.nombre), el('span', 'ayuda' + (elegidas === e.cantidad ? ' cmb-ok' : ''), `${elegidas} de ${e.cantidad}`));
+    sum.append(el('strong', 'cmb-sec-nom', e.nombre), el('span', 'ayuda' + (elegidas === e.cantidad ? ' cmb-ok' : ''), `${elegidas} de ${e.cantidad}`));
     if (elegidas < e.cantidad) sum.append(el('span', 'op-dot'));
     sum.append(el('span', 'op-res', resumen.join(', ')));
-    if (resumen.length) sec.classList.add('con-elegidos');
+    const bot = el('span', 'cmb-sec-bot');
+    const bExp = el('button', 'btn chico', 'Expandir todo'); bExp.type = 'button';
+    bExp.addEventListener('click', (ev) => { ev.preventDefault(); const abrir = lista.some((x) => x.producto_id && !x.abierto); lista.forEach((x) => { if (x.producto_id) x.abierto = abrir; }); repintar(); });
+    const bLim = el('button', 'btn chico', 'Limpiar'); bLim.type = 'button';
+    bLim.addEventListener('click', (ev) => { ev.preventDefault(); estado.set(e.id, cmbEstadoInicial({ espacios: [e] }, prod).get(e.id)); repintar(); });
+    bot.append(bExp, bLim); sum.append(bot);
     sec.append(sum);
     const cuerpo0 = el('div', 'op-cuerpo');
 
     for (const o of e.opciones) {
       const p = prod(o.producto_id);
       const grupos = cmbGrupos(o, lista);
-      const filas = grupos.length ? grupos : [null];   // sin elegidas: una sola fila en 0 para poder empezar
-      for (const g of filas) {
+      for (const g of (grupos.length ? grupos : [null])) {
         const piezas = g ? g.piezas : [], n = piezas.length, pz0 = piezas[0];
         const fila = el('div', 'cmb-fila-op' + (!p || p.agotado ? ' agotado' : ''));
         const cab = el('div', 'cmb-fila-cab');
+        const mini = el('div', 'cmb-mini');
+        if (p && p.foto) { const im = document.createElement('img'); im.src = cmbRutaFoto(p.foto); im.alt = ''; im.loading = 'lazy'; mini.append(im); } else mini.textContent = '🍽';
+        cab.append(mini);
         const nom = el('div', 'cmb-fila-nombre');
         nom.append(el('span', '', p ? p.nombre : 'No disponible'));
         const detalle = [];
         if (o.extra) detalle.push('+' + dinero.format(o.extra) + ' c/u');
         if (p && p.agotado) detalle.push('agotado hoy');
-        if (pz0 && p) { const t = (p.extras || []).filter((x) => pz0.extras.includes(x.id) && !x.defecto).map((x) => x.nombre); if (t.length) detalle.push(t.join(' · ')); }
-        if (pz0 && pz0.sep) detalle.unshift('pieza aparte');
-        if (detalle.length) nom.append(el('small', '', detalle.join(' · ')));
+        if (pz0 && pz0.sep) detalle.push('pieza aparte');
+        if (pz0 && p) { const t2 = (p.extras || []).filter((x) => pz0.extras.includes(x.id) && !x.defecto).map((x) => x.nombre); if (t2.length) detalle.push(t2.join(' · ')); }
+        if (!detalle.length && p) detalle.push('incluido');
+        nom.append(el('small', '', detalle.join(' · ')));
         cab.append(nom);
         const posibles = p ? cmbExtrasPermitidos(o, p) : [];
         const falta = pz0 && p ? cmbFalta(p, pz0) : '';
@@ -1038,31 +1033,27 @@ function cmbPintarEspacios(caja, k, estado, prod, repintar) {
           if (pz0.sep) {
             const j = el('button', 'cmb-enlace', 'Juntar las iguales'); j.type = 'button';
             j.addEventListener('click', () => { lista.forEach((x) => { if (x.producto_id === o.producto_id) x.sep = false; }); repintar(); });
-            cuerpo.append(el('span', 'ayuda', 'Esta pieza lleva sus propios modificadores. '), j);
+            const l = el('div', 'cmb-aplica'); l.append('Esta pieza lleva sus propios modificadores. ', j); cuerpo.append(l);
           } else if (n > 1) {
-            const s = el('button', 'cmb-enlace', 'Separar por pieza'); s.type = 'button';
-            s.addEventListener('click', () => { piezas.forEach((x) => { x.sep = true; x.abierto = true; }); repintar(); });
-            cuerpo.append(el('span', 'ayuda', `Aplica a las ${n} piezas. `), s);
+            const s2 = el('button', 'cmb-enlace', 'Separar por pieza'); s2.type = 'button';
+            s2.addEventListener('click', () => { piezas.forEach((x) => { x.sep = true; x.abierto = true; }); repintar(); });
+            const l = el('div', 'cmb-aplica'); l.append(`Aplica a las ${n} piezas. `, s2); cuerpo.append(l);
           }
           const grupos2 = new Map(); for (const x of posibles) grupos2.set(x.grupo || 'Otros', [...(grupos2.get(x.grupo || 'Otros') || []), x]);
           const oblig = (p.grupo_obligatorio || '').split('|').filter(Boolean);
           for (const [gn, xs] of grupos2) {
             const esOb = !!p.obligatorias && (oblig.length === 0 || oblig.includes(gn));
-            const clave = o.producto_id + '|' + gn;
-            const sg = el('details', 'op-sec'); sg.open = estado.gab.has(clave) || esOb || grupos2.size === 1 || xs.some((x) => pz0.extras.includes(x.id) && !x.defecto);
-            sg.addEventListener('toggle', () => { if (sg.open) estado.gab.add(clave); else estado.gab.delete(clave); });
-            const sm = el('summary', ''); sm.append(el('span', 'grupo-titulo', gn));
-            if (esOb) sm.append(el('span', 'op-dot'));
-            sg.append(sm);
-            const cg = el('div', 'op-cuerpo opciones-extras');
+            cuerpo.append(el('div', 'cmb-etq', gn + (esOb ? ' *' : '')));
+            const chips = el('div', 'cmb-chips');
             for (const x of xs) {
-              const l = el('label', 'opcion'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = pz0.extras.includes(x.id);
+              const on = pz0.extras.includes(x.id);
+              const l = el('label', 'cmb-chip' + (on ? ' on' : '')); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = on;
               c.addEventListener('change', () => { for (const q of piezas) q.extras = c.checked ? [...new Set([...q.extras, x.id])] : q.extras.filter((id) => id !== x.id); repintar(); });
               l.append(c, el('span', '', x.nombre + (x.defecto ? ' ★' : '')));
-              l.append(el('span', 'precio-extra', x.precio > 0 ? '+' + dinero.format(x.precio) : ''));
-              cg.append(l);
+              if (x.precio > 0) l.append(el('span', 'cmb-extra', '+' + dinero.format(x.precio)));
+              chips.append(l);
             }
-            sg.append(cg); cuerpo.append(sg);
+            cuerpo.append(chips);
           }
           if (falta) cuerpo.append(el('p', 'ayuda cmb-falta', falta));
           fila.append(cuerpo);

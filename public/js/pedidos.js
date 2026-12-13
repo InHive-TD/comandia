@@ -1228,6 +1228,7 @@ function pintarCombos(caja) {
 /** Arma la línea del carrito para un combo con lo elegido (o null si lo elegido ya no cuadra con el combo). */
 function lineaCombo(k, elecciones, cantidad, notas, plato) { return cmbLinea(k, elecciones, cantidad, notas, plato, (id) => porId.get(id)); }
 const dlgCombo = $('dlg-combo');
+cmbRutaFoto = (f) => '../' + f;
 let cmbActual = null, cmbCantidad = 1, cmbEstado = new Map();   // estado: espacio_id → [{ producto_id, extras }] (una por pieza)
 function cmbPintar() {
   const k = cmbActual;
