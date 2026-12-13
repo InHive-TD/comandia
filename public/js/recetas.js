@@ -98,7 +98,8 @@ PAG['dlg-recetas'] = { sucio: () => false, guardar: async () => true };
 
 /* ---- Menú · Ajustes e Inventario · Ajustes: encender/apagar módulos y reglas del inventario (un solo «Guardar» fijo) ---- */
 const MA = [['ma-horarios', 'horarios']];
-const maSucio = () => (rc.base !== null && (rcCfgSnap() !== rc.base)) || (typeof modSucio === 'function' && modSucio(MA));
+const ia = { env: false, ok: false };
+const maSucio = () => (rc.base !== null && (rcCfgSnap() !== rc.base)) || (ia.ok && $('ia-envases').checked !== ia.env) || (typeof modSucio === 'function' && modSucio(MA));
 /** Lo que se ve en el menú depende de qué módulos estén encendidos: se vuelve a calcular al guardar y al entrar. */
 async function modulosRefrescar() {
   if (typeof iniciarInventario === 'function') await iniciarInventario();
@@ -113,6 +114,7 @@ async function maGuardar() {
       if (rc.datos.cfg.activo && !$('rc-activo').checked && !(await confirmar('¿Apagar Recetas? Se detiene el descuento automático de inventario, el frenar la venta sin existencias, las recetas obligatorias, el costo por platillo y el aviso de qué platillos usar primero. Tus recetas se conservan y Recetas desaparece del menú hasta que lo vuelvas a encender.'))) return false;
       await enviarJson(API + 'admin/recetas.php', { accion: 'config', activo: $('rc-activo').checked, cuando: $('rc-cuando').value, sin_stock: $('rc-sinstock').value, obligatorias: $('rc-oblig').checked, dias_aviso: Number($('rc-dias').value) || 3 });
     }
+    if (ia.ok && $('ia-envases').checked !== ia.env) { await enviarJson(API + 'admin/inventario.php', { accion: 'envases_guardar', activo: $('ia-envases').checked }); ia.env = $('ia-envases').checked; if (typeof inv !== 'undefined') inv.datos = null; }
     if (modSucio(MA) && !(await modGuardar(MA, 'ma-error'))) return false;
     avisar('Ajustes guardados');
     await rcCargar();
@@ -127,9 +129,17 @@ async function abrirAjustesMod(dlg, idBoton) {
     await rcCargar();
   } catch (e) { avisar(e.message, true); return; }
   if (typeof modulosCargar === 'function') { await modulosCargar(); modPintar(MA); }
+  if (dlg.id === 'dlg-inv-ajustes') {
+    ia.ok = false; $('ia-env-caja').hidden = true;
+    {
+      const es = rc.datos.envases_estado;
+      if (es) { const ch = $('ia-envases'); ch.checked = !!es.empresa; ch.disabled = es.global === false; $('ia-env-caja').title = es.global === false ? 'La plataforma desactivó esta función para todas las empresas.' : ''; ia.env = ch.checked; ia.ok = true; $('ia-env-caja').hidden = false; }
+    }
+  }
   abrirPagina(dlg, idBoton);
 }
 $('ma-horarios').addEventListener('change', () => acActualizar());
+$('ia-envases').addEventListener('change', () => acActualizar());
 $('btn-menu-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-menu-ajustes'), 'btn-menu-ajustes'));
 $('btn-inv-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-inv-ajustes'), 'btn-inv-ajustes'));
 $('ma-cerrar').addEventListener('click', () => $('dlg-menu-ajustes').close());

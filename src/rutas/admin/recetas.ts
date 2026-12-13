@@ -17,6 +17,7 @@ import { entero } from '../../util.js';
 import { convertirInsumo, leerEquiv } from '../../unidades.js';
 import { CFG_DEFECTO, cargarInsumos, cargarPreps, costoDeLineas, guardarCfgInv, leerCfgInv, type LineaReceta } from '../../recetario.js';
 import { contexto } from '../../ordenes.js';
+import { envasesEstado } from '../../insumosUrgentes.js';
 import { aplicarRecetas, plantillaRecetas, vistaPrevia, type Decisiones } from '../../recetasImportar.js';
 
 interface Linea { insumo: number; cantidad: number; unidad: string | null; merma: number; modo: 'suma' | 'resta' }
@@ -63,6 +64,7 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
         return {
           ok: true,
           cfg: await leerCfgInv(c),
+          envases_estado: await envasesEstado(c.nid),
           sucursales,
           insumos: insumos.map((i) => ({ id: Number(i['id']), nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, merma_pct: Number(i['merma_pct']), rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']), lineas: (prep.get(Number(i['id'])) ?? []).map((l) => ({ insumo_id: l.insumo, cantidad: l.cantidad, unidad: l.unidad, merma: l.merma })) })),
           platillos: prods.map((p) => { const ls = rp.get(Number(p['id'])) ?? []; const precio = Number(p['precio']); const costo = costoDe(ls); return { id: Number(p['id']), nombre: p['nombre'], precio, categoria_id: Number(p['categoria_id']), categoria: p['categoria'], lineas: ls, por_sucursal: rs.get(Number(p['id'])) ?? {}, costo, margen: ls.length && precio > 0 ? Math.round(((precio - costo) / precio) * 100) : null }; }),

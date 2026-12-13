@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612131139">
+  <link rel="stylesheet" href="../css/admin.css?v=202612131141">
   <link rel="stylesheet" href="../css/tablero.css?v=202612131100">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -70,7 +70,7 @@
           <span id="menu-negocio" class="menu-negocio"></span>
         </div>
         <div class="menu-fijo">
-        <button id="btn-reportes" class="btn nav-ico i-reportes" type="button">Inicio<span class="info-i" title="Resumen de ventas y reportes de tu negocio: lo vendido, por día, por platillo y por sucursal.">ⓘ</span></button>
+        <button id="btn-reportes" class="btn nav-ico i-reportes" type="button">Inicio<span class="info-i" title="Tu resumen y los reportes del negocio: ventas por día, platillo y sucursal, ofertas, inventario, caja y más. Es el único lugar con reportes; arriba eliges periodo y sucursal.">ⓘ</span></button>
 
         <!-- Todo lo que se configura vive en "Ajustes", agrupado por para qué sirve. Los id de los botones no cambian. -->
         <p class="menu-sub">Día a día</p>
@@ -96,9 +96,9 @@
         <div class="menu-desp" data-grupo="ofertas">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Ofertas<span class="info-i" title="Formas especiales de vender: combos, promociones automáticas, cupones con código y los conjuntos que usan.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos<span class="info-i" title="Paquetes a precio fijo donde el cliente elige una opción en cada espacio (por ejemplo 3 tacos + 1 bebida). Se venden como un solo producto y el cliente los ve en el menú junto a tus platillos.">ⓘ</span></button>
+            <button id="btn-combos" data-titulo="Combos" class="btn nav-ico i-combo" type="button">Combos<span class="info-i" title="Paquetes a precio fijo donde el cliente elige una opción en cada espacio (por ejemplo 3 tacos + 1 bebida). Salen en Tomar pedidos y en el menú como la categoría «Combos»; en cocina van dentro de un marco naranja. Opcional: aplicarse solos si piden los platillos sueltos.">ⓘ</span></button>
             <button id="btn-conjuntos" data-titulo="Conjuntos" class="btn nav-ico i-conjunto" type="button">Conjuntos<span class="info-i" title="Listas con nombre de platillos y categorías para usar en reglas, no en el menú. Las usan los combos (opciones de cada espacio), las promociones y los cupones (a qué platillos aplican). Un platillo puede estar en varios conjuntos.">ⓘ</span></button>
-            <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones<span class="info-i" title="Descuentos que se aplican solos cuando el pedido cumple una condición (2x1, 3x2, un porcentaje en ciertos platillos), sin que nadie los capture.">ⓘ</span></button>
+            <button id="btn-promos" data-titulo="Promociones" class="btn nav-ico i-promo" type="button">Promociones<span class="info-i" title="Descuentos que se aplican solos cuando el pedido cumple una condición: llevas N pagas M, precio fijo, paquete, % o pesos, regalo y pieza N con descuento. Eliges qué entra, cuándo y dónde; si varias aplican, se combinan según Ofertas → Ajustes.">ⓘ</span></button>
             <button id="btn-cupones" data-titulo="Cupones" class="btn nav-ico i-cupon" type="button">Cupones<span class="info-i" title="Descuentos con código: el cliente o el mesero lo escribe para que se aplique. Pueden tener límite de usos y vigencia.">ⓘ</span></button>
             <button id="btn-ofertas-ajustes" data-titulo="Ofertas · Ajustes" class="btn nav-ico i-promo" type="button">Ajustes<span class="info-i" title="Enciende o apaga Combos, Promociones y Cupones. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
@@ -107,12 +107,12 @@
         <div class="menu-desp" data-grupo="inventario" id="grupo-inventario" hidden>
           <button class="nav-sum" type="button" aria-expanded="false"><span>Inventario<span class="info-i" title="Lo que tienes: existencias, insumos, compras a proveedores y mermas.">ⓘ</span></span></button>
           <div class="menu-desp-items">
-            <button id="btn-inv-existencias" data-titulo="Inventario · Existencias" class="btn nav-ico i-inventario" type="button">Existencias<span class="info-i" title="Cuánto tienes ahora de cada insumo, por sucursal, y qué está por acabarse o caducar.">ⓘ</span></button>
-            <button id="btn-inv-insumos" data-titulo="Inventario · Insumos" class="btn nav-ico i-inventario" type="button">Insumos<span class="info-i" title="Catálogo de ingredientes y materiales (carne, tortilla, vasos): unidad, presentación, costo y proveedor. No guarda cantidades; eso es Existencias.">ⓘ</span></button>
+            <button id="btn-inv-existencias" data-titulo="Inventario · Existencias" class="btn nav-ico i-inventario" type="button">Existencias<span class="info-i" title="Cuánto tienes de cada insumo por sucursal y qué está por acabarse o caducar. Con «Corregir existencia» (arriba) cuentas lo que hay y se ajusta, con desglose y motivo.">ⓘ</span></button>
+            <button id="btn-inv-insumos" data-titulo="Inventario · Insumos" class="btn nav-ico i-inventario" type="button">Insumos<span class="info-i" title="Catálogo de ingredientes y materiales (carne, tortilla, vasos): unidad, presentación, costo y proveedor. Aquí también importas o exportas Excel y revisas duplicados. No guarda cantidades; eso es Existencias.">ⓘ</span></button>
             <button id="btn-inv-preparados" data-titulo="Inventario · Preparados" class="btn nav-ico i-inventario" type="button" hidden>Preparados<span class="info-i" title="Bases y salsas que se preparan con otros insumos (ej. base de horchata, salsa roja).">ⓘ</span></button>
             <button id="btn-inv-proveedores" data-titulo="Inventario · Proveedores y compras" class="btn nav-ico i-inventario" type="button">Proveedores y compras<span class="info-i" title="Tus proveedores y las compras que les haces; al recibir una compra suben las existencias.">ⓘ</span></button>
             <button id="btn-inv-mermas" data-titulo="Inventario · Mermas y movimientos" class="btn nav-ico i-inventario" type="button">Mermas y movimientos<span class="info-i" title="Registro de lo que se pierde (merma, caducado, desperdicio) y de todos los movimientos del inventario.">ⓘ</span></button>
-            <button id="btn-inv-ajustes" data-titulo="Inventario · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Reglas del inventario con recetas: cuándo descontar, qué hacer si no alcanza, recetas obligatorias y aviso de caducidad.">ⓘ</span></button>
+            <button id="btn-inv-ajustes" data-titulo="Inventario · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Reglas del inventario con recetas: cuándo descontar, qué hacer si no alcanza, recetas obligatorias, aviso de caducidad y el control por envase (beta, apagado por defecto).">ⓘ</span></button>
           </div>
         </div>
         <p class="menu-sub">Pantallas</p>
@@ -1287,6 +1287,7 @@
         <label class="promo-campo"><span class="fa-et">Avisar caducidad con <span class="tip" tabindex="0" data-tip="Los lotes que caducan dentro de estos días aparecen en «Por caducar», en el tablero y marcan en cocina el platillo que los usa.">i</span></span>
           <input id="rc-dias" type="number" min="1" max="60" step="1"> <span class="ayuda">días de anticipación</span></label>
         </div>
+        <label class="switch" id="ia-env-caja"><input id="ia-envases" type="checkbox"><span class="slider"></span><span>Control por envase (beta) <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, puedes controlar cada envase por separado en los insumos que elijas (se abre con el primer uso y cuenta su vida «una vez abierto») y aparece la lista «Ingredientes por usar primero» en cocina. Apagado, todo sigue con el total y la caducidad por compra.">i</span></span></label>
       </div>
       <p id="ia-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="ia-cerrar" class="btn" type="button">Cerrar</button></div>
@@ -1412,11 +1413,11 @@
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612131139"></script>
+  <script src="../js/admin.js?v=202612131141"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
-  <script src="../js/inventario.js?v=202612131139"></script>
+  <script src="../js/inventario.js?v=202612131141"></script>
   <script src="../js/jornada.js?v=202612131100"></script>
-  <script src="../js/recetas.js?v=202612131100"></script>
+  <script src="../js/recetas.js?v=202612131144"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>
