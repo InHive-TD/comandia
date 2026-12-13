@@ -87,7 +87,7 @@ async function contexto(nid: number, alcance: number | null): Promise<Ctx> {
     propias: new Set((await filas('SELECT nombre FROM inv_unidades WHERE negocio_id = ?', [nid])).map((u) => String(u['nombre']))),
     sucursales: (await filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? ORDER BY id', [nid])).map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']) })),
     proveedores: (await filas('SELECT id, nombre FROM inv_proveedores WHERE negocio_id = ? AND activo = 1 ORDER BY nombre', [nid])).map((p) => ({ id: Number(p['id']), nombre: String(p['nombre']) })),
-    categorias: (await filas('SELECT nombre FROM inv_categorias WHERE negocio_id = ? ORDER BY nombre', [nid])).map((c) => String(c['nombre'])),
+    categorias: [...new Set(['Otros', ...(await filas('SELECT nombre FROM inv_categorias WHERE negocio_id = ? ORDER BY nombre', [nid])).map((c) => String(c['nombre']))])].sort((a, b) => a.localeCompare(b, 'es')),
   };
 }
 const visibles = (alcance: number | null): Columna[] => COLUMNAS.filter((c) => alcance === null || !c.soloDueno);
@@ -267,7 +267,8 @@ async function armarPlan(ctx: Ctx, planilla: Buffer): Promise<{ items: Item[]; v
     if (!ex && !unidad && ut === '') fallar('falta la unidad.');
     const base = ex ? ex.unidad : unidad;
     // Categoría
-    const cat = typeof campos['categoria'] === 'string' ? (campos['categoria'] as string).slice(0, 40) : null;
+    let cat = typeof campos['categoria'] === 'string' ? (campos['categoria'] as string).slice(0, 40) : null;
+    if (cat === null && !ex) cat = 'Otros';   // insumo nuevo sin categoría → «Otros»
     if (cat !== null) {
       campos['categoria'] = cat;
       const existe = ctx.categorias.some((x) => normalizar(x) === normalizar(cat));
@@ -340,6 +341,7 @@ export async function aplicarInsumos(nid: number, alcance: number | null, creado
   let creados = 0, actualizados = 0;
   await transaccion(async (tx) => {
     for (const u of vista.unidades_nuevas) await tx.ejecutar('INSERT IGNORE INTO inv_unidades (negocio_id, nombre) VALUES (?, ?)', [nid, u]);
+    await tx.ejecutar('INSERT IGNORE INTO inv_categorias (negocio_id, nombre) VALUES (?, ?)', [nid, 'Otros']);
     for (const c of vista.categorias_nuevas) await tx.ejecutar('INSERT IGNORE INTO inv_categorias (negocio_id, nombre) VALUES (?, ?)', [nid, c]);
     const provId = new Map(ctx.proveedores.map((p) => [normalizar(p.nombre), p.id]));
     for (const p of vista.proveedores_nuevos) { const r = await tx.ejecutar('INSERT INTO inv_proveedores (negocio_id, nombre) VALUES (?, ?)', [nid, p]); provId.set(normalizar(p), r.insertId); }

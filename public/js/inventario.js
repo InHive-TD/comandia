@@ -188,16 +188,16 @@ function pintarInventario() {
   if (pg.kpi) c.append(res);
   // Filtro por categoría de insumo (se comparte entre existencias, insumos, compras y mermas)
   let dv = d;
-  if (['existencias', 'insumos', 'compras', 'mermas'].includes(inv.tab) && d.categorias.length) {
+  if (['existencias', 'compras', 'mermas'].includes(inv.tab) && d.categorias.length) {
     if (inv.cat && !d.categorias.includes(inv.cat) && inv.cat !== '__sin') inv.cat = '';
-    const fs = selector([['', 'Todas las categorías'], ...d.categorias.map((k) => [k, k]), ['__sin', 'Sin categoría']], inv.cat || '');
+    const fs = selector([['', 'Todas las categorías'], ...d.categorias.map((k) => [k, k])], inv.cat || '');
     fs.addEventListener('change', () => { inv.cat = fs.value; pintarInventario(); });
     const bq = entrada('search', inv.q || '', { placeholder: 'Buscar insumo' }); bq.className = 'inv-buscar';
     bq.addEventListener('input', () => { inv.q = bq.value; const pos = bq.selectionStart; pintarInventario(); const nb = document.querySelector('#inv-contenido .inv-buscar'); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); } });
     const fb = el('div', 'inv-filtro'); fb.append(bq, fs); c.append(fb);
     if (inv.cat) dv = { ...d, insumos: d.insumos.filter((i) => (inv.cat === '__sin' ? !i.categoria : i.categoria === inv.cat)) };
   }
-  if (inv.q && ['existencias', 'insumos', 'compras', 'mermas'].includes(inv.tab)) { const t = inv.q.toLowerCase(); dv = { ...dv, insumos: dv.insumos.filter((i) => i.nombre.toLowerCase().includes(t)) }; }
+  if (inv.q && ['existencias', 'compras', 'mermas'].includes(inv.tab)) { const t = inv.q.toLowerCase(); dv = { ...dv, insumos: dv.insumos.filter((i) => i.nombre.toLowerCase().includes(t)) }; }
   ({ existencias: tabExistencias, insumos: tabInsumos, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, preparados: tabPreparados, movimientos: tabMovimientos, caducidad: tabCaducidad })[inv.tab](c, dv);
 }
 
@@ -340,12 +340,12 @@ function editorPresentaciones(d, i, baseSel, costoInput) {
   return { nodo: caja, leer: () => [...filas.children].map((f) => f.leer()).filter(Boolean), vacia: () => filas.children.length === 0, agregar: () => nuevaFila(null) };
 }
 
-function formInsumo(i) {
+function formInsumo(i, opts = {}) {
   const d = inv.datos;
   const cabeza = (txt, tip) => { const h = el('span', 'ins-cab'); h.append(txt, tip); return h; };
-  const paso = (n, titulo, nota) => { const h = el('p', 'ins-paso'); h.append(el('span', 'ins-n', String(n)), document.createTextNode(titulo)); if (nota) h.append(el('small', 'ayuda', nota)); return h; };
+  const paso = (n, titulo, nota) => { const h = el('p', 'ins-paso'); h.append(document.createTextNode(titulo)); if (nota) h.append(el('small', 'ayuda', nota)); return h; };
   const nombre = entrada('text', i?.nombre, { maxLength: 80, placeholder: 'Ej. Tortilla de maíz' });
-  const cat = selectorAgregable([['', 'Sin categoría'], ...d.categorias.map((c) => [c, c])], i?.categoria || '', { agregar: '＋ Agregar categoría…', placeholder: 'Ej. Carnes, Abarrotes, Lácteos', permitir: d.puede_editar_catalogo });
+  const cat = selectorAgregable(d.categorias.map((c) => [c, c]), i?.categoria || opts.categoria || 'Otros', { agregar: '＋ Agregar categoría…', placeholder: 'Ej. Carnes, Abarrotes, Lácteos', permitir: d.puede_editar_catalogo });
 
   /* Unidad: se guarda todo en ella (existencias, costo, recetas). Se elige por tipo de medida; el selector interno conserva toda la lógica de conversión. */
   const uniSel = el('select'); llenarUnidades(uniSel, d, { extra: i?.unidad });
@@ -407,7 +407,7 @@ function formInsumo(i) {
   baseSel.cambios.push(pinta);
 
   const f = el('div', 'ins-form');
-  const fila1 = el('div', 'ins-fila'); const c1 = el('label', 'ins-c', 'Nombre'); c1.append(nombre); const c2 = el('label', 'ins-c', 'Categoría'); c2.append(cat); fila1.append(c1, c2);
+  const fila1 = el('div', 'ins-fila'); const c1 = el('label', 'ins-c', 'Nombre'); c1.append(nombre); const c2 = el('label', 'ins-c'); c2.append(cabeza(document.createTextNode('Categoría '), tipInv('Si no eliges ninguna, el insumo se guarda en «Otros».')), cat); fila1.append(c1, c2);
   const fila2 = el('div', 'ins-fila ins-fila-chips'); fila2.append(chips, famSel, uniNueva);
   const fila4 = el('div', 'ins-fila'); const c4 = el('label', 'ins-c', 'Proveedor habitual'); c4.append(prov); fila4.append(c4, etqMin);
   // ¿Dónde aparece? Solo al crear: el administrador de la empresa elige general o una sucursal; el de sucursal crea solo para la suya.
@@ -476,8 +476,7 @@ function formInsumo(i) {
   if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases || i.densidad || i.pieza_gramos || (i.equiv && Object.keys(i.equiv).length))) det.open = true;
   sincFamilia(); pinta();
 
-  const fila = el('div', 'acciones-dialogo');
-  fila.append(boton(i ? 'Guardar' : 'Agregar insumo', async () => {
+  const guardar = async () => {
     invError('');
     const lp = pres.leer();
     if (lp.some((x) => !x.ok)) { invError('Cada presentación necesita en qué se compra y cuánto trae, en una unidad que se pueda convertir a la del insumo (o quítala).'); return; }
@@ -489,11 +488,16 @@ function formInsumo(i) {
       const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, envases: envases.checked, densidad: dens.value, equiv: equivs.filter((q) => q.un.value).map((q) => ({ unidad: q.un.value, cantidad: q.ct.value, en: q.base.value })), pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: await Promise.all(lp.map(async (x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio, proveedor_id: await x.prov.resolver(), marca: x.marca, sku: x.sku, util_pct: x.util_pct }))) });
+      if (opts.alGuardar) opts.alGuardar(idIns, cat.value);
       avisar(i ? 'Insumo actualizado' : 'Insumo agregado');
       await cargarInventario();
     } catch (err) { invError(err.message); }
-  }, 'btn principal'));
-  if (i) fila.append(boton('Archivar', async () => { if (await confirmar('¿Archivar ' + i.nombre + '? Conserva su historial.')) invEnviar({ accion: 'insumo_archivar', id: i.id }, 'Insumo archivado'); }));
+  };
+  const archivar = async () => { if (await confirmar('¿Archivar ' + i.nombre + '? Conserva su historial.')) invEnviar({ accion: 'insumo_archivar', id: i.id }, 'Insumo archivado'); };
+  if (opts.externo) { f.guardar = guardar; f.archivar = archivar; return f; }
+  const fila = el('div', 'acciones-dialogo');
+  fila.append(boton(i ? 'Guardar' : 'Agregar insumo', guardar, 'btn principal'));
+  if (i) fila.append(boton('Archivar', archivar));
   f.append(fila);
   return f;
 }
@@ -570,48 +574,177 @@ function panelCorreccion(d) {
 }
 
 /** Catálogo de ingredientes: unidad, costo, mínimo y proveedor (solo el administrador). */
+/* ===== Insumos: lista por categoría (izquierda) + editor (derecha) ===== */
+const INS_FILTROS = [['todos', 'Todos'], ['costo', 'Sin costo'], ['prov', 'Sin proveedor'], ['min', 'Sin mínimo'], ['off', 'Deshabilitados']];
+const INS_EMBUDO = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+let insMenusListo = false;
+
+/** Botón con menú desplegable chico. `itemsFn` devuelve [{texto, fn|href, marcado, extra, titulo}] o 'sep'; se evalúa al abrir. */
+function menuFlotante(btn, itemsFn) {
+  if (!insMenusListo) { insMenusListo = true; document.addEventListener('click', () => document.querySelectorAll('.ins-menu').forEach((m) => { m.hidden = true; })); }
+  const env = el('span', 'ins-rel'); const caja = el('div', 'ins-menu'); caja.hidden = true;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const abrir = caja.hidden;
+    document.querySelectorAll('.ins-menu').forEach((m) => { m.hidden = true; });
+    if (!abrir) return;
+    caja.replaceChildren();
+    for (const it of itemsFn()) {
+      if (it === 'sep') { caja.append(el('hr')); continue; }
+      const f = it.href ? el('a', 'ins-menu-it') : el('button', 'ins-menu-it');
+      if (it.href) { f.href = it.href; f.download = ''; } else f.type = 'button';
+      if (it.titulo) f.title = it.titulo;
+      f.append(el('span', '', (it.marcado ? '✓ ' : '') + it.texto));
+      if (it.extra !== undefined) f.append(el('small', '', String(it.extra)));
+      f.addEventListener('click', () => { caja.hidden = true; if (it.fn) it.fn(); });
+      caja.append(f);
+    }
+    caja.hidden = false;
+  });
+  env.append(btn, caja);
+  return env;
+}
+
 function tabInsumos(c, d) {
   const dueno = d.puede_editar_catalogo;
-  const cat = d.catalogo || d.insumos;
-  const abrir = (i) => { const w = $('inv-editor'); w.replaceChildren(el('h3', '', 'Editar ' + i.nombre), formInsumo(i)); w.hidden = false; w.scrollIntoView({ behavior: 'smooth' }); };
-  const vis = inv.cat ? cat.filter((i) => (inv.cat === '__sin' ? !i.categoria : i.categoria === inv.cat)) : cat;
-  const filas = vis.map((i) => {
-    const acc = el('span', 'inv-acc');
-    if (i.propio) acc.append(boton('Editar', () => abrir(i)));
+  const todos = d.catalogo || d.insumos;
+  const cats = d.categorias.includes('Otros') ? d.categorias : [...d.categorias, 'Otros'];
+  const catDe = (i) => (i.categoria && cats.includes(i.categoria) ? i.categoria : 'Otros');
+  const S = inv.ins || (inv.ins = { sel: null, nuevo: null, q: '', f: 'todos', ab: {}, nc: false });
+  S.sucio = false;
+  if (S.sel !== null && !todos.some((i) => i.id === S.sel)) S.sel = null;
+  if (!todos.length && !S.nuevo) S.nuevo = { cat: 'Otros' };
+  const pasa = (i, f) => (f === 'costo' ? !(i.costo > 0) : f === 'prov' ? !i.proveedor_id : f === 'min' ? !(i.minimo > 0) : f === 'off' ? !!i.deshabilitado : true);
+  const irA = async (fn) => {
+    if (S.sucio && !(await confirmar('Tienes cambios sin guardar en este insumo. ¿Descartarlos?', { si: 'Descartar', peligro: true }))) return;
+    S.sucio = false; fn();
+  };
+  const costoTxt = (i) => '$' + Number(i.costo).toLocaleString('es-MX', { maximumFractionDigits: 4 }) + '/' + (UNIDAD_TXT[i.unidad] || i.unidad);
+
+  /* Barra superior: Importar ▾ · ＋ Categoría · ⋯ */
+  const barra = el('div', 'ins-barra');
+  barra.append(menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [
+    { texto: 'Descargar plantilla', href: API + 'admin/insumos-plantilla.php', titulo: 'Archivo en blanco con listas desplegables e instrucciones' },
+    { texto: 'Subir Excel', fn: abrirImportarInsumos, titulo: 'Crea o actualiza insumos desde una planilla' },
+    'sep',
+    { texto: 'Exportar a Excel', href: API + 'admin/insumos-plantilla.php?datos=1', titulo: 'Descarga tus insumos actuales: edítalos y vuelve a subirlos para actualizarlos' },
+  ]));
+  if (dueno) {
+    barra.append(boton('＋ Categoría', () => { S.nc = true; pintaIzq(); }, 'principal chico'));
+    const bMas = boton('⋯', () => {}, 'chico'); bMas.title = 'Más acciones'; bMas.setAttribute('aria-label', 'Más acciones');
+    barra.append(menuFlotante(bMas, () => [
+      { texto: 'Revisar duplicados', fn: abrirDuplicados, titulo: 'Junta insumos con nombres parecidos en uno solo' },
+      'sep',
+      { texto: 'Costo: promedio de compras', marcado: (d.costeo || 'promedio') === 'promedio', titulo: 'El costo del insumo se mezcla con lo que ya hay en existencia (recomendado)', fn: () => invEnviar({ accion: 'costeo_guardar', costeo: 'promedio' }, 'Forma de calcular el costo actualizada') },
+      { texto: 'Costo: último precio pagado', marcado: d.costeo === 'ultimo', titulo: 'Siempre el precio de la compra más reciente', fn: () => invEnviar({ accion: 'costeo_guardar', costeo: 'ultimo' }, 'Forma de calcular el costo actualizada') },
+    ]));
+  }
+
+  /* Columna izquierda: buscador + ＋ Insumo + filtro, y la lista por categorías */
+  const izq = el('div', 'ins-izq'); const der = el('div', 'ins-der');
+  const busca = entrada('search', S.q, { placeholder: 'Buscar nombre, SKU…' }); busca.className = 'ins-busca'; busca.title = 'Busca por nombre, SKU o ubicación';
+  busca.addEventListener('input', () => { S.q = busca.value; pintaIzq(); });
+  const bNuevo = boton('＋ Insumo', () => irA(() => { S.nuevo = { cat: 'Otros' }; S.sel = null; pintaArbol(); pintaEditor(); }), 'principal chico');
+  const bFil = boton('', () => {}, 'chico ins-fbtn'); bFil.innerHTML = INS_EMBUDO; bFil.title = 'Filtrar'; bFil.setAttribute('aria-label', 'Filtrar');
+  const fila = el('div', 'ins-fila-busca');
+  fila.append(busca, bNuevo, menuFlotante(bFil, () => INS_FILTROS.map(([k, t]) => ({ texto: t, marcado: S.f === k, extra: todos.filter((i) => pasa(i, k)).length, fn: () => { S.f = k; pintaIzq(); } }))));
+  const sub = el('div', 'ins-sub'); const etq = el('span'); const relleno = el('span', 'ins-sp');
+  const bExp = el('button', 'ins-enlace'); bExp.type = 'button';
+  bExp.addEventListener('click', () => { const t = cats.some((k) => !S.ab[k]); for (const k of cats) S.ab[k] = t; pintaIzq(); });
+  sub.append(etq, relleno, bExp);
+  const cajaNC = el('div'); const arbol = el('div', 'ins-arbol');
+  izq.append(fila, sub, cajaNC, arbol);
+
+  function pintaIzq() {
+    const filtrando = S.q.trim() !== '' || S.f !== 'todos';
+    bFil.classList.toggle('act', S.f !== 'todos');
+    etq.replaceChildren();
+    if (S.f !== 'todos') {
+      const t = el('button', 'ins-etq'); t.type = 'button'; t.title = 'Quitar el filtro';
+      t.append(INS_FILTROS.find((x) => x[0] === S.f)[1] + ' ×'); t.addEventListener('click', () => { S.f = 'todos'; pintaIzq(); });
+      etq.append(t);
+    }
+    bExp.hidden = filtrando; bExp.textContent = cats.some((k) => !S.ab[k]) ? 'Expandir todo' : 'Colapsar todo';
+    cajaNC.replaceChildren();
+    if (S.nc) {
+      const nom = entrada('text', '', { maxLength: 40, placeholder: 'Nombre de la categoría' });
+      const crear = () => { const v = nom.value.trim(); if (!v) return; S.ab[v] = true; S.nc = false; invEnviar({ accion: 'categoria_crear', nombre: v }, 'Categoría agregada'); };
+      nom.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); crear(); } else if (e.key === 'Escape') { S.nc = false; pintaIzq(); } });
+      const nc = el('div', 'ins-nc'); nc.append(nom, boton('Crear', crear, 'principal chico'), boton('×', () => { S.nc = false; pintaIzq(); }, 'chico'));
+      nc.lastChild.setAttribute('aria-label', 'Cancelar');
+      cajaNC.append(nc); setTimeout(() => nom.focus(), 0);
+    }
+    pintaArbol();
+  }
+
+  function pintaArbol() {
+    arbol.replaceChildren();
+    const filtrando = S.q.trim() !== '' || S.f !== 'todos';
+    const q = sinAcentos(S.q.trim());
+    let hay = false;
+    for (const k of cats) {
+      const lista = todos.filter((i) => catDe(i) === k && pasa(i, S.f) && (!q || sinAcentos(`${i.nombre} ${i.sku || ''} ${i.ubicacion || ''}`).includes(q)));
+      if (filtrando && !lista.length) continue;
+      hay = true;
+      const abierta = filtrando || !!S.ab[k];
+      const g = el('div', 'ins-grp'); g.tabIndex = 0; g.setAttribute('role', 'button'); g.setAttribute('aria-expanded', String(abierta));
+      const alt = () => { S.ab[k] = !S.ab[k]; pintaIzq(); };
+      g.addEventListener('click', alt);
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alt(); } });
+      g.append(el('span', 'ins-chev', abierta ? '▾' : '▸'), el('b', '', k), el('span', 'ins-pill', String(lista.length)));
+      const acc = el('span', 'ins-grp-acc');
+      const mini = (txt, tit, fn) => { const b = el('button', 'ins-mini', txt); b.type = 'button'; b.title = tit; b.setAttribute('aria-label', tit); b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
+      if (dueno && k !== 'Otros') {
+        acc.append(
+          mini('✎', 'Renombrar categoría', () => { const n = prompt('Nuevo nombre de la categoría', k); if (n && n.trim() && n.trim() !== k) { S.ab[n.trim()] = true; invEnviar({ accion: 'categoria_renombrar', actual: k, nombre: n.trim() }, 'Categoría renombrada'); } }),
+          mini('✕', 'Eliminar categoría', async () => { if (await confirmar(`¿Eliminar la categoría ${k}? Sus insumos pasan a «Otros».`, { si: 'Eliminar', peligro: true })) invEnviar({ accion: 'categoria_eliminar', nombre: k }, 'Categoría eliminada'); }));
+      }
+      acc.append(mini('＋', 'Nuevo insumo en ' + k, () => irA(() => { S.ab[k] = true; S.nuevo = { cat: k }; S.sel = null; pintaArbol(); pintaEditor(); })));
+      g.append(acc); arbol.append(g);
+      if (!abierta) continue;
+      for (const i of lista) {
+        const f = el('div', 'ins-it' + (S.sel === i.id && !S.nuevo ? ' on' : '') + (i.deshabilitado ? ' off' : '')); f.tabIndex = 0; f.setAttribute('role', 'button');
+        const ir = () => irA(() => { S.sel = i.id; S.nuevo = null; pintaArbol(); pintaEditor(); if (window.matchMedia('(max-width:700px)').matches) der.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+        f.addEventListener('click', ir); f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ir(); } });
+        f.append(el('span', 'ins-it-n', i.nombre + (i.deshabilitado ? ' (deshabilitado)' : '')), i.costo > 0 ? el('span', 'ins-it-c', costoTxt(i)) : el('span', 'ins-pill aviso', 'Sin costo'));
+        arbol.append(f);
+      }
+      if (!lista.length) arbol.append(el('p', 'ayuda ins-vacio-cat', 'Sin insumos. Usa ＋ para crear el primero.'));
+    }
+    if (!hay) arbol.append(el('p', 'ayuda', filtrando ? 'Nada coincide con la búsqueda o el filtro.' : 'Aún no hay insumos. Crea el primero con «＋ Insumo» o impórtalos desde Excel.'));
+  }
+
+  /* Columna derecha: editor del insumo elegido (Descartar y Guardar arriba) */
+  function pintaEditor() {
+    der.replaceChildren(); S.sucio = false;
+    const i = S.nuevo ? null : todos.find((x) => x.id === S.sel);
+    if (!S.nuevo && !i) { der.append(el('p', 'ayuda ins-vacio', 'Elige un insumo de la lista para editarlo, o crea uno con «＋ Insumo».')); return; }
+    const cab = el('div', 'ins-ed-cab');
+    cab.append(el('strong', 'ins-ed-tit', i ? i.nombre : 'Nuevo insumo'));
     // Deshabilitar solo afecta a la sucursal que se está viendo; los generales nunca se borran desde una sucursal.
-    if (inv.sucs.length < 2 && (i.sucursal_id === null || i.sucursal_id === Number(inv.sucursal))) acc.append(boton(i.deshabilitado ? 'Habilitar' : 'Deshabilitar', () => invEnviar({ accion: 'insumo_toggle', id: i.id, sucursal_id: inv.sucursal, habilitado: i.deshabilitado }, i.deshabilitado ? 'Insumo habilitado' : 'Insumo deshabilitado')));
-    const u = UNIDAD_TXT[i.unidad];
-    const est = i.estandar && i.estandar !== i.unidad ? el('small', 'inv-est', ' ≈ ' + num(i.factor_estandar) + ' ' + UNIDAD_TXT[i.estandar]) : '';
-    const nom = el('span', i.deshabilitado ? 'inv-off' : ''); nom.append(i.nombre, i.deshabilitado ? ' (deshabilitado)' : '');
-    const sub = [i.sku, i.ubicacion, i.control === 'basico' ? 'básico' : ''].filter(Boolean).join(' · ');
-    if (sub) nom.append(el('small', 'inv-est', ' · ' + sub));
-    if (i.fuera_temporada) nom.append(el('small', 'inv-temp', ' · fuera de temporada'));
-    const unid = el('span'); unid.append(u, est);
-    const origen = i.sucursal_id === null ? 'General' : (i.sucursal || 'Sucursal');
-    return [nom, i.categoria || '—', unid, dinero.format(i.costo), i.minimo ? num(i.minimo) + ' ' + u : '—',
-      (d.proveedores.find((p) => p.id === i.proveedor_id) || {}).nombre || '—', origen, acc];
-  });
-  // Excel: plantilla en blanco, exportar lo que hay (para editar y volver a subir) e importar
-  const barra = el('div', 'inv-excel');
-  const enlace = (txt, url, tip) => { const a = el('a', 'btn chico', txt); a.href = url; a.download = ''; a.title = tip; return a; };
-  barra.append(
-    enlace('📄 Plantilla Excel', API + 'admin/insumos-plantilla.php', 'Archivo en blanco con listas desplegables e instrucciones'),
-    enlace('📤 Exportar insumos', API + 'admin/insumos-plantilla.php?datos=1', 'Descarga tus insumos actuales en Excel: edítalos y vuelve a subirlos para actualizarlos'),
-    boton('📥 Importar Excel', abrirImportarInsumos, 'btn chico'));
-  if (dueno) barra.append(boton('🔍 Revisar duplicados', abrirDuplicados, 'btn chico'));
-  c.append(barra);
-  const busca = entrada('search', '', { placeholder: 'Buscar por nombre, SKU o ubicación…' }); busca.className = 'inv-busca';
-  const costeo = selector([['promedio', 'Costo: promedio de compras'], ['ultimo', 'Costo: último precio pagado']], d.costeo || 'promedio'); costeo.className = 'inv-costeo';
-  costeo.title = 'Promedio: el costo del insumo se mezcla con lo que ya hay en existencia (recomendado). Último: siempre el precio de la compra más reciente.';
-  costeo.addEventListener('change', () => invEnviar({ accion: 'costeo_guardar', costeo: costeo.value }, 'Forma de calcular el costo actualizada'));
-  const tab = filas.length ? tabla(['Insumo', 'Categoría', 'Unidad madre', 'Costo', 'Mínimo', 'Proveedor', 'Origen', ''], filas) : null;
-  busca.addEventListener('input', () => { const q = busca.value.trim().toLowerCase(); if (tab) for (const tr of [...tab.rows].slice(1)) tr.hidden = q !== '' && !tr.textContent.toLowerCase().includes(q); });
-  const herr = el('div', 'inv-herr'); herr.append(busca); if (dueno) herr.append(costeo);
-  c.append(herr);
-  c.append(tab || el('p', 'ayuda', 'Aún no hay insumos. Agrega el primero o impórtalos desde Excel.'));
-  const w = el('div', 'inv-editor'); w.id = 'inv-editor'; w.hidden = true; c.append(w);
-  if (dueno) c.append(panelCategorias(inv.datos));
-  const n = el('details', 'inv-nuevo'); n.open = !filas.length; n.append(el('summary', '', '+ Nuevo insumo'), formInsumo(null)); c.append(n);
+    const puedeToggle = !!i && inv.sucs.length < 2 && (i.sucursal_id === null || i.sucursal_id === Number(inv.sucursal));
+    const toggle = i && puedeToggle ? { texto: i.deshabilitado ? 'Habilitar' : 'Deshabilitar', fn: () => invEnviar({ accion: 'insumo_toggle', id: i.id, sucursal_id: inv.sucursal, habilitado: i.deshabilitado }, i.deshabilitado ? 'Insumo habilitado' : 'Insumo deshabilitado') } : null;
+    const menu = (items) => { const bm = boton('⋯', () => {}, 'chico'); bm.title = 'Más acciones'; bm.setAttribute('aria-label', 'Más acciones'); return menuFlotante(bm, () => items); };
+    if (i && !i.propio) {
+      if (toggle) cab.append(menu([toggle]));
+      der.append(cab, el('p', 'ayuda', 'Este insumo es general o de otra sucursal: solo lo edita el administrador de la empresa o su sucursal.'));
+      return;
+    }
+    const form = formInsumo(i, { externo: true, categoria: S.nuevo ? S.nuevo.cat : undefined, alGuardar: (id, cat) => { S.sucio = false; S.sel = id; S.nuevo = null; if (cat) S.ab[cat] = true; } });
+    const pend = el('span', 'ins-pend', 'Cambios sin guardar'); pend.hidden = true;
+    const marcar = () => { S.sucio = true; pend.hidden = false; };
+    form.addEventListener('input', marcar); form.addEventListener('change', marcar);
+    cab.append(pend);
+    const extras = [toggle, i ? { texto: 'Archivar', fn: form.archivar } : null].filter(Boolean);
+    if (extras.length) cab.append(menu(extras));
+    cab.append(boton('Descartar', () => { S.sucio = false; if (S.nuevo) { S.nuevo = null; pintaArbol(); } pintaEditor(); }, 'chico'), boton(i ? 'Guardar' : 'Agregar', () => form.guardar(), 'principal chico'));
+    der.append(cab, form);
+    if (!i) setTimeout(() => { const f = form.querySelector('input[type=text]'); if (f) f.focus(); }, 0);
+  }
+
+  const raiz = el('div', 'ins-cols'); raiz.append(izq, der);
+  c.append(barra, raiz);
+  pintaIzq(); pintaEditor();
 }
 
 /** Revisar duplicados: grupos de insumos con nombres parecidos y combinarlos en uno solo (solo si cuadran en tipo de medida). */
@@ -735,28 +868,6 @@ function abrirImportarInsumos() {
 }
 
 /** Categorías de insumos (carnes, abarrotes…): se usan al filtrar existencias, compras, mermas y proveedores. */
-function panelCategorias(d) {
-  const det = el('details', 'inv-nuevo'); det.open = !d.categorias.length;
-  det.append(el('summary', '', `Categorías de insumos (${d.categorias.length})`));
-  const caja = el('div', 'inv-cats');
-  for (const k of d.categorias) {
-    const ch = el('span', 'inv-cat');
-    ch.append(el('span', '', k),
-      boton('✎', async () => { const n = prompt('Nuevo nombre de la categoría', k); if (n && n.trim() && n.trim() !== k) invEnviar({ accion: 'categoria_renombrar', actual: k, nombre: n.trim() }, 'Categoría renombrada'); }),
-      boton('✕', async () => { if (await confirmar('¿Eliminar la categoría ' + k + '? Sus insumos quedan sin categoría.')) invEnviar({ accion: 'categoria_eliminar', nombre: k }, 'Categoría eliminada'); }));
-    caja.append(ch);
-  }
-  // Alta compacta en la misma línea que las categorías
-  const nueva = entrada('text', '', { maxLength: 40, placeholder: 'Nueva categoría' });
-  const alta = () => { if (nueva.value.trim()) invEnviar({ accion: 'categoria_crear', nombre: nueva.value.trim() }, 'Categoría agregada'); };
-  nueva.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); alta(); } });
-  const fila = el('span', 'inv-cat-nueva'); fila.append(nueva, boton('＋', alta, 'btn principal'));
-  fila.lastChild.title = 'Agregar categoría'; fila.lastChild.setAttribute('aria-label', 'Agregar categoría');
-  caja.append(fila);
-  det.append(caja);
-  return det;
-}
-
 function tabCompras(c, d) {
   const n = el('details', 'inv-nuevo'); n.open = !d.compras.length; n.append(el('summary', '', '+ Registrar compra'));
   const prov = selectorProveedor(d, '');

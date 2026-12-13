@@ -148,7 +148,11 @@ export async function existenciaActual(tx: Tx, insumo: number, sid: number): Pro
 }
 
 /** Categorías de insumos en orden alfabético; adopta las que ya estaban escritas en algún insumo. */
+export const CATEGORIA_DEFECTO = 'Otros';
+
 async function listarCategorias(nid: number): Promise<string[]> {
+  await ejecutar('INSERT IGNORE INTO inv_categorias (negocio_id, nombre) VALUES (?, ?)', [nid, CATEGORIA_DEFECTO]);
+  await ejecutar("UPDATE inv_insumos SET categoria = ? WHERE negocio_id = ? AND (categoria IS NULL OR categoria = '')", [CATEGORIA_DEFECTO, nid]);
   await ejecutar(
     `INSERT IGNORE INTO inv_categorias (negocio_id, nombre) SELECT DISTINCT ?, categoria FROM inv_insumos WHERE negocio_id = ? AND categoria IS NOT NULL AND categoria <> ''`,
     [nid, nid],
@@ -405,9 +409,9 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           }
           const costo = redondo(numero(d['costo'] ?? 0, 'El costo'), 4);
           const minimo = redondo(numero(d['minimo'] ?? 0, 'El mínimo'), 3);
-          const categoria = texto(d['categoria'], 'La categoría', 40);
-          if (categoria && yo.alcance !== null && !(await fila('SELECT 1 AS x FROM inv_categorias WHERE negocio_id = ? AND nombre = ?', [nid, categoria]))) throw fallo('Elige una de las categorías existentes; el administrador crea las nuevas.');
-          if (categoria) await ejecutar('INSERT IGNORE INTO inv_categorias (negocio_id, nombre) VALUES (?, ?)', [nid, categoria]);
+          const categoria = texto(d['categoria'], 'La categoría', 40) || CATEGORIA_DEFECTO;
+          if (categoria !== CATEGORIA_DEFECTO && yo.alcance !== null && !(await fila('SELECT 1 AS x FROM inv_categorias WHERE negocio_id = ? AND nombre = ?', [nid, categoria]))) throw fallo('Elige una de las categorías existentes; el administrador crea las nuevas.');
+          await ejecutar('INSERT IGNORE INTO inv_categorias (negocio_id, nombre) VALUES (?, ?)', [nid, categoria]);
           const prov = await proveedorOpcional(d['proveedor_id']);
           const vidaTxt = String(d['vida_util'] ?? '').trim();
           const vida = vidaTxt === '' ? null : Math.round(numero(vidaTxt, 'La vida útil', { min: 1, max: 3650, permitirCero: false }));
@@ -472,7 +476,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
         case 'categoria_crear':
         case 'categoria_renombrar':
         case 'categoria_eliminar': {
-          // Categorías de insumos (solo el administrador). Eliminar NO borra insumos: quedan «Sin categoría».
+          // Categorías de insumos (solo el administrador). Eliminar NO borra insumos: pasan a «Otros».
           soloDueno();
           const nombre = texto(d['nombre'], 'El nombre', 40, true) as string;
           if (accion === 'categoria_crear') {
@@ -484,9 +488,10 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           await listarCategorias(nid);
           const actual = String(d['actual'] ?? d['nombre'] ?? '').trim();
           if (!(await fila('SELECT 1 AS x FROM inv_categorias WHERE negocio_id = ? AND nombre = ?', [nid, actual]))) throw new ErrorHttp(404, 'validacion', 'Esa categoría ya no existe.');
+          if (actual.toLowerCase() === CATEGORIA_DEFECTO.toLowerCase()) throw new ErrorHttp(409, 'validacion', `La categoría «${CATEGORIA_DEFECTO}» es la de respaldo: no se puede borrar ni renombrar.`);
           if (accion === 'categoria_eliminar') {
             await transaccion(async (tx) => {
-              await tx.ejecutar('UPDATE inv_insumos SET categoria = NULL WHERE negocio_id = ? AND categoria = ?', [nid, actual]);
+              await tx.ejecutar('UPDATE inv_insumos SET categoria = ? WHERE negocio_id = ? AND categoria = ?', [CATEGORIA_DEFECTO, nid, actual]);
               await tx.ejecutar('DELETE FROM inv_categorias WHERE negocio_id = ? AND nombre = ?', [nid, actual]);
             });
             return { ok: true };
