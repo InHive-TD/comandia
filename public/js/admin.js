@@ -1584,7 +1584,7 @@ async function cargarSucursales() {
     det.open = esGerente || sucAbierta.has(s.id);
     det.addEventListener('toggle', () => { if (det.open) sucAbierta.add(s.id); else sucAbierta.delete(s.id); });
     const resumen = el('summary', 'su-resumen');
-    resumen.append(el('span', 'cat-nombre', s.nombre), el('span', 'chip', `${s.mesas} mesas`), el('span', 'chip', `${s.usuarios} personas`), el('span', 'chip', s.carta_propia ? 'Carta propia' : 'Carta general'), el('span', 'chip ' + (s.activa ? 'activo' : 'sin'), s.activa ? '● Activa' : 'Desactivada'));
+    resumen.append(el('span', 'cat-nombre', s.nombre), ...(s.principal ? [el('span', 'chip', 'Principal')] : []), el('span', 'chip', `${s.mesas} mesas`), el('span', 'chip', `${s.usuarios} personas`), el('span', 'chip', s.carta_propia ? 'Carta propia' : 'Carta general'), el('span', 'chip ' + (s.activa ? 'activo' : 'sin'), s.activa ? '● Activa' : 'Desactivada'));
     det.append(resumen);
 
     const cuerpo = el('div', 'su-cuerpo');
@@ -1601,7 +1601,7 @@ async function cargarSucursales() {
       });
       const guardar = el('button', 'btn chico principal', 'Guardar cambios'); guardar.type = 'button';
       guardar.addEventListener('click', () => accionSucursal('admin/sucursales.php', { accion: 'editar', id: s.id, nombre: nombre.value.trim(), direccion: dir.value.trim(), activa: s.activa }, 'Sucursal actualizada'));
-      barra.append(pausa, guardar);
+      barra.append(...(s.activa && !s.principal ? [(() => { const b = el('button', 'btn chico', 'Hacer principal'); b.type = 'button'; b.title = 'La sucursal principal viene marcada por defecto al asignar sucursales'; b.addEventListener('click', () => accionSucursal('admin/sucursales.php', { accion: 'principal', id: s.id }, 'Sucursal principal actualizada')); return b; })()] : []), pausa, guardar);
       cuerpo.append(barra);
       const l1 = el('label', '', 'Nombre'); l1.append(nombre);
       const l2 = el('label', '', 'Dirección (opcional)'); l2.append(dir);
@@ -1678,8 +1678,8 @@ $('su-cerrar').addEventListener('click', () => dlgSucursales.close());
 $('form-nueva-sucursal').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const carta = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
-  const ok = await accionSucursal('admin/sucursales.php', { accion: 'crear', nombre: $('su-nombre').value.trim(), direccion: $('su-direccion').value.trim(), carta }, 'Sucursal creada');
-  if (ok) { $('su-nombre').value = ''; $('su-direccion').value = ''; document.querySelector('input[name="su-carta"][value="general"]').checked = true; }
+  const ok = await accionSucursal('admin/sucursales.php', { accion: 'crear', nombre: $('su-nombre').value.trim(), direccion: $('su-direccion').value.trim(), carta, principal: $('su-principal').checked }, 'Sucursal creada');
+  if (ok) { $('su-nombre').value = ''; $('su-direccion').value = ''; document.querySelector('input[name="su-carta"][value="general"]').checked = true; $('su-principal').checked = false; }
 });
 
 /* ------------------------------------------------------------------ */
@@ -4872,22 +4872,57 @@ const PROMO_MODS = [['aqui', 'Comer aquí'], ['llevar', 'Para llevar'], ['recoge
 let promoDatos = null, promoTarjetas = [], promoBorrados = [], promoBase = null;
 
 /** Desplegable de casillas con «Seleccionar todo» y resumen. `vacio` es lo que significa no marcar nada ('Todas', 'Elige…'). */
-function promoLista(titulo, opciones, marcadas, vacio, cambio) {
-  const d = el('details', 'desplegable');
-  const sm = el('summary'); const tt = el('span', 'desp-titulo', titulo); const rs = el('span', 'desp-resumen ayuda');
-  sm.append(tt, rs); d.append(sm);
-  const cuerpo = el('div', 'desp-cuerpo');
-  const todo = el('button', 'btn chico', 'Seleccionar todo'); todo.type = 'button';
-  const caja = el('div', 'promo-casillas');
-  const cs = opciones.map(([v, nom]) => {
-    const l = el('label', 'cc-rol'); const i = document.createElement('input'); i.type = 'checkbox'; i.value = String(v); i.checked = marcadas.includes(v);
-    l.append(i, el('span', '', nom)); caja.append(l); return i;
+/**
+ * Lista «padre e hijos»: una casilla general («Todas las sucursales») que se expande y muestra sus opciones con casilla.
+ * hijos = [{ valor, nombre, marcado, extra?: Node[] }]. Devuelve { el, checks:[{valor,input}], resumen() }.
+ * La casilla general marca o desmarca todo y queda a medias si solo hay algunas.
+ */
+function listaPadre(titulo, hijos, cambio, opts = {}) {
+  const d = el('details', 'desplegable lista-padre');
+  const sm = el('summary'); const padre = document.createElement('input'); padre.type = 'checkbox'; padre.className = 'lp-padre';
+  const tt = el('span', 'desp-titulo', titulo); const rs = el('span', 'desp-resumen ayuda');
+  padre.addEventListener('click', (ev) => ev.stopPropagation());   // marcar no abre ni cierra la lista
+  sm.append(padre, tt, rs); d.append(sm);
+  const cuerpo = el('div', 'desp-cuerpo lp-hijos');
+  const checks = hijos.map((h) => {
+    const f = el('label', 'cb-fila lp-fila'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!h.marcado;
+    f.append(i, el('span', 'lp-nombre', h.nombre), ...(h.extra || [])); cuerpo.append(f);
+    return { valor: h.valor, input: i };
   });
-  const resumen = () => { const n = cs.filter((x) => x.checked).length; rs.textContent = n === 0 ? vacio : n === cs.length ? 'Todos' : n === 1 ? opciones.find(([v]) => String(v) === cs.find((x) => x.checked).value)[1] : n + ' elegidos'; };
-  todo.addEventListener('click', () => { const on = cs.some((x) => !x.checked); cs.forEach((x) => { x.checked = on; }); resumen(); cambio(); });
-  caja.addEventListener('change', () => { resumen(); cambio(); });
-  cuerpo.append(todo, caja); d.append(cuerpo); resumen();
-  return { el: d, leer: () => cs.filter((x) => x.checked).map((x) => (typeof opciones[0][0] === 'number' ? Number(x.value) : x.value)) };
+  d.append(cuerpo);
+  const resumen = () => {
+    const n = checks.filter((x) => x.input.checked).length;
+    padre.checked = checks.length > 0 && n === checks.length; padre.indeterminate = n > 0 && n < checks.length;
+    rs.textContent = (opts.resumen ? opts.resumen(n, checks) : null) ?? (n === 0 ? (opts.vacio || 'Ninguno') : n === checks.length ? `${n} de ${n}` : n === 1 ? checks.find((x) => x.input.checked).input.parentNode.querySelector('.lp-nombre').textContent : `${n} de ${checks.length}`);
+  };
+  padre.addEventListener('change', () => { for (const x of checks) x.input.checked = padre.checked; resumen(); cambio(); });
+  cuerpo.addEventListener('change', () => { resumen(); cambio(); });
+  cuerpo.addEventListener('input', () => { resumen(); });
+  resumen();
+  return { el: d, checks, resumen, padre };
+}
+
+/** Sucursales que vienen marcadas al crear algo nuevo: si solo hay una, esa; si hay varias, la principal. */
+function sucursalesPorDefecto(lista) {
+  if (lista.length === 1) return [lista[0].id];
+  const p = lista.find((s) => s.principal);
+  return p ? [p.id] : [];
+}
+
+function promoLista(titulo, opciones, marcadas, vacio, cambio) {
+  // «Todas / Todos» sin nada marcado significa «sin restricción»: se muestra todo marcado y, si queda todo marcado, se guarda vacío
+  const vacioEsTodo = /^Tod[oa]s$/.test(vacio);
+  const todas = vacioEsTodo && marcadas.length === 0;
+  const etiqueta = vacioEsTodo ? (titulo === 'Sucursales' ? 'Todas las sucursales' : titulo === 'Tipos de pedido' ? 'Todos los tipos de pedido' : titulo) : titulo;
+  const lp = listaPadre(etiqueta, opciones.map(([v, nom]) => ({ valor: v, nombre: nom, marcado: todas || marcadas.includes(v) })), cambio, {
+    vacio, resumen: (n, cs) => (n === cs.length && vacioEsTodo ? (titulo === 'Tipos de pedido' ? 'todos' : 'todas') : n === 0 && vacioEsTodo ? 'ninguna marcada = sin restricción' : null),
+  });
+  if (!opciones.length) lp.el.querySelector('.desp-cuerpo').append(el('p', 'ayuda', vacio));
+  const conv = (x) => (opciones.length && typeof opciones[0][0] === 'number' ? Number(x) : x);
+  return { el: lp.el, leer: () => {
+    const sel = lp.checks.filter((x) => x.input.checked).map((x) => conv(x.valor));
+    return vacioEsTodo && sel.length === lp.checks.length ? [] : sel;
+  } };
 }
 
 const PROMO_TIPOS = [
@@ -4950,7 +4985,7 @@ function promoTarjeta(p) {
   const textoDias = () => { const l = dias.leer(); return !l.length ? 'todos los días' : l.length <= 3 ? PROMO_DIAS.filter(([v]) => l.includes(v)).map(([, n]) => n).join(', ') : l.length + ' días'; };
   const ini = document.createElement('input'); ini.type = 'time'; ini.value = p.hora_ini || ''; const fin = document.createElement('input'); fin.type = 'time'; fin.value = p.hora_fin || '';
   const horario = el('div', 'cj-com-campos'); horario.append(campo('Desde', ini, 'Déjalo vacío (las dos horas) para que valga todo el día. Si la hora final es menor, cruza la medianoche.'), campo('Hasta', fin));
-  const sucs = promoLista('Sucursales', promoDatos.sucursales.map((s) => [s.id, s.nombre]), p.sucursales || [], 'Todas', cambio);
+  const sucs = promoLista('Sucursales', promoDatos.sucursales.map((s) => [s.id, s.nombre]), p.id ? (p.sucursales || []) : sucursalesPorDefecto(promoDatos.sucursales), 'Todas', cambio);
   const mods = promoLista('Tipos de pedido', PROMO_MODS, p.modalidades || [], 'Todos', cambio);
   const prio = num(p.prioridad || 0, -100, 100);
   // Ajustes por sucursal: pausarla ahí o cambiar su valor (vacío = el general). El gerente solo pausa/reactiva la suya, al momento.
@@ -5103,7 +5138,8 @@ function comboEspacio(e, cambio, quitar) {
   const quita = el('button', 'btn peligro chico', 'Quitar'); quita.type = 'button';
   const tip = (txt) => { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = txt; return i; };
   const campo = (txt, nodo, ayuda) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (ayuda) t.append(tip(ayuda)); l.append(t, nodo); return l; };
-  const cab = el('div', 'cb-espacio-cab'); cab.append(campo('Espacio', nombre, 'El nombre que verá quien arma el combo. Con un solo platillo a elegir, ese platillo va fijo.'), campo('Piezas', cant, 'Cuántas piezas elige el cliente en este espacio (ej. 3 tacos).'), quita);
+  cant.className = 'cb-cant'; cant.setAttribute('aria-label', 'Piezas'); nombre.setAttribute('aria-label', 'Nombre del espacio');
+  const cab = el('div', 'cb-espacio-cab2'); cab.append(cant, el('span', 'cb-por', '×'), nombre, tip('Piezas × nombre del espacio, por ejemplo 3 × Tacos. Es lo que verá quien arma el combo. Con un solo platillo a elegir, ese platillo va fijo.'), quita);
 
   // Categorías y platillos: el mismo árbol de Conjuntos y Promociones; dentro de cada platillo se eligen los modificadores que el cliente podrá escoger
   const prods = comboDatos.productos;
@@ -5112,12 +5148,11 @@ function comboEspacio(e, cambio, quitar) {
   const arbol = cnArbol(comboDatos.categorias, prods, [], (e.opciones || []).map((o) => o.producto_id), modsIni, () => { pintaExtras(); cambio(); }, { soloDefectos: true });
   const elegidos = () => { const v = arbol.leer(); const ids = new Set(v.productos); for (const c of v.categorias) for (const p of prods) if (p.categoria_id === c) ids.add(p.id); return prods.filter((p) => ids.has(p.id)); };
   const quienD = el('details', 'desplegable promo-entra'); const qs = el('summary'); const qr = el('span', 'desp-resumen ayuda');
-  qs.append(el('span', 'desp-titulo', 'Categorías y platillos'), qr); quienD.append(qs);
+  const tq0 = el('span', 'desp-titulo', 'Se puede elegir'); tq0.append(tip('Categorías y platillos que entran en este espacio; dentro de cada platillo eliges qué modificadores se permiten.')); qs.append(tq0, qr); quienD.append(qs);
   const qc = el('div', 'desp-cuerpo'); qc.append(arbol.el); quienD.append(qc);
   const conjOps = (comboDatos.conjuntos || []).map((x) => [x.id, x.nombre]);
   const conj = promoLista('Conjuntos', conjOps, e.conjuntos || [], conjOps.length ? 'Ninguno' : 'Aún no hay conjuntos (menú Conjuntos)', cambio);
   conj.el.querySelector('.desp-titulo').append(tip('Se suman los platillos del conjunto (con la lista que tenga en cada sucursal). Útil para que «Tacos» o «Bebidas» se actualicen solos en todos los combos.'));
-  const par = el('div', 'promo-par'); par.append(conj.el, quienD);
 
   // Cargo extra por platillo (opcional): solo aparecen los platillos elegidos
   const dx = el('details', 'desplegable'); const sx = el('summary'); const rx = el('span', 'desp-resumen ayuda');
@@ -5138,7 +5173,12 @@ function comboEspacio(e, cambio, quitar) {
   const resumenX = () => { const n = [...cx.querySelectorAll('input')].filter((i) => Number(i.value) > 0).length; rx.textContent = n ? `${n} con cargo` : 'Ninguno'; };
   const resumenQ = () => { const v = arbol.leer(), nc = v.categorias.length, np = v.productos.length; qr.textContent = [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Ninguno'; };
   pintaExtras();
-  caja.append(cab, par, dx);
+  const mas = el('details', 'desplegable'); const ms = el('summary'); const mr = el('span', 'desp-resumen ayuda');
+  ms.append(el('span', 'desp-titulo', 'Más opciones'), mr); mas.append(ms);
+  const mc = el('div', 'desp-cuerpo'); mc.append(conj.el, dx); mas.append(mc);
+  const resumenMas = () => { const nc = conj.leer().length, nx = [...cx.querySelectorAll('input')].filter((i) => Number(i.value) > 0).length; mr.textContent = [nc ? `${nc} conjunto${nc === 1 ? '' : 's'}` : '', nx ? `${nx} con cargo extra` : ''].filter(Boolean).join(' · ') || 'Conjuntos y cargo extra'; };
+  mas.addEventListener('input', resumenMas); mas.addEventListener('change', resumenMas); resumenMas();
+  caja.append(cab, quienD, mas);
   for (const x of [nombre, cant]) { x.addEventListener('input', cambio); x.addEventListener('change', cambio); }
   quita.addEventListener('click', () => { caja.remove(); quitar(t); cambio(); });
   const t = { el: caja, leer: () => {
@@ -5178,47 +5218,56 @@ function comboTarjeta(k) {
   const leerDias = () => (diasSel.size === 7 ? [] : PROMO_DIAS.map(([v]) => v).filter((v) => diasSel.has(v)));
   const textoDias = () => { const l = leerDias(); return !l.length ? 'todos los días' : l.length <= 3 ? PROMO_DIAS.filter(([v]) => l.includes(v)).map(([, n]) => n).join(', ') : l.length + ' días'; };
   const ini = document.createElement('input'); ini.type = 'time'; ini.value = k.hora_ini || ''; const fin = document.createElement('input'); fin.type = 'time'; fin.value = k.hora_fin || '';
-  const horario = el('div', 'cj-com-campos'); horario.append(campo('Desde', ini, 'Déjalo vacío (las dos horas) para que valga todo el día. Si la hora final es menor, cruza la medianoche.'), campo('Hasta', fin));
+  const horario = el('div', 'cb-horas'); horario.append(el('span', '', 'Desde'), ini, el('span', '', 'hasta'), fin, tip('Déjalo vacío (las dos horas) para que valga todo el día. Si la hora final es menor, cruza la medianoche.'));
+  const dC = el('details', 'desplegable'); const sC = el('summary'); const rC = el('span', 'desp-resumen ayuda'); sC.append(el('span', 'desp-titulo', 'Siempre'), rC); dC.append(sC);
+  const cC = el('div', 'desp-cuerpo'); cC.append(dias, horario); dC.append(cC);
+  const textoCuando = () => { const h = ini.value && fin.value ? `de ${ini.value} a ${fin.value}` : 'todo el día'; const dd = textoDias(); const sd = sC.querySelector('.desp-titulo'); sd.textContent = dd === 'todos los días' && h === 'todo el día' ? 'Siempre' : 'Con horario'; rC.textContent = `${dd} · ${h}`; };
   const mods = promoLista('Tipos de pedido', PROMO_MODS, k.modalidades || [], 'Todos', cambio);
 
-  // Sucursales: dónde se vende, con precio propio (vacío = precio base) e interruptor por sucursal
-  const ds = el('details', 'desplegable');
-  const sms = el('summary'); const rss = el('span', 'desp-resumen ayuda'); const tS = el('span', 'desp-titulo', 'Sucursales y precio'); tS.append(tip('Marca dónde se vende. El precio de cada sucursal es opcional: vacío usa el precio base.')); sms.append(tS, rss); ds.append(sms);
-  const cs = el('div', 'desp-cuerpo'); const todoS = el('button', 'btn chico', 'Seleccionar todo'); todoS.type = 'button';
-  const filasS = comboDatos.sucursales.map((s) => {
-    const a = (k.sucursales || []).find((x) => x.sucursal_id === s.id);
-    const f = el('label', 'cb-fila cb-suc'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!a;
-    const pr = document.createElement('input'); pr.type = 'number'; pr.min = '0'; pr.step = '0.01'; pr.inputMode = 'decimal'; pr.placeholder = 'Precio base'; pr.title = 'Precio en esta sucursal; vacío = precio base'; pr.value = a && a.precio !== null ? a.precio : '';
+  // Sucursales: casilla general que se expande; cada una con precio propio (vacío = precio base) e interruptor Activo
+  const defectoS = k.id ? [] : sucursalesPorDefecto(comboDatos.sucursales);
+  const variasS = comboDatos.sucursales.length > 1;
+  const filasS = comboDatos.sucursales.map((su) => {
+    const a = (k.sucursales || []).find((x) => x.sucursal_id === su.id);
+    const pr = document.createElement('input'); pr.type = 'number'; pr.min = '0'; pr.step = '0.01'; pr.inputMode = 'decimal'; pr.placeholder = 'Precio base'; pr.title = 'Precio en esta sucursal; vacío = precio base'; pr.className = 'cb-precio-suc';
+    if (a && a.precio !== null && a.precio !== undefined) pr.value = a.precio;
     const ac = document.createElement('input'); ac.type = 'checkbox'; ac.checked = a ? a.activo : true;
     const lac = el('span', 'cb-activa'); lac.append(ac, el('span', '', 'Activo'));
-    f.append(i, el('span', '', s.nombre), pr, lac); cs.append(f);
-    if (!edita) { i.disabled = true; pr.disabled = true; ac.disabled = !a; }
-    ac.addEventListener('change', async () => {   // el gerente (y el dueño) pausan o reactivan en su sucursal al momento
-      if (edita) return;
-      try { await enviarJson(API + 'admin/combos.php', { accion: 'sucursal', id: k.id, sucursal_id: s.id, activo: ac.checked }); avisar(ac.checked ? 'Combo activado en tu sucursal' : 'Combo pausado en tu sucursal'); } catch (err) { ac.checked = !ac.checked; avisar(err.message, true); }
-    });
-    return { s, i, pr, ac };
+    pr.addEventListener('input', cambio);
+    return { s: su, a, pr, ac, lac };
   });
-  const resumenS = () => { const n = filasS.filter((x) => x.i.checked).length; rss.textContent = n === 0 ? 'Sin asignar (no se vende en ninguna)' : n === filasS.length ? 'Todas' : n === 1 ? filasS.find((x) => x.i.checked).s.nombre : n + ' sucursales'; };
-  todoS.addEventListener('click', () => { const on = filasS.some((x) => !x.i.checked); filasS.forEach((x) => { x.i.checked = on; }); resumenS(); cambio(); });
-  cs.addEventListener('input', () => { resumenS(); cambio(); }); cs.addEventListener('change', () => { resumenS(); cambio(); });
-  cs.prepend(todoS); ds.append(cs); resumenS();
+  const lpS = listaPadre('Todas las sucursales', filasS.map((f) => ({ valor: f.s.id, nombre: f.s.nombre + (variasS && f.s.principal ? ' (principal)' : ''), marcado: k.id ? !!f.a : defectoS.includes(f.s.id), extra: [f.pr, f.lac] })), cambio, {
+    resumen: (n, cs) => (n === 0 ? 'sin asignar: no se vende en ninguna' : n === cs.length ? 'todas' : n === 1 ? filasS.find((f, ix) => cs[ix].input.checked).s.nombre : `${n} de ${cs.length}`),
+  });
+  lpS.el.querySelector('.desp-titulo').append(tip('Marca dónde se vende. El precio de cada sucursal es opcional: vacío usa el precio base. «Activo» pausa el combo solo en esa sucursal.'));
+  filasS.forEach((f, ix) => {
+    f.i = lpS.checks[ix].input; f.i.parentNode.classList.add('cb-suc');
+    if (!edita) { f.i.disabled = true; f.pr.disabled = true; f.ac.disabled = !f.a; }
+    f.ac.addEventListener('change', async () => {   // el gerente (y el dueño) pausan o reactivan en su sucursal al momento
+      if (edita) return;
+      try { await enviarJson(API + 'admin/combos.php', { accion: 'sucursal', id: k.id, sucursal_id: f.s.id, activo: f.ac.checked }); avisar(f.ac.checked ? 'Combo activado en tu sucursal' : 'Combo pausado en tu sucursal'); }
+      catch (err) { f.ac.checked = !f.ac.checked; avisar(err.message, true); }
+    });
+  });
+  const ds = lpS.el;
 
   const activo = document.createElement('input'); activo.type = 'checkbox'; activo.checked = k.activo !== false;
   const sw = el('label', 'switch'); sw.append(activo, el('span', 'slider'), el('span', '', 'Combo activo'));
   // Foto del combo: se sube al guardar (igual que la de un platillo)
   let fotoArchivo = null, fotoQuitar = false, fotoActual = k.foto || null, fotoUrl = null;
-  const fotoCaja = el('div', 'cb-foto'); const fotoVista = el('div', 'cb-foto-vista');
+  const fotoCaja = el('div', 'cb-foto');
+  const fotoVista = el('button', 'cb-foto-vista'); fotoVista.type = 'button'; fotoVista.title = 'Agregar o cambiar la foto del combo';
   const fotoIn = document.createElement('input'); fotoIn.type = 'file'; fotoIn.accept = 'image/jpeg,image/png,image/webp'; fotoIn.hidden = true;
-  const fotoSubir = el('button', 'btn chico', 'Subir foto'); fotoSubir.type = 'button';
-  const fotoQuitarB = el('button', 'btn chico', 'Quitar'); fotoQuitarB.type = 'button';
+  const fotoQuitarB = el('button', 'cb-foto-quitar', 'Quitar foto'); fotoQuitarB.type = 'button';
   const pintaFoto = () => {
     fotoVista.replaceChildren();
     const src = fotoArchivo ? fotoUrl : fotoQuitar || !fotoActual ? null : RUTA_FOTOS + fotoActual;
-    if (src) { const im = document.createElement('img'); im.src = src; im.alt = ''; fotoVista.append(im); } else fotoVista.append(el('span', '', '🍱'));
-    fotoSubir.textContent = src ? 'Cambiar foto' : 'Subir foto'; fotoQuitarB.hidden = !src;
+    fotoVista.classList.toggle('vacia', !src);
+    if (src) { const im = document.createElement('img'); im.src = src; im.alt = ''; fotoVista.append(im, el('span', 'cb-foto-cambiar', 'Cambiar')); }
+    else { const ic = el('span', 'cb-foto-ico'); ic.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h2l1.4-2h7.2L17 8h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.2"/></svg>'; fotoVista.append(ic, el('span', '', 'Agregar foto')); }
+    fotoQuitarB.hidden = !src;
   };
-  fotoSubir.addEventListener('click', () => fotoIn.click());
+  fotoVista.addEventListener('click', () => fotoIn.click());
   fotoIn.addEventListener('change', () => {
     const f = fotoIn.files[0]; if (!f) return;
     if (f.size > 8 * 1024 * 1024) { avisar('La foto pesa más de 8 MB', true); fotoIn.value = ''; return; }
@@ -5226,27 +5275,30 @@ function comboTarjeta(k) {
     fotoArchivo = f; fotoUrl = URL.createObjectURL(f); fotoQuitar = false; pintaFoto(); cambio();
   });
   fotoQuitarB.addEventListener('click', () => { fotoArchivo = null; fotoIn.value = ''; fotoQuitar = true; pintaFoto(); cambio(); });
-  const fotoBtns = el('div', 'cb-foto-btns'); fotoBtns.append(fotoSubir, fotoQuitarB);
-  fotoCaja.append(fotoVista, fotoBtns, fotoIn);
+  fotoCaja.append(fotoVista, fotoQuitarB, fotoIn);
   // Aplicar solo cuando piden los platillos sueltos (apagado por defecto)
   const auto = document.createElement('input'); auto.type = 'checkbox'; auto.checked = !!k.auto;
-  const swAuto = el('label', 'switch'); const txtAuto = el('span', '', 'Aplicar solo si piden los platillos sueltos'); txtAuto.append(tip('Si en un pedido agregan por separado todas las piezas de este combo (platillos y modificadores permitidos), se cobra al precio del combo, siempre que así le salga más barato al cliente. En el desglose aparece como «Combo …».'));
+  const swAuto = el('label', 'switch'); const txtAuto = el('span', '', 'También aplicar cuando pidan los platillos sueltos'); txtAuto.append(tip('Además de armarlo desde Combos, si en un pedido agregan por separado todas las piezas del combo (platillos y modificadores permitidos), se cobra al precio del combo, siempre que así le salga más barato al cliente. En el desglose aparece como «Combo …».'));
   swAuto.append(auto, el('span', 'slider'), txtAuto);
   // Estado: dónde se vende ahora y, si no, por qué
   const estado = el('p', 'cb-estado');
   if (k.estado) {
     if (k.estado.vende.length) { estado.classList.add('ok'); estado.textContent = `Se vende ahora en: ${k.estado.vende.join(', ')}.${k.estado.nota ? ' ' + k.estado.nota : ''}`; }
     else { estado.classList.add('no'); estado.textContent = `No se vende ahora: ${k.estado.motivos.join('; ')}.`; }
-  } else { estado.classList.add('no'); estado.textContent = 'Todavía no se guarda: asígnale sucursales y guarda para venderlo.'; }
+  } else { estado.classList.add('no'); estado.textContent = 'Combo nuevo: se venderá en las sucursales marcadas cuando lo guardes.'; }
   const borrar = el('button', 'btn peligro chico', 'Eliminar combo'); borrar.type = 'button';
   const blq = (titulo, ...hijos) => { const c = el('div', 'promo-blq'); c.append(el('p', 'promo-sec', titulo), ...hijos); return c; };
   const par = (...hijos) => { const g = el('div', 'promo-par'); g.append(...hijos); return g; };
   const pie = el('div', 'promo-pie'); pie.append(borrar, el('span', 'promo-sp'), sw);
-  const regla = el('div', 'promo-regla'); regla.append(campo('Precio base ($)', precio, 'Precio del combo en las sucursales que no tengan precio propio.'));
-  cuerpo.append(estado, blq('Datos', par(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Descripción', desc)), regla, fotoCaja, swAuto), blq('Qué incluye', espCont, masEsp), blq('Cuándo', dias, horario), blq('Dónde', par(ds, mods.el)), pie);
+  const datosBox = el('div', 'cb-datos'); const datosDer = el('div', 'cb-datos-der');
+  datosDer.append(campo('Nombre', nombre, 'Es el nombre que verán el cliente, la caja y el ticket.'), campo('Precio base ($)', precio, 'Precio del combo en las sucursales que no tengan precio propio.'), campo('Descripción', desc));
+  datosBox.append(fotoCaja, datosDer);
+  const piezasTxt = el('p', 'ayuda cb-piezas');
+  cuerpo.append(estado, blq('Datos', datosBox, swAuto), blq('Qué incluye', espCont, masEsp, piezasTxt), blq('Cuándo', dC), blq('Dónde', par(ds, mods.el)), pie);
   d.append(cuerpo);
   const resumen = () => {
-    tt.textContent = nombre.value.trim() || 'Nuevo combo';
+    tt.textContent = nombre.value.trim() || 'Nuevo combo'; textoCuando();
+    const np = espacios.reduce((a, e) => a + (e.leer().cantidad || 0), 0); piezasTxt.textContent = `${np} pieza${np === 1 ? '' : 's'} por ${precio.value ? dinero.format(Number(precio.value)) : 'un precio por definir'}`;
     const n = filasS.filter((x) => x.i.checked).length;
     rs.textContent = `${precio.value ? dinero.format(Number(precio.value)) : 'Sin precio'} · ${n ? n + (n === 1 ? ' sucursal' : ' sucursales') : 'sin sucursales'}${activo.checked ? '' : ' · en pausa'}`;
     item.classList.toggle('promo-pausa', !activo.checked);
@@ -5369,23 +5421,21 @@ function hrTarjeta(h) {
   const resumenQ = () => { const v = arbol.leer(), nc = v.categorias.length, np = v.productos.length; rq.textContent = [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Ninguno'; };
   resumenQ();
 
-  // Sucursales: dónde rige y, si hace falta, sus propias horas
-  const ds = el('details', 'desplegable'); const ss = el('summary'); const rss = el('span', 'desp-resumen ayuda');
-  const tS = el('span', 'desp-titulo', 'Sucursales y horario'); tS.append(tip('Marca dónde rige este turno. Cada sucursal puede usar sus propias horas; si las dejas vacías usa las del turno.')); ss.append(tS, rss); ds.append(ss);
-  const cs = el('div', 'desp-cuerpo'); const todoS = el('button', 'btn chico', 'Seleccionar todo'); todoS.type = 'button';
+  // Sucursales: casilla general que se expande; cada una puede tener sus propias horas
+  const defectoS = h.id ? [] : sucursalesPorDefecto(hrDatos.sucursales);
+  const variasS = hrDatos.sucursales.length > 1;
   const filasS = hrDatos.sucursales.map((su) => {
     const a = (h.sucursales || []).find((x) => x.sucursal_id === su.id);
-    const f = el('label', 'cb-fila hr-suc'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = h.id ? !!a : true;
     const si = document.createElement('input'); si.type = 'time'; si.value = a && a.hora_ini ? a.hora_ini : ''; si.title = 'Desde (vacío = hora del turno)';
     const sf = document.createElement('input'); sf.type = 'time'; sf.value = a && a.hora_fin ? a.hora_fin : ''; sf.title = 'Hasta (vacío = hora del turno)';
-    f.append(i, el('span', '', su.nombre), si, sf); cs.append(f);
-    if (!edita) { i.disabled = true; si.disabled = true; sf.disabled = true; }
-    return { su, i, si, sf };
+    return { su, a, si, sf };
   });
-  const resumenS = () => { const n = filasS.filter((x) => x.i.checked).length; const prop = filasS.filter((x) => x.i.checked && x.si.value && x.sf.value).length; rss.textContent = (n === 0 ? 'Ninguna' : n === filasS.length ? 'Todas' : n === 1 ? filasS.find((x) => x.i.checked).su.nombre : n + ' sucursales') + (prop ? ` · ${prop} con horas propias` : ''); };
-  todoS.addEventListener('click', () => { const on = filasS.some((x) => !x.i.checked); filasS.forEach((x) => { x.i.checked = on; }); resumenS(); cambio(); });
-  cs.addEventListener('input', () => { resumenS(); cambio(); }); cs.addEventListener('change', () => { resumenS(); cambio(); });
-  cs.prepend(todoS); ds.append(cs); resumenS();
+  const lpS = listaPadre('Todas las sucursales', filasS.map((f) => ({ valor: f.su.id, nombre: f.su.nombre + (variasS && f.su.principal ? ' (principal)' : ''), marcado: h.id ? !!f.a : defectoS.includes(f.su.id), extra: [f.si, f.sf] })), cambio, {
+    resumen: (n, cs0) => { const prop = filasS.filter((f, ix) => cs0[ix].input.checked && f.si.value && f.sf.value).length; return (n === 0 ? 'ninguna' : n === cs0.length ? 'todas' : `${n} de ${cs0.length}`) + (prop ? ` · ${prop} con horas propias` : ''); },
+  });
+  lpS.el.querySelector('.desp-titulo').append(tip('Marca dónde rige este turno. Cada sucursal puede usar sus propias horas (desde y hasta); si las dejas vacías usa las del turno.'));
+  filasS.forEach((f, ix) => { f.i = lpS.checks[ix].input; f.i.parentNode.classList.add('hr-suc'); f.si.addEventListener('input', cambio); f.sf.addEventListener('input', cambio); if (!edita) { f.i.disabled = true; f.si.disabled = true; f.sf.disabled = true; } });
+  const ds = lpS.el; const resumenS = () => lpS.resumen();
 
   const activo = document.createElement('input'); activo.type = 'checkbox'; activo.checked = h.activo !== false;
   const sw = el('label', 'switch'); sw.append(activo, el('span', 'slider'), el('span', '', 'Turno activo'));
@@ -5937,7 +5987,7 @@ function cuTarjeta(k) {
   const conj = promoLista('Conjuntos que cubre', (cuDatos.conjuntos || []).map((x) => [x.id, x.nombre]), k.conjuntos || [], 'Todo el pedido (si no eliges nada)', cambio);
   const cats = promoLista('Categorías que cubre', cuDatos.categorias.map((c) => [c.id, c.nombre]), k.categorias || [], 'Todo el pedido (si no eliges nada)', cambio);
   const prods = promoLista('Platillos que cubre', cuDatos.productos.map((x) => [x.id, x.nombre]), k.productos || [], 'Todo el pedido (si no eliges nada)', cambio);
-  const sucs = promoLista('Sucursales', cuDatos.sucursales.map((s) => [s.id, s.nombre]), k.sucursales || [], 'Todas', cambio);
+  const sucs = promoLista('Sucursales', cuDatos.sucursales.map((s) => [s.id, s.nombre]), k.id ? (k.sucursales || []) : sucursalesPorDefecto(cuDatos.sucursales), 'Todas', cambio);
   const mods = promoLista('Tipos de pedido', PROMO_MODS, k.modalidades || [], 'Todos', cambio);
   const activo = document.createElement('input'); activo.type = 'checkbox'; activo.checked = k.activo !== false;
   const sw = el('label', 'switch'); sw.append(activo, el('span', 'slider'), el('span', '', 'Cupón activo'));

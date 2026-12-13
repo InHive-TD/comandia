@@ -41,8 +41,8 @@ export async function rutasAdminCombos(app: FastifyInstance): Promise<void> {
       const c = contexto(req);
       const esDueno = yo.alcance === null;
       if (req.method === 'GET') {
-        const sucursales = (await c.filas(`SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1${esDueno ? '' : ` AND id = ${Math.trunc(Number(yo.alcance))}`} ORDER BY orden, id`, [c.nid]))
-          .map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']) }));
+        const sucursales = (await c.filas(`SELECT id, nombre, principal FROM sucursales WHERE negocio_id = ? AND activa = 1${esDueno ? '' : ` AND id = ${Math.trunc(Number(yo.alcance))}`} ORDER BY orden, id`, [c.nid]))
+          .map((s) => ({ id: Number(s['id']), nombre: String(s['nombre']), principal: Number(s['principal']) === 1 }));
         let combos = await leerCombos(c);
         if (!esDueno) combos = combos.filter((k) => k.sucursales.some((s) => s.sucursal_id === yo.alcance)).map((k) => ({ ...k, sucursales: k.sucursales.filter((s) => s.sucursal_id === yo.alcance) }));
         // Modificadores ACTIVOS de cada platillo, con su sección y si vienen marcados por defecto (para el selector en árbol)
