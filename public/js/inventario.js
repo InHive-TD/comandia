@@ -176,6 +176,8 @@ function pintarInventario() {
   $('inv-tabs').hidden = pg.tabs.length < 2;
   for (const b of document.querySelectorAll('#inv-tabs [data-tab]')) { b.hidden = !pg.tabs.includes(b.dataset.tab); b.classList.toggle('activo', b.dataset.tab === inv.tab); }
   $('inv-catalogo-aviso').hidden = d.puede_editar_catalogo || inv.tab !== 'proveedores';
+  if (inv.tab !== 'existencias') inv.corr = null;
+  $('inv-corregir').hidden = inv.tab !== 'existencias' || !!inv.corr;
   const r = d.resumen;
   const res = el('div', 'inv-resumen');
   for (const [t, v] of [['Valor del inventario', dinero.format(r.valor_inventario)], ['Insumos por debajo del mínimo', String(r.bajo_minimo)], ['Mermas (30 días)', dinero.format(r.mermas_30d)]]) {
@@ -500,22 +502,62 @@ function tabExistencias(c, d) {
     el('span', i.bajo ? 'inv-bajo' : '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]),
     i.minimo ? num(i.minimo) : '—', dinero.format(i.costo), dinero.format(Math.max(i.existencia, 0) * i.costo), i.proxima_caducidad ? new Date(i.proxima_caducidad + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—',
   ]);
-  c.append(filas.length ? tabla(['Insumo', 'Ubicación', 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
-  // Conteo físico
-  const det = el('details', 'inv-nuevo'); det.append(el('summary', '', 'Conteo físico (corrige la existencia)'));
-  det.append(el('p', 'ayuda', 'Escribe lo que realmente hay. Solo se registran los que cambian; la diferencia queda en el historial.'));
-  const motC = selector((d.motivos_conteo || []).map((m) => [m.id, m.nombre]), 'conteo');
-  det.append(campo('Si hay diferencias, ¿a qué se deben?', motC));
-  const contables = d.insumos.filter((i) => i.control !== 'basico').sort((a, b) => (a.ubicacion || '~').localeCompare(b.ubicacion || '~', 'es') || a.nombre.localeCompare(b.nombre, 'es'));
-  const entradas = contables.map((i) => ({ i, inp: entrada('number', '', { min: 0, step: '0.001', placeholder: num(i.existencia) }) }));
-  det.append(tabla(['Insumo', 'Ubicación', 'En sistema', 'Contado'], entradas.map(({ i, inp }) => [i.nombre, i.ubicacion || '—', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad], inp])));
-  det.append(boton('Aplicar conteo', async () => {
-    const conteos = entradas.filter((e) => e.inp.value !== '').map((e) => ({ insumo_id: e.i.id, contado: e.inp.value, motivo: motC.value }));
-    if (!conteos.length) { invError('Escribe al menos una cantidad contada.'); return; }
-    const r = await invEnviar({ accion: 'conteo', sucursal_id: inv.sucursal, conteos });
-    if (r) avisar(r.diferencias.length ? r.diferencias.length + ' ajuste(s), diferencia de ' + dinero.format(r.valor_total) : 'Todo coincide, sin cambios');
-  }, 'btn primario'));
-  c.append(det);
+  if (!inv.corr) c.append(filas.length ? tabla(['Insumo', 'Ubicación', 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
+  if (inv.corr) c.append(...panelCorreccion(d));
+}
+
+/** Corregir existencia: la misma tabla con «Contado» y «Diferencia» por insumo, y abajo el resumen con desglose. Solo se registran los que cambian. */
+function panelCorreccion(d) {
+  const co = inv.corr;
+  const todos = inv.datos.insumos.filter((i) => i.control !== 'basico');
+  const dif = (i) => { const v = co.vals.get(i.id); if (v === undefined || v === '' || !Number.isFinite(Number(v))) return null; const x = Math.round((Number(v) - i.existencia) * 1000) / 1000; return x === 0 ? null : x; };
+  const cambios = () => todos.map((i) => ({ i, d: dif(i) })).filter((x) => x.d !== null);
+  const txtDif = (i) => { const x = dif(i); const s = el('span', x === null ? 'inv-dif-0' : x > 0 ? 'inv-dif-mas' : 'inv-dif-menos'); s.textContent = x === null ? '—' : (x > 0 ? '+' : '') + num(x) + ' ' + UNIDAD_TXT[i.unidad]; return s; };
+
+  const barra = el('div', 'inv-corr-barra');
+  const aviso = el('span', 'inv-corr-aviso'); aviso.append('Escribe lo que contaste ', tipInv('Solo se registran los insumos que cambies; lo que dejes vacío no se toca. La diferencia queda en Movimientos con el motivo que elijas. Los insumos «Básico» no se cuentan.'));
+  const solo = el('label', 'inv-check'); const chSolo = el('input'); chSolo.type = 'checkbox'; chSolo.checked = co.solo; solo.append(chSolo, document.createTextNode(' Solo con diferencia'));
+  chSolo.addEventListener('change', () => { co.solo = chSolo.checked; pintarInventario(); });
+  const igual = boton('Contar todo igual', () => { for (const i of d.insumos) if (i.control !== 'basico' && (co.vals.get(i.id) ?? '') === '') co.vals.set(i.id, String(Math.round(i.existencia * 1000) / 1000)); pintarInventario(); }, 'btn chico');
+  igual.title = 'Copia la existencia actual a «Contado» en los insumos vacíos de esta lista; después solo cambias lo que no coincide';
+  barra.append(aviso, igual, solo);
+
+  const visibles = d.insumos.filter((i) => i.control !== 'basico').sort((x, y) => (x.ubicacion || '~').localeCompare(y.ubicacion || '~', 'es') || x.nombre.localeCompare(y.nombre, 'es')).filter((i) => !co.solo || dif(i) !== null);
+  const celdasDif = new Map();
+  const filas = visibles.map((i) => {
+    const inp = entrada('number', co.vals.get(i.id) ?? '', { min: 0, step: '0.001', placeholder: num(i.existencia) }); inp.className = 'inv-contado';
+    const cd = el('span'); cd.append(txtDif(i)); celdasDif.set(i.id, cd);
+    inp.addEventListener('input', () => { co.vals.set(i.id, inp.value); cd.replaceChildren(txtDif(i)); invError(''); resumen(); });
+    return [i.nombre, i.ubicacion || '—', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad], inp, cd];
+  });
+  const t = filas.length ? tabla(['Insumo', 'Ubicación', 'En sistema', 'Contado', 'Diferencia'], filas) : el('p', 'ayuda', 'Ningún insumo con diferencia todavía.');
+  t.classList.add('inv-corr-tabla');
+
+  const pie = el('div', 'inv-corr-pie');
+  const desg = el('div', 'inv-corr-desglose'); desg.hidden = !co.desglose;
+  const cuenta = el('strong'); const valor = el('span');
+  const ver = el('button', 'enlace', co.desglose ? 'Ocultar desglose' : 'Ver desglose'); ver.type = 'button';
+  ver.addEventListener('click', () => { co.desglose = !co.desglose; desg.hidden = !co.desglose; ver.textContent = co.desglose ? 'Ocultar desglose' : 'Ver desglose'; });
+  const motivo = selector((d.motivos_conteo || []).map((m) => [m.id, m.nombre]), co.motivo); motivo.title = 'Si hay diferencias, ¿a qué se deben?';
+  motivo.addEventListener('change', () => { co.motivo = motivo.value; });
+  const resumen = () => {
+    const cs = cambios(); const v = cs.reduce((a, x) => a + x.d * x.i.costo, 0);
+    cuenta.textContent = cs.length + (cs.length === 1 ? ' cambio' : ' cambios');
+    valor.textContent = ' · valor ' + (v > 0 ? '+' : '') + dinero.format(v); valor.className = v > 0 ? 'inv-dif-mas' : v < 0 ? 'inv-dif-menos' : '';
+    desg.replaceChildren(...(cs.length ? cs.map((x) => { const f = el('div'); f.append(el('span', '', x.i.nombre)); const r = el('span'); r.append(num(x.i.existencia) + ' → ', el('b', '', num(Math.round(Number(co.vals.get(x.i.id)) * 1000) / 1000)), ' ' + UNIDAD_TXT[x.i.unidad] + ' ', txtDif(x.i)); f.append(r); return f; }) : [el('small', '', 'Todavía no cambias ningún insumo.')]));
+  };
+  const cancelar = boton('Cancelar', async () => { if (cambios().length && !(await confirmar('¿Descartar los conteos que escribiste?', { si: 'Descartar' }))) return; inv.corr = null; pintarInventario(); });
+  const aplicar = boton('Aplicar correcciones', async () => {
+    const cs = cambios();
+    if (!cs.length) { invError('Cambia al menos una existencia para aplicar.'); return; }
+    const r = await invEnviar({ accion: 'conteo', sucursal_id: inv.sucursal, conteos: cs.map((x) => ({ insumo_id: x.i.id, contado: co.vals.get(x.i.id), motivo: co.motivo })) });
+    if (r) { inv.corr = null; pintarInventario(); avisar(r.diferencias.length ? 'Existencia corregida: ' + r.diferencias.length + (r.diferencias.length === 1 ? ' insumo' : ' insumos') + ', ' + dinero.format(r.valor_total) : 'Todo coincide, sin cambios'); }
+  }, 'btn primario');
+  const izq = el('div', 'inv-corr-res'); const l1 = el('div'); l1.append(cuenta, valor); izq.append(l1, ver);
+  const acc = el('div', 'inv-corr-acc'); acc.append(motivo, cancelar, aplicar);
+  pie.append(desg, izq, acc);
+  resumen();
+  return [barra, t, pie];
 }
 
 /** Catálogo de ingredientes: unidad, costo, mínimo y proveedor (solo el administrador). */
@@ -914,6 +956,7 @@ async function abrirInventario(pagina = 'existencias') {
 for (const [k, p] of Object.entries(INV_PAGINAS)) $(p.boton).addEventListener('click', () => abrirInventario(k));
 $('inv-cerrar').addEventListener('click', () => dlgInventario.close());
 $('inv-sucursal').addEventListener('change', (e) => { inv.sucursal = e.target.value; cargarInventario().catch((x) => invError(x.message)); });
+$('inv-corregir').addEventListener('click', () => { inv.corr = { vals: new Map(), solo: false, desglose: false, motivo: 'conteo' }; pintarInventario(); });
 $('inv-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; inv.tab = b.dataset.tab; if (inv.datos) pintarInventario(); });
 
 /* Por caducar: lotes vencidos (se dan de baja como merma con confirmación) y los que caducan pronto, con los platillos que los usan */

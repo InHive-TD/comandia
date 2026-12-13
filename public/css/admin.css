@@ -1594,3 +1594,21 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .lp-fila input[type=number] { width: 110px; }
 .lp-fila input[type=time] { width: 104px; }
 .lp-fila .cb-activa { display: inline-flex; gap: 4px; align-items: center; font-size: .8rem; white-space: nowrap; }
+
+/* Inventario · Corregir existencia */
+.inv-corr-barra { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; background: #eef3fb; border-radius: 8px; padding: .4rem .7rem; margin: .4rem 0; font-size: .9rem; }
+.inv-corr-aviso { flex: 1; min-width: 12rem; }
+.inv-corr-tabla input.inv-contado { width: 6.5rem; text-align: right; padding: .25rem .4rem; }
+.inv-dif-mas { color: #1a7a3a; font-weight: 600; }
+.inv-dif-menos { color: #b3261e; font-weight: 600; }
+.inv-dif-0 { color: #999; }
+.inv-corr-pie { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #ccc; margin-top: .6rem; padding: .6rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; z-index: 2; }
+.inv-corr-res { flex: 1; min-width: 10rem; font-size: .92rem; }
+.inv-corr-acc { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.inv-corr-desglose { flex-basis: 100%; background: #f4f4f4; border-radius: 8px; padding: .5rem .7rem; font-size: .88rem; max-height: 14rem; overflow: auto; }
+.inv-corr-desglose > div { display: flex; justify-content: space-between; gap: .6rem; padding: .15rem 0; }
+button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor: pointer; font-size: .85rem; text-decoration: underline; }
+.inv-corr-acc select { width: auto; max-width: 15rem; }
+.inv-corr-barra .inv-check { display: inline-flex; align-items: center; gap: .3rem; margin: 0; }
+.inv-corr-barra .inv-check input { width: auto; margin: 0; }
+.inv-corr-barra .btn { width: auto; }
