@@ -1,4 +1,4 @@
-/* Recetas (inventario nivel completo): ingredientes por porción de platillos, preparaciones y modificadores; ajustes del descuento; carga por Excel. Se carga después de admin.js. */
+/* Recetas (inventario nivel completo): ingredientes por porción de platillos, preparados y modificadores; ajustes del descuento; carga por Excel. Se carga después de admin.js. */
 const dlgRecetas = $('dlg-recetas');
 const dlgRecetaEd = $('dlg-receta-editor');
 const rc = { datos: null, tab: 'platillos', q: '', abiertas: new Set(), editando: null, suc: 0, base: null };
@@ -152,13 +152,13 @@ function rcLista() {
     const lineas = ls || (rc.suc ? p.lineas : []);
     return { ...p, lineas, propia, grupo: p.categoria };
   });
-  if (rc.tab === 'preps') return d.insumos.filter((i) => i.preparacion).map((i) => ({ ...i, precio: 0, grupo: 'Preparaciones' }));
+  if (rc.tab === 'preps') return d.insumos.filter((i) => i.preparacion).map((i) => ({ ...i, precio: 0, grupo: i.categoria || 'Otros' }));
   return d.extras.map((x) => ({ ...x, grupo: x.grupo || 'Otros' }));
 }
 /* ===== Recetas: lista por categoría (izquierda) + editor de la receta (derecha), como Inventario → Insumos ===== */
 const RC_FILTROS = [['todos', 'Todos'], ['sin', 'Sin receta'], ['con', 'Con receta']];
 const rcUI = { montado: false, lista: null, ed: null, cab: null, base: null, activo: false };
-rc.f = 'todos'; rc.ab = {}; rc.sel = null;
+rc.f = 'todos'; rc.ab = {}; rc.sel = null; rc.catsNuevas = new Set();
 const rcSnap = () => JSON.stringify(rcLineasEditor());
 function rcEditando() { return rcUI.activo && dlgRecetas.open; }
 const rcSucio = () => rcEditando() && rcUI.base !== null && rcSnap() !== rcUI.base;
@@ -172,10 +172,11 @@ async function rcIrA(fn) {
 }
 function rcGrupos() {
   const todos = rcLista();
-  if (rc.tab === 'preps') return [{ k: null, nombre: 'Preparaciones', items: todos }];
   const m = new Map();
   for (const x of todos) { const g = x.grupo || 'Otros'; if (!m.has(g)) m.set(g, []); m.get(g).push(x); }
-  return [...m].map(([g, items]) => ({ k: rc.tab + '|' + g, nombre: g, items }));
+  if (rc.tab === 'preps') for (const g of rc.catsNuevas) if (!m.has(g)) m.set(g, []);   // categoría recién creada, todavía vacía
+  const orden = [...m].sort((a, b) => (a[0] === 'Otros') - (b[0] === 'Otros'));   // «Otros» al final
+  return orden.map(([g, items]) => ({ k: rc.tab + '|' + g, nombre: g, items, acc: [{ txt: '＋', tit: 'Crear aquí', fn: () => rcNuevo(g) }] }));
 }
 function rcMontar() {
   if (rcUI.montado) return;
@@ -189,7 +190,8 @@ function rcMontar() {
     fila: (x) => ({ n: x.nombre, c: x.lineas.length ? rcMoneda(rcCosto(x.lineas)) : el('span', 'ins-pill aviso', 'Sin receta') }),
     sel: (x) => rc.sel === x.id,
     elegir: (x) => rcIrA(() => rcAbrirEditor(x)),
-    vacio: 'Aún no hay nada con receta en esta pestaña.',
+    vacio: 'Aún no hay nada en esta pestaña.', vacioGrupo: 'Nada aquí todavía. Usa ＋ para crear el primero.',
+    nuevo: { texto: '＋ Platillo', tit: 'Crear uno nuevo sin salir de Recetas', fn: () => rcNuevo(null) },
   });
   const barra = el('div', 'ins-barra');
   barra.append($('rc-suc-caja'), menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [
@@ -200,11 +202,86 @@ function rcMontar() {
   const der = el('div', 'ins-der-col'); der.append(barra, rcUI.ed);
   raiz.replaceChildren(rcUI.lista.el, der);
 }
+/** Crear desde Recetas, sin salir: platillo, preparado o modificador (según la pestaña). `grupo` = categoría/tipo donde se creó con el ＋ del grupo. */
+function rcNuevo(grupo) {
+  const tab = rc.tab, d = rc.datos;
+  const q = document.createElement('dialog'); q.className = 'dlg-confirmar';
+  const f = el('div', 'formulario');
+  const T = { platillos: 'Nuevo platillo', preps: 'Nuevo preparado', extras: 'Nuevo modificador' }[tab];
+  f.append(el('h3', '', T));
+  const lab = (t, n, ayuda) => { const l = el('label'); const c = el('span', '', t); if (ayuda) c.append(' ', tipInv(ayuda)); l.append(c, n); return l; };
+  const nombre = el('input'); nombre.type = 'text'; nombre.maxLength = 100; nombre.placeholder = 'Nombre';
+  const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+  const no = el('button', 'btn', 'Cancelar'); no.type = 'button'; const si = el('button', 'btn principal', 'Crear y armar su receta'); si.type = 'button';
+  const fila = el('div', 'acciones-dialogo'); fila.append(no, si);
+  let cat, precio, uni, rinde, enviar;
+  if (tab === 'platillos') {
+    cat = selectorColapsable({ vacio: 'Elige una categoría…', buscar: false, grupos: () => [{ etiqueta: null, items: d.categorias_menu.map((c) => [c.id, c.nombre]) }],
+      crear: { texto: '＋ Agregar categoría…', fn: async (t) => { const n = await rcPedirNombre('Nueva categoría del menú', t); if (!n) return null; const r = await enviarJson(API + 'admin/categorias.php', { accion: 'crear', nombre: n }); d.categorias_menu.push({ id: r.id, nombre: n }); return r.id; } } });
+    const c0 = grupo && d.categorias_menu.find((c) => c.nombre === grupo); if (c0) cat.value = c0.id;
+    precio = el('input'); precio.type = 'text'; precio.inputMode = 'decimal'; precio.placeholder = 'Precio de venta';
+    f.append(lab('Nombre', nombre), lab('Categoría', cat), lab('Precio', precio));
+    enviar = async () => {
+      const fd = new FormData(); fd.append('accion', 'crear'); fd.append('nombre', nombre.value); fd.append('categoria_id', cat.value); fd.append('precio', precio.value); fd.append('disponible', '1');
+      return (await pedir(API + 'admin/productos.php', { method: 'POST', body: fd })).id;
+    };
+  } else if (tab === 'preps') {
+    cat = selectorColapsable({ vacio: 'Otros', buscar: false, grupos: () => [{ etiqueta: null, items: [...new Set([...d.categorias_insumo, ...rc.catsNuevas])].map((c) => [c, c]) }],
+      crear: { texto: '＋ Agregar categoría…', fn: async (t) => { const n = await rcPedirNombre('Nueva categoría de preparados (ej. Salsas, Aguas)', t); if (!n) return null; await enviarJson(API + 'admin/inventario.php', { accion: 'categoria_crear', nombre: n }); d.categorias_insumo.push(n); rc.catsNuevas.add(n); return n; } } });
+    if (grupo) cat.value = grupo;
+    uni = selectorColapsable({ grupos: () => gruposUnidades(), valor: 'l', buscar: false, etiqueta: (u) => UNIDAD_TXT[u], crear: { texto: '＋ Nueva unidad…', fn: () => abrirNuevaUnidad('') } });
+    rinde = el('input'); rinde.type = 'text'; rinde.inputMode = 'decimal'; rinde.placeholder = 'Cuánto rinde una tanda';
+    f.append(lab('Nombre', nombre), lab('Categoría', cat), lab('Unidad en que lo controlas', uni), lab('Una tanda completa rinde', rinde, 'Ej. 2 si de una tanda salen 2 litros de salsa; así se calcula el costo por porción.'));
+    enviar = async () => (await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_crear', nombre: nombre.value, categoria: cat.value || 'Otros', unidad: uni.value, costo: 0, preparacion: true, rendimiento: String(rinde.value).replace(',', '.') })).id;
+  } else {
+    cat = selectorColapsable({ vacio: 'Elige un tipo…', buscar: false, grupos: () => [{ etiqueta: null, items: d.tipos_extra.map((t) => [t, t]) }],
+      crear: { texto: '＋ Agregar tipo…', fn: async (t) => { const n = await rcPedirNombre('Nuevo tipo de modificador (ej. Salsas, Extras)', t); if (!n) return null; await enviarJson(API + 'admin/extras.php', { accion: 'grupo_crear', nombre: n }); d.tipos_extra.push(n); return n; } } });
+    if (grupo && grupo !== 'Otros') cat.value = grupo;
+    precio = el('input'); precio.type = 'text'; precio.inputMode = 'decimal'; precio.placeholder = '0 si no tiene costo';
+    f.append(lab('Nombre', nombre), lab('Tipo', cat), lab('Precio extra', precio));
+    enviar = async () => (await enviarJson(API + 'admin/extras.php', { accion: 'crear', nombre: nombre.value, grupo: cat.value, precio: String(precio.value).replace(',', '.') || '0' })).id;
+  }
+  f.append(err, fila); q.append(f); document.body.append(q); q.showModal(); nombre.focus();
+  const fin = () => { q.close(); q.remove(); };
+  no.addEventListener('click', fin); q.addEventListener('cancel', (e) => { e.preventDefault(); fin(); });
+  si.addEventListener('click', async () => {
+    err.textContent = '';
+    if (!nombre.value.trim()) { err.textContent = 'Escribe el nombre.'; return; }
+    if (tab === 'platillos' && !cat.value) { err.textContent = 'Elige la categoría del platillo.'; return; }
+    if (tab === 'extras' && !cat.value) { err.textContent = 'Elige el tipo del modificador (o crea uno con «＋ Agregar tipo…»).'; return; }
+    si.disabled = true;
+    try {
+      const id = await enviar(); fin();
+      await rcCargar();
+      if (typeof cargarCatalogo === 'function') cargarCatalogo().catch(() => {});
+      rc.tab = tab; const x = rcLista().find((y) => y.id === id);
+      if (x) { rc.ab[tab + '|' + (x.grupo || 'Otros')] = true; rc.q = ''; rc.f = 'todos'; }
+      rcPintar(); if (x) rcAbrirEditor(x);
+      avisar(T.replace('Nuevo ', '').replace(/^./, (c) => c.toUpperCase()) + ' creado: ' + nombre.value.trim());
+    } catch (e) { err.textContent = e.message; si.disabled = false; }
+  });
+}
+/** Ventanita para pedir un solo nombre (categoría o tipo nuevo). Devuelve el texto o null. */
+function rcPedirNombre(titulo, inicial) {
+  return new Promise((resolver) => {
+    const d = document.createElement('dialog'); d.className = 'dlg-confirmar';
+    const f = el('div', 'formulario'); f.append(el('h3', '', titulo));
+    const n = el('input'); n.type = 'text'; n.maxLength = 40; n.value = inicial || '';
+    const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+    const no = el('button', 'btn', 'Cancelar'); no.type = 'button'; const si = el('button', 'btn principal', 'Agregar'); si.type = 'button';
+    const fila = el('div', 'acciones-dialogo'); fila.append(no, si);
+    f.append(n, err, fila); d.append(f); document.body.append(d); d.showModal(); n.focus();
+    const fin = (v) => { d.close(); d.remove(); resolver(v); };
+    no.addEventListener('click', () => fin(null)); d.addEventListener('cancel', (e) => { e.preventDefault(); fin(null); });
+    const ok = () => { if (!n.value.trim()) { err.textContent = 'Escribe el nombre.'; return; } fin(n.value.trim()); };
+    si.addEventListener('click', ok); n.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+  });
+}
 /** Guarda (oculto) el formulario de la receta para volver a usarlo. */
 function rcCerrarForm() { dlgRecetaEd.append($('form-receta')); rcUI.cab = null; rcUI.activo = false; rcUI.base = null; }
 function rcEditorVacio() {
   rcCerrarForm(); rc.editando = null; rc.sel = null;
-  const txt = rc.tab === 'platillos' ? 'Elige un platillo de la lista para crear o editar su receta.' : rc.tab === 'preps' ? 'Elige una preparación de la lista para ver o editar su receta.' : 'Elige un modificador de la lista para crear o editar su receta.';
+  const txt = rc.tab === 'platillos' ? 'Elige un platillo de la lista para crear o editar su receta.' : rc.tab === 'preps' ? 'Elige un preparado de la lista para ver o editar su receta.' : 'Elige un modificador de la lista para crear o editar su receta.';
   rcUI.ed.replaceChildren(el('p', 'ayuda ins-vacio', txt));
   acActualizar();
 }
@@ -224,6 +301,7 @@ function rcPintar() {
   const conReceta = todos.filter((x) => x.lineas.length).length;
   $('rc-resumen').textContent = `${conReceta} de ${todos.length} con receta`;
   rcMontar();
+  { const bn = rcUI.lista.el.querySelector('.ins-fila-busca .principal'); if (bn) { const n = { platillos: 'Platillo', preps: 'Preparado', extras: 'Modificador' }[rc.tab]; bn.textContent = '＋ ' + n; bn.title = 'Crear un ' + n.toLowerCase() + ' nuevo sin salir de Recetas'; } }
   $('rc-tab-resumen').textContent = $('rc-resumen').textContent;
   if (rc.sel !== null && !todos.some((x) => x.id === rc.sel)) rcEditorVacio();
   else if (rc.sel === null && !rcUI.activo) rcEditorVacio();
@@ -243,7 +321,7 @@ function rcSelectorInsumo() {
       const porCat = new Map();
       for (const i of rc.datos.insumos) {
         if (rc.tab === 'preps' && rc.editando && i.id === rc.editando.id) continue;
-        const c = i.preparacion ? 'Preparaciones' : (i.categoria || 'Sin categoría');
+        const c = i.preparacion ? 'Preparados' : (i.categoria || 'Sin categoría');
         if (!porCat.has(c)) porCat.set(c, []);
         porCat.get(c).push([i.id, i.nombre]);
       }
@@ -320,7 +398,7 @@ function rcTotal() {
   const costo = rcCosto(ls);
   let t;
   if (rc.tab === 'platillos') { t = `Costo por porción: ${rcMoneda(costo)}`; if (rc.editando.precio > 0) t += ` · Precio ${rcMoneda(rc.editando.precio)} · Margen ${Math.round(((rc.editando.precio - costo) / rc.editando.precio) * 100)}%`; }
-  else if (rc.tab === 'preps') t = `Costo de una preparación completa: ${rcMoneda(costo)}${rc.editando.rendimiento > 0 ? ` · ${rcMoneda(costo / rc.editando.rendimiento)} por ${RC_TXT[rc.editando.unidad] || rc.editando.unidad}` : ''}`;
+  else if (rc.tab === 'preps') t = `Costo de un preparado completo: ${rcMoneda(costo)}${rc.editando.rendimiento > 0 ? ` · ${rcMoneda(costo / rc.editando.rendimiento)} por ${RC_TXT[rc.editando.unidad] || rc.editando.unidad}` : ''}`;
   else t = `Efecto en el costo: ${costo >= 0 ? '+' : '−'}${rcMoneda(Math.abs(costo))}`;
   $('rc-ed-total').textContent = ls.length ? t : '';
   acActualizar();
@@ -328,8 +406,8 @@ function rcTotal() {
 function rcAbrirEditor(x) {
   rc.editando = x;
   const tab = rc.tab;
-  $('rc-ed-titulo').textContent = (tab === 'extras' ? 'Receta del modificador · ' : tab === 'preps' ? 'Preparación · ' : 'Receta · ') + (tab === 'extras' ? (x.grupo ? x.grupo + ' ' : '') + x.nombre : x.nombre);
-  $('rc-ed-sub').textContent = tab === 'platillos' ? 'Insumos que gasta UNA porción, en la unidad que quieras (g, ml, piezas…). La merma es opcional.' : tab === 'preps' ? `Ingredientes de UNA preparación completa, que rinde ${x.rendimiento ?? '?'} ${RC_TXT[x.unidad] || x.unidad}. Los platillos la usan por porciones.` : '«Suma» agrega insumos (con queso: +20 g de queso). «Resta» quita lo que la receta del platillo llevaba (sin cebolla: −10 g de cebolla).';
+  $('rc-ed-titulo').textContent = (tab === 'extras' ? 'Receta del modificador · ' : tab === 'preps' ? 'Preparado · ' : 'Receta · ') + (tab === 'extras' ? (x.grupo ? x.grupo + ' ' : '') + x.nombre : x.nombre);
+  $('rc-ed-sub').textContent = tab === 'platillos' ? 'Insumos que gasta UNA porción, en la unidad que quieras (g, ml, piezas…). La merma es opcional.' : tab === 'preps' ? `Ingredientes de UNO de estos preparados completo, que rinde ${x.rendimiento ?? '?'} ${RC_TXT[x.unidad] || x.unidad}. Los platillos lo usan por porciones.` : '«Suma» agrega insumos (con queso: +20 g de queso). «Resta» quita lo que la receta del platillo llevaba (sin cebolla: −10 g de cebolla).';
   const suc = $('rc-ed-suc'); const sn = rc.suc ? rc.datos.sucursales.find((s) => s.id === rc.suc)?.nombre : null;
   suc.hidden = !(tab === 'platillos' && sn);
   if (!suc.hidden) suc.textContent = x.propia ? `Receta propia de ${sn}: reemplaza a la general solo ahí.` : `Estás creando una receta propia para ${sn}; mientras no la guardes se usa la general.`;
@@ -408,7 +486,7 @@ const rcImp = montarImportador($('imp-recetas'), {
   pintarFinal: (r, c) => {
     const det = r.detalle || [];
     const items = [
-      ...det.map((d) => ({ nombre: d.nombre, grupo: d.estado === 'guardada' ? (d.tipo === 'preparacion' ? 'Preparaciones' : 'Platillos') : 'No se guardaron', accion: d.estado === 'guardada' ? 'crear' : 'error', meta: `${d.ingredientes} ingrediente${d.ingredientes === 1 ? '' : 's'}`, errores: d.motivo ? [d.motivo] : [] })),
+      ...det.map((d) => ({ nombre: d.nombre, grupo: d.estado === 'guardada' ? (d.tipo === 'preparacion' ? 'Preparados' : 'Platillos') : 'No se guardaron', accion: d.estado === 'guardada' ? 'crear' : 'error', meta: `${d.ingredientes} ingrediente${d.ingredientes === 1 ? '' : 's'}`, errores: d.motivo ? [d.motivo] : [] })),
       ...r.errores.map((e) => ({ nombre: `Fila ${e.fila}`, grupo: 'Filas que no se leyeron', accion: 'error', errores: [e.mensaje] })),
     ];
     impResultadoFinal(c, {
@@ -421,7 +499,7 @@ const rcImp = montarImportador($('imp-recetas'), {
     const b = el('button', 'btn', 'Ver recetas'); b.type = 'button'; b.addEventListener('click', () => dlgImp.close());
     return { botones: [b] };
   },
-  alImportar: async (r) => { await rcCargar(); rcPintar(); avisar(`Listo: ${r.platillos} receta${r.platillos === 1 ? '' : 's'}${r.preparaciones ? `, ${r.preparaciones} preparación(es)` : ''}${r.insumos_creados ? `, ${r.insumos_creados} insumo(s) nuevo(s)` : ''}${r.omitidos.length ? ` · ${r.omitidos.length} omitido(s)` : ''}`); },
+  alImportar: async (r) => { await rcCargar(); rcPintar(); avisar(`Listo: ${r.platillos} receta${r.platillos === 1 ? '' : 's'}${r.preparaciones ? `, ${r.preparaciones} preparado(s)` : ''}${r.insumos_creados ? `, ${r.insumos_creados} insumo(s) nuevo(s)` : ''}${r.omitidos.length ? ` · ${r.omitidos.length} omitido(s)` : ''}`); },
 });
 $('rc-importar').addEventListener('click', () => { $('menu-importar-rc').open = false; rcImp.reiniciar(); dlgImp.showModal(); });
 {
@@ -444,7 +522,7 @@ function rciPintar(v, c) {
   for (const p of v.platillos) {
     const f = el('div', 'rc-fila');
     f.append(el('span', 'rc-nombre', p.nombre + (p.sucursal ? ` · ${p.sucursal}` : '')), el('span', 'chip', `${p.ingredientes} ingrediente${p.ingredientes === 1 ? '' : 's'}`));
-    if (p.estado === 'ok') f.append(el('span', 'chip ex-res todos', `→ ${p.destino.tipo === 'preparacion' ? 'Preparación' : 'Platillo'} «${p.destino.nombre}»`));
+    if (p.estado === 'ok') f.append(el('span', 'chip ex-res todos', `→ ${p.destino.tipo === 'preparacion' ? 'Preparado' : 'Platillo'} «${p.destino.nombre}»`));
     else {
       const s = el('select'); s.append(new Option(p.estado === 'dudoso' ? 'No estoy seguro: elige…' : p.estado === 'repetido' ? 'Hay varios iguales: elige…' : 'No existe: omitir', '0'));
       const opciones = p.opciones.length ? p.opciones : [];

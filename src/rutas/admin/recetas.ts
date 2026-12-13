@@ -66,6 +66,10 @@ export async function rutasAdminRecetas(app: FastifyInstance): Promise<void> {
           cfg: await leerCfgInv(c),
           envases_estado: await envasesEstado(c.nid),
           sucursales,
+          // listas para crear desde Recetas (platillo, preparado, modificador) sin salir de la pantalla
+          categorias_menu: (await filas('SELECT id, nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, id', [nid])).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']) })),
+          categorias_insumo: (await filas('SELECT nombre FROM inv_categorias WHERE negocio_id = ? ORDER BY nombre', [nid])).map((x) => String(x['nombre'])),
+          tipos_extra: (await filas('SELECT nombre FROM extra_grupos WHERE negocio_id = ? ORDER BY orden, nombre', [nid])).map((x) => String(x['nombre'])),
           insumos: insumos.map((i) => ({ id: Number(i['id']), nombre: i['nombre'], categoria: i['categoria'] ?? null, unidad: i['unidad'], costo: Number(i['costo']), preparacion: Number(i['preparacion']) === 1, merma_pct: Number(i['merma_pct']), rendimiento: i['rendimiento'] === null ? null : Number(i['rendimiento']), pieza_gramos: i['pieza_gramos'] === null ? null : Number(i['pieza_gramos']), densidad: i['densidad'] === null ? null : Number(i['densidad']), equiv: leerEquiv(i['equiv']), lineas: (prep.get(Number(i['id'])) ?? []).map((l) => ({ insumo_id: l.insumo, cantidad: l.cantidad, unidad: l.unidad, merma: l.merma })) })),
           platillos: prods.map((p) => { const ls = rp.get(Number(p['id'])) ?? []; const precio = Number(p['precio']); const costo = costoDe(ls); return { id: Number(p['id']), nombre: p['nombre'], precio, categoria_id: Number(p['categoria_id']), categoria: p['categoria'], lineas: ls, por_sucursal: rs.get(Number(p['id'])) ?? {}, costo, margen: ls.length && precio > 0 ? Math.round(((precio - costo) / precio) * 100) : null }; }),
           extras: exs.map((x) => ({ id: Number(x['id']), nombre: x['nombre'], grupo: x['grupo'] ?? null, sucursal_id: x['sucursal_id'] === null ? null : Number(x['sucursal_id']), lineas: re.get(Number(x['id'])) ?? [] })),
