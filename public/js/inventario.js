@@ -1,6 +1,6 @@
 /* Inventario y proveedores (módulo opcional, solo aparece si la plataforma lo activó para la empresa). Se carga después de admin.js. */
 const dlgInventario = $('dlg-inventario');
-const inv = { datos: null, sucursal: null, sucs: [], tab: 'existencias', pagina: 'existencias', sucursales: [] };
+const inv = { datos: null, sucursal: null, sucs: [], q: '', tab: 'existencias', pagina: 'existencias', sucursales: [] };
 /* Cada página del grupo «Inventario» del menú muestra sus propias pestañas (si son más de una). */
 const INV_PAGINAS = {
   existencias: { titulo: 'Existencias', boton: 'btn-inv-existencias', tabs: ['existencias', 'caducidad'], kpi: true },
@@ -192,9 +192,12 @@ function pintarInventario() {
     if (inv.cat && !d.categorias.includes(inv.cat) && inv.cat !== '__sin') inv.cat = '';
     const fs = selector([['', 'Todas las categorías'], ...d.categorias.map((k) => [k, k]), ['__sin', 'Sin categoría']], inv.cat || '');
     fs.addEventListener('change', () => { inv.cat = fs.value; pintarInventario(); });
-    const fb = el('div', 'inv-filtro'); fb.append(el('small', '', 'Categoría:'), fs); c.append(fb);
+    const bq = entrada('search', inv.q || '', { placeholder: 'Buscar insumo' }); bq.className = 'inv-buscar';
+    bq.addEventListener('input', () => { inv.q = bq.value; const pos = bq.selectionStart; pintarInventario(); const nb = document.querySelector('#inv-contenido .inv-buscar'); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); } });
+    const fb = el('div', 'inv-filtro'); fb.append(bq, fs); c.append(fb);
     if (inv.cat) dv = { ...d, insumos: d.insumos.filter((i) => (inv.cat === '__sin' ? !i.categoria : i.categoria === inv.cat)) };
   }
+  if (inv.q && ['existencias', 'insumos', 'compras', 'mermas'].includes(inv.tab)) { const t = inv.q.toLowerCase(); dv = { ...dv, insumos: dv.insumos.filter((i) => i.nombre.toLowerCase().includes(t)) }; }
   ({ existencias: tabExistencias, insumos: tabInsumos, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, preparados: tabPreparados, movimientos: tabMovimientos, caducidad: tabCaducidad })[inv.tab](c, dv);
 }
 
@@ -499,12 +502,16 @@ function tipInv(texto) { const t = el('span', 'tip', 'i'); t.dataset.tip = texto
 
 function tabExistencias(c, d) {
   const nomI = (i) => { const n = el('span'); n.append(i.nombre); if (i.fuera_temporada) n.append(el('small', 'inv-temp', ' · fuera de temporada')); if (i.sku) n.append(el('small', 'inv-est', ' · ' + i.sku)); return n; };
+  const varias = inv.sucs.length > 1;
+  const sucs = inv.sucursales.filter((x) => inv.sucs.includes(String(x.id)));
+  const fcad = (i) => (i.proxima_caducidad ? new Date(i.proxima_caducidad + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—');
   const filas = d.insumos.map((i) => [
     nomI(i), i.ubicacion || '—',
-    el('span', i.bajo ? 'inv-bajo' : '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]),
-    i.minimo ? num(i.minimo) : '—', dinero.format(i.costo), dinero.format(Math.max(i.existencia, 0) * i.costo), i.proxima_caducidad ? new Date(i.proxima_caducidad + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—',
+    ...(varias ? sucs.map((x) => num((i.por_sucursal || {})[String(x.id)] ?? 0)) : []),
+    el('strong', i.bajo ? 'inv-bajo' : '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]),
+    i.minimo ? num(i.minimo * (varias ? sucs.length : 1)) : '—', dinero.format(i.costo), dinero.format(Math.max(i.existencia, 0) * i.costo), fcad(i),
   ]);
-  if (!inv.corr) c.append(filas.length ? tabla(['Insumo', 'Ubicación', 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
+  if (!inv.corr) c.append(filas.length ? tabla(['Insumo', 'Ubicación', ...(varias ? sucs.map((x) => x.nombre) : []), varias ? 'Total' : 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
   if (inv.corr) c.append(...panelCorreccion(d));
 }
 
@@ -939,13 +946,21 @@ function pintarSelectorSucursales() {
   fila.hidden = inv.sucursales.length < 2;
   if (fila.hidden) return;
   let previo = [...inv.sucs];
+  const chips = el('span', 'inv-chips'), aviso = el('small', 'inv-suc-aviso');
+  const marcar = () => {
+    const n = inv.sucursales.filter((x) => inv.sucs.includes(String(x.id)));
+    chips.replaceChildren(...n.map((x) => el('span', 'inv-chip', x.nombre)));
+    aviso.textContent = n.length > 1 ? 'Para corregir, comprar o registrar mermas deja marcada solo una' : '';
+  };
   const lp = listaPadre('Todas las sucursales', inv.sucursales.map((s) => ({ valor: String(s.id), nombre: s.nombre + (s.principal ? ' (principal)' : ''), marcado: inv.sucs.includes(String(s.id)) })), () => {
     const sel = lp.checks.filter((x) => x.input.checked).map((x) => String(x.valor));
     if (!sel.length) { for (const x of lp.checks) x.input.checked = previo.includes(String(x.valor)); lp.resumen(); return; }   // siempre queda al menos una
-    previo = sel; inv.sucs = sel; inv.sucursal = sel[0];
+    previo = sel; inv.sucs = sel; inv.sucursal = sel[0]; marcar();
     cargarInventario().catch((x) => invError(x.message));
   }, { resumen: (n, cs) => (n === cs.length ? 'todas' : null) });
-  fila.append(lp.el);
+  lp.el.classList.add('inv-suc-lista');
+  marcar();
+  fila.append(el('span', 'inv-viendo', 'Viendo'), lp.el, chips, aviso);
 }
 /** Las pantallas que registran algo (compras, mermas, movimientos, producción) trabajan con una sola sucursal. */
 const SOLO_UNA = ['compras', 'mermas', 'movimientos', 'preparados'];

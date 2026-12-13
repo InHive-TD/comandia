@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612131221">
+  <link rel="stylesheet" href="../css/admin.css?v=202612131355">
   <link rel="stylesheet" href="../css/tablero.css?v=202612131100">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -761,7 +761,6 @@
   <dialog id="dlg-inventario" class="pagina">
     <div class="formulario dialogo">
       <h2 id="inv-titulo">Inventario</h2>
-      <div id="inv-suc-fila" hidden></div>
       <p id="inv-catalogo-aviso" class="ayuda" hidden>Como gerente puedes registrar compras, mermas y conteos de tu sucursal. Los proveedores los edita el administrador de la empresa.</p>
       <div id="inv-tabs" class="inv-tabs">
         <button class="btn chico" data-tab="existencias" type="button">Existencias</button>
@@ -772,6 +771,7 @@
         <button class="btn chico" data-tab="movimientos" type="button">Movimientos</button>
         <button class="btn chico primario" id="inv-corregir" type="button" hidden style="margin-left:auto">Corregir existencia</button>
       </div>
+      <div id="inv-suc-fila" class="inv-suc-fila" hidden></div>
       <div id="inv-contenido"></div>
       <p id="inv-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="inv-cerrar" class="btn" type="button">Cerrar</button></div>
@@ -1413,9 +1413,9 @@
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612131221"></script>
+  <script src="../js/admin.js?v=202612131353"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
-  <script src="../js/inventario.js?v=202612131221"></script>
+  <script src="../js/inventario.js?v=202612131353"></script>
   <script src="../js/jornada.js?v=202612131100"></script>
   <script src="../js/recetas.js?v=202612131144"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>

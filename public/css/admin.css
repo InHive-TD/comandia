@@ -1612,3 +1612,24 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .inv-corr-barra .inv-check { display: inline-flex; align-items: center; gap: .3rem; margin: 0; }
 .inv-corr-barra .inv-check input { width: auto; margin: 0; }
 .inv-corr-barra .btn { width: auto; }
+
+/* Inventario · barra «Viendo» (sucursales) y buscador */
+.inv-suc-fila { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .7rem; border: 1px solid #e3e3e3; border-radius: 10px; padding: .4rem .7rem; margin: 0 0 .8rem; }
+.inv-suc-fila:not([hidden]) { display: flex; }
+.inv-viendo { color: #666; font-size: .9rem; }
+.inv-suc-lista { flex: 0 1 22rem; margin: 0; }
+.inv-chips { display: inline-flex; flex-wrap: wrap; gap: .3rem; }
+.inv-chip { background: #eef3fb; color: #1a56b0; border-radius: 999px; padding: .1rem .65rem; font-size: .82rem; }
+.inv-suc-aviso { color: #666; margin-left: auto; }
+.inv-filtro { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.inv-filtro .inv-buscar { flex: 1; min-width: 10rem; }
+@media (max-width: 700px) {
+  #dlg-inventario .dialogo { min-width: 0; max-width: 100%; }
+  #inv-contenido { overflow-x: auto; max-width: 100%; }
+  #inv-contenido table { white-space: nowrap; }
+  .inv-resumen { grid-template-columns: 1fr 1fr; }
+  #inv-contenido table td:first-child, #inv-contenido table th:first-child { position: sticky; left: 0; background: #fff; }
+  .inv-suc-lista { flex-basis: 100%; }
+  .inv-suc-aviso { margin-left: 0; }
+}
+.inv-filtro .inv-buscar { padding: .5rem .7rem; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
