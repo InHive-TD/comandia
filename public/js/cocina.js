@@ -649,6 +649,7 @@ function comanda(o, carril = '') {
   }
   const lista = el('div', 'com-items');
   let platoVisto = 0;
+  const bloquesCombo = new Map();   // las piezas de un combo van juntas, dentro de un marco naranja
   for (const i of fusionarCombos(o.items)) {
     const oculto = !verTodos && i.estado === 'listo' && nListos < o.items.length;
     if (rotular && i.plato !== platoVisto) {
@@ -659,7 +660,18 @@ function comanda(o, carril = '') {
         lista.append(el('h4', 'plato-cab' + (listos === delPlato.length ? ' completo' : '') + (i.llevar ? ' llevar' : ''), `Plato ${i.plato} · ${listos}/${delPlato.length} listos` + (i.llevar ? ' · 🥡 LLEVAR' : '')));
       }
     }
-    if (!oculto && (!completo || verTodos)) lista.append(filaItem(o, i));
+    if (!oculto && (!completo || verTodos)) {
+      if (i.combo) {
+        let bl = bloquesCombo.get(i.combo);
+        if (!bl) {
+          bl = el('div', 'combo-bloque');
+          const n = new Set(o.items.filter((x) => x.combo === i.combo).map((x) => x.combo_grupo)).size;
+          bl.append(el('div', 'combo-bloque-cab', `${n}× ${i.combo}`));
+          bloquesCombo.set(i.combo, bl); lista.append(bl);
+        }
+        bl.append(filaItem(o, i));
+      } else lista.append(filaItem(o, i));
+    }
   }
   if (lista.childNodes.length) c.append(lista);
 
@@ -730,10 +742,6 @@ function filaItem(o, i) {
   if (!i.mio) {
     const e = estaciones.find((x) => x.id === i.estacion_id);
     b.append(el('span', 'parrilla-etiqueta', i.parrilla || (e ? e.nombre : '')));
-  }
-  if (i.combo) {
-    const n = new Set((i._fusion || [i]).map((x) => x.combo_grupo)).size;
-    const e = el('span', 'combo-etq', n > 1 ? `Combo ×${n}` : 'Combo'); e.title = i.combo; b.append(e);
   }
   if (i.notas) b.append(el('span', 'nota', `“${i.notas}”`));
 
