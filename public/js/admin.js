@@ -4999,7 +4999,7 @@ function promoTarjeta(p) {
   // «Qué entra»: dos desplegables colapsados, Conjuntos y Categorías y platillos (el árbol: categoría → platillo → modificadores)
   const quienD = el('details', 'desplegable promo-entra'); const qs = el('summary'); const qt = el('span', 'desp-titulo', 'Categorías y platillos'); const qr = el('span', 'desp-resumen ayuda');
   qs.append(qt, qr); quienD.append(qs);
-  const qc = el('div', 'desp-cuerpo'); qc.append(arbol.el); if (excluidos) qc.append(el('p', 'ayuda', `${excluidos} platillo${excluidos === 1 ? '' : 's'} con opciones obligatorias no se muestra${excluidos === 1 ? '' : 'n'}: todavía no pueden ir dentro de un combo.`)); quienD.append(qc);
+  const qc = el('div', 'desp-cuerpo'); qc.append(arbol.el); quienD.append(qc);
   const resEntra = () => {
     const v = arbol.leer(), nc = v.categorias.length, np = v.productos.length;
     const partes = [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean);
@@ -5106,14 +5106,13 @@ function comboEspacio(e, cambio, quitar) {
   const cab = el('div', 'cb-espacio-cab'); cab.append(campo('Espacio', nombre, 'El nombre que verá quien arma el combo. Con un solo platillo a elegir, ese platillo va fijo.'), campo('Piezas', cant, 'Cuántas piezas elige el cliente en este espacio (ej. 3 tacos).'), quita);
 
   // Categorías y platillos: el mismo árbol de Conjuntos y Promociones (sin modificadores, que los combos todavía no limitan)
-  const prods = comboDatos.productos.filter((p) => !p.no_combo).map((p) => ({ ...p, modificadores: [] }));
-  const excluidos = comboDatos.productos.filter((p) => p.no_combo).length;
+  const prods = comboDatos.productos.map((p) => ({ ...p, modificadores: [], bloqueado: p.no_combo ? 'Este platillo exige elegir una opción (modificador obligatorio) y todavía no puede ir dentro de un combo.' : '' }));
   const extras = new Map((e.opciones || []).filter((o) => o.extra).map((o) => [o.producto_id, o.extra]));
   const arbol = cnArbol(comboDatos.categorias, prods, [], (e.opciones || []).map((o) => o.producto_id), {}, () => { pintaExtras(); cambio(); });
-  const elegidos = () => { const v = arbol.leer(); const ids = new Set(v.productos); for (const c of v.categorias) for (const p of prods) if (p.categoria_id === c) ids.add(p.id); return prods.filter((p) => ids.has(p.id)); };
+  const elegidos = () => { const v = arbol.leer(); const ids = new Set(v.productos); for (const c of v.categorias) for (const p of prods) if (p.categoria_id === c) ids.add(p.id); return prods.filter((p) => ids.has(p.id) && !p.bloqueado); };
   const quienD = el('details', 'desplegable promo-entra'); const qs = el('summary'); const qr = el('span', 'desp-resumen ayuda');
   qs.append(el('span', 'desp-titulo', 'Categorías y platillos'), qr); quienD.append(qs);
-  const qc = el('div', 'desp-cuerpo'); qc.append(arbol.el); if (excluidos) qc.append(el('p', 'ayuda', `${excluidos} platillo${excluidos === 1 ? '' : 's'} con opciones obligatorias no se muestra${excluidos === 1 ? '' : 'n'}: todavía no pueden ir dentro de un combo.`)); quienD.append(qc);
+  const qc = el('div', 'desp-cuerpo'); qc.append(arbol.el); quienD.append(qc);
   const conjOps = (comboDatos.conjuntos || []).map((x) => [x.id, x.nombre]);
   const conj = promoLista('Conjuntos', conjOps, e.conjuntos || [], conjOps.length ? 'Ninguno' : 'Aún no hay conjuntos (menú Conjuntos)', cambio);
   conj.el.querySelector('.desp-titulo').append(tip('Se suman los platillos del conjunto (con la lista que tenga en cada sucursal). Útil para que «Tacos» o «Bebidas» se actualicen solos en todos los combos.'));
@@ -5382,11 +5381,12 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
         nodo.append(cuerpoMods);
       } else {
         nodo = el('label', 'lote-op'); nodo.append(x, el('span', '', p.nombre));
+        if (p.bloqueado) { x.disabled = true; nodo.title = p.bloqueado; nodo.classList.add('cn-fijo'); nodo.append(el('span', 'chip', 'No disponible')); }
       }
       x.addEventListener('change', () => {
         descomponer();
         if (x.checked) sp.add(p.id); else { sp.delete(p.id); sm.delete(p.id); }
-        if (platillos.every((q) => sp.has(q.id) && !(sm.get(q.id) || new Set()).size)) { sc.add(c.id); for (const q of platillos) sp.delete(q.id); }   // todos marcados = categoría completa
+        if (platillos.filter((q) => !q.bloqueado).every((q) => sp.has(q.id) && !(sm.get(q.id) || new Set()).size)) { sc.add(c.id); for (const q of platillos) sp.delete(q.id); }   // todos marcados = categoría completa
         pintar(); cambio();
       });
       cuerpo.append(nodo); return { p, x, chipP, cuerpoMods };
@@ -5401,7 +5401,7 @@ function cnArbol(cats, prods, selCats, selProds, selMods, cambio) {
       for (const { p, x, chipP, cuerpoMods } of casillas) {
         const lim = sm.get(p.id) || new Set();
         const elegido = completa || sp.has(p.id);
-        x.checked = elegido;
+        x.checked = elegido && !p.bloqueado;
         const marcados = new Set(elegido ? [...visibles(p, p.modificadores || []), ...(p.modificadores || []).filter((m) => m.defecto).map((m) => m.id)] : []);
         if (chipP) {
           const nombres = (p.modificadores || []).filter((m) => lim.has(m.id)).map((m) => m.nombre);
