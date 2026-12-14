@@ -6,7 +6,7 @@ const INV_PAGINAS = {
   existencias: { titulo: 'Existencias', boton: 'btn-inv-existencias', tabs: ['existencias', 'caducidad'], kpi: true },
   insumos: { titulo: 'Insumos', boton: 'btn-inv-insumos', tabs: ['insumos'], kpi: false },
   preparados: { titulo: 'Preparados', boton: 'btn-inv-preparados', tabs: ['preparados'], kpi: false },
-  proveedores: { titulo: 'Proveedores y compras', boton: 'btn-inv-proveedores', tabs: ['compras', 'proveedores'], kpi: false },
+  proveedores: { titulo: 'Proveedores y compras', boton: 'btn-inv-proveedores', tabs: ['porcomprar', 'compras', 'proveedores'], kpi: false },
   mermas: { titulo: 'Mermas y movimientos', boton: 'btn-inv-mermas', tabs: ['mermas', 'movimientos'], kpi: true },
 };
 /* Unidades estándar con su grupo: se pueden convertir entre sí dentro del mismo grupo (g↔kg, ml↔L…). Las propias de la empresa van aparte. */
@@ -189,7 +189,7 @@ function pintarInventario() {
   if (pg.kpi) c.append(res);
   // Filtro por categoría de insumo (se comparte entre existencias, insumos, compras y mermas)
   let dv = d;
-  if (['existencias', 'compras', 'mermas'].includes(inv.tab) && d.categorias.length) {
+  if (['existencias', 'mermas'].includes(inv.tab) && d.categorias.length) {
     if (inv.cat && !d.categorias.includes(inv.cat) && inv.cat !== '__sin') inv.cat = '';
     const fs = selector([['', 'Todas las categorías'], ...d.categorias.map((k) => [k, k])], inv.cat || '');
     fs.addEventListener('change', () => { inv.cat = fs.value; pintarInventario(); });
@@ -198,8 +198,8 @@ function pintarInventario() {
     const fb = el('div', 'inv-filtro'); fb.append(bq, fs); c.append(fb);
     if (inv.cat) dv = { ...d, insumos: d.insumos.filter((i) => (inv.cat === '__sin' ? !i.categoria : i.categoria === inv.cat)) };
   }
-  if (inv.q && ['existencias', 'compras', 'mermas'].includes(inv.tab)) { const t = inv.q.toLowerCase(); dv = { ...dv, insumos: dv.insumos.filter((i) => i.nombre.toLowerCase().includes(t)) }; }
-  ({ existencias: tabExistencias, insumos: tabInsumos, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, preparados: tabPreparados, movimientos: tabMovimientos, caducidad: tabCaducidad })[inv.tab](c, dv);
+  if (inv.q && ['existencias', 'mermas'].includes(inv.tab)) { const t = inv.q.toLowerCase(); dv = { ...dv, insumos: dv.insumos.filter((i) => i.nombre.toLowerCase().includes(t)) }; }
+  ({ existencias: tabExistencias, insumos: tabInsumos, porcomprar: tabPorComprar, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, preparados: tabPreparados, movimientos: tabMovimientos, caducidad: tabCaducidad })[inv.tab](c, dv);
 }
 
 /* Equivalencias dentro de una familia (peso, volumen, conteo). Una unidad propia no convierte con nada. */
@@ -945,40 +945,98 @@ function abrirImportarInsumos() {
 }
 
 /** Categorías de insumos (carnes, abarrotes…): se usan al filtrar existencias, compras, mermas y proveedores. */
-function tabCompras(c, d) {
-  const n = el('details', 'inv-nuevo'); n.open = !d.compras.length; n.append(el('summary', '', '+ Registrar compra'));
+/* ───────── Proveedores y compras: Por comprar · Compras · Proveedores ───────── */
+const fechaCorta = (f) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+const ETQ_COMPRA = { pedida: 'Pendiente', recibida: 'Recibida', cancelada: 'Cancelada' };
+
+/** «Por comprar»: lo que ya bajó de su mínimo, agrupado por proveedor, con cuánto pedir y cuánto costaría. */
+function tabPorComprar(c, d) {
+  const bajos = d.insumos.filter((i) => i.bajo && !i.preparacion);
+  c.append(el('p', 'ayuda', 'Lo que ya bajó de su mínimo, agrupado por proveedor. Ajusta cuánto pedir y crea el pedido: queda como compra pendiente hasta que llegue.'));
+  if (!bajos.length) { c.append(el('p', 'ayuda ins-vacio', 'Nada por comprar: ningún insumo está por debajo de su mínimo. El mínimo se define en cada insumo («Avísame cuando queden menos de…»).')); return; }
+  const grupos = new Map();
+  for (const i of bajos) { const k = i.proveedor_id ? Number(i.proveedor_id) : 0; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); }
+  const orden = [...grupos.keys()].sort((a, b) => (a === 0) - (b === 0) || String(d.proveedores.find((p) => p.id === a)?.nombre).localeCompare(String(d.proveedores.find((p) => p.id === b)?.nombre)));
+  for (const k of orden) {
+    const prov = d.proveedores.find((p) => p.id === k) || null;
+    const lista = grupos.get(k);
+    const caja = el('div', 'pc-prov');
+    const cab = el('div', 'pc-cab'); const tit = el('b', '', prov ? prov.nombre : 'Sin proveedor asignado');
+    const dat = el('span', 'ayuda', prov ? [prov.dias_entrega ? 'entrega en ' + prov.dias_entrega + ' día(s)' : 'entrega el mismo día', prov.minimo_compra > 0 ? 'compra mínima ' + dinero.format(prov.minimo_compra) : ''].filter(Boolean).join(' · ') : 'Asígnales uno en Insumos (campo «Proveedor habitual») o crea el pedido sin proveedor.');
+    const aviso = el('span', 'pc-aviso');
+    cab.append(tit, dat, aviso); caja.append(cab);
+    const th = el('div', 'pc-fila pc-th'); for (const t of ['Insumo', 'Hay', 'Mínimo', 'Pedir', 'Costo']) th.append(el('span', '', t)); caja.append(th);
+    const filas = [];
+    const total = el('b', '', ''); const btn = boton('Crear pedido', () => {}, 'principal chico');
+    const calcula = () => {
+      let t = 0, n = 0;
+      for (const f of filas) { const q = Number(f.cant.value) || 0; const m = f.on.checked ? q * (f.i.costo || 0) : 0; if (f.on.checked && q > 0) n++; t += m; f.costo.textContent = f.on.checked && q > 0 ? dinero.format(q * (f.i.costo || 0)) : '—'; }
+      total.textContent = dinero.format(t);
+      const falta = prov && prov.minimo_compra > 0 ? prov.minimo_compra - t : 0;
+      aviso.className = 'pc-aviso ' + (falta > 0 ? 'w' : 'ok'); aviso.textContent = prov && prov.minimo_compra > 0 ? (falta > 0 ? 'Faltan ' + dinero.format(falta) + ' para el mínimo' : 'Alcanza el mínimo') : '';
+      btn.disabled = n === 0;
+    };
+    for (const i of lista) {
+      const sug = Math.max(0, r6(Math.max((i.minimo || 0) * 2 - i.existencia, i.minimo || 0)));
+      const on = entrada('checkbox', ''); on.checked = true;
+      const cant = entrada('number', sug, { min: 0, step: 'any' }); cant.className = 'pc-cant';
+      const costo = el('span', 'pc-costo');
+      const f = el('div', 'pc-fila');
+      const n1 = el('label', 'pc-ins'); n1.append(on, document.createTextNode(' ' + i.nombre));
+      const pedir = el('span', 'pc-pedir'); pedir.append(cant, el('small', '', ' ' + UNIDAD_TXT[i.unidad]));
+      f.append(n1, el('span', '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]), el('span', '', num(i.minimo) + ' ' + UNIDAD_TXT[i.unidad]), pedir, costo);
+      on.addEventListener('change', calcula); cant.addEventListener('input', calcula);
+      filas.push({ i, on, cant, costo }); caja.append(f);
+    }
+    const pie = el('div', 'pc-pie'); pie.append(el('span', 'ayuda', 'Total estimado'), total, btn);
+    btn.addEventListener('click', () => {
+      const items = filas.filter((f) => f.on.checked && Number(f.cant.value) > 0).map((f) => ({ insumo_id: f.i.id, cantidad: Number(f.cant.value), costo: f.i.costo || 0 }));
+      if (!items.length) return;
+      inv.tab = 'compras';
+      invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: k || '', recibir: false, referencia: '', items }, 'Pedido creado: quedó en Compras como pendiente');
+    });
+    caja.append(pie); calcula(); c.append(caja);
+  }
+}
+
+/** Formulario de una compra nueva (insumos, cantidades, presentación, costo y caducidad; flete, descuento e IVA). */
+function formCompra(d) {
+  const f = el('div', 'ins-form cm-form');
   const prov = selectorProveedor(d, '');
   const ref = entrada('text', '', { maxLength: 60, placeholder: 'Folio o nota del proveedor' });
   const rec = entrada('checkbox', ''); rec.checked = true;
+  const th = el('div', 'inv-linea cm-th'); for (const t of ['Insumo', 'Cantidad', 'Presentación', 'Costo', 'Caduca', '']) th.append(el('span', '', t));
   const lineas = el('div', 'inv-lineas');
   const agregarLinea = () => {
     const ins = selector(d.insumos.map((i) => [i.id, i.nombre + ' (' + UNIDAD_TXT[i.unidad] + ')']), d.insumos[0]?.id);
-    const cant = entrada('number', '', { min: 0, step: '0.001', placeholder: 'Cantidad' });
-    const cos = entrada('number', '', { min: 0, step: '0.01', placeholder: 'Costo unitario' });
+    const cant = entrada('number', '', { min: 0, step: '0.001', placeholder: '0' });
+    const cos = entrada('number', '', { min: 0, step: '0.01', placeholder: '$' });
     const pres = el('select');
     const cad = entrada('date', '', { title: 'Fecha de caducidad (opcional)' }); cad.setAttribute('aria-label', 'Fecha de caducidad');
     const sel = () => d.insumos.find((x) => String(x.id) === ins.value);
-    // Opciones de compra: la unidad madre, otras unidades de su familia y las presentaciones (caja, costal…). Todo se convierte a unidad madre al guardar.
     const opciones = () => {
       const i = sel(); pres.replaceChildren(); if (!i) return [];
       const o = [{ v: 'u:' + i.unidad, t: UNIDAD_TXT[i.unidad], k: 1, costoK: 1 }];
       for (const u of Object.keys(U_FACTOR)) { const k = uConv(u, i.unidad); if (u !== i.unidad && Number.isFinite(k)) o.push({ v: 'u:' + u, t: UNIDAD_TXT[u], k, costoK: k }); }
-      for (const pr of i.presentaciones || []) o.push({ v: 'p:' + pr.id, t: pr.nombre + (pr.marca ? ' ' + pr.marca : '') + ' (' + (presTexto(JSON.parse(pr.detalle || 'null') || { n: pr.factor, u: i.unidad }) ) + ')', k: pr.factor, costoK: pr.factor, precio: pr.precio });
+      for (const pr of i.presentaciones || []) o.push({ v: 'p:' + pr.id, t: pr.nombre + (pr.marca ? ' ' + pr.marca : '') + ' (' + (presTexto(JSON.parse(pr.detalle || 'null') || { n: pr.factor, u: i.unidad })) + ')', k: pr.factor, costoK: pr.factor, precio: pr.precio, id: pr.id });
       for (const x of o) pres.append(new Option(x.t, x.v));
       return o;
     };
     let ops = opciones();
     const cur = () => ops.find((x) => x.v === pres.value) || ops[0];
-    const poner = () => { const i = sel(); const o = cur(); if (!i || !o) return; cos.value = o.precio > 0 ? o.precio : (i.costo ? r6(i.costo * o.costoK) : ''); cos.placeholder = 'Costo por ' + o.t.split(' (')[0]; };
+    const poner = () => { const i = sel(); const o = cur(); if (!i || !o) return; cos.value = o.precio > 0 ? o.precio : (i.costo ? r6(i.costo * o.costoK) : ''); cos.placeholder = '$'; };
     ins.addEventListener('change', () => { ops = opciones(); poner(); });
     pres.addEventListener('change', poner);
     poner();
-    const f = el('div', 'inv-linea'); f.append(ins, cant, pres, cos, cad, boton('✕', () => f.remove()));
-    f._v = () => { const o = cur(); const k = o ? o.k : 1; return { insumo_id: ins.value, cantidad: cant.value === '' ? '' : r6(Number(cant.value) * k), costo: cos.value === '' ? '' : r6(Number(cos.value) / k), caduca: cad.value || '', presentacion_id: pres.value.startsWith('p:') ? pres.value.slice(2) : '' }; };
-    f._poner = (insumoId, presId) => { ins.value = String(insumoId); ops = opciones(); if (presId) pres.value = 'p:' + presId; poner(); cant.focus(); };
-    lineas.append(f);
+    const fila = el('div', 'inv-linea'); fila.append(ins, cant, pres, cos, cad, boton('✕', () => fila.remove()));
+    fila._v = () => { const o = cur(); const k = o ? o.k : 1; return { insumo_id: ins.value, cantidad: cant.value === '' ? '' : r6(Number(cant.value) * k), costo: cos.value === '' ? '' : r6(Number(cos.value) / k), caduca: cad.value || '', presentacion_id: o && o.id ? o.id : '' }; };
+    fila._poner = (insumoId, presId) => { ins.value = String(insumoId); ops = opciones(); if (presId) pres.value = 'p:' + presId; poner(); cant.focus(); };
+    lineas.append(fila);
   };
-  if (d.insumos.length) agregarLinea(); else n.append(el('p', 'ayuda', 'Primero agrega insumos en Existencias.'));
+  const flete = entrada('number', '', { min: 0, step: '0.01', placeholder: '$ 0' });
+  const desc = entrada('number', '', { min: 0, step: '0.01', placeholder: '$ 0' });
+  const iva = entrada('number', '', { min: 0, max: 100, step: 'any', placeholder: 'Ej. 16' });
+  const cx = (t, tip, nodo) => { const l = el('label', 'ins-c'); const h = el('span', 'ins-cab'); h.append(t, tipInv(tip)); l.append(h, nodo); return l; };
   const sku = entrada('search', '', { placeholder: 'Escanea o escribe un SKU para agregar la línea' });
   sku.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return; e.preventDefault();
@@ -989,28 +1047,68 @@ function tabCompras(c, d) {
     invError(''); agregarLinea(); lineas.lastChild._poner(hit.i.id, hit.pr && hit.pr.id); sku.value = '';
     if (hit.pr && hit.pr.proveedor_id && !prov.value) prov.querySelector('select').value = String(hit.pr.proveedor_id);
   });
-  const flete = entrada('number', '', { min: 0, step: '0.01', placeholder: '$ 0' });
-  const desc = entrada('number', '', { min: 0, step: '0.01', placeholder: '$ 0' });
-  const iva = entrada('number', '', { min: 0, max: 100, step: 'any', placeholder: 'Ej. 16' });
-  const extra = el('details', 'ins-mas'); extra.append(el('summary', '', '＋ Flete, descuento e IVA'));
-  const gx = el('div', 'ins-mas-grid');
-  const cx = (t, tip, nodo) => { const l = el('label', 'ins-c'); const h = el('span', 'ins-cab'); h.append(t, tipInv(tip)); l.append(h, nodo); return l; };
-  gx.append(cx('Flete', 'Lo que pagaste por traerlo. Se reparte entre las líneas para que el costo real de cada insumo lo incluya.', flete), cx('Descuento', 'Descuento total de la compra. Baja el costo real de las líneas.', desc), cx('IVA acreditable incluido (%)', 'Si los precios que capturas ya traen IVA y lo acreditas, escribe el porcentaje: el costo real se calcula sin IVA.', iva));
-  extra.append(gx);
-  n.append(campo('Proveedor', prov), campo('Referencia', ref), sku, lineas, boton('+ Otra línea', agregarLinea), extra, el('label', 'casilla-int', ''));
-  n.lastChild.append(rec, document.createTextNode(' Ya llegó (sumar al inventario ahora)'));
-  n.append(boton('Guardar compra', async () => {
-    const items = [...lineas.children].map((f) => f._v()).filter((x) => x.cantidad !== '');
+  const fila1 = el('div', 'ins-fila'); const c1 = el('label', 'ins-c', 'Proveedor'); c1.append(prov); const c2 = el('label', 'ins-c', 'Folio o nota'); c2.append(ref); fila1.append(c1, c2);
+  const pie = el('div', 'ins-fila'); pie.append(cx('Flete', 'Lo que pagaste por traerlo. Se reparte entre las líneas para que el costo real de cada insumo lo incluya.', flete), cx('Descuento', 'Descuento total de la compra. Baja el costo real de las líneas.', desc), cx('IVA %', 'Si los precios ya incluyen IVA acreditable, escribe el porcentaje: el costo real del insumo se calcula sin IVA.', iva));
+  const ya = el('label', 'pc-ya'); ya.append(rec, document.createTextNode(' Ya llegó (sumar al inventario ahora) '), tipInv('Si lo desmarcas, la compra queda como pendiente y la recibes después con «Marcar como recibida».'));
+  f.append(fila1, sku, th, lineas, boton('＋ Insumo', () => { agregarLinea(); }, 'chico'), pie, ya);
+  if (d.insumos.length) agregarLinea(); else f.append(el('p', 'ayuda', 'Primero agrega insumos en Insumos.'));
+  f.guardar = async () => {
+    const items = [...lineas.children].map((x) => x._v()).filter((x) => x.cantidad !== '');
     if (!items.length) { invError('Agrega cantidades a la compra.'); return; }
     let provId; try { provId = await prov.resolver(); } catch (err) { invError(err.message); return; }
     invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: provId, referencia: ref.value, recibir: rec.checked, flete: flete.value, descuento: desc.value, iva_pct: iva.value, items }, 'Compra registrada');
-  }, 'btn principal'));
-  c.append(n);
-  const ETQ = { pedida: 'Pendiente', recibida: 'Recibida', cancelada: 'Cancelada' };
-  c.append(tabla(['Fecha', 'Proveedor', 'Referencia', 'Total', 'Estado', ''], d.compras.map((x) => [
-    new Date(x.fecha).toLocaleDateString('es-MX'), x.proveedor || '—', x.referencia || '—', dinero.format(x.total), ETQ[x.estado],
-    x.estado === 'pedida' ? (() => { const s = el('span'); s.append(boton('Recibir', () => invEnviar({ accion: 'compra_recibir', id: x.id }, 'Compra recibida')), boton('Cancelar', () => invEnviar({ accion: 'compra_cancelar', id: x.id }, 'Compra cancelada'))); return s; })() : '',
-  ])));
+  };
+  return f;
+}
+
+/** «Compras»: lista a la izquierda (pendientes, recibidas, canceladas) y el detalle o la compra nueva a la derecha. */
+function tabCompras(c, d) {
+  const S = inv.comp || (inv.comp = { sel: null, nuevo: false, q: '', f: 'todos', ab: { pedida: true, recibida: true } }); S.sucio = false;
+  const insNom = new Map(d.insumos.map((i) => [i.id, i]));
+  if (S.sel !== null && !d.compras.some((x) => x.id === S.sel)) S.sel = null;
+  if (S.sel === null && !S.nuevo) { const p = d.compras.find((x) => x.estado === 'pedida') || d.compras[0]; if (p) S.sel = p.id; else S.nuevo = true; }
+  const irA = async (fn) => { if (S.sucio && !(await confirmar('Tienes una compra sin guardar. ¿Descartarla?', { si: 'Descartar', peligro: true }))) return; S.sucio = false; fn(); };
+  const lista = listaMaestra({
+    S, placeholder: 'Buscar…', titBusca: 'Busca por proveedor o folio',
+    grupos: () => ['pedida', 'recibida', 'cancelada'].map((k) => ({ k, nombre: { pedida: 'Pendientes', recibida: 'Recibidas', cancelada: 'Canceladas' }[k], items: d.compras.filter((x) => x.estado === k) })).filter((g) => g.items.length || g.k === 'pedida'),
+    busqueda: (x) => `${x.proveedor || ''} ${x.referencia || ''}`,
+    fila: (x) => ({ n: fechaCorta(x.fecha) + ' · ' + (x.proveedor || 'Sin proveedor'), c: dinero.format(x.total) }),
+    sel: (x) => S.sel === x.id && !S.nuevo,
+    elegir: (x) => irA(() => { S.sel = x.id; S.nuevo = false; lista.pintar(); pintaEditor(); }),
+    vacio: 'Aún no hay compras. Crea la primera con «＋ Compra».', vacioGrupo: 'Sin compras pendientes.',
+    nuevo: { texto: '＋ Compra', tit: 'Registrar una compra', fn: () => irA(() => { S.nuevo = true; S.sel = null; lista.pintar(); pintaEditor(); }) },
+  });
+  const ed = el('div', 'ins-der'); const der = el('div', 'ins-der-col'); der.append(el('div', 'ins-barra'), ed);
+  function pintaEditor() {
+    ed.replaceChildren(); S.sucio = false;
+    if (S.nuevo) {
+      const form = formCompra(d);
+      const cab = cabEditor({ titulo: 'Nueva compra', descartar: () => irA(() => { S.nuevo = false; if (d.compras.length) S.sel = d.compras[0].id; lista.pintar(); pintaEditor(); }), guardar: () => form.guardar(), txtGuardar: 'Guardar compra' });
+      const marcar = () => { S.sucio = true; cab.marcar(true); };
+      form.addEventListener('input', marcar); form.addEventListener('change', marcar);
+      ed.append(cab, form); return;
+    }
+    const x = d.compras.find((k) => k.id === S.sel);
+    if (!x) { ed.append(el('p', 'ayuda ins-vacio', 'Elige una compra de la lista o crea una con «＋ Compra».')); return; }
+    const pend = x.estado === 'pedida';
+    const cab = cabEditor({
+      titulo: (x.proveedor || 'Sin proveedor') + ' · ' + fechaCorta(x.fecha),
+      extra: el('span', 'cm-est cm-' + x.estado, ETQ_COMPRA[x.estado]),
+      menu: pend ? [{ texto: 'Cancelar compra', fn: async () => { if (await confirmar('¿Cancelar esta compra? No suma nada al inventario.', { si: 'Cancelar compra', peligro: true })) invEnviar({ accion: 'compra_cancelar', id: x.id }, 'Compra cancelada'); } }] : null,
+      guardar: pend ? () => invEnviar({ accion: 'compra_recibir', id: x.id }, 'Compra recibida: sumada al inventario') : null, txtGuardar: 'Marcar como recibida',
+    });
+    ed.append(cab);
+    const info = el('p', 'ayuda', [x.referencia ? 'Folio: ' + x.referencia : '', x.recibida ? 'Recibida el ' + new Date(x.recibida).toLocaleDateString('es-MX') : '', x.nota || ''].filter(Boolean).join(' · ') || 'Sin folio.');
+    ed.append(info);
+    const sub = x.items.reduce((a, l) => a + l.cantidad * l.costo, 0);
+    ed.append(tabla(['Insumo', 'Cantidad', 'Costo', 'Caduca', 'Importe'], x.items.map((l) => { const i = insNom.get(l.insumo_id); const u = i ? ' ' + UNIDAD_TXT[i.unidad] : ''; return [i ? i.nombre : 'Insumo #' + l.insumo_id, num(l.cantidad) + u, dinero.format(l.costo) + (u ? '/' + u.trim() : ''), l.caduca ? new Date(l.caduca + 'T12:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—', dinero.format(l.cantidad * l.costo)]; })));
+    const t = el('div', 'cm-tot');
+    if (x.flete || x.descuento || x.iva_pct) t.append(el('span', 'ayuda', ['Subtotal ' + dinero.format(sub), x.flete ? 'Flete ' + dinero.format(x.flete) : '', x.descuento ? 'Descuento −' + dinero.format(x.descuento) : '', x.iva_pct ? 'IVA incluido ' + x.iva_pct + ' %' : ''].filter(Boolean).join(' · ')));
+    t.append(el('span', 'ayuda', 'Total'), el('b', '', dinero.format(x.total)));
+    ed.append(t);
+  }
+  const raiz = el('div', 'ins-cols'); raiz.append(lista.el, der); c.append(raiz);
+  lista.pintar(); pintaEditor();
 }
 
 function tabMermas(c, d) {
@@ -1056,11 +1154,66 @@ function formProveedor(p) {
   f.append(fila);
   return f;
 }
+/** «Proveedores»: lista a la izquierda; a la derecha sus datos y lo que te vende (último precio y cambio). */
 function tabProveedores(c, d) {
-  c.append(d.proveedores.length ? tabla(['Proveedor', 'Contacto', 'Teléfono', 'Entrega', 'Mínimo', ''], d.proveedores.map((p) => [p.nombre, p.contacto || '—', p.telefono || '—', p.dias_entrega ? p.dias_entrega + ' día(s)' : '—', p.minimo_compra ? dinero.format(p.minimo_compra) : '—',
-    d.puede_editar_catalogo ? boton('Editar', () => { const w = $('inv-editor'); w.replaceChildren(el('h3', '', 'Editar ' + p.nombre), formProveedor(p)); w.hidden = false; w.scrollIntoView({ behavior: 'smooth' }); }) : ''])) : el('p', 'ayuda', 'Aún no hay proveedores.'));
-  const w = el('div', 'inv-editor'); w.id = 'inv-editor'; w.hidden = true; c.append(w);
-  if (d.puede_editar_catalogo) { const n = el('details', 'inv-nuevo'); n.append(el('summary', '', '+ Nuevo proveedor'), formProveedor(null)); c.append(n); }
+  const dueno = d.puede_editar_catalogo;
+  const S = inv.provs || (inv.provs = { sel: null, nuevo: false, q: '', f: 'todos', ab: {} }); S.sucio = false;
+  if (S.sel !== null && !d.proveedores.some((p) => p.id === S.sel)) S.sel = null;
+  if (S.sel === null && !S.nuevo && d.proveedores.length) S.sel = d.proveedores[0].id;
+  if (!d.proveedores.length && dueno) S.nuevo = true;
+  const insNom = new Map(d.insumos.map((i) => [i.id, i]));
+  const irA = async (fn) => { if (S.sucio && !(await confirmar('Tienes cambios sin guardar en este proveedor. ¿Descartarlos?', { si: 'Descartar', peligro: true }))) return; S.sucio = false; fn(); };
+  const nIns = (id) => d.insumos.filter((i) => Number(i.proveedor_id) === id).length;
+  const lista = listaMaestra({
+    S, placeholder: 'Buscar…', titBusca: 'Busca por nombre o contacto',
+    grupos: () => [{ k: null, nombre: '', items: d.proveedores }],
+    busqueda: (p) => `${p.nombre} ${p.contacto || ''}`,
+    fila: (p) => ({ n: p.nombre, c: nIns(p.id) ? nIns(p.id) + ' insumo' + (nIns(p.id) === 1 ? '' : 's') : '' }),
+    sel: (p) => S.sel === p.id && !S.nuevo,
+    elegir: (p) => irA(() => { S.sel = p.id; S.nuevo = false; lista.pintar(); pintaEditor(); }),
+    vacio: 'Aún no hay proveedores.',
+    nuevo: dueno ? { texto: '＋ Proveedor', tit: 'Agregar un proveedor', fn: () => irA(() => { S.nuevo = true; S.sel = null; lista.pintar(); pintaEditor(); }) } : null,
+  });
+  const ed = el('div', 'ins-der'); const der = el('div', 'ins-der-col'); der.append(el('div', 'ins-barra'), ed);
+  function pintaEditor() {
+    ed.replaceChildren(); S.sucio = false;
+    const p = S.nuevo ? null : d.proveedores.find((x) => x.id === S.sel);
+    if (!S.nuevo && !p) { ed.append(el('p', 'ayuda ins-vacio', 'Elige un proveedor de la lista' + (dueno ? ' o agrega uno con «＋ Proveedor».' : '.'))); return; }
+    if (!dueno) { ed.append(el('strong', 'ins-ed-tit', p.nombre), el('p', 'ayuda', 'Solo el administrador de la empresa edita proveedores.')); }
+    const nombre = entrada('text', p?.nombre, { maxLength: 80 }); const con = entrada('text', p?.contacto, { maxLength: 80 });
+    const tel = entrada('tel', p?.telefono, { maxLength: 30 }); const cor = entrada('email', p?.correo, { maxLength: 150 });
+    const dias = entrada('number', p?.dias_entrega ?? 0, { min: 0, max: 60 }); const mc = entrada('number', p?.minimo_compra ?? 0, { min: 0, step: '0.01' });
+    const notas = entrada('text', p?.notas, { maxLength: 255 });
+    const cc = (t, nodo, tip) => { const l = el('label', 'ins-c'); if (tip) { const h = el('span', 'ins-cab'); h.append(t + ' ', tipInv(tip)); l.append(h, nodo); } else l.append(t, nodo); return l; };
+    const f = el('div', 'ins-form');
+    const f1 = el('div', 'ins-fila'); f1.append(cc('Nombre', nombre), cc('Contacto', con));
+    const f2 = el('div', 'ins-fila'); f2.append(cc('Teléfono', tel), cc('Correo', cor));
+    const f3 = el('div', 'ins-fila'); f3.append(cc('Entrega (días)', dias, 'Cuántos días tarda en llegar un pedido. 0 = el mismo día.'), cc('Compra mínima ($)', mc, 'Lo mínimo que acepta venderte por pedido. «Por comprar» te avisa si te falta para alcanzarlo. 0 = sin mínimo.'));
+    f.append(f1, f2, f3, cc('Notas', notas));
+    if (!dueno) { for (const e of f.querySelectorAll('input')) e.disabled = true; }
+    const guardar = () => invEnviar({ accion: p ? 'proveedor_editar' : 'proveedor_crear', id: p?.id, nombre: nombre.value, contacto: con.value, telefono: tel.value, correo: cor.value, dias_entrega: dias.value, minimo_compra: mc.value, notas: notas.value }, p ? 'Proveedor guardado' : 'Proveedor agregado');
+    if (dueno) {
+      const cab = cabEditor({ titulo: p ? p.nombre : 'Nuevo proveedor', menu: p ? [{ texto: 'Archivar', fn: async () => { if (await confirmar('¿Archivar a ' + p.nombre + '?')) invEnviar({ accion: 'proveedor_archivar', id: p.id }, 'Proveedor archivado'); } }] : null, descartar: () => irA(() => { S.nuevo = false; lista.pintar(); pintaEditor(); }), guardar, txtGuardar: p ? 'Guardar' : 'Agregar' });
+      const marcar = () => { S.sucio = true; cab.marcar(true); };
+      f.addEventListener('input', marcar); f.addEventListener('change', marcar);
+      ed.append(cab);
+    }
+    ed.append(f);
+    if (p) {
+      const g = (d.proveedor_gasto || []).find((x) => x.proveedor_id === p.id);
+      ed.append(el('p', 'cm-sec', 'Lo que te vende'));
+      const filas = (d.proveedor_precios || []).filter((x) => x.proveedor_id === p.id).map((x) => {
+        const i = insNom.get(x.insumo_id); const u = i ? '/' + UNIDAD_TXT[i.unidad] : '';
+        const cambio = x.anterior && x.anterior > 0 ? (x.ultimo - x.anterior) / x.anterior * 100 : null;
+        const cel = el('span', cambio === null || Math.abs(cambio) < 0.05 ? '' : cambio > 0 ? 'cm-sube' : 'cm-baja', cambio === null ? '—' : Math.abs(cambio) < 0.05 ? '=' : (cambio > 0 ? '▲ ' : '▼ ') + Math.abs(cambio).toFixed(1) + ' %');
+        return [i ? i.nombre : 'Insumo #' + x.insumo_id, dinero.format(x.ultimo) + u, cel, fechaCorta(x.fecha)];
+      });
+      ed.append(filas.length ? tabla(['Insumo', 'Último precio', 'Cambio', 'Última compra'], filas) : el('p', 'ayuda', 'Aún no le has registrado compras recibidas. Cuando lo hagas, aquí verás cuánto te cobra cada insumo y si sube o baja.'));
+      if (g) ed.append(el('p', 'ayuda', `Compras recibidas: ${g.compras} · Gastado en 30 días: ${dinero.format(g.gastado_30d)}`));
+    }
+  }
+  const raiz = el('div', 'ins-cols'); raiz.append(lista.el, der); c.append(raiz);
+  lista.pintar(); pintaEditor();
 }
 
 /* Preparados (bases y salsas): misma estructura que Insumos (categorías a la izquierda, editor a la derecha). Los que llevan existencia propia se producen desde aquí y se venden descontando de lo ya preparado. */
@@ -1204,7 +1357,7 @@ function pintarSelectorSucursales() {
   fila.append(el('span', 'inv-viendo', 'Viendo'), lp.el, chips, aviso);
 }
 /** Las pantallas que registran algo (compras, mermas, movimientos, producción) trabajan con una sola sucursal. */
-const SOLO_UNA = ['compras', 'mermas', 'movimientos', 'preparados'];
+const SOLO_UNA = ['porcomprar', 'compras', 'mermas', 'movimientos', 'preparados'];
 
 async function abrirInventario(pagina = 'existencias') {
   inv.pagina = pagina;

@@ -1847,3 +1847,31 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-grp-sub { margin-left: 14px; font-size: .92em; }
 .ins-grp-sub ~ .ins-it { margin-left: 14px; }
 .ins-sec-et { font-size: .75rem; color: #6b6b6b; margin: .6rem .2rem .1rem; }
+
+/* Proveedores y compras */
+.pc-prov { border: 1px solid #e3dbd0; border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; background: #fff; }
+.pc-cab { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .3rem; }
+.pc-aviso { margin-left: auto; font-size: .78rem; padding: 1px 8px; border-radius: 10px; }
+.pc-aviso:empty { display: none; }
+.pc-aviso.ok { background: #e1f5ee; color: #085041; }
+.pc-aviso.w { background: #faeeda; color: #633806; }
+.pc-fila { display: grid; grid-template-columns: minmax(0, 2.2fr) 1fr 1fr 1.6fr .9fr; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid #f0ebe3; font-size: .92rem; }
+.pc-th { font-size: .75rem; color: #6b6b6b; }
+.pc-ins { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.pc-ins input { width: 1rem; height: 1rem; margin: 0; }
+.pc-pedir { display: flex; align-items: center; gap: 4px; }
+.pc-cant { width: 5.5rem; }
+.pc-costo { text-align: right; }
+.pc-pie { display: flex; align-items: center; justify-content: flex-end; gap: .8rem; padding-top: .5rem; }
+.cm-est { font-size: .75rem; padding: 1px 8px; border-radius: 10px; }
+.cm-pedida { background: #faeeda; color: #633806; }
+.cm-recibida { background: #e1f5ee; color: #085041; }
+.cm-cancelada { background: #fcebeb; color: #791f1f; }
+.cm-tot { display: flex; justify-content: flex-end; align-items: baseline; gap: .8rem; padding-top: .5rem; flex-wrap: wrap; }
+.cm-sec { font-weight: 500; margin: 1rem 0 .3rem; }
+.cm-sube { color: #a32d2d; } .cm-baja { color: #3b6d11; }
+.cm-th { font-size: .75rem; color: #6b6b6b; }
+.pc-prov label.pc-ins { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px; margin: 0; }
+.pc-prov input.pc-cant { width: 6rem !important; }
+.cm-form label.pc-ya { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px; margin-top: .6rem; font-weight: 400; }
+.cm-form label.pc-ya input { width: 1rem; height: 1rem; margin: 0; }

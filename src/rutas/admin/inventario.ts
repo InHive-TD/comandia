@@ -298,11 +298,35 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
         );
         const proveedores = await filas('SELECT id, nombre, contacto, telefono, correo, dias_entrega, minimo_compra, notas FROM inv_proveedores WHERE negocio_id = ? AND activo = 1 ORDER BY nombre', [nid]);
         const compras = await filas(
-          `SELECT c.id, c.estado, c.referencia, c.nota, c.total, c.creado_en, c.recibida_en, p.nombre AS proveedor
+          `SELECT c.id, c.estado, c.referencia, c.nota, c.total, c.creado_en, c.recibida_en, c.proveedor_id, c.flete, c.descuento, c.iva_pct, p.nombre AS proveedor
              FROM inv_compras c LEFT JOIN inv_proveedores p ON p.id = c.proveedor_id
-            WHERE c.negocio_id = ? AND c.sucursal_id = ? ORDER BY c.id DESC LIMIT 30`,
+            WHERE c.negocio_id = ? AND c.sucursal_id = ? ORDER BY c.id DESC LIMIT 60`,
           [nid, sid],
         );
+        const itemsCompra = compras.length
+          ? await filas(`SELECT compra_id, insumo_id, cantidad, costo, costo_real, caduca FROM inv_compra_items WHERE compra_id IN (${compras.map(() => '?').join(',')}) ORDER BY id`, compras.map((c) => Number(c['id'])))
+          : [];
+        // Lo que cada proveedor te ha vendido: último precio, cambio frente al anterior y cuánto se le compró en 30 días
+        const histPrecios = await filas(
+          `SELECT c.proveedor_id, i.insumo_id, COALESCE(i.costo_real, i.costo) AS precio, c.creado_en, c.id AS compra_id, c.total
+             FROM inv_compra_items i JOIN inv_compras c ON c.id = i.compra_id
+            WHERE c.negocio_id = ? AND c.estado = 'recibida' AND c.proveedor_id IS NOT NULL ORDER BY c.id DESC LIMIT 3000`,
+          [nid],
+        );
+        const precios = new Map<string, { proveedor_id: number; insumo_id: number; ultimo: number; anterior: number | null; fecha: unknown }>();
+        const gasto = new Map<number, { compras: Set<number>; gastado: number }>();
+        const hace30 = Date.now() - 30 * 86400000;
+        const vistas = new Set<number>();
+        for (const h of histPrecios) {
+          const pv = Number(h['proveedor_id']); const ins = Number(h['insumo_id']); const k = pv + ':' + ins;
+          const e = precios.get(k);
+          if (!e) precios.set(k, { proveedor_id: pv, insumo_id: ins, ultimo: Number(h['precio']), anterior: null, fecha: h['creado_en'] });
+          else if (e.anterior === null) e.anterior = Number(h['precio']);
+          const g = gasto.get(pv) ?? { compras: new Set<number>(), gastado: 0 }; gasto.set(pv, g);
+          g.compras.add(Number(h['compra_id']));
+          if (!vistas.has(Number(h['compra_id'])) && new Date(String(h['creado_en'])).getTime() >= hace30) g.gastado += Number(h['total']);
+          vistas.add(Number(h['compra_id']));
+        }
         const mermas = await filas(
           `SELECT COALESCE(motivo, 'otro') AS motivo, SUM(-cantidad * costo) AS valor, COUNT(*) AS n
              FROM inv_movimientos WHERE negocio_id = ? AND sucursal_id = ? AND tipo = 'merma' AND creado_en >= (NOW() - INTERVAL 30 DAY)
@@ -342,7 +366,9 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           insumos: lista,
           catalogo: todos.filter((i) => i.sucursal_id === null || sids.includes(i.sucursal_id) || yo.alcance === null),
           proveedores: proveedores.map((p) => ({ id: Number(p['id']), nombre: p['nombre'], contacto: p['contacto'], telefono: p['telefono'], correo: p['correo'], dias_entrega: Number(p['dias_entrega']), minimo_compra: Number(p['minimo_compra']), notas: p['notas'] })),
-          compras: compras.map((c) => ({ id: Number(c['id']), estado: c['estado'], referencia: c['referencia'], nota: c['nota'], total: Number(c['total']), fecha: c['creado_en'], recibida: c['recibida_en'], proveedor: c['proveedor'] ?? null })),
+          compras: compras.map((c) => ({ id: Number(c['id']), estado: c['estado'], referencia: c['referencia'], nota: c['nota'], total: Number(c['total']), fecha: c['creado_en'], recibida: c['recibida_en'], proveedor: c['proveedor'] ?? null, proveedor_id: c['proveedor_id'] === null ? null : Number(c['proveedor_id']), flete: Number(c['flete'] ?? 0), descuento: Number(c['descuento'] ?? 0), iva_pct: Number(c['iva_pct'] ?? 0), items: itemsCompra.filter((x) => Number(x['compra_id']) === Number(c['id'])).map((x) => ({ insumo_id: Number(x['insumo_id']), cantidad: Number(x['cantidad']), costo: Number(x['costo']), costo_real: x['costo_real'] === null ? null : Number(x['costo_real']), caduca: x['caduca'] === null ? null : String(x['caduca']).slice(0, 10) })) })),
+          proveedor_precios: [...precios.values()].map((e) => ({ ...e, fecha: e.fecha })),
+          proveedor_gasto: [...gasto.entries()].map(([id, g]) => ({ proveedor_id: id, compras: g.compras.size, gastado_30d: redondo(g.gastado, 2) })),
           resumen: {
             valor_inventario: redondo(lista.reduce((a, i) => a + Math.max(i.existencia, 0) * i.costo, 0), 2),
             bajo_minimo: lista.filter((i) => i.bajo).length,
