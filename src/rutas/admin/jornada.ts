@@ -22,7 +22,7 @@ export async function rutasAdminJornada(app: FastifyInstance): Promise<void> {
     if ((await ajuste(nid, 'inventario_activo')) !== '1') throw new ErrorHttp(403, 'modulo_apagado', 'El inventario no está activado para esta empresa.');
   };
   const sucursalDe = async (req: FastifyRequest, alcance: number | null, pedida: unknown): Promise<number> => {
-    const id = alcance ?? entero(pedida);
+    const id = alcance ?? (entero(pedida) || (req.sucursalId ?? 0));
     const s = await fila('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [id, req.negocio.id]);
     if (!s) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
     return id;

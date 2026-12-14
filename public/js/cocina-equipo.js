@@ -104,6 +104,50 @@
     } catch (e) { c.replaceChildren(); fallo(d, e); }
   }
 
+  /* ---------- Apertura y cierre ---------- */
+  async function abrirJornada() {
+    const d = dialogo('dlg-ce-jornada', 'Apertura y cierre'); fallo(d, null);
+    const c = cuerpo(d); c.replaceChildren(h('p', 'ayuda', 'Cargando…')); if (!d.open) d.showModal();
+    try {
+      const r = await pedir(API + 'admin/jornada.php'); const j = r.jornada || {}; const hora = (t) => (t ? String(t).slice(11, 16) : '');
+      const puede = r.permisos.includes('jornada') || r.permisos.includes('inventario_conteo');
+      c.replaceChildren();
+      if (!r.cfg.activo) { c.append(h('p', 'ayuda', 'El conteo de esta sucursal está apagado. El administrador lo enciende en Ajustes de apertura y cierre.')); return; }
+      const fila = (i, ph, motivos) => {
+        const f = h('div', 'ce-fila'); f.dataset.id = i.id; const n = h('div', 'ce-nom'); n.append(h('b', '', i.nombre), h('small', 'ayuda', 'Sistema: ' + num(i.existencia) + ' ' + u(i.unidad)));
+        const g = h('div', 'ce-op'); const inp = h('input'); inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal'; inp.placeholder = ph; inp.style.width = '96px'; inp.dataset.k = 'v'; g.append(inp);
+        if (motivos) { const m = h('select'); m.dataset.k = 'm'; for (const x of motivos) m.append(new Option(x.nombre, x.id)); m.hidden = true; g.append(m); inp.addEventListener('input', () => { m.hidden = inp.value === '' || Math.abs(Number(inp.value) - i.existencia) < 0.0005; }); }
+        f.append(n, g); return f;
+      };
+      const seccion = (titulo, chip, ok) => { const t = h('h3', '', titulo + ' '); const ch = h('small', 'ayuda', chip); t.append(ch); c.append(t); if (ok) c.append(h('p', 'ayuda', ok)); };
+      // Apertura
+      seccion('Apertura', j.apertura_en ? 'Confirmada ' + hora(j.apertura_en) + (j.apertura_por ? ' · ' + j.apertura_por : '') : 'Pendiente', 'Revisa lo principal. Si algo no coincide, escribe la cantidad correcta; si no, confirma directo.');
+      const lAp = h('div', 'ce-lista'); const ppal = r.insumos.filter((i) => i.critico || i.toca); for (const i of (ppal.length ? ppal : r.insumos)) lAp.append(fila(i, 'Corregir a'));
+      c.append(lAp);
+      const bAp = h('button', 'btn principal', 'Confirmar apertura'); bAp.type = 'button'; bAp.disabled = !puede || !!j.apertura_en; c.append(bAp);
+      bAp.addEventListener('click', async () => {
+        const conteos = [...lAp.querySelectorAll('.ce-fila')].map((f) => ({ insumo_id: Number(f.dataset.id), contado: f.querySelector('[data-k=v]').value, motivo: 'conteo' })).filter((x) => x.contado !== '');
+        bAp.disabled = true; fallo(d, null);
+        try { await enviarJson(API + 'admin/jornada.php', { accion: 'apertura', conteos, entradas: [] }); if (typeof avisar === 'function') avisar('Apertura confirmada'); abrirJornada(); } catch (e) { fallo(d, e); bAp.disabled = false; }
+      });
+      // Cierre
+      const cerrado = !!j.cierre_en;
+      seccion('Cierre', cerrado ? 'Cerrado ' + hora(j.cierre_en) + (j.cierre_por ? ' · ' + j.cierre_por : '') : r.toca ? 'Toca contar (' + r.por_contar + ')' : 'Hoy no toca contar', cerrado ? '' : 'Escribe lo que contaste. Si difiere del sistema, elige el motivo.');
+      if (!cerrado) {
+        const lCi = h('div', 'ce-lista'); for (const i of r.insumos.filter((x) => x.toca)) lCi.append(fila(i, 'Contado', r.motivos));
+        if (!lCi.children.length) lCi.append(h('p', 'ayuda', 'No hay insumos para contar hoy.'));
+        c.append(lCi);
+        const bCi = h('button', 'btn principal', 'Confirmar cierre'); bCi.type = 'button'; bCi.disabled = !puede; c.append(bCi);
+        bCi.addEventListener('click', async () => {
+          const conteos = [...lCi.querySelectorAll('.ce-fila')].map((f) => ({ insumo_id: Number(f.dataset.id), contado: f.querySelector('[data-k=v]').value, motivo: f.querySelector('[data-k=m]').value })).filter((x) => x.contado !== '');
+          if (!conteos.length) { fallo(d, new Error('Captura lo que contaste.')); return; }
+          bCi.disabled = true; fallo(d, null);
+          try { const x = await enviarJson(API + 'admin/jornada.php', { accion: 'cierre', conteos }); if (typeof avisar === 'function') avisar('Cierre hecho: ' + x.diferencias.length + ' diferencia(s)'); abrirJornada(); } catch (e) { fallo(d, e); bCi.disabled = false; }
+        });
+      } else c.append(h('p', 'ayuda', 'Se contaron ' + j.cierre_contados + ' insumos, ' + j.cierre_difs + ' con diferencia.'));
+    } catch (e) { c.replaceChildren(); fallo(d, e); }
+  }
+
   /* ---------- Menú lateral ---------- */
   function montar() {
     const lista = document.querySelector('#menu-principal .menu-lista'); if (!lista) return;
@@ -114,7 +158,7 @@
     const item = (clase, texto, fn, href) => { const a = h(href ? 'a' : 'button', 'btn nav-ico ' + clase, texto); a.dataset.ce = '1'; if (href) a.href = href; else { a.type = 'button'; a.addEventListener('click', fn); } a.title = texto; nuevos.push(a); };
     if (estado.preparar) item('i-platillos', 'Preparar', abrirPreparar);
     if (estado.resurtir) item('i-inventario', 'Resurtir', abrirResurtir);
-    if (estado.jornada && estado.gestion) item('i-reloj', 'Apertura y cierre', null, '../admin/jornada');
+    if (estado.jornada) item('i-reloj', 'Apertura y cierre', abrirJornada);
     ancla.after(...nuevos);
   }
   async function iniciar() {
