@@ -1,0 +1,43 @@
+/**
+ * Código de colores y medidas de las órdenes en Cocina (Cocina → Ajustes). Un solo JSON por empresa en `ajustes`.
+ *   GET  /admin/cocina/apariencia  → lo que usa la pantalla de Cocina (cualquier persona con sesión)
+ *   POST /admin/cocina/apariencia  → { cfg } o { restablecer: true }  (administrador y gerente)
+ * Solo se guardan los valores que se apartan de los de fábrica; sin nada guardado, Cocina se ve como siempre.
+ */
+import type { FastifyInstance } from 'fastify';
+import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../../auth.js';
+import { ejecutar } from '../../db.js';
+import { ajuste } from './inventario.js';
+
+const COLORES = ['aqui', 'llevar', 'recoger', 'domicilio', 'combo', 'modificado', 'prioridad', 'prioridad_cinta', 'urgente', 'espera_ok', 'espera_media', 'espera_larga', 'preparando', 'listo', 'agenda', 'notas'];
+const MEDIDAS: Record<string, [number, number]> = { ancho: [220, 560], franja: [2, 16], aro: [0, 10], radio: [0, 24], separacion: [4, 32], escala: [80, 160], turno: [70, 160], cliente: [70, 160], platillo: [70, 160] };
+
+function limpiar(entrada: unknown): { colores: Record<string, string>; medidas: Record<string, number>; animaciones: boolean } {
+  const e = (entrada && typeof entrada === 'object' ? entrada : {}) as Record<string, unknown>;
+  const colores: Record<string, string> = {};
+  const c = (e['colores'] && typeof e['colores'] === 'object' ? e['colores'] : {}) as Record<string, unknown>;
+  for (const k of COLORES) if (typeof c[k] === 'string' && /^#[0-9a-fA-F]{6}$/.test(c[k] as string)) colores[k] = (c[k] as string).toLowerCase();
+  const medidas: Record<string, number> = {};
+  const m = (e['medidas'] && typeof e['medidas'] === 'object' ? e['medidas'] : {}) as Record<string, unknown>;
+  for (const [k, [lo, hi]] of Object.entries(MEDIDAS)) { const v = Number(m[k]); if (m[k] !== undefined && m[k] !== null && m[k] !== '' && Number.isFinite(v)) medidas[k] = Math.min(hi, Math.max(lo, Math.round(v))); }
+  return { colores, medidas, animaciones: e['animaciones'] !== false };
+}
+
+export async function rutasAdminAparienciaCocina(app: FastifyInstance): Promise<void> {
+  const leer = async (nid: number) => { try { return limpiar(JSON.parse((await ajuste(nid, 'cocina_apariencia')) ?? '{}')); } catch { return limpiar({}); } };
+
+  app.get('/admin/cocina/apariencia', async (req) => {
+    await requerirRol(req);
+    return { ok: true, cfg: await leer(req.negocio.id) };
+  });
+
+  app.post('/admin/cocina/apariencia', async (req) => {
+    exigirMetodo(req, 'POST');
+    await requerirGestion(req);
+    const d = cuerpoJson(req);
+    const cfg = d['restablecer'] === true ? limpiar({}) : limpiar(d['cfg']);
+    await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'cocina_apariencia', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [req.negocio.id, JSON.stringify(cfg)]);
+    req.resumenBitacora = d['restablecer'] === true ? 'Restableció los colores de las órdenes de Cocina' : 'Cambió los colores y medidas de las órdenes de Cocina';
+    return { ok: true, cfg };
+  });
+}

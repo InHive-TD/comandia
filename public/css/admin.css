@@ -1892,3 +1892,48 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ce-op { display: flex; gap: 6px; flex-shrink: 0; }
 .ce-lista { max-height: 50vh; overflow: auto; }
 #dlg-ce-preparar h3, #dlg-ce-resurtir h3 { margin: 10px 0 4px; font-size: 1rem; }
+
+/* Cocina · código de colores para órdenes */
+.ap-cocina { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .ap-cocina { grid-template-columns: minmax(0, 1fr); } }
+.ap-cocina h4 { margin: 10px 0 4px; font-size: .95rem; }
+.ap-cocina h4:first-child { margin-top: 0; }
+.ap-fila { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--borde, #e5e7eb); }
+.ap-nom { flex: 1; min-width: 0; font-size: .9rem; }
+.ap-fila input[type=color] { width: 40px !important; height: 30px; padding: 2px; flex: none; }
+.ap-fila input[type=number] { width: 80px !important; flex: none; }
+.ap-fila input[type=checkbox] { width: 1rem !important; height: 1rem; flex: none; margin: 0; }
+.ap-r { min-height: 28px; padding: 0 8px; }
+.ap-der { position: sticky; top: 8px; background: #f3f4f6; border-radius: 12px; padding: 10px; }
+.ap-ver { display: grid; gap: 6px; margin-bottom: 10px; }
+.ap-grupo { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.ap-grupo label { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 4px; margin: 0; font-size: .85rem; }
+.ap-grupo input { width: auto !important; margin: 0; }
+.ap-prev { max-width: 340px; margin: 0 auto; }
+/* Orden de ejemplo: réplica mínima de la de Cocina; los colores y medidas los pone el mismo generador */
+.apv .comanda { --franja: #1e9e6a; background: #fff; border: 1px solid #ddd; border-top: 6px solid var(--franja); border-radius: 10px; overflow: hidden; color: #2b2119; font-size: 14px; }
+.apv .comanda.espera-media { --franja: #ff7a30; } .apv .comanda.espera-larga { --franja: #c8261a; }
+.apv .comanda.aqui { border-color: #a9d6b8; border-top-color: #5aa878; background: #eef8f1; }
+.apv .comanda.llevar { border-color: #b9d6ee; border-top-color: #3f8fcb; background: #f0f7fc; }
+.apv .comanda.recoger { border-color: #cdbbe6; border-top-color: #7b4fb8; background: #f5f0fb; }
+.apv .com-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px 4px; }
+.apv .com-turno { font-size: 1.8rem; font-weight: 800; line-height: 1; margin-right: 6px; }
+.apv .com-cliente { font-weight: 700; }
+.apv .com-datos { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.apv .com-tipo { font-size: .72rem; font-weight: 800; padding: .05rem .45rem; border-radius: 999px; background: #fff3e0; color: #b45309; border: 1px solid #fbbf77; }
+.apv .com-tipo.recoger { background: #eef2ff; color: #3730a3; border-color: #818cf8; }
+.apv .com-tipo.domicilio { background: #ecfdf5; color: #065f46; border-color: #34d399; }
+.apv .com-espera { font-weight: 800; padding: 6px 10px; border-radius: 10px; background: #e3f3e5; color: #1e5a28; }
+.apv .espera-media .com-espera { background: #fff0b3; color: #6b4e00; } .apv .espera-larga .com-espera { background: #fbd9d5; color: #8c1c12; }
+.apv .com-notas { margin: 3px 8px 0; padding: 4px 8px; border-radius: 8px; background: #fff0b3; font-weight: 600; font-size: .85rem; }
+.apv .com-modificado { padding: 6px 10px; background: #efe1fb; color: #3d1466; font-weight: 700; font-size: .85rem; }
+.apv .com-items { display: grid; gap: 5px; padding: 8px; }
+.apv .it { background: #fff; border: 2px solid #e5e7eb; border-radius: 10px; padding: 5px 8px; font-weight: 700; display: flex; justify-content: space-between; gap: 6px; }
+.apv .it.estado-preparando { background: #fff0b3; border-color: #ff7a30; }
+.apv .it .est { font-size: .72rem; padding: 2px 8px; border-radius: 10px; background: #ff7a30; color: #fff; }
+.apv .combo-bloque { border: 2px solid #e8741a; border-radius: 10px; padding: 3px; display: flex; flex-direction: column; gap: 3px; }
+.apv .combo-bloque-cab { align-self: flex-start; background: #e8741a; color: #fff; border-radius: 6px; padding: 1px 8px; font-size: .72rem; font-weight: 700; }
+.apv .cinta-agregado { padding: 3px 8px; background: #c8261a; color: #fff; font-weight: 800; font-size: .72rem; text-align: center; }
+.apv .cinta-agregado.cinta-agenda { background: #0f766e; }
+.apv .comanda.modificado { box-shadow: 0 0 0 4px #7a3db8; } .apv .comanda.prioritaria { box-shadow: 0 0 0 4px #ff7a30; } .apv .comanda.urgente { box-shadow: 0 0 0 4px #c8261a; }
+.apv .comanda.todo-listo .com-cab { background: #bfe8cb; } .apv .comanda.completo { box-shadow: 0 0 0 3px #2f8f4e; }
