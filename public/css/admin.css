@@ -1842,3 +1842,8 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-rend.en-tarjeta > .sc { min-width: 7.5rem; }
 .ins-rend.en-tarjeta > .ins-prod-fila-i { margin-left: 0; gap: 6px; }
 .ins-rend.en-tarjeta .switch { gap: 6px; }
+
+.ins-grp-prep { background: #eef6f3; }
+.ins-grp-sub { margin-left: 14px; font-size: .92em; }
+.ins-grp-sub ~ .ins-it { margin-left: 14px; }
+.ins-sec-et { font-size: .75rem; color: #6b6b6b; margin: .6rem .2rem .1rem; }

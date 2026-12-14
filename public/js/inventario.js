@@ -656,8 +656,14 @@ function abrirEditarCategoria(nombreActual, cuantos, S) {
 function tabInsumos(c, d) {
   const dueno = d.puede_editar_catalogo;
   const todos = d.catalogo || d.insumos;
-  const cats = [...d.categorias.filter((k) => k !== 'Otros'), 'Otros'];   // «Otros» siempre al final
-  const catDe = (i) => (i.categoria && cats.includes(i.categoria) ? i.categoria : 'Otros');
+  const K_PREP = '__prep';
+  const todasCats = [...d.categorias.filter((k) => k !== 'Otros'), 'Otros'];
+  const catDe = (i) => (i.categoria && todasCats.includes(i.categoria) ? i.categoria : 'Otros');
+  const insumos = todos.filter((i) => !i.preparacion);
+  // Los preparados van aparte, arriba; en la lista de insumos solo quedan las categorías que tienen insumos (o que ningún preparado usa)
+  const catsPrep = todasCats.filter((k) => todos.some((i) => i.preparacion && catDe(i) === k));
+  const cats = todasCats.filter((k) => k === 'Otros' || insumos.some((i) => catDe(i) === k) || !catsPrep.includes(k));
+  const clavesTodas = () => [K_PREP, ...catsPrep.map((k) => 'p:' + k), ...cats];
   const S = inv.ins || (inv.ins = { sel: null, nuevo: null, q: '', f: 'todos', ab: {}, nc: false });
   S.sucio = false;
   if (S.sel !== null && !todos.some((i) => i.id === S.sel)) S.sel = null;
@@ -700,8 +706,8 @@ function tabInsumos(c, d) {
   const dobleFlecha = (arriba) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${arriba ? 'M4 7l4-4 4 4M4 13l4-4 4 4' : 'M4 3l4 4 4-4M4 9l4 4 4-4'}"/></svg>`;
   const bExp = el('button', 'ins-mini2'); bExp.type = 'button'; bExp.innerHTML = dobleFlecha(false); bExp.title = 'Expandir todo'; bExp.setAttribute('aria-label', 'Expandir todo');
   const bCol = el('button', 'ins-mini2'); bCol.type = 'button'; bCol.innerHTML = dobleFlecha(true); bCol.title = 'Colapsar todo'; bCol.setAttribute('aria-label', 'Colapsar todo');
-  bExp.addEventListener('click', () => { for (const k of cats) S.ab[k] = true; pintaIzq(); });
-  bCol.addEventListener('click', () => { for (const k of cats) S.ab[k] = false; pintaIzq(); });
+  bExp.addEventListener('click', () => { for (const k of clavesTodas()) S.ab[k] = true; pintaIzq(); });
+  bCol.addEventListener('click', () => { for (const k of clavesTodas()) S.ab[k] = false; pintaIzq(); });
   sub.append(etq, relleno, bExp, bCol);
   const cajaNC = el('div'); const arbol = el('div', 'ins-arbol');
   izq.append(fila, sub, cajaNC, arbol);
@@ -715,7 +721,7 @@ function tabInsumos(c, d) {
       t.append(INS_FILTROS.find((x) => x[0] === S.f)[1] + ' ×'); t.addEventListener('click', () => { S.f = 'todos'; pintaIzq(); });
       etq.append(t);
     }
-    bExp.hidden = bCol.hidden = filtrando; bExp.disabled = cats.every((k) => S.ab[k]); bCol.disabled = !cats.some((k) => S.ab[k]);
+    bExp.hidden = bCol.hidden = filtrando; bExp.disabled = clavesTodas().every((k) => S.ab[k]); bCol.disabled = !clavesTodas().some((k) => S.ab[k]);
     cajaNC.replaceChildren();
     if (S.nc) {
       const nom = entrada('text', '', { maxLength: 40, placeholder: 'Nombre de la categoría' });
@@ -732,32 +738,53 @@ function tabInsumos(c, d) {
     arbol.replaceChildren();
     const filtrando = S.q.trim() !== '' || S.f !== 'todos';
     const q = sinAcentos(S.q.trim());
+    const coincide = (i) => pasa(i, S.f) && (!q || sinAcentos(`${i.nombre} ${i.sku || ''} ${i.ubicacion || ''}`).includes(q));
     let hay = false;
-    for (const k of cats) {
-      const lista = todos.filter((i) => catDe(i) === k && pasa(i, S.f) && (!q || sinAcentos(`${i.nombre} ${i.sku || ''} ${i.ubicacion || ''}`).includes(q)));
-      if (filtrando && !lista.length) continue;
-      hay = true;
-      const abierta = filtrando || !!S.ab[k];
-      const g = el('div', 'ins-grp'); g.tabIndex = 0; g.setAttribute('role', 'button'); g.setAttribute('aria-expanded', String(abierta));
+    const mini = (txt, tit, fn) => { const b = el('button', 'ins-mini', txt); b.type = 'button'; b.title = tit; b.setAttribute('aria-label', tit); b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
+    const fila = (i) => {
+      const f = el('div', 'ins-it' + (S.sel === i.id && !S.nuevo ? ' on' : '') + (i.deshabilitado ? ' off' : '')); f.tabIndex = 0; f.setAttribute('role', 'button');
+      const ir = () => irA(() => { S.sel = i.id; S.nuevo = null; pintaArbol(); pintaEditor(); if (window.matchMedia('(max-width:700px)').matches) ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      f.addEventListener('click', ir); f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ir(); } });
+      f.append(el('span', 'ins-it-n', i.nombre + (i.deshabilitado ? ' (deshabilitado)' : '')), i.costo > 0 || i.preparacion ? el('span', 'ins-it-c', i.costo > 0 ? costoTxt(i) : '') : el('span', 'ins-pill aviso', 'Sin costo'));
+      return f;
+    };
+    const cabGrupo = (k, nombre, n, abierta, extra, clase) => {
+      const g = el('div', 'ins-grp' + (clase ? ' ' + clase : '')); g.tabIndex = 0; g.setAttribute('role', 'button'); g.setAttribute('aria-expanded', String(abierta));
       const alt = () => { S.ab[k] = !S.ab[k]; pintaIzq(); };
       g.addEventListener('click', alt);
       g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alt(); } });
-      g.append(el('span', 'ins-chev', abierta ? '▾' : '▸'), el('b', '', k), el('span', 'ins-pill', String(lista.length)));
-      const acc = el('span', 'ins-grp-acc');
-      const mini = (txt, tit, fn) => { const b = el('button', 'ins-mini', txt); b.type = 'button'; b.title = tit; b.setAttribute('aria-label', tit); b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
-      if (dueno && k !== 'Otros') {
-        acc.append(mini('✎', 'Editar categoría', () => abrirEditarCategoria(k, todos.filter((i) => catDe(i) === k).length, S)));
+      g.append(el('span', 'ins-chev', abierta ? '▾' : '▸'), el('b', '', nombre), el('span', 'ins-pill', String(n)));
+      const acc = el('span', 'ins-grp-acc'); if (extra) acc.append(...extra);
+      g.append(acc); return g;
+    };
+    /* Preparados: sección aparte, arriba, con sus propias categorías */
+    const preps = todos.filter((i) => i.preparacion && coincide(i));
+    if (preps.length || (!filtrando && todos.some((i) => i.preparacion))) {
+      hay = true;
+      const abP = filtrando || !!S.ab[K_PREP];
+      arbol.append(cabGrupo(K_PREP, 'Preparados', preps.length, abP, null, 'ins-grp-prep'));
+      if (abP) {
+        for (const k of catsPrep) {
+          const lista = preps.filter((i) => catDe(i) === k);
+          if (!lista.length) continue;
+          const kk = 'p:' + k, ab = filtrando || !!S.ab[kk];
+          arbol.append(cabGrupo(kk, k, lista.length, ab, null, 'ins-grp-sub'));
+          if (ab) for (const i of lista) arbol.append(fila(i));
+        }
       }
-      acc.append(mini('＋', 'Nuevo insumo en ' + k, () => irA(() => { S.ab[k] = true; S.nuevo = { cat: k }; S.sel = null; pintaArbol(); pintaEditor(); })));
-      g.append(acc); arbol.append(g);
+      if (cats.length) arbol.append(el('p', 'ins-sec-et', 'Insumos'));
+    }
+    for (const k of cats) {
+      const lista = insumos.filter((i) => catDe(i) === k && coincide(i));
+      if (filtrando && !lista.length) continue;
+      hay = true;
+      const abierta = filtrando || !!S.ab[k];
+      const extra = [];
+      if (dueno && k !== 'Otros') extra.push(mini('✎', 'Editar categoría', () => abrirEditarCategoria(k, todos.filter((i) => catDe(i) === k).length, S)));
+      extra.push(mini('＋', 'Nuevo insumo en ' + k, () => irA(() => { S.ab[k] = true; S.nuevo = { cat: k }; S.sel = null; pintaArbol(); pintaEditor(); })));
+      arbol.append(cabGrupo(k, k, lista.length, abierta, extra));
       if (!abierta) continue;
-      for (const i of lista) {
-        const f = el('div', 'ins-it' + (S.sel === i.id && !S.nuevo ? ' on' : '') + (i.deshabilitado ? ' off' : '')); f.tabIndex = 0; f.setAttribute('role', 'button');
-        const ir = () => irA(() => { S.sel = i.id; S.nuevo = null; pintaArbol(); pintaEditor(); if (window.matchMedia('(max-width:700px)').matches) ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-        f.addEventListener('click', ir); f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ir(); } });
-        f.append(el('span', 'ins-it-n', i.nombre + (i.deshabilitado ? ' (deshabilitado)' : '')), i.costo > 0 ? el('span', 'ins-it-c', costoTxt(i)) : el('span', 'ins-pill aviso', 'Sin costo'));
-        arbol.append(f);
-      }
+      for (const i of lista) arbol.append(fila(i));
       if (!lista.length) arbol.append(el('p', 'ayuda ins-vacio-cat', 'Sin insumos. Usa ＋ para crear el primero.'));
     }
     if (!hay) arbol.append(el('p', 'ayuda', filtrando ? 'Nada coincide con la búsqueda o el filtro.' : 'Aún no hay insumos. Crea el primero con «＋ Insumo» o impórtalos desde Excel.'));
@@ -779,7 +806,7 @@ function tabInsumos(c, d) {
       ed.append(cab, el('p', 'ayuda', 'Este insumo es general o de otra sucursal: solo lo edita el administrador de la empresa o su sucursal.'));
       return;
     }
-    const form = formInsumo(i, { externo: true, categoria: S.nuevo ? S.nuevo.cat : undefined, alGuardar: (id, cat) => { S.sucio = false; S.sel = id; S.nuevo = null; if (cat) S.ab[cat] = true; } });
+    const form = formInsumo(i, { externo: true, preparado: !!(i && i.preparacion), categoria: S.nuevo ? S.nuevo.cat : undefined, alGuardar: (id, cat) => { S.sucio = false; S.sel = id; S.nuevo = null; if (cat) S.ab[cat] = true; } });
     const pend = el('span', 'ins-pend', 'Cambios sin guardar'); pend.hidden = true;
     const marcar = () => { S.sucio = true; pend.hidden = false; };
     form.addEventListener('input', marcar); form.addEventListener('change', marcar);
