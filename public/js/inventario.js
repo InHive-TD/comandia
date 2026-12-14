@@ -480,7 +480,7 @@ function formInsumo(i, opts = {}) {
 
   const sal = opts.alError || invError;
   const recSec = opts.preparado && typeof rcSeccion === 'function' ? rcSeccion({ tab: 'preps', id: i?.id ?? null, rend: () => Number(String(rend.value).replace(',', '.')) || 0, unidad: () => valorUni() }) : null;
-  if (recSec) { f.append(recSec.el); rend.addEventListener('input', () => recSec.refrescar()); f.recSec = recSec; }
+  if (recSec) { lblRend.after(recSec.el); rend.addEventListener('input', () => recSec.refrescar()); f.recSec = recSec; }
   const guardar = async () => {
     sal('');
     const errRec = recSec && recSec.valida(); if (errRec) { sal(errRec); return; }

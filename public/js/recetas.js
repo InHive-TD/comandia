@@ -266,17 +266,17 @@ function rcNuevo(grupo) {
 /** Sección «Receta (opcional)» para el final del formulario de un platillo o de un preparado. Se guarda junto con el registro.
  *  o = { tab: 'platillos'|'preps', id (null si es nuevo), precio(): número, rend(): número, unidad(): texto }  →  { el, sucio(), valida(), guardar(id) } */
 function rcSeccion(o) {
-  const caja = el('details', 'rc-sec'); caja.hidden = true;
+  const caja = el('details', 'rc-sec' + (o.tab === 'preps' ? ' prep' : '')); caja.hidden = true;
   const sm = el('summary', 'rc-sec-cab');
-  const tit = el('span', 'rc-sec-tit', o.tab === 'preps' ? 'Receta de una tanda' : 'Receta');
+  const tit = el('span', 'rc-sec-tit', o.tab === 'preps' ? 'Ingredientes de este preparado' : 'Receta');
   const resumen = el('span', 'rc-sec-res');
-  sm.append(tit, el('span', 'rc-sec-op', 'opcional'), tipInv(o.tab === 'preps' ? 'Los ingredientes que se gastan al preparar UNA tanda completa (la que rinde lo indicado arriba). Los platillos que lo usen descuentan la parte proporcional.' : 'Los insumos que gasta UNA porción. Sirve para calcular el costo, el margen y descontar el inventario. Puedes dejarla vacía y llenarla después.'), resumen);
+  sm.append(tit, el('span', 'rc-sec-op', 'opcional'), tipInv(o.tab === 'preps' ? 'Los insumos que se gastan al preparar UNA tanda completa (la que rinde lo indicado arriba). Los platillos que usen este preparado descuentan la parte proporcional.' : 'Los insumos que gasta UNA porción. Sirve para calcular el costo, el margen y descontar el inventario. Puedes dejarla vacía y llenarla después.'), resumen);
   const cuerpo = el('div', 'rc-sec-cuerpo'); const cont = el('div', 'rc-lineas'); const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
   const mas = el('button', 'btn chico', '＋ Ingrediente'); mas.type = 'button';
-  const pie = el('p', 'ayuda', 'Se guarda junto con ' + (o.tab === 'preps' ? 'el preparado' : 'el platillo') + '.');
-  cuerpo.append(cont, mas, err, pie); caja.append(sm, cuerpo);
+  const pie = el('p', 'ayuda', o.tab === 'preps' ? 'Una tanda completa gasta estos ingredientes. Al guardar, el preparado se usa como un insumo más en tus platillos.' : 'Se guarda junto con el platillo.');
+  cuerpo.append(rcEncabezado(false), cont, mas, err, pie); caja.append(sm, cuerpo);
   let listo = false, snap = '[]';
-  const ctx = { tab: () => o.tab, editando: () => (o.id ? { id: o.id } : null), total: () => { pintaRes(); if (listo) caja.dispatchEvent(new Event('input', { bubbles: true })); } };
+  const ctx = { tab: () => o.tab, editando: () => (o.id ? { id: o.id } : null), total: () => { pintaRes(); rcCostosFilas(cont); if (listo) caja.dispatchEvent(new Event('input', { bubbles: true })); } };
   const leer = () => [...cont.children].map((f) => f.leer()).filter(Boolean);
   const firma = () => JSON.stringify(leer().map((l) => [l.insumo_id, l.cantidad, l.unidad, l.merma]));
   function pintaRes() {
@@ -286,7 +286,7 @@ function rcSeccion(o) {
     if (o.tab === 'preps') { const r = o.rend(); resumen.textContent = `Tanda ${rcMoneda(costo)}${r > 0 ? ` · ${rcMoneda(costo / r)} por ${RC_TXT[o.unidad()] || o.unidad()}` : ''}`; }
     else { const pr = o.precio(); resumen.textContent = `Costo por porción ${rcMoneda(costo)}${pr > 0 ? ` · Margen ${Math.round(((pr - costo) / pr) * 100)}%` : ''}`; }
   }
-  mas.addEventListener('click', () => cont.append(rcFila(null, ctx)));
+  mas.addEventListener('click', () => { const f = rcFila(null, ctx); cont.append(f); const b = f.querySelector('.sc-btn, select'); if (b) b.focus(); });
   (async () => {
     try { await rcCargar(); } catch { return; }   // sin permiso o Recetas apagado: la sección no aparece
     if ($('btn-recetas').hidden || !caja.isConnected) return;
@@ -294,7 +294,7 @@ function rcSeccion(o) {
     const ls = x ? x.lineas : [];
     for (const l of ls) cont.append(rcFila(l, ctx));
     cont.append(rcFila(null, ctx));
-    snap = firma(); listo = true; caja.hidden = false; caja.open = !ls.length; pintaRes();
+    snap = firma(); listo = true; caja.hidden = false; caja.open = o.tab === 'preps' || !ls.length; pintaRes(); rcCostosFilas(cont);
   })();
   return {
     el: caja,
@@ -449,9 +449,11 @@ function rcFila(l, ctx = RC_CTX_PAG) {
   let modo = null;
   if (esExtra) { modo = el('select'); modo.append(new Option('Suma', 'suma'), new Option('Resta', 'resta')); modo.value = l?.modo || 'suma'; f.append(modo); }
   const ins = rcSelectorInsumo(ctx);
-  const cant = el('input'); cant.type = 'text'; cant.inputMode = 'decimal'; cant.placeholder = 'Cant.'; cant.setAttribute('aria-label', 'Cantidad');
+  const cant = el('input'); cant.type = 'text'; cant.inputMode = 'decimal'; cant.placeholder = '0'; cant.setAttribute('aria-label', 'Cantidad');
   const uni = el('select'); uni.setAttribute('aria-label', 'Unidad'); let uniPrevia = '';
-  const merma = el('input'); merma.type = 'text'; merma.inputMode = 'decimal'; merma.placeholder = '% merma'; merma.title = 'Merma al limpiar o preparar: si rinde 90 %, escribe 10'; merma.setAttribute('aria-label', 'Porcentaje de merma');
+  const merma = el('input'); merma.type = 'text'; merma.inputMode = 'decimal'; merma.placeholder = '0'; merma.title = 'Merma al limpiar o preparar: si rinde 90 %, escribe 10'; merma.setAttribute('aria-label', 'Porcentaje de merma');
+  const mermaCaja = el('span', 'rc-pc'); mermaCaja.append(merma, el('em', '', '%'));
+  const costoTxt = el('span', 'rc-lin-costo', '—');
   const quitar = el('button', 'btn chico', '🗑'); quitar.type = 'button'; quitar.title = 'Quitar'; quitar.addEventListener('click', () => { f.remove(); ctx.total(); });
   const poner = (idIns, unidadSel) => {
     const i = rcInsumo(Number(idIns)); uni.replaceChildren();
@@ -469,7 +471,13 @@ function rcFila(l, ctx = RC_CTX_PAG) {
   } else poner('', null);
   ins.addEventListener('change', () => { poner(ins.value, null); const mi = rcInsumo(Number(ins.value)); if (mi && mi.merma_pct > 0 && merma.value === '') merma.value = String(mi.merma_pct); ctx.total(); });
   cant.addEventListener('input', () => ctx.total()); uni.addEventListener('change', async () => { if (uni.value === '__puente') { const mi = rcInsumo(Number(ins.value)); if (mi && await abrirPuentes(mi)) poner(ins.value, uniPrevia); else uni.value = uniPrevia; } else if (uni.value === '__nueva') { const mi = rcInsumo(Number(ins.value)); const n = await abrirNuevaUnidad('', mi ? (U_FAMILIA[mi.unidad] || null) : null); poner(ins.value, n || uniPrevia); } else uniPrevia = uni.value; ctx.total(); }); merma.addEventListener('input', () => ctx.total()); if (modo) modo.addEventListener('change', () => ctx.total());
-  f.append(ins, cant, uni, merma, quitar);
+  f.append(ins, cant, uni, mermaCaja, costoTxt, quitar);
+  f.pintaCosto = () => {
+    const l = f.leer();
+    if (!l || !l.ok) { costoTxt.textContent = '—'; costoTxt.classList.add('sin-dato'); return; }
+    const c = rcCosto([l]); costoTxt.textContent = rcMoneda(Math.abs(c)); costoTxt.classList.remove('sin-dato');
+    costoTxt.title = 'Lo que cuesta este ingrediente en una ' + (ctx.tab() === 'preps' ? 'tanda' : ctx.tab() === 'extras' ? 'selección' : 'porción');
+  };
   f.leer = () => {
     const i = rcInsumo(Number(ins.value)); const v = Number(String(cant.value).replace(',', '.')); const m = Number(String(merma.value).replace(',', '.')) || 0;
     if (!i && !cant.value.trim()) return null;   // fila vacía: se ignora
@@ -477,6 +485,15 @@ function rcFila(l, ctx = RC_CTX_PAG) {
   };
   return f;
 }
+/** Encabezado de columnas de las líneas de receta (Ingrediente · Cantidad · Unidad · Merma · Costo). */
+function rcEncabezado(esExtra) {
+  const h = el('div', 'rc-linea rc-th' + (esExtra ? ' con-modo' : ''));
+  if (esExtra) h.append(el('span', '', 'Efecto'));
+  const m = el('span', '', 'Merma '); m.append(tipInv('Lo que se pierde al limpiar o preparar el insumo. Si rinde 90 %, escribe 10. Es opcional.'));
+  h.append(el('span', '', 'Ingrediente'), el('span', '', 'Cantidad'), el('span', '', 'Unidad'), m, el('span', 'rc-th-costo', 'Costo'), el('span'));
+  return h;
+}
+const rcCostosFilas = (cont) => { for (const f of cont.children) if (f.pintaCosto) f.pintaCosto(); };
 function rcLineasEditor() { return [...$('rc-ed-lineas').children].map((f) => f.leer()).filter(Boolean); }
 function rcTotal() {
   const ls = rcLineasEditor().filter((l) => l.ok);
@@ -486,6 +503,7 @@ function rcTotal() {
   else if (rc.tab === 'preps') t = `Costo de un preparado completo: ${rcMoneda(costo)}${rc.editando.rendimiento > 0 ? ` · ${rcMoneda(costo / rc.editando.rendimiento)} por ${RC_TXT[rc.editando.unidad] || rc.editando.unidad}` : ''}`;
   else t = `Efecto en el costo: ${costo >= 0 ? '+' : '−'}${rcMoneda(Math.abs(costo))}`;
   $('rc-ed-total').textContent = ls.length ? t : '';
+  rcCostosFilas($('rc-ed-lineas'));
   acActualizar();
 }
 function rcAbrirEditor(x) {
@@ -501,6 +519,7 @@ function rcAbrirEditor(x) {
   const cop = $('rc-ed-copiar'); cop.replaceChildren(new Option('Elige…', ''));
   for (const o of pool) if (o.id !== x.id && o.lineas.length) cop.append(new Option(o.nombre, String(o.id)));
   $('rc-ed-copiar-caja').hidden = cop.options.length <= 1;
+  $('rc-ed-th').replaceChildren(rcEncabezado(tab === 'extras'));
   const cont = $('rc-ed-lineas'); cont.replaceChildren();
   for (const l of x.lineas) cont.append(rcFila(l));
   if (!x.lineas.length) cont.append(rcFila(null));
