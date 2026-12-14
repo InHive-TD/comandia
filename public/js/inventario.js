@@ -423,13 +423,13 @@ function formInsumo(i, opts = {}) {
   const aprox = el('input'); aprox.type = 'checkbox'; aprox.checked = !!i?.rend_aprox;
   const filaRend = el('div', 'ins-rend');
   if (opts.preparado) {
-    const etqA = el('label', 'ins-rend-a'); etqA.append(aprox, document.createTextNode(' Es aproximado '), tipInv('Márcalo si cada tanda no sale exacta (por ejemplo, «unos 3 litros»). Se muestra como «≈» en listas y recetas; el costo por unidad se calcula con esta cantidad.'));
-    filaRend.append(el('span', 'ins-rend-t', 'Una tanda rinde'), rend, famSel, uniNueva, etqA);
+    const etqA = el('label', 'ins-rend-a'); etqA.append(aprox, document.createTextNode(' Aprox. '), tipInv('Márcalo si cada tanda no sale exacta (por ejemplo, «unos 3 litros»). Se muestra como «≈» en listas y recetas; el costo por unidad se calcula con esta cantidad.'));
+    filaRend.append(el('span', 'ins-rend-t', 'Una tanda rinde').appendChild(document.createTextNode('')) && el('span', 'ins-rend-t', 'Rinde'), rend, famSel, uniNueva, etqA);
   }
   f.append(
     ...(opts.preparado ? [fila1, filaRend] : [paso(1, '¿Qué es?'), fila1, paso(2, '¿Cómo lo usas en tus recetas?'), fila2, ayudaOtra]),
     ...(opts.preparado ? [] : [paso(3, '¿Cómo lo compras?', 'Cada presentación calcula sola el costo.'), pres.nodo, etqCosto]),
-    el('div', 'ins-sep'), fila4, ...(puedeElegirAlcance ? [etqAlcance] : (!i && !d.puede_editar_catalogo ? [notaAlcance] : [])));
+    ...(opts.preparado ? [] : [el('div', 'ins-sep'), fila4]), ...(puedeElegirAlcance ? [etqAlcance] : (!i && !d.puede_editar_catalogo ? [notaAlcance] : [])));
   if (!i && pres.vacia() && !opts.preparado) pres.agregar();   // un preparado no se compra: su costo sale de su receta
 
   // Más opciones (todo opcional)
@@ -480,13 +480,17 @@ function formInsumo(i, opts = {}) {
   const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto y contenido del envase solo aplican con «Controlar envases (beta)» activado.');
   g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
   det.append(g); f.append(det);
-  if (opts.preparado) { etqPrep.hidden = true; lblRend.hidden = true; filaRend.insertBefore(rend, famSel); }   // el rendimiento va en su propia fila, justo después de los ingredientes
-  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases || i.densidad || i.pieza_gramos || (i.equiv && Object.keys(i.equiv).length))) det.open = true;
+  if (opts.preparado) {
+    etqPrep.hidden = true; lblRend.hidden = true; filaRend.insertBefore(rend, famSel);
+    // el aviso de mínimo solo tiene sentido si el preparado se lleva en existencia; va en «Más opciones», plegado
+    etqMin.hidden = !i?.prod?.con_existencia; g.append(etqMin); f.etqMin = etqMin; f.filaRend = filaRend;
+  }   // el rendimiento va en su propia fila, justo después de los ingredientes
+  if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases || i.densidad || i.pieza_gramos || (i.equiv && Object.keys(i.equiv).length))) det.open = !opts.preparado;
   sincFamilia(); pinta();
 
   const sal = opts.alError || invError;
   const recSec = opts.preparado && typeof rcSeccion === 'function' ? rcSeccion({ tab: 'preps', id: i?.id ?? null, rend: () => Number(String(rend.value).replace(',', '.')) || 0, unidad: () => valorUni() }) : null;
-  if (recSec) { fila1.after(recSec.el); rend.addEventListener('input', () => recSec.refrescar()); f.recSec = recSec; }
+  if (recSec) { fila1.after(recSec.el); const th = recSec.el.querySelector('.rc-th'); if (opts.preparado && th) { th.before(filaRend); filaRend.classList.add('en-tarjeta'); } rend.addEventListener('input', () => recSec.refrescar()); f.recSec = recSec; }
   const guardar = async () => {
     sal('');
     const errRec = recSec && recSec.valida(); if (errRec) { sal(errRec); return; }
@@ -1090,29 +1094,25 @@ async function tabPreparados(c, d) {
     const marcar = () => { S.sucio = true; cab.marcar(true); };
     form.addEventListener('input', marcar); form.addEventListener('change', marcar);
     ed.append(cab, form);
-    if (i && i.prod) ed.append(bloqueProduccion(i));
+    if (i && i.prod && form.filaRend) form.filaRend.append(bloqueProduccion(i));
     if (!i) setTimeout(() => { const f = form.querySelector('input[type=text]'); if (f) f.focus(); }, 0);
   }
   function bloqueProduccion(i) {
     const p = i.prod;
-    const caja = el('div', 'ins-prod'); caja.append(el('strong', '', 'Producción y receta'));
+    const caja = el('span', 'ins-prod-fila-i'); 
     const sw = el('label', 'switch'); const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = p.con_existencia; ck.disabled = !r.gestion;
-    sw.append(ck, el('span', 'switch-barra'));
+    sw.append(ck, el('span', 'slider'));
     ck.addEventListener('change', async () => {
       try { await enviarJson(API + 'admin/produccion.php', { accion: 'existencia', insumo_id: p.id, activo: ck.checked }); avisar(ck.checked ? 'Existencia propia activada' : 'Existencia propia apagada'); await cargarInventario(); }
       catch (err) { ck.checked = !ck.checked; invError(err.message); }
     });
-    const fila = el('div', 'ins-prod-fila'); fila.append(sw, el('span', '', 'Llevar existencia propia'), tipInv('Con existencia propia el preparado se produce (gasta sus ingredientes) y los platillos descuentan de lo ya preparado. Sin ella, cada venta descuenta directo los ingredientes.'));
+    const fila = el('span', 'ins-prod-fila-i'); fila.append(sw, el('span', '', 'Tenerlo en existencia'), tipInv('Apagado: cada venta de un platillo con este preparado descuenta sus ingredientes en ese momento. Encendido: lo preparas por tandas con «Producir», queda guardado en tu inventario y los platillos descuentan de ahí.'));
     caja.append(fila);
-    const costo = p.con_existencia ? dinero.format(p.costo) + ' / ' + UNIDAD_TXT[p.unidad] : (p.costo_teorico ? dinero.format(p.costo_teorico) + ' / ' + UNIDAD_TXT[p.unidad] + ' (según su receta)' : '—');
-    const info = el('p', 'ayuda', (p.con_existencia ? `Hay ${m(p.existencia, p.unidad)} · ` : '') + 'Costo: ' + costo + (p.rendimiento ? ' · una tanda rinde ' + m(p.rendimiento, p.unidad) : ''));
-    if (p.con_existencia && (p.producido || p.comprado)) info.title = 'Costo ponderado de todo lo que entró. ' + [p.producido && 'Producido ' + dinero.format(p.producido.costo), p.comprado && 'Comprado ' + dinero.format(p.comprado.costo), p.ultima != null && 'Última tanda ' + dinero.format(p.ultima)].filter(Boolean).join(' · ');
-    caja.append(info);
-    const acc = el('div', 'ins-prod-fila');
-    if (p.con_existencia) acc.append(boton('Producir', () => dialogoProducir(r, p), 'principal chico'));
-    if (!$('btn-inv-recetas').hidden && typeof rcAbrirEn === 'function') acc.append(boton(p.tiene_receta ? 'Editar receta' : 'Capturar receta', () => irA(() => rcAbrirEn('preps', i.id)), 'chico'));
-    if (!p.tiene_receta) acc.append(el('span', 'ayuda', 'Aún no tiene receta: sin ella no se descuentan sus ingredientes.'));
-    caja.append(acc);
+    if (p.con_existencia) {
+      const info = el('span', 'ayuda', `Hay ${m(p.existencia, p.unidad)}`);
+      caja.title = `Hay ${m(p.existencia, p.unidad)}. ` + 'Costo: ' + (p.costo ? dinero.format(p.costo) + ' / ' + UNIDAD_TXT[p.unidad] : '—') + (p.producido || p.comprado ? '. Costo ponderado de todo lo que entró. ' + [p.producido && 'Producido ' + dinero.format(p.producido.costo), p.comprado && 'Comprado ' + dinero.format(p.comprado.costo), p.ultima != null && 'Última tanda ' + dinero.format(p.ultima)].filter(Boolean).join(' · ') : '');
+      caja.append(boton('Producir', () => dialogoProducir(r, p), 'principal chico'));
+    }
     return caja;
   }
 

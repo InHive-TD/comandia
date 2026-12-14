@@ -268,7 +268,7 @@ function rcNuevo(grupo) {
 function rcSeccion(o) {
   const caja = el('details', 'rc-sec' + (o.tab === 'preps' ? ' prep' : '')); caja.hidden = true;
   const sm = el('summary', 'rc-sec-cab');
-  const tit = el('span', 'rc-sec-tit', o.tab === 'preps' ? 'Ingredientes de este preparado' : 'Receta');
+  const tit = el('span', 'rc-sec-tit', o.tab === 'preps' ? 'Receta de preparado' : 'Receta');
   const resumen = el('span', 'rc-sec-res');
   sm.append(tit, el('span', 'rc-sec-op', 'opcional'), tipInv(o.tab === 'preps' ? 'Los insumos que se gastan al preparar UNA tanda completa (la que rinde lo indicado arriba). Los platillos que usen este preparado descuentan la parte proporcional.' : 'Los insumos que gasta UNA porción. Sirve para calcular el costo, el margen y descontar el inventario. Puedes dejarla vacía y llenarla después.'), resumen);
   const cuerpo = el('div', 'rc-sec-cuerpo'); const cont = el('div', 'rc-lineas'); const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');

@@ -1831,3 +1831,14 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ins-rend > label.ins-rend-a { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
 .ins-rend > label.ins-rend-a > input { width: 1rem; height: 1rem; margin: 0; }
 .ins-rend > label.ins-rend-a .tip { flex: none; }
+.ins-rend.en-tarjeta { margin: 0 0 10px; padding-bottom: 10px; border-bottom: 0.5px solid var(--border); }
+.ins-prod-fila-i { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ins-rend-sep { align-self: stretch; width: 1px; background: var(--border-strong); margin: 0 4px; }
+.ins-rend.en-tarjeta > .ins-prod-fila-i { margin-left: 4px; flex-wrap: nowrap; white-space: nowrap; }
+.ins-rend.en-tarjeta .switch { min-height: 30px; }
+.ins-rend.en-tarjeta > input { width: 6rem; }
+.ins-rend.en-tarjeta > .sc { min-width: 9rem; }
+.ins-rend.en-tarjeta { gap: 6px 8px; }
+.ins-rend.en-tarjeta > .sc { min-width: 7.5rem; }
+.ins-rend.en-tarjeta > .ins-prod-fila-i { margin-left: 0; gap: 6px; }
+.ins-rend.en-tarjeta .switch { gap: 6px; }
