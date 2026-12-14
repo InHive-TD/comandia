@@ -367,7 +367,7 @@ function formInsumo(i, opts = {}) {
   const chips = el('div', 'ins-chips'); let famActual = FAMILIAS[0];
   const textoUni = (u) => UNIDAD_GRUPOS.flatMap((g) => g[1]).find((x) => x[0] === u)?.[1] ?? u;
   const famSel = selectorColapsable({
-    grupos: () => (famActual.id === 'otra' ? [{ etiqueta: null, items: famActual.unidades.map((u) => [u, textoUni(u)]) }] : [{ etiqueta: null, items: famActual.unidades.map((u) => [u, MIS_UNIDADES.some((m) => m.nombre === u) ? `${u} · = ${num(U_FACTOR[u])} ${U_BASE[famActual.id]}` : textoUni(u)]) }]),
+    grupos: () => opts.preparado ? [...UNIDAD_GRUPOS.map(([e, its]) => ({ etiqueta: e, items: its })), ...(MIS_UNIDADES.length ? [{ etiqueta: 'Mis unidades', items: MIS_UNIDADES.map((m) => [m.nombre, `${m.nombre} · = ${num(U_FACTOR[m.nombre])} ${U_BASE[(estandar(m.nombre) || FAMILIAS[3]).id] || ''}`])}] : [])] : (famActual.id === 'otra' ? [{ etiqueta: null, items: famActual.unidades.map((u) => [u, textoUni(u)]) }] : [{ etiqueta: null, items: famActual.unidades.map((u) => [u, MIS_UNIDADES.some((m) => m.nombre === u) ? `${u} · = ${num(U_FACTOR[u])} ${U_BASE[famActual.id]}` : textoUni(u)]) }]),
     etiqueta: (u) => textoUni(u), buscar: false,
     crear: { texto: '＋ Nueva unidad…', fn: async () => { const n = await abrirNuevaUnidad('', famActual.id === 'otra' ? null : famActual.id); if (n && ![...uniSel.options].some((o) => o.value === n)) uniSel.append(new Option(n, n)); return n; } },
   }); famSel.classList.add('ins-fam');
@@ -418,9 +418,16 @@ function formInsumo(i, opts = {}) {
   const etqAlcance = el('label', 'ins-c'); etqAlcance.append(cabeza(document.createTextNode('¿Dónde aparece? '), tipInv('General: lo ven todas las sucursales (cada una lo puede deshabilitar). Solo en una sucursal: existe únicamente ahí. El administrador de una sucursal solo crea insumos para la suya.')), alcance);
   const notaAlcance = el('small', 'ayuda', 'Este insumo se creará solo para tu sucursal.');
   const puedeElegirAlcance = !i && d.puede_editar_catalogo && inv.sucursales.length > 1;
+  const rend = entrada('number', i?.rendimiento ?? '', { min: 0, step: 'any', placeholder: 'Cuánto rinde (en la unidad del insumo)' });
+  // Preparado: nombre y categoría → ingredientes → rendimiento con su unidad (ahí mismo se elige peso, líquido o pieza) → lo demás
+  const aprox = el('input'); aprox.type = 'checkbox'; aprox.checked = !!i?.rend_aprox;
+  const filaRend = el('div', 'ins-rend');
+  if (opts.preparado) {
+    const etqA = el('label', 'ins-rend-a'); etqA.append(aprox, document.createTextNode(' Es aproximado '), tipInv('Márcalo si cada tanda no sale exacta (por ejemplo, «unos 3 litros»). Se muestra como «≈» en listas y recetas; el costo por unidad se calcula con esta cantidad.'));
+    filaRend.append(el('span', 'ins-rend-t', 'Una tanda rinde'), rend, famSel, uniNueva, etqA);
+  }
   f.append(
-    paso(1, '¿Qué es?'), fila1,
-    paso(2, '¿Cómo lo usas en tus recetas?'), fila2, ayudaOtra,
+    ...(opts.preparado ? [fila1, filaRend] : [paso(1, '¿Qué es?'), fila1, paso(2, '¿Cómo lo usas en tus recetas?'), fila2, ayudaOtra]),
     ...(opts.preparado ? [] : [paso(3, '¿Cómo lo compras?', 'Cada presentación calcula sola el costo.'), pres.nodo, etqCosto]),
     el('div', 'ins-sep'), fila4, ...(puedeElegirAlcance ? [etqAlcance] : (!i && !d.puede_editar_catalogo ? [notaAlcance] : [])));
   if (!i && pres.vacia() && !opts.preparado) pres.agregar();   // un preparado no se compra: su costo sale de su receta
@@ -430,7 +437,6 @@ function formInsumo(i, opts = {}) {
   const vidaAb = entrada('number', i?.vida_abierto ?? '', { min: 1, step: '1', placeholder: 'Días (opc.)' });
   const paquete = entrada('number', i?.paquete ?? '', { min: 0, step: 'any', placeholder: 'Ej. 400 (en la unidad del insumo)' });
   const esPrep = el('input'); esPrep.type = 'checkbox'; esPrep.checked = !!i?.preparacion || !!opts.preparado;   // desde la pestaña Preparados siempre es un preparado
-  const rend = entrada('number', i?.rendimiento ?? '', { min: 0, step: 'any', placeholder: 'Cuánto rinde (en la unidad del insumo)' });
   const lblRend = campo(opts.preparado ? 'Una tanda completa rinde' : 'Rinde una preparación completa', rend);
   const sincPrep = () => { lblRend.hidden = !esPrep.checked; };
   esPrep.addEventListener('change', sincPrep); sincPrep();
@@ -474,13 +480,13 @@ function formInsumo(i, opts = {}) {
   const ayudaCad = el('small', 'ef-nota', 'Vida útil: si al comprar no capturas fecha, caduca hoy + estos días. Una vez abierto y contenido del envase solo aplican con «Controlar envases (beta)» activado.');
   g.append(ayudaCad); ayudaCad.style.gridColumn = '1 / -1';
   det.append(g); f.append(det);
-  if (opts.preparado) { etqPrep.hidden = true; f.insertBefore(lblRend, fila4.previousSibling); lblRend.hidden = false; }   // el rendimiento se ve de entrada, no escondido en «Más opciones»
+  if (opts.preparado) { etqPrep.hidden = true; lblRend.hidden = true; filaRend.insertBefore(rend, famSel); }   // el rendimiento va en su propia fila, justo después de los ingredientes
   if (i && (i.vida_util || i.vida_abierto || i.paquete || i.preparacion || i.sku || i.ubicacion || i.temp_ini || i.control === 'basico' || i.merma_pct || i.envases || i.densidad || i.pieza_gramos || (i.equiv && Object.keys(i.equiv).length))) det.open = true;
   sincFamilia(); pinta();
 
   const sal = opts.alError || invError;
   const recSec = opts.preparado && typeof rcSeccion === 'function' ? rcSeccion({ tab: 'preps', id: i?.id ?? null, rend: () => Number(String(rend.value).replace(',', '.')) || 0, unidad: () => valorUni() }) : null;
-  if (recSec) { lblRend.after(recSec.el); rend.addEventListener('input', () => recSec.refrescar()); f.recSec = recSec; }
+  if (recSec) { fila1.after(recSec.el); rend.addEventListener('input', () => recSec.refrescar()); f.recSec = recSec; }
   const guardar = async () => {
     sal('');
     const errRec = recSec && recSec.valida(); if (errRec) { sal(errRec); return; }
@@ -491,7 +497,7 @@ function formInsumo(i, opts = {}) {
         const par = (await enviarJson(API + 'admin/inventario.php', { accion: 'insumo_similares', nombre: nombre.value })).similares;
         if (par.length && !(await confirmar(`Ya tienes ${par.length === 1 ? 'un insumo parecido' : 'insumos parecidos'}: ${par.map((x) => x.nombre + ' (' + (UNIDAD_TXT[x.unidad] || x.unidad) + ')').join(', ')}. Si es el mismo, mejor no lo dupliques: usa el que ya existe y agrégale otra presentación. ¿Crear «${nombre.value.trim()}» de todos modos?`, { si: 'Crear de todos modos' }))) return;
       }
-      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, envases: envases.checked, densidad: dens.value, equiv: equivs.filter((q) => q.un.value).map((q) => ({ unidad: q.un.value, cantidad: q.ct.value, en: q.base.value })), pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
+      const r = await enviarJson(API + 'admin/inventario.php', { accion: i ? 'insumo_editar' : 'insumo_crear', id: i?.id, nombre: nombre.value, categoria: cat.value, unidad: valorUni(), costo: costo.value, minimo: min.value, proveedor_id: await prov.resolver(), sucursal_id: i ? undefined : alcance.value, vida_util: vidaUtil.value, vida_abierto: vidaAb.value, paquete: paquete.value, envases: envases.checked, densidad: dens.value, equiv: equivs.filter((q) => q.un.value).map((q) => ({ unidad: q.un.value, cantidad: q.ct.value, en: q.base.value })), pieza_gramos: piezaG.value, preparacion: esPrep.checked, rendimiento: rend.value, rend_aprox: !!(opts.preparado && aprox.checked), sku: sku.value, ubicacion: ubic.value, temp_ini: tIni.value, temp_fin: tFin.value, control: control.value, merma_pct: mermaPct.value });
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: await Promise.all(lp.map(async (x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio, proveedor_id: await x.prov.resolver(), marca: x.marca, sku: x.sku, util_pct: x.util_pct }))) });
       if (recSec) await recSec.guardar(idIns);

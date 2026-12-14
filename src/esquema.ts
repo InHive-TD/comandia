@@ -777,6 +777,7 @@ async function actualizarV2(): Promise<void> {
     INDEX idx_invprod_fecha (negocio_id, sucursal_id, creado_en)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await asegurarColumna('inv_insumos', 'rendimiento', 'DECIMAL(14,3) NULL');
+  await asegurarColumna('inv_insumos', 'rend_aprox', 'TINYINT(1) NOT NULL DEFAULT 0');
   await asegurarColumna('inv_insumos', 'vida_util', 'INT UNSIGNED NULL');
   await asegurarColumna('inv_insumos', 'vida_abierto', 'INT UNSIGNED NULL');          // días de vida una vez abierto el envase
   await asegurarColumna('inv_insumos', 'paquete', 'DECIMAL(14,3) NULL');              // contenido de un envase, en la unidad del insumo (lata 400 g → 0.4 kg)

@@ -1821,3 +1821,13 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .rc-lin-costo.sin-dato { color: #9a9a9a; }
 .rc-sec.prep { border-color: #0F6E56; }
 .rc-sec.prep > .rc-sec-cab { background: #eef6f3; }
+
+.ins-rend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0 4px; }
+.ins-rend-t { font-weight: 500; }
+.ins-rend > input { width: 7.5rem; }
+.ins-rend > .sc { min-width: 12rem; }
+.ins-rend-a { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; white-space: nowrap; }
+.ins-rend-a input { width: auto; }
+.ins-rend > label.ins-rend-a { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
+.ins-rend > label.ins-rend-a > input { width: 1rem; height: 1rem; margin: 0; }
+.ins-rend > label.ins-rend-a .tip { flex: none; }
