@@ -1875,3 +1875,20 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .pc-prov input.pc-cant { width: 6rem !important; }
 .cm-form label.pc-ya { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px; margin-top: .6rem; font-weight: 400; }
 .cm-form label.pc-ya input { width: 1rem; height: 1rem; margin: 0; }
+
+/* Inventario · Ajustes · Cocina */
+.ia-cocina { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde, #e5e7eb); display: grid; gap: 10px; }
+.ia-cocina h3 { margin: 0; font-size: 1rem; }
+.ia-cocina-cuerpo { display: grid; gap: 8px; }
+.ia-sel > summary { cursor: pointer; font-weight: 600; padding: 8px 10px; border: 1px solid var(--borde, #e5e7eb); border-radius: 8px; list-style: none; }
+.ia-sel[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ia-sel-lista { border: 1px solid var(--borde, #e5e7eb); border-top: 0; border-radius: 0 0 8px 8px; padding: 6px 10px; display: grid; gap: 2px; max-height: 260px; overflow: auto; }
+.ia-cocina label.ia-sel-fila { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px; margin: 0; min-height: 36px; }
+.ia-sel-fila input { width: 1rem !important; height: 1rem; margin: 0; }
+
+/* Cocina: Preparar y Resurtir */
+.ce-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borde, #e5e7eb); }
+.ce-nom { display: grid; gap: 2px; min-width: 0; }
+.ce-op { display: flex; gap: 6px; flex-shrink: 0; }
+.ce-lista { max-height: 50vh; overflow: auto; }
+#dlg-ce-preparar h3, #dlg-ce-resurtir h3 { margin: 10px 0 4px; font-size: 1rem; }

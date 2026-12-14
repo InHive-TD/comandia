@@ -367,6 +367,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           catalogo: todos.filter((i) => i.sucursal_id === null || sids.includes(i.sucursal_id) || yo.alcance === null),
           proveedores: proveedores.map((p) => ({ id: Number(p['id']), nombre: p['nombre'], contacto: p['contacto'], telefono: p['telefono'], correo: p['correo'], dias_entrega: Number(p['dias_entrega']), minimo_compra: Number(p['minimo_compra']), notas: p['notas'] })),
           compras: compras.map((c) => ({ id: Number(c['id']), estado: c['estado'], referencia: c['referencia'], nota: c['nota'], total: Number(c['total']), fecha: c['creado_en'], recibida: c['recibida_en'], proveedor: c['proveedor'] ?? null, proveedor_id: c['proveedor_id'] === null ? null : Number(c['proveedor_id']), flete: Number(c['flete'] ?? 0), descuento: Number(c['descuento'] ?? 0), iva_pct: Number(c['iva_pct'] ?? 0), items: itemsCompra.filter((x) => Number(x['compra_id']) === Number(c['id'])).map((x) => ({ insumo_id: Number(x['insumo_id']), cantidad: Number(x['cantidad']), costo: Number(x['costo']), costo_real: x['costo_real'] === null ? null : Number(x['costo_real']), caduca: x['caduca'] === null ? null : String(x['caduca']).slice(0, 10) })) })),
+          avisos: (await filas(`SELECT a.insumo_id, a.sucursal_id, a.nivel, a.creado_en, u.nombre AS por FROM inv_avisos a LEFT JOIN usuarios u ON u.id = a.usuario_id WHERE a.negocio_id = ? AND a.estado = 'abierto'${yo.alcance !== null ? ' AND a.sucursal_id = ?' : ''} ORDER BY a.creado_en DESC`, yo.alcance !== null ? [nid, yo.alcance] : [nid])).map((a) => ({ insumo_id: Number(a['insumo_id']), sucursal_id: Number(a['sucursal_id']), nivel: String(a['nivel']), fecha: a['creado_en'], por: a['por'] ?? null })),
           proveedor_precios: [...precios.values()].map((e) => ({ ...e, fecha: e.fecha })),
           proveedor_gasto: [...gasto.entries()].map(([id, g]) => ({ proveedor_id: id, compras: g.compras.size, gastado_30d: redondo(g.gastado, 2) })),
           resumen: {
@@ -670,6 +671,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
             }
             return c.insertId;
           });
+          if (recibir) await ejecutar(`UPDATE inv_avisos SET estado = 'atendido', cerrado_en = NOW() WHERE negocio_id = ? AND sucursal_id = ? AND estado = 'abierto' AND insumo_id IN (${lineas.map(() => '?').join(',')})`, [nid, sid, ...lineas.map((l) => l.insumo)]);
           reply.code(201);
           return { ok: true, id };
         }
@@ -692,6 +694,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
               if (nuevo > 0) await tx.ejecutar('UPDATE inv_insumos SET costo = ? WHERE id = ? AND negocio_id = ?', [nuevo, Number(l['insumo_id']), nid]);
             }
             await tx.ejecutar("UPDATE inv_compras SET estado = 'recibida', recibida_en = NOW() WHERE id = ?", [id]);
+            await tx.ejecutar(`UPDATE inv_avisos SET estado = 'atendido', cerrado_en = NOW() WHERE negocio_id = ? AND sucursal_id = ? AND estado = 'abierto' AND insumo_id IN (SELECT insumo_id FROM inv_compra_items WHERE compra_id = ?)`, [nid, Number(c['sucursal_id']), id]);
           });
           return { ok: true };
         }

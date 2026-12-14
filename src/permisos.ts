@@ -15,11 +15,21 @@ export const PERMISOS: Record<string, { nombre: string; ayuda: string; roles?: s
   inventario_conteo: { nombre: 'Contar inventario', ayuda: 'Capturar el conteo físico de insumos.' },
   bitacora_ver: { nombre: 'Ver registro de actividad', ayuda: 'Ver lo que hacen las personas de su sucursal. Solo lectura: no se puede editar ni borrar.', roles: ['gerente'] },
   produccion_registrar: { nombre: 'Registrar producción', ayuda: 'Producir preparados (bases y salsas) y registrar sus mermas.' },
+  resurtido_pedir: { nombre: 'Pedir resurtido', ayuda: 'Avisar desde Cocina qué insumos se están acabando. El aviso le llega a quien compra.' },
   inventario_entradas: { nombre: 'Agregar inventario', ayuda: 'Registrar lo que llegó (entradas) a mano o por Excel.' },
 };
 
 export async function permisosDe(usuarioId: number): Promise<string[]> {
-  return (await filas('SELECT permiso FROM usuario_permisos WHERE usuario_id = ?', [usuarioId])).map((r) => String(r['permiso']));
+  const propios = (await filas('SELECT permiso FROM usuario_permisos WHERE usuario_id = ?', [usuarioId])).map((r) => String(r['permiso']));
+  // Lo que se dio a un puesto completo (Inventario → Ajustes → Cocina) lo tiene toda persona de ese puesto
+  const r = (await filas("SELECT u.rol, a.valor FROM usuarios u JOIN ajustes a ON a.negocio_id = u.negocio_id AND a.clave = 'inv_cocina_roles' WHERE u.id = ?", [usuarioId]))[0];
+  if (r) {
+    try {
+      const m = JSON.parse(String(r['valor'])) as Record<string, string[]>;
+      for (const [clave, roles] of Object.entries(m)) if (Array.isArray(roles) && roles.includes(String(r['rol'])) && !propios.includes(clave)) propios.push(clave);
+    } catch { /* valor dañado: sin permisos por puesto */ }
+  }
+  return propios;
 }
 
 /**

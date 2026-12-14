@@ -98,7 +98,7 @@ PAG['dlg-recetas'] = { inline: true, sucio: () => rcSucio(), guardar: () => rcGu
 /* ---- Menú · Ajustes e Inventario · Ajustes: encender/apagar módulos y reglas del inventario (un solo «Guardar» fijo) ---- */
 const MA = [['ma-horarios', 'horarios']];
 const ia = { env: false, ok: false };
-const maSucio = () => (rc.base !== null && (rcCfgSnap() !== rc.base)) || (ia.ok && $('ia-envases').checked !== ia.env) || (typeof modSucio === 'function' && modSucio(MA));
+const maSucio = () => iaCocinaSucio() || (!esGerente && rc.base !== null && (rcCfgSnap() !== rc.base)) || (ia.ok && $('ia-envases').checked !== ia.env) || (typeof modSucio === 'function' && modSucio(MA));
 /** Lo que se ve en el menú depende de qué módulos estén encendidos: se vuelve a calcular al guardar y al entrar. */
 async function modulosRefrescar() {
   if (typeof iniciarInventario === 'function') await iniciarInventario();
@@ -109,12 +109,13 @@ async function maGuardar() {
   $('ma-error').textContent = ''; $('ia-error').textContent = '';
   const err = (m) => { $('ma-error').textContent = m; $('ia-error').textContent = m; };
   try {
-    if (rcCfgSnap() !== rc.base) {
+    if (!esGerente && rcCfgSnap() !== rc.base) {
       if (rc.datos.cfg.activo && !$('rc-activo').checked && !(await confirmar('¿Apagar Recetas? Se detiene el descuento automático de inventario, el frenar la venta sin existencias, las recetas obligatorias, el costo por platillo y el aviso de qué platillos usar primero. Tus recetas se conservan y Recetas desaparece del menú hasta que lo vuelvas a encender.'))) return false;
       await enviarJson(API + 'admin/recetas.php', { accion: 'config', activo: $('rc-activo').checked, cuando: $('rc-cuando').value, sin_stock: $('rc-sinstock').value, obligatorias: $('rc-oblig').checked, dias_aviso: Number($('rc-dias').value) || 3 });
     }
     if (ia.ok && $('ia-envases').checked !== ia.env) { await enviarJson(API + 'admin/inventario.php', { accion: 'envases_guardar', activo: $('ia-envases').checked }); ia.env = $('ia-envases').checked; if (typeof inv !== 'undefined') inv.datos = null; }
     if (modSucio(MA) && !(await modGuardar(MA, 'ma-error'))) return false;
+    if (!(await iaCocinaGuardar())) return false;
     avisar('Ajustes guardados');
     await rcCargar();
     await modulosRefrescar();
@@ -125,13 +126,14 @@ PAG['dlg-menu-ajustes'] = { sucio: maSucio, guardar: maGuardar };
 PAG['dlg-inv-ajustes'] = { sucio: maSucio, guardar: maGuardar };
 async function abrirAjustesMod(dlg, idBoton) {
   try {
-    await rcCargar();
+    if (!esGerente || dlg.id !== 'dlg-inv-ajustes') await rcCargar();
   } catch (e) { avisar(e.message, true); return; }
+  if (dlg.id === 'dlg-inv-ajustes') { await iaCocinaCargar(); if (esGerente) { $('rc-aviso-off').hidden = true; $('rc-vista-ajustes').hidden = true; } else $('rc-vista-ajustes').hidden = false; }
   if (typeof modulosCargar === 'function') { await modulosCargar(); modPintar(MA); }
   if (dlg.id === 'dlg-inv-ajustes') {
     ia.ok = false; $('ia-env-caja').hidden = true;
     {
-      const es = rc.datos.envases_estado;
+      const es = rc.datos && rc.datos.envases_estado;
       if (es) { const ch = $('ia-envases'); ch.checked = !!es.empresa; ch.disabled = es.global === false; $('ia-env-caja').title = es.global === false ? 'La plataforma desactivó esta función para todas las empresas.' : ''; ia.env = ch.checked; ia.ok = true; $('ia-env-caja').hidden = false; }
     }
   }
@@ -142,6 +144,86 @@ $('ia-envases').addEventListener('change', () => acActualizar());
 $('btn-menu-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-menu-ajustes'), 'btn-menu-ajustes'));
 $('btn-inv-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-inv-ajustes'), 'btn-inv-ajustes'));
 $('ma-cerrar').addEventListener('click', () => $('dlg-menu-ajustes').close());
+/* ---- Inventario · Ajustes · Cocina: interruptor + quién puede preparar y quién puede pedir resurtido ---- */
+const iaC = { d: null, base: '', activo: false, sel: { produccion_registrar: new Set(), resurtido_pedir: new Set() }, roles: { produccion_registrar: new Set(), resurtido_pedir: new Set() } };
+const iaCSnap = () => JSON.stringify([iaC.activo, [...iaC.sel.produccion_registrar].sort(), [...iaC.sel.resurtido_pedir].sort(), [...iaC.roles.produccion_registrar].sort(), [...iaC.roles.resurtido_pedir].sort()]);
+function iaCocinaSucio() { return !!iaC.d && iaCSnap() !== iaC.base; }
+async function iaCocinaGuardar() {
+  if (!iaCocinaSucio()) return true;
+  const cuerpo = { asignaciones: { produccion_registrar: [...iaC.sel.produccion_registrar], resurtido_pedir: [...iaC.sel.resurtido_pedir] } };
+  if (iaC.d.puede_activar) { cuerpo.activo = iaC.activo; cuerpo.asignaciones_roles = { produccion_registrar: [...iaC.roles.produccion_registrar], resurtido_pedir: [...iaC.roles.resurtido_pedir] }; }
+  await enviarJson(API + 'admin/resurtido/equipo.php', cuerpo);
+  iaC.base = iaCSnap();
+  if (typeof iniciarCocinaMenu === 'function') iniciarCocinaMenu();
+  return true;
+}
+async function iaCocinaCargar() {
+  const caja = $('ia-cocina'); caja.hidden = true; iaC.d = null;
+  try {
+    const d = await pedir(API + 'admin/resurtido/equipo.php');
+    if (!d.interruptor_global) return;
+    iaC.d = d; iaC.activo = d.activo;
+    for (const k of Object.keys(iaC.sel)) { iaC.sel[k] = new Set(d.asignados[k] || []); iaC.roles[k] = new Set((d.asignados_roles || {})[k] || []); }
+    iaC.base = iaCSnap();
+    iaCocinaPintar();
+  } catch { /* sin acceso: la sección no se muestra */ }
+}
+function iaCocinaPintar() {
+  const caja = $('ia-cocina'); const d = iaC.d; caja.replaceChildren(); caja.hidden = false;
+  const tit = document.createElement('h3'); tit.textContent = 'Cocina';
+  const interr = document.createElement('label'); interr.className = 'switch';
+  const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = iaC.activo; ck.disabled = !d.puede_activar;
+  const sl = document.createElement('span'); sl.className = 'slider';
+  const tx = document.createElement('span'); tx.append('Preparar y pedir resurtido desde Cocina ');
+  const tip = document.createElement('span'); tip.className = 'tip'; tip.tabIndex = 0; tip.textContent = 'i';
+  tip.dataset.tip = 'Apagado por defecto. Encendido, en Cocina aparecen «Preparar» (registrar lo que se preparó) y «Resurtir» (avisar qué se está acabando) para las personas que elijas abajo. Los avisos llegan a Proveedores y compras → Por comprar.' + (d.puede_activar ? '' : ' Solo el administrador de la empresa lo enciende o apaga.');
+  tx.append(tip); interr.append(ck, sl, tx);
+  caja.append(tit, interr);
+  const cuerpo = document.createElement('div'); cuerpo.className = 'ia-cocina-cuerpo';
+  const bloque = (clave, titulo, ayuda) => {
+    const det = document.createElement('details'); det.className = 'ia-sel';
+    const sm = document.createElement('summary');
+    const resumen = () => { const pr = d.roles.filter((r) => iaC.roles[clave].has(r.id)).map((r) => r.nombre); const n = d.usuarios.filter((x) => iaC.sel[clave].has(x.id) && !iaC.roles[clave].has(x.rol_id)).length; const partes = [...pr, ...(n ? [n + (n === 1 ? ' persona' : ' personas')] : [])]; sm.replaceChildren(document.createTextNode(titulo + ' · ' + (partes.length ? partes.join(', ') : 'nadie'))); const t = document.createElement('span'); t.className = 'tip'; t.tabIndex = 0; t.textContent = 'i'; t.dataset.tip = ayuda; sm.append(' ', t); };
+    const lista = document.createElement('div'); lista.className = 'ia-sel-lista';
+    const etP = document.createElement('small'); etP.className = 'ayuda'; etP.textContent = 'Por puesto (incluye a quien entre después)';
+    lista.append(etP);
+    const filasPersona = [];
+    const aplicaRoles = () => { for (const f of filasPersona) { const por = iaC.roles[clave].has(f.u.rol_id); f.c.disabled = por; f.c.checked = por || iaC.sel[clave].has(f.u.id); f.s.textContent = ' ' + f.u.rol + (por ? ' · por puesto' : '') + (f.u.sucursal ? ' · ' + f.u.sucursal : ''); } };
+    for (const r of d.roles) {
+      const l = document.createElement('label'); l.className = 'ia-sel-fila';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = iaC.roles[clave].has(r.id); c.disabled = !d.puede_activar;
+      if (!d.puede_activar) l.title = 'Solo el administrador de la empresa asigna por puesto.';
+      c.addEventListener('change', () => { c.checked ? iaC.roles[clave].add(r.id) : iaC.roles[clave].delete(r.id); aplicaRoles(); resumen(); acActualizar(); });
+      l.append(c, document.createTextNode(' ' + r.nombre)); lista.append(l);
+    }
+    const etQ = document.createElement('small'); etQ.className = 'ayuda'; etQ.textContent = 'Personas en específico'; lista.append(etQ);
+    if (!d.usuarios.length) { const v = document.createElement('p'); v.className = 'ayuda'; v.textContent = 'Aún no hay personal de cocina, caja o mesero en esta sucursal.'; lista.append(v); }
+    else {
+      const todos = document.createElement('label'); todos.className = 'ia-sel-fila'; const ct = document.createElement('input'); ct.type = 'checkbox'; todos.append(ct, document.createTextNode(' Seleccionar todo'));
+      const cajas = [];
+      const sync = () => { ct.checked = cajas.every((x) => x.checked); resumen(); };
+      todos.hidden = false;
+      ct.addEventListener('change', () => { for (const x of cajas) { if (x.disabled) continue; x.checked = ct.checked; ct.checked ? iaC.sel[clave].add(Number(x.value)) : iaC.sel[clave].delete(Number(x.value)); } resumen(); acActualizar(); });
+      lista.append(todos);
+      for (const u of d.usuarios) {
+        const l = document.createElement('label'); l.className = 'ia-sel-fila';
+        const c = document.createElement('input'); c.type = 'checkbox'; c.value = u.id; c.checked = iaC.sel[clave].has(u.id);
+        c.addEventListener('change', () => { c.checked ? iaC.sel[clave].add(u.id) : iaC.sel[clave].delete(u.id); sync(); acActualizar(); });
+        const s = document.createElement('small'); s.className = 'ayuda'; s.textContent = ' ' + u.rol + (u.sucursal ? ' · ' + u.sucursal : '');
+        l.append(c, document.createTextNode(' ' + u.nombre), s); lista.append(l); cajas.push(c); filasPersona.push({ u, c, s });
+      }
+      aplicaRoles(); sync();
+    }
+    resumen(); det.append(sm, lista); return det;
+  };
+  cuerpo.append(
+    bloque('produccion_registrar', 'Quién puede preparar', 'Pueden registrar desde Cocina cuánto salió de cada preparado. No ven costos ni editan recetas. El administrador y el gerente siempre pueden.'),
+    bloque('resurtido_pedir', 'Quién puede pedir resurtido', 'Pueden avisar desde Cocina qué insumos están por acabarse. No ven costos ni proveedores. El administrador y el gerente siempre pueden.'),
+  );
+  cuerpo.hidden = !iaC.activo;
+  ck.addEventListener('change', () => { iaC.activo = ck.checked; cuerpo.hidden = !ck.checked; acActualizar(); });
+  caja.append(cuerpo);
+}
 $('ia-cerrar').addEventListener('click', () => $('dlg-inv-ajustes').close());
 
 function rcLista() {

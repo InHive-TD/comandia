@@ -761,6 +761,20 @@ async function actualizarV2(): Promise<void> {
   if (tipoMov !== null && !tipoMov.includes('produccion')) {
     await ejecutar("ALTER TABLE inv_movimientos MODIFY tipo ENUM('compra','merma','conteo','ajuste','traspaso_entra','traspaso_sale','consumo','produccion') NOT NULL");
   }
+  // Avisos de resurtido que hace el personal desde Cocina («poco» / «se acabó»); se cierran al recibir una compra del insumo
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_avisos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    nivel ENUM('poco','agotado') NOT NULL DEFAULT 'poco',
+    usuario_id INT UNSIGNED NULL,
+    estado ENUM('abierto','atendido','descartado') NOT NULL DEFAULT 'abierto',
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    cerrado_en DATETIME NULL,
+    INDEX idx_invavi_suc (negocio_id, sucursal_id, estado),
+    INDEX idx_invavi_ins (insumo_id, sucursal_id, estado)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_producciones (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

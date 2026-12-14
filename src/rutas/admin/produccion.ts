@@ -14,12 +14,19 @@ import { recetasEncendidas } from '../../recetario.js';
 import { entero } from '../../util.js';
 import { numero, redondo } from './inventario.js';
 
+/** Quita todo lo que sea costo de lo que ve quien no gestiona (cocina, caja, mesero). */
+function sinCostos<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(sinCostos) as unknown as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k]) => !/^costo/.test(k)).map(([k, x]) => [k, sinCostos(x)])) as T;
+  return v;
+}
+
 export async function rutasAdminProduccion(app: FastifyInstance): Promise<void> {
   const moduloActivo = async (nid: number): Promise<void> => {
     if (!(await recetasEncendidas({ ejecutar, filas, nid, sid: 0 }))) throw new ErrorHttp(403, 'modulo_apagado', 'Recetas no está activado para esta empresa.');
   };
   const sucursalDe = async (req: FastifyRequest, alcance: number | null, pedida: unknown): Promise<number> => {
-    const id = alcance ?? entero(pedida);
+    const id = alcance ?? (entero(pedida) || (req.sucursalId ?? 0));
     const s = await fila('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [id, req.negocio.id]);
     if (!s) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
     return id;
@@ -42,7 +49,7 @@ export async function rutasAdminProduccion(app: FastifyInstance): Promise<void> 
       const t = Number(q['tandas']);
       out['plan'] = await planProduccion({ ejecutar, filas, nid, sid }, entero(q['insumo']), Number(q['cantidad']), t > 0 ? t : undefined);
     }
-    return out;
+    return yo.rol === 'admin' || yo.rol === 'gerente' ? out : sinCostos(out);
   });
 
   app.post('/admin/produccion', async (req, reply) => {

@@ -28,7 +28,7 @@ async function iniciarInventario() {
     // Insumos: el gerente también entra (agrega los suyos y deshabilita los generales); las recetas siguen siendo del administrador
     $('btn-inv-recetas').hidden = esGerente || !e.recetas_on;
     $('btn-inv-preparados').hidden = !e.recetas_on;
-    $('btn-inv-ajustes').hidden = esGerente || !e.recetas;
+    $('btn-inv-ajustes').hidden = !e.activo || (esGerente && !e.recetas_on);   // el gerente entra solo a «Cocina» (quién prepara y pide resurtido)
   } catch { $('grupo-inventario').hidden = true; }
 }
 
@@ -951,7 +951,8 @@ const ETQ_COMPRA = { pedida: 'Pendiente', recibida: 'Recibida', cancelada: 'Canc
 
 /** «Por comprar»: lo que ya bajó de su mínimo, agrupado por proveedor, con cuánto pedir y cuánto costaría. */
 function tabPorComprar(c, d) {
-  const bajos = d.insumos.filter((i) => i.bajo && !i.preparacion);
+  const avisoDe = (i) => (d.avisos || []).find((a) => a.insumo_id === i.id && (!inv.sucursal || Number(a.sucursal_id) === Number(inv.sucursal)));
+  const bajos = d.insumos.filter((i) => (i.bajo || avisoDe(i)) && !i.preparacion);
   c.append(el('p', 'ayuda', 'Lo que ya bajó de su mínimo, agrupado por proveedor. Ajusta cuánto pedir y crea el pedido: queda como compra pendiente hasta que llegue.'));
   if (!bajos.length) { c.append(el('p', 'ayuda ins-vacio', 'Nada por comprar: ningún insumo está por debajo de su mínimo. El mínimo se define en cada insumo («Avísame cuando queden menos de…»).')); return; }
   const grupos = new Map();
@@ -983,6 +984,8 @@ function tabPorComprar(c, d) {
       const costo = el('span', 'pc-costo');
       const f = el('div', 'pc-fila');
       const n1 = el('label', 'pc-ins'); n1.append(on, document.createTextNode(' ' + i.nombre));
+      const av = avisoDe(i);
+      if (av) n1.append(el('span', 'ins-pill aviso', ' ' + (av.por ? av.por + ': ' : 'Aviso: ') + (av.nivel === 'agotado' ? 'se acabó' : 'poco')));
       const pedir = el('span', 'pc-pedir'); pedir.append(cant, el('small', '', ' ' + UNIDAD_TXT[i.unidad]));
       f.append(n1, el('span', '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]), el('span', '', num(i.minimo) + ' ' + UNIDAD_TXT[i.unidad]), pedir, costo);
       on.addEventListener('change', calcula); cant.addEventListener('input', calcula);
