@@ -27,6 +27,7 @@ import { filas } from './db.js';
 import { persistirSesion } from './sesion.js';
 import { rutasEmpresa } from './rutas/empresa.js';
 import { rutasPlataforma } from './rutas/plataforma.js';
+import { rutasEntradaGeneral } from './rutas/entradaGeneral.js';
 import './tipos.js';
 
 const RAIZ_PUBLICA = resolve(fileURLToPath(new URL('../public', import.meta.url)));
@@ -115,6 +116,7 @@ export async function crearApp(): Promise<FastifyInstance> {
 
   // API de la plataforma (el dueño de Comandia) y API de cada empresa (/<slug>/api/...)
   await app.register(rutasPlataforma, { prefix: '/api/plataforma' });
+  await app.register(rutasEntradaGeneral);
   await app.register(
     async (empresa) => {
       // Cada petición lleva sus unidades propias (con conversión) para que todo el código convierta igual que el panel.
@@ -146,6 +148,14 @@ export async function crearApp(): Promise<FastifyInstance> {
       if (partes.length === 1) {
         if (!ruta.endsWith('/')) return reply.redirect(ruta + '/', 302);
         relativa = 'plataforma/index.html';
+      } else {
+        relativa = partes.slice(1).join('/');
+      }
+    } else if (primero === 'login') {
+      // Entrada general del personal: comandia.mx/login (pide correo y manda a cada quien a su empresa y pantalla)
+      if (partes.length === 1) {
+        if (!ruta.endsWith('/')) return reply.redirect(ruta + '/', 302);
+        relativa = 'ingreso/index.html';
       } else {
         relativa = partes.slice(1).join('/');
       }

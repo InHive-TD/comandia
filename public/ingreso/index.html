@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Iniciar sesión · Comandia</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <meta name="theme-color" content="#0A6B4E">
+  <link rel="stylesheet" href="../css/estilos.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/acceso.css">
+</head>
+<body>
+  <main class="contenedor ancho" style="padding-top:6vh">
+
+    <section id="vista-login" class="tarjeta angosta">
+      <div class="ac-marca">
+        <img class="ac-logo" src="../img/logo.png" alt="Comandia">
+        <p class="ac-sub">Inicia sesión para continuar</p>
+      </div>
+      <form id="form-login" class="formulario">
+        <label>Correo
+          <input id="login-correo" type="email" autocomplete="username" autocapitalize="none" placeholder="tucorreo@ejemplo.com" required>
+        </label>
+        <label>Contraseña
+          <span class="ac-campo">
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="••••••••••" required>
+            <button id="ojo" class="ac-ojo" type="button" aria-label="Mostrar contraseña">👁</button>
+          </span>
+        </label>
+        <p id="login-msg" class="msg-error" role="alert"></p>
+        <button class="btn principal" type="submit">Entrar</button>
+      </form>
+      <p class="ac-ayuda">¿Sin correo registrado? Entra por la dirección de tu restaurante: <b>comandia.mx/tu-restaurante/login</b></p>
+      <p class="ac-pie">Con tecnología de <b>Comandia</b></p>
+    </section>
+
+    <section id="vista-empresas" class="tarjeta angosta" hidden>
+      <div class="ac-marca"><h1 class="ac-negocio">¿A cuál restaurante entras?</h1><p class="ac-sub">Tu correo está en más de uno.</p></div>
+      <div id="lista-empresas" class="formulario"></div>
+      <p id="empresas-msg" class="msg-error" role="alert"></p>
+      <p class="ac-ayuda"><a href="#" id="atras">← Volver</a></p>
+    </section>
+
+  </main>
+  <script src="../js/comun.js"></script>
+  <script src="../js/ingreso.js"></script>
+</body>
+</html>

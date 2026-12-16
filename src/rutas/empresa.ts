@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import type { FastifyInstance } from 'fastify';
 import { contextoNegocio, csrfToken, cuerpoJson, requerirRol, resolverSucursal, sesionDeNegocio, usuarioActual, verificarCsrf } from '../auth.js';
 import { config } from '../config.js';
+import { anotarFallo, bloqueoActual } from '../bloqueos.js';
 import { ejecutar, fila, filas } from '../db.js';
 import { ErrorHttp } from '../errores.js';
 import { sucursalesActivas } from '../negocio.js';
@@ -131,13 +132,8 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
     }
 
     const f = await fila('SELECT id, nombre, rol, password_hash, clave_pendiente, bloqueado, nivel_bloqueo, fallos_login, GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), bloqueo_hasta)) AS espera FROM usuarios WHERE negocio_id = ? AND (usuario = ? OR correo = ?) AND activo = 1', [nid, usuario, usuario]);
-    if (f && Number(f['bloqueado']) === 1) {
-      throw new ErrorHttp(423, 'bloqueado', 'Esta cuenta está bloqueada por seguridad. Pide a tu administrador que la desbloquee.');
-    }
-    if (f && Number(f['espera']) > 0) {
-      const min = Math.ceil(Number(f['espera']) / 60);
-      throw new ErrorHttp(429, 'bloqueado', `Cuenta bloqueada temporalmente por demasiados intentos. Vuelve a intentar en ${min} minuto${min === 1 ? '' : 's'}.`);
-    }
+    const bloqueo = f ? bloqueoActual({ bloqueado: f['bloqueado'], espera: f['espera'] }) : null;
+    if (bloqueo) throw bloqueo;
     if (f && Number(f['clave_pendiente']) === 1) {
       throw new ErrorHttp(403, 'clave_pendiente', 'Aún no creas tu contraseña. Abre el correo de invitación o pide al administrador que te lo reenvíe.');
     }
@@ -147,23 +143,8 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
       await ejecutar('INSERT INTO intentos_login (negocio_id, ip, usuario) VALUES (?, ?, ?)', [nid, ip, usuario.slice(0, 40)]);
       await esperar(400);
       if (f) {
-        // Escalera de bloqueos: 3 fallos seguidos → 5 min; otros 3 → 1 hora; otros 3 → bloqueo permanente (lo quita un administrador).
-        // Un administrador general nunca queda bloqueado para siempre (nadie podría desbloquearlo): se repite la hora.
-        const fallos = Number(f['fallos_login']) + 1;
-        if (fallos < 3) {
-          await ejecutar('UPDATE usuarios SET fallos_login = ? WHERE id = ?', [fallos, Number(f['id'])]);
-        } else {
-          const nivel = Number(f['nivel_bloqueo']) + 1;
-          const permanente = nivel >= 3 && String(f['rol']) !== 'admin';
-          const minutos = nivel === 1 ? 5 : 60;
-          await ejecutar(
-            'UPDATE usuarios SET fallos_login = 0, nivel_bloqueo = ?, bloqueado = ?, bloqueo_hasta = ' + (permanente ? 'NULL' : 'DATE_ADD(NOW(), INTERVAL ? MINUTE)') + ' WHERE id = ?',
-            permanente ? [Math.min(nivel, 3), 1, Number(f['id'])] : [Math.min(nivel, 2), 0, minutos, Number(f['id'])],
-          );
-          throw new ErrorHttp(permanente ? 423 : 429, 'bloqueado', permanente
-            ? 'Demasiados intentos fallidos: la cuenta quedó bloqueada. Pide a tu administrador que la desbloquee.'
-            : `Demasiados intentos fallidos. La cuenta queda bloqueada ${minutos === 5 ? '5 minutos' : '1 hora'}.`);
-        }
+        const bloqueada = await anotarFallo({ id: Number(f['id']), rol: String(f['rol']), fallos_login: Number(f['fallos_login']), nivel_bloqueo: Number(f['nivel_bloqueo']) });
+        if (bloqueada) throw bloqueada;
       }
       throw new ErrorHttp(401, 'credenciales', 'Usuario, correo o contraseña incorrectos.');
     }
