@@ -1116,3 +1116,11 @@ function cmbPintarEspacios(caja, k, estado, prod, repintar) {
   }
   cmbPintarEstado(k, estado, prod);
 }
+
+/** Quien entra a una pantalla que no es la de su rol va solo a la suya (igual que desde /login/). Devuelve true si redirigió. */
+function irAMiPantalla(rol) {
+  const destino = { admin: 'admin/', gerente: 'admin/', caja: 'caja/', mesero: 'pedidos/', taquero: 'cocina/' }[rol];
+  if (!destino) return false;
+  location.replace('../' + destino);
+  return true;
+}

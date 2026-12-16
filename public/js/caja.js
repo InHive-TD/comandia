@@ -58,6 +58,7 @@ async function entrar(usuario) {
   $('quien').textContent = document.body.dataset.shell ? '' : usuario.nombre;   // con el menú lateral el nombre va abajo, junto a la foto
   montarSucursal();
   if (!['caja', 'admin', 'gerente', 'mesero'].includes(usuario.rol)) {
+    if (irAMiPantalla(usuario.rol)) return;   // va solo a su pantalla
     $('aviso-titulo').textContent = 'Esta pantalla es para caja';
     $('aviso-texto').textContent = 'Entra con un usuario de caja o administrador para cobrar.';
     mostrar('vista-aviso');

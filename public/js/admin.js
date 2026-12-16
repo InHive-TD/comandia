@@ -76,6 +76,7 @@ let esGerente = false;   // el gerente ve solo su sucursal y no toca lo de toda 
 async function entrar(usuario) {
   $('quien').textContent = usuario.nombre;
   if (usuario.rol !== 'admin' && usuario.rol !== 'gerente') {
+    if (irAMiPantalla(usuario.rol)) return;   // va solo a su pantalla (Cocina, Caja…)
     mostrarAviso('Sin permiso', 'Tu usuario no puede administrar el catálogo. Entra con una cuenta de administrador o de gerente.');
     return;
   }
