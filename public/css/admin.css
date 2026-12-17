@@ -1987,3 +1987,25 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .as-fila.as-raiz.sel-todo { flex: 1 0 100%; width: 100%; border: 1px solid var(--color-borde, #e5e7eb); border-radius: 10px; background: var(--color-fondo, #f6f6f6); }
 .con-raiz > label.lote-op, .con-raiz > .lote-cat, .con-raiz > details { margin-left: 22px; }
 .con-raiz.raiz-cerrada > :not(.sel-todo) { display: none !important; }
+/* Selector de interfaz para levantar pedidos (con vista previa de cada una) */
+.ui-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.ui-op { display: grid; gap: 6px; padding: 8px; border: 2px solid var(--color-borde); border-radius: 12px; background: #fff; cursor: pointer; position: relative; }
+.ui-op:has(input:checked) { border-color: var(--color-vino, #7a1f1f); box-shadow: 0 0 0 1px var(--color-vino, #7a1f1f); }
+.ui-op > input { position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; margin: 0; }
+.ui-vista { display: grid; grid-template-columns: 1fr 28%; grid-auto-flow: column; gap: 5px; height: 86px; background: var(--color-fondo, #f6f6f6); border-radius: 8px; padding: 6px; }
+.ui-mini { display: flex; flex-wrap: wrap; gap: 3px; align-content: flex-start; }
+.ui-mini i { display: block; border-radius: 4px; background: #dcd6cf; }
+.ui-pill { width: 22px; height: 8px; border-radius: 8px !important; }
+.ui-vista:has(.ui-lista) { grid-template-columns: auto 1fr 28%; }
+.ui-lista { display: grid !important; grid-template-columns: 1fr 1fr; gap: 3px; }
+.ui-lista i { height: 18px; background: #fff; border: 1px solid #ddd; }
+.ui-vista > .ui-mini:first-child:has(.ui-pill) { grid-column: 1; }
+.ui-vista:has(.ui-pill) { grid-template-columns: 1fr 28%; grid-template-rows: 14px 1fr; }
+.ui-vista:has(.ui-pill) .ui-lista { grid-column: 1; }
+.ui-vista:has(.ui-pill) .ui-cuenta { grid-row: 1 / 3; grid-column: 2; }
+.ui-rej { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4px; align-content: stretch; }
+.ui-rej i { height: 100%; min-height: 26px; }
+.ui-col { display: grid !important; width: 22px; gap: 3px; }
+.ui-col i { height: 16px; width: 22px; }
+.ui-cuenta { background: #e9e4de; border-radius: 4px; }
+.ui-nom { font-size: .95rem; }

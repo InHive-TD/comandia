@@ -18,6 +18,7 @@ import { configClienteDe } from '../clienteConfig.js';
 import { contexto } from '../ordenes.js';
 import { combosVigentes, precioEnSucursal } from '../combos.js';
 import { productosFueraDeHorario } from '../horarios.js';
+import { interfazPedidos } from './cocinaExtra.js';
 import { cajaEnPedidosEn, codigoRapidoEn, pedirPorMesaEn } from './admin/prioridades.js';
 
 export async function rutasMenu(app: FastifyInstance): Promise<void> {
@@ -107,7 +108,7 @@ export async function rutasMenu(app: FastifyInstance): Promise<void> {
       espacios: k.espacios.map((e) => ({ id: e.id, nombre: e.nombre, cantidad: e.cantidad, opciones: e.opciones })),
     }));
     // Interruptor del dueño: ¿se muestra el código rápido en Tomar pedidos? (por defecto sí)
-    return { ok: true, menu: [...menu.values()], combos, codigo_rapido: await codigoRapidoEn(nid, suc), caja_en_pedidos: await cajaEnPedidosEn(nid, suc), comision: await comisionPredeterminada(nid, suc), pedir_por_mesa: await pedirPorMesaEn(nid, suc), tipos_pedido: (await configClienteDe(nid, suc)).modalidades, envio: (await configClienteDe(nid, suc)).envio, envio_gratis: (await configClienteDe(nid, suc)).envioGratis };
+    return { ok: true, menu: [...menu.values()], combos, interfaz: await interfazPedidos(nid), codigo_rapido: await codigoRapidoEn(nid, suc), caja_en_pedidos: await cajaEnPedidosEn(nid, suc), comision: await comisionPredeterminada(nid, suc), pedir_por_mesa: await pedirPorMesaEn(nid, suc), tipos_pedido: (await configClienteDe(nid, suc)).modalidades, envio: (await configClienteDe(nid, suc)).envio, envio_gratis: (await configClienteDe(nid, suc)).envioGratis };
   });
 
   app.get('/mesas', async (req) => {

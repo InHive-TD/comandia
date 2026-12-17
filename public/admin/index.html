@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612171654">
+  <link rel="stylesheet" href="../css/admin.css?v=202612171700">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1241,6 +1241,13 @@
       <div id="ce-lista" class="lote-lista"></div>
       <p id="ce-nota" class="ayuda" hidden>El dueño apagó la caja en Pedidos para toda la empresa. Solo él puede volver a activarla.</p>
       <p id="ce-error" class="msg-error" role="alert"></p>
+      <h3 class="cp-sub">🖥 Interfaz para levantar pedidos</h3>
+      <div id="ui-ped" class="ui-opciones">
+        <label class="ui-op"><input type="radio" name="ui-ped" value="clasica"><span class="ui-vista"><span class="ui-mini"><i class="ui-pill"></i><i class="ui-pill"></i><i class="ui-pill"></i></span><span class="ui-mini ui-lista"><i></i><i></i><i></i><i></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>Clásica</strong> <span class="info-i" title="Por defecto. Categorías en una tira arriba y la lista de platillos con la cuenta a un lado.">ⓘ</span></span></label>
+        <label class="ui-op"><input type="radio" name="ui-ped" value="mosaico"><span class="ui-vista"><span class="ui-mini ui-rej"><i style="background:#F5C4B3"></i><i style="background:#B5D4F4"></i><i style="background:#F4C0D1"></i><i style="background:#FAC775"></i><i style="background:#C0DD97"></i><i style="background:#CECBF6"></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>Mosaico</strong> <span class="info-i" title="Categorías como botones grandes de colores (estilo Soft Restaurant). Al tocar una se abren sus platillos y «Categorías» regresa. Ideal para pantallas táctiles.">ⓘ</span></span></label>
+        <label class="ui-op"><input type="radio" name="ui-ped" value="panel"><span class="ui-vista"><span class="ui-mini ui-col"><i style="background:#F5C4B3"></i><i style="background:#B5D4F4"></i><i style="background:#F4C0D1"></i><i style="background:#FAC775"></i></span><span class="ui-mini ui-lista"><i></i><i></i><i></i><i></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>Panel</strong> <span class="info-i" title="Categorías de colores fijas en una columna a la izquierda y los platillos siempre a la vista. Menos toques por platillo.">ⓘ</span></span></label>
+      </div>
+      <p id="ui-error" class="msg-error" role="alert"></p>
       <h3 class="cp-sub">✅ Pedidos entregados</h3>
       <label class="switch"><input id="te-activo" type="checkbox"><span class="slider"></span><span>Pantalla «Entregadas» <span class="info-i" title="Apagado por defecto. Encendido, quienes elijas abajo ven los pedidos entregados de las últimas 24 horas, en Cocina y en Tomar pedidos. Sirve para atender reclamos o corregir un pedido marcado entregado por error.">ⓘ</span></span></label>
       <div id="te-bloques" class="ia-cocina-cuerpo" hidden></div>
@@ -1426,11 +1433,11 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612171654"></script>
+  <script src="../js/admin.js?v=202612171700"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/inventario.js?v=202612171626"></script>
   <script src="../js/jornada.js?v=202612171649"></script>
-  <script src="../js/recetas.js?v=202612171644"></script>
+  <script src="../js/recetas.js?v=202612171700"></script>
   <script src="../js/cocina-apariencia.js?v=202612140847"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>

@@ -882,14 +882,33 @@ async function enCargar() {
   } catch { /* sin acceso: no se muestra */ }
   $('te-bloques').hidden = !$('te-activo').checked;
 }
+// Interfaz para levantar pedidos (Clásica, Mosaico o Panel): una por empresa; solo el administrador la cambia
+const uiPed = { base: 'clasica', puede: true };
+const uiActual = () => (document.querySelector('input[name="ui-ped"]:checked') || {}).value || 'clasica';
+const uiSucio = () => uiPed.puede && uiActual() !== uiPed.base;
+async function uiCargar() {
+  try {
+    const d = await pedir(API + 'admin/pedidos/interfaz.php');
+    uiPed.base = d.interfaz; uiPed.puede = !!d.puede;
+    for (const x of document.querySelectorAll('input[name="ui-ped"]')) { x.checked = x.value === d.interfaz; x.disabled = !d.puede; }
+    $('ui-ped').title = d.puede ? '' : 'Solo el administrador de la empresa cambia la interfaz.';
+  } catch { /* sin acceso */ }
+}
+async function uiGuardar() {
+  if (!uiSucio()) return;
+  await enviarJson(API + 'admin/pedidos/interfaz.php', { interfaz: uiActual() });
+  uiPed.base = uiActual();
+}
+$('ui-ped').addEventListener('change', () => acActualizar());
 {
   const TE = [['te-activo', 'entregadas']], previa = PAG['dlg-toma-pedidos'];
-  PAG['dlg-toma-pedidos'] = { ...previa, sucio: () => previa.sucio() || modSucio(TE) || enSucio(), guardar: async () => {
+  PAG['dlg-toma-pedidos'] = { ...previa, sucio: () => previa.sucio() || modSucio(TE) || enSucio() || uiSucio(), guardar: async () => {
     const a = await previa.guardar(); if (a === false) return false;
+    try { await uiGuardar(); } catch (e) { $('ui-error').textContent = e.message; avisar(e.message, true); return false; }
     try { await enGuardar(); } catch (e) { $('te-error').textContent = e.message; avisar(e.message, true); return false; }
     return modGuardar(TE, 'te-error');
   } };
-  $('btn-toma-pedidos').addEventListener('click', async () => { await modulosCargar(); modPintar(TE); await enCargar(); });
+  $('btn-toma-pedidos').addEventListener('click', async () => { await modulosCargar(); modPintar(TE); await enCargar(); await uiCargar(); });
   $('te-activo').addEventListener('change', () => { $('te-bloques').hidden = !$('te-activo').checked; acActualizar(); });
 }
 // Cocina → Ajustes: resumen de lo elegido en los desplegables «Distribución de las comandas» y «Preparar en lote»

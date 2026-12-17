@@ -23,6 +23,14 @@ export const pantallasActivas = async (nid: number): Promise<{ pendiente: boolea
 const apagada = (): never => { throw fallo('Esta pantalla no está activada.', 403); };
 const metaDe = async (nid: number): Promise<number> => { const v = Number(await ajuste(nid, 'cocina_meta_min')); return v >= 1 && v <= 180 ? v : META_DEFECTO; };
 
+export const INTERFACES_PEDIDOS = ['clasica', 'mosaico', 'panel'];
+/** Interfaz elegida para levantar pedidos (la clásica si el dueño no ha elegido otra). */
+export async function interfazPedidos(nid: number): Promise<string> {
+  const r = await filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'interfaz_pedidos'", [nid]);
+  const v = String(r[0]?.['valor'] ?? '');
+  return INTERFACES_PEDIDOS.includes(v) ? v : 'clasica';
+}
+
 export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
   app.get('/cocina/pendiente', async (req) => {
     await requerirRol(req, 'taquero', 'admin', 'gerente');
@@ -102,6 +110,22 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
       por_hora: horas.map((h) => ({ hora: Number(h['h']), ordenes: Number(h['n']), dentro_pct: pct(h['dentro'], h['n']), promedio_min: min(h['prom']) })),
       por_tipo: tipos.map((t) => ({ tipo: String(t['modalidad']), ordenes: Number(t['n']), dentro_pct: pct(t['dentro'], t['n']), promedio_min: min(t['prom']) })),
     };
+  });
+
+  /** Interfaz para levantar pedidos: clásica (por defecto), mosaico o panel. Una por empresa. */
+  app.get('/admin/pedidos/interfaz', async (req) => {
+    const yo = await requerirGestion(req);
+    return { ok: true, interfaz: await interfazPedidos(req.negocio.id), puede: yo.alcance === null };
+  });
+  app.post('/admin/pedidos/interfaz', async (req) => {
+    exigirMetodo(req, 'POST');
+    const yo = await requerirGestion(req);
+    if (yo.alcance !== null) throw fallo('Solo el administrador de la empresa cambia la interfaz para levantar pedidos.', 403);
+    const v = String(cuerpoJson(req)['interfaz'] ?? '');
+    if (!INTERFACES_PEDIDOS.includes(v)) throw fallo('Esa interfaz no existe.');
+    await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'interfaz_pedidos', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [req.negocio.id, v]);
+    req.resumenBitacora = `Cambió la interfaz para levantar pedidos a «${v}»`;
+    return { ok: true, interfaz: v };
   });
 
   app.get('/admin/cocina/pantallas', async (req) => {

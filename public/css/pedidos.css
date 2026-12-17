@@ -652,3 +652,36 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .cmb-estado-tit { display: block; font-size: .95rem; line-height: 22px; margin: 0 0 6px; }
 .cmb-estado-lista { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .cmb-estado-chip { text-align: left; max-width: 100%; }
+
+/* ---------- Interfaces para levantar pedidos: «Mosaico» y «Panel» (la «Clásica» no lleva clase) ----------
+   Mismo menú, mismos platillos y misma cuenta: solo cambia cómo se ven y cómo se tocan las categorías. */
+#vista-pedido.ui-mosaico .cat, #vista-pedido.ui-panel .cat { background: var(--cc, #eee); color: var(--cf, #333); border-color: transparent; font-weight: 700; }
+#vista-pedido.ui-mosaico .cat[aria-pressed="true"], #vista-pedido.ui-panel .cat[aria-pressed="true"] { background: var(--cc, #eee); color: var(--cf, #333); border-color: var(--cf, #333); box-shadow: inset 0 0 0 2px var(--cf, #333); }
+
+/* Mosaico: cuadrícula de categorías grandes; al tocar una se ven sus platillos y «‹ Categorías» regresa */
+#vista-pedido.ui-mosaico .menu-fijo { position: static; box-shadow: none; }
+#vista-pedido.ui-mosaico .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; overflow: visible; padding: 10px 0; }
+#vista-pedido.ui-mosaico .cat { min-height: 96px; border-radius: 14px; font-size: 1.1rem; white-space: normal; line-height: 1.15; }
+#vista-pedido.ui-mosaico[data-vista="platos"] .cats { display: none; }
+#vista-pedido.ui-mosaico[data-vista="cats"] #productos { display: none; }
+#vista-pedido.ui-mosaico .cab-cat { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+#vista-pedido.ui-mosaico .cab-cat strong { font-size: 1.15rem; }
+@media (max-width: 640px) {
+  #vista-pedido.ui-mosaico .cats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  #vista-pedido.ui-mosaico .cat { min-height: 84px; font-size: 1rem; padding: 8px; }
+  #vista-pedido.ui-mosaico .menu-fijo { position: static; padding: 0; margin: 0; }
+}
+
+/* Panel: categorías fijas en una columna a la izquierda y platillos siempre a la vista */
+@media (min-width: 641px) {
+  #vista-pedido.ui-panel .menu-col { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 14px; align-items: start; }
+  #vista-pedido.ui-panel .menu-fijo { display: contents; }
+  #vista-pedido.ui-panel .codigo-rapido, #vista-pedido.ui-panel #codigo-msg { grid-column: 1 / -1; }
+  #vista-pedido.ui-panel .cats { grid-column: 1; grid-row: 3; position: sticky; top: 8px; flex-direction: column; overflow: visible; padding: 0; gap: 8px; }
+  #vista-pedido.ui-panel .cat { width: 100%; min-height: 54px; border-radius: 12px; text-align: left; white-space: normal; line-height: 1.15; }
+  #vista-pedido.ui-panel #productos { grid-column: 2; grid-row: 3; margin-top: 0; }
+}
+@media (max-width: 640px) {
+  #vista-pedido.ui-panel .cats { flex-wrap: nowrap; overflow-x: auto; }
+  #vista-pedido.ui-panel .cat { flex: none; }
+}
