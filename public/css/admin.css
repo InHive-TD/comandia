@@ -1904,7 +1904,7 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ap-fila input[type=number] { width: 80px !important; flex: none; }
 .ap-fila input[type=checkbox] { width: 1rem !important; height: 1rem; flex: none; margin: 0; }
 .ap-r { min-height: 28px; padding: 0 8px; }
-.ap-der { position: sticky; top: 8px; background: #f3f4f6; border-radius: 12px; padding: 10px; }
+.ap-der { position: sticky; top: calc(var(--alto-barra-panel, 76px) + 8px); background: #f3f4f6; border-radius: 12px; padding: 10px; }
 .ap-ver { display: grid; gap: 6px; margin-bottom: 10px; }
 .ap-grupo { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .ap-grupo label { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 4px; margin: 0; font-size: .85rem; }
@@ -1960,3 +1960,7 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .cp-bv { width: 110px; flex: none; text-align: right; font-size: .82rem; }
 .cp-lista .switch input:checked + .slider { background: #c8261a; }   /* agotado = rojo */
 .dlg-cp-agotados details, #dlg-cp-agotados details { margin-top: 8px; }
+
+/* Lo que se queda fijo al bajar la página (vista previa, listas laterales) se detiene justo debajo de la barra superior (título + Guardar), no detrás de ella */
+:root { --alto-barra-panel: 76px; }
+.tb-lateral, .pegado-bajo-barra { top: calc(var(--alto-barra-panel, 76px) + 8px) !important; }

@@ -6076,3 +6076,9 @@ $('cu-cerrar').addEventListener('click', () => dlgCupones.close());
 
 // Los botones dentro del encabezado de Modificadores no abren ni cierran la sección
 for (const b of $('f-mods-det').querySelectorAll('summary button')) b.addEventListener('click', (ev) => ev.preventDefault());
+
+/* Altura real de la barra superior (cambia si el título o los botones pasan a otra línea): lo fijo de cada página se detiene debajo de ella */
+{
+  const barra = document.querySelector('.barra-panel');
+  if (barra && 'ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--alto-barra-panel', barra.offsetHeight + 'px')).observe(barra);
+}
