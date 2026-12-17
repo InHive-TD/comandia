@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612171700">
+  <link rel="stylesheet" href="../css/admin.css?v=202612171707">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1152,7 +1152,7 @@
           <input id="ch-general" type="checkbox">
           <span><strong>Toda la empresa</strong>: una sola fila con scroll lateral</span>
         </label>
-        <div id="ch-lista" class="lote-lista"></div>
+        <div id="ch-lista" class="lote-lista" data-sin-seltodo="1"></div>
         <p class="ayuda">Marcada = una fila con scroll lateral · Sin marcar = apiladas hacia abajo.</p>
         </div>
       </details>
@@ -1186,7 +1186,7 @@
         <div id="ct-mods" class="lote-lista" data-sin-seltodo="1" data-desplegable="Tipos de pedido" data-vacio="Ninguno">
           <label class="lote-op"><input type="checkbox" data-mod="aqui"><span>🍽 Comer aquí</span></label>
           <label class="lote-op"><input type="checkbox" data-grupo="llevar"><span>🥡 Para llevar</span></label>
-          <div class="ct-sub">
+          <div class="ct-sub" data-sin-seltodo="1">
             <label class="lote-op"><input type="checkbox" data-mod="llevar"><span>Llevar</span></label>
             <label class="lote-op"><input type="checkbox" data-mod="recoger"><span>🛍 Recoger</span></label>
             <label class="lote-op"><input type="checkbox" data-mod="domicilio"><span>🛵 A domicilio</span></label>
@@ -1221,7 +1221,7 @@
         <input id="tm-general" type="checkbox">
         <span><strong>Toda la empresa</strong> pide por mesa (cada sucursal puede cambiarlo abajo)</span>
       </label>
-      <div id="tm-lista" class="lote-lista"></div>
+      <div id="tm-lista" class="lote-lista" data-sin-seltodo="1"></div>
       <p id="tm-error" class="msg-error" role="alert"></p>
       <h3 class="cp-sub">⌨️ Levantar pedidos por código rápido</h3>
       <p class="ayuda">Muestra el buscador de códigos (como “2 AH XQ”) y su botón Agregar. Si lo desactivas, quienes toman pedidos solo ven las categorías y los platillos para tocar.</p>
@@ -1229,7 +1229,7 @@
         <input id="tp-general" type="checkbox">
         <span><strong>Toda la empresa</strong> (si lo apagas aquí, ninguna sucursal lo usa)</span>
       </label>
-      <div id="tp-lista" class="lote-lista"></div>
+      <div id="tp-lista" class="lote-lista" data-sin-seltodo="1"></div>
       <p id="tp-nota" class="ayuda" hidden>El dueño desactivó el código rápido en toda la empresa. Solo él puede volver a activarlo.</p>
       <p id="tp-error" class="msg-error" role="alert"></p>
       <h3 class="cp-sub">💵 Cobrar desde Pedidos</h3>
@@ -1238,7 +1238,7 @@
         <input id="ce-general" type="checkbox">
         <span><strong>Toda la empresa</strong> (si lo apagas aquí, ninguna sucursal lo usa)</span>
       </label>
-      <div id="ce-lista" class="lote-lista"></div>
+      <div id="ce-lista" class="lote-lista" data-sin-seltodo="1"></div>
       <p id="ce-nota" class="ayuda" hidden>El dueño apagó la caja en Pedidos para toda la empresa. Solo él puede volver a activarla.</p>
       <p id="ce-error" class="msg-error" role="alert"></p>
       <h3 class="cp-sub">🖥 Interfaz para levantar pedidos</h3>
@@ -1407,7 +1407,7 @@
           <input id="cp-general" type="checkbox">
           <span><strong>Toda la empresa</strong> (si lo apagas aquí, ninguna sucursal puede recibir pedidos por QR)</span>
         </label>
-        <div id="cp-lista" class="lote-lista"></div>
+        <div id="cp-lista" class="lote-lista" data-sin-seltodo="1"></div>
         <p id="cp-nota" class="ayuda" hidden></p>
         <div class="ex-botones">
           <button id="ct-ir-pago" class="btn" type="button">💳 Datos de pago por transferencia…</button>
@@ -1433,7 +1433,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612171700"></script>
+  <script src="../js/admin.js?v=202612171706"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/inventario.js?v=202612171626"></script>
   <script src="../js/jornada.js?v=202612171649"></script>

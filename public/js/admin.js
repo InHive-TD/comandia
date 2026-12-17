@@ -6066,3 +6066,40 @@ for (const b of $('f-mods-det').querySelectorAll('summary button')) b.addEventLi
   const barra = document.querySelector('.barra-panel');
   if (barra && 'ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--alto-barra-panel', barra.offsetHeight + 'px')).observe(barra);
 }
+
+
+/* ------------------------------------------------------------------ */
+/*  Cascada estándar para «Toda la empresa» + sucursales                */
+/*  (pedir por mesa, código rápido, caja en pedidos, etc.): la fila de  */
+/*  «Toda la empresa» hace de raíz y las sucursales cuelgan de ella.    */
+/* ------------------------------------------------------------------ */
+(function () {
+  function armar(fila) {
+    if (fila.dataset.casc) return;
+    const lista = document.getElementById(fila.id.replace('-general-fila', '-lista'));
+    if (!lista) return;
+    fila.dataset.casc = '1';
+    fila.classList.add('casc-raiz'); lista.classList.add('casc-hijos');
+    const fl = el('span', 'as-flecha', '▾'); const chip = el('span', 'as-chip', '');
+    fila.prepend(fl); fila.append(chip);
+    const cajas = () => [...lista.querySelectorAll('input[type="checkbox"]')];
+    const sync = () => {
+      const c = cajas(), n = c.filter((x) => x.checked).length;
+      const tx = !c.length ? '' : n === c.length ? 'Todas' : n ? `${n} de ${c.length}` : 'Ninguna';
+      if (chip.textContent !== tx) chip.textContent = tx;
+      chip.className = 'as-chip' + (n ? ' on' : '');
+    };
+    fila.addEventListener('click', (ev) => {
+      if (ev.target.closest('input')) return;
+      ev.preventDefault();
+      const cerrada = lista.classList.toggle('casc-cerrada'); fl.textContent = cerrada ? '▸' : '▾';
+    });
+    lista.addEventListener('change', sync);
+    new MutationObserver(sync).observe(lista, { childList: true, subtree: true });
+    setInterval(sync, 900);   // casillas marcadas desde el código no avisan
+    sync();
+  }
+  const buscar = () => document.querySelectorAll('label[id$="-general-fila"]').forEach(armar);
+  new MutationObserver(buscar).observe(document.body, { childList: true, subtree: true });
+  buscar();
+})();
