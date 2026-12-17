@@ -900,6 +900,20 @@ async function enCargar() {
   $('btn-toma-pedidos').addEventListener('click', async () => { await modulosCargar(); modPintar(TE); await enCargar(); });
   $('te-activo').addEventListener('change', () => { $('te-bloques').hidden = !$('te-activo').checked; acActualizar(); });
 }
+// Cocina → Ajustes: resumen de lo elegido en los desplegables «Distribución de las comandas» y «Preparar en lote»
+{
+  const dlg = $('dlg-prioridades');
+  const poner = (id, tx) => { const n = $(id); if (n.textContent !== tx) n.textContent = tx; };   // solo si cambió: evita que el observador se llame a sí mismo
+  const resumir = () => {
+    const filas = [...document.querySelectorAll('#ch-lista input[type=checkbox]')].filter((x) => x.checked).length;
+    poner('ch-resumen', $('ch-general').checked ? 'Una fila con scroll · toda la empresa' : filas ? `Una fila con scroll en ${filas} sucursal${filas === 1 ? '' : 'es'}` : 'Apiladas hacia abajo');
+    const c = typeof loteCats !== 'undefined' ? loteCats.size : 0, p = typeof loteProds !== 'undefined' ? loteProds.size : 0;
+    poner('lt-resumen', c || p ? [c ? `${c} categoría${c === 1 ? '' : 's'}` : '', p ? `${p} platillo${p === 1 ? '' : 's'} suelto${p === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') : 'Ninguno');
+  };
+  let t = 0; const luego = () => { clearTimeout(t); t = setTimeout(resumir, 60); };
+  dlg.addEventListener('change', luego); dlg.addEventListener('click', luego);
+  new MutationObserver(luego).observe(dlg, { childList: true, subtree: true });
+}
 // los interruptores que vivían dentro de cada pantalla ahora están en Ajustes
 document.head.insertAdjacentHTML('beforeend', '<style>.mod-off{display:none!important}label.switch:has(#promo-activo),label.switch:has(#cu-activo),label.switch:has(#rs-global),label.switch:has(#pa-activo),#pl-general-fila{display:none!important}</style>');
 modulosCargar();

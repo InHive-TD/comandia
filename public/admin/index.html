@@ -1144,8 +1144,9 @@
           </div>
         </div>
       </details>
-      <fieldset class="lote-caja">
-        <legend>↔️ Distribución de las comandas</legend>
+      <details id="ch-desp" class="desplegable pt-desp">
+        <summary><span class="desp-titulo">↔️ Distribución de las comandas</span><span id="ch-resumen" class="desp-resumen ayuda"></span></summary>
+        <div class="desp-cuerpo">
         <p class="ayuda">Elige cómo se acomodan las comandas en Cocina: <strong>apiladas</strong> hacia abajo, o en <strong>una sola fila</strong> con scroll de izquierda a derecha (los pedidos siguen ordenados por prioridad y llegada).</p>
         <label id="ch-general-fila" class="lote-op" hidden>
           <input id="ch-general" type="checkbox">
@@ -1153,15 +1154,19 @@
         </label>
         <div id="ch-lista" class="lote-lista"></div>
         <p class="ayuda">Marcada = una fila con scroll lateral · Sin marcar = apiladas hacia abajo.</p>
-      </fieldset>
-      <fieldset class="lote-caja">
-        <legend>🍳 Preparar en lote</legend>
+        </div>
+      </details>
+      <details id="lt-desp" class="desplegable pt-desp">
+        <summary><span class="desp-titulo">🍳 Preparar en lote</span><span id="lt-resumen" class="desp-resumen ayuda"></span></summary>
+        <div class="desp-cuerpo">
         <p class="ayuda">En cocina, arriba del tablero, se juntan los platillos de estas categorías de todos los pedidos (por ejemplo 5 hamburguesas iguales) para marcarlos de un solo toque. Elige categorías completas o solo platillos concretos (expande una categoría para verlos):</p>
         <div id="lote-lista" class="lote-lista"></div>
-      </fieldset>
-      <fieldset class="ap-campo"><legend>Código de colores para órdenes</legend>
-        <div id="ap-cocina" class="ap-cocina"></div>
-      </fieldset>
+        </div>
+      </details>
+      <details id="ap-desp" class="desplegable pt-desp">
+        <summary><span class="desp-titulo">🎨 Código de colores para órdenes</span><span class="desp-resumen ayuda">Cómo se ve cada orden en Cocina</span></summary>
+        <div class="desp-cuerpo"><div id="ap-cocina" class="ap-cocina"></div></div>
+      </details>
       <p id="pr-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo">
         <button id="pr-cerrar" class="btn" type="button">Cerrar</button>
@@ -1425,7 +1430,7 @@
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/inventario.js?v=202612171556"></script>
   <script src="../js/jornada.js?v=202612131100"></script>
-  <script src="../js/recetas.js?v=202612171556"></script>
+  <script src="../js/recetas.js?v=202612171618"></script>
   <script src="../js/cocina-apariencia.js?v=202612140847"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
