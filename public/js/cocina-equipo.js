@@ -158,6 +158,12 @@
 
   /* ---------- Menú lateral ---------- */
   function montar() {
+    // Tomar pedidos (mesero, mostrador): botón «Entregadas» si la empresa lo encendió y la persona puede verlas
+    const be = document.getElementById('btn-entregadas');
+    if (be) {
+      be.hidden = !(estado && estado.entregadas);
+      if (!be.dataset.on) { be.dataset.on = '1'; be.addEventListener('click', () => { if (window.CocinaPantallas) window.CocinaPantallas.entregadas(); }); }
+    }
     const lista = document.querySelector('#menu-principal .menu-lista'); if (!lista) return;
     for (const n of lista.querySelectorAll('[data-ce]')) n.remove();
     if (!estado) return;
@@ -171,7 +177,6 @@
     if (estado.pendiente && P.pendiente) item('i-lista', 'Pendiente por preparar', () => P.pendiente());
     if (estado.entregadas && P.entregadas) item('i-entregada', 'Entregadas', () => P.entregadas());
     if (estado.activo && estado.jornada) item('i-reloj', 'Apertura y cierre', abrirJornada);
-    if (estado.velocidad && P.velocidad) item('i-reportes', 'Velocidad', () => P.velocidad());
     ancla.after(...nuevos);
     marcarAgotados();
   }

@@ -12,15 +12,22 @@ import { fallo } from '../errores.js';
 import { contexto } from '../ordenes.js';
 import { entero } from '../util.js';
 import { ajuste } from './admin/inventario.js';
+import { permisosDe, requerirPermiso } from '../permisos.js';
 import { parrillaDeRenglon, parrillasActivas, parrillasDe } from './admin/parrillas.js';
 
 const META_DEFECTO = 12;
+/** Interruptores (apagados por defecto): «Pendiente por preparar» en Cocina y «Entregadas». */
+export const pantallasActivas = async (nid: number): Promise<{ pendiente: boolean; entregadas: boolean }> => ({
+  pendiente: (await ajuste(nid, 'pendiente_activo')) === '1', entregadas: (await ajuste(nid, 'entregadas_activo')) === '1',
+});
+const apagada = (): never => { throw fallo('Esta pantalla no está activada.', 403); };
 const metaDe = async (nid: number): Promise<number> => { const v = Number(await ajuste(nid, 'cocina_meta_min')); return v >= 1 && v <= 180 ? v : META_DEFECTO; };
 
 export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
   app.get('/cocina/pendiente', async (req) => {
-    await requerirRol(req, 'taquero', 'caja', 'admin', 'mesero', 'gerente');
+    await requerirRol(req, 'taquero', 'admin', 'gerente');
     const c = contexto(req);
+    if (!(await pantallasActivas(c.nid)).pendiente) apagada();
     const q = req.query as Record<string, unknown>;
     const rows = await c.filas(
       `SELECT i.producto_id, i.nombre_producto, i.categoria, i.cantidad, i.orden_id, o.modalidad
@@ -46,8 +53,9 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/cocina/entregadas', async (req) => {
-    await requerirRol(req, 'taquero', 'caja', 'admin', 'mesero', 'gerente');
+    const yo = await requerirPermiso(req, 'entregadas_ver');
     const c = contexto(req);
+    if (!(await pantallasActivas(c.nid)).entregadas) apagada();
     const q = String((req.query as Record<string, unknown>)['q'] ?? '').trim().slice(0, 40);
     const buscar = q === '' ? '' : ' AND (o.nombre_cliente LIKE ? OR o.mesa LIKE ? OR CONCAT(o.fecha_turno, \'-\', LPAD(o.turno, 3, \'0\')) LIKE ? OR LPAD(o.turno, 3, \'0\') LIKE ?)';
     const like = `%${q.replace(/[%_]/g, '')}%`;
@@ -56,13 +64,13 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
               (SELECT COALESCE(SUM(i.cantidad), 0) FROM orden_items i WHERE i.orden_id = o.id) AS unidades,
               DATE_FORMAT(t.entregado_en, '%H:%i') AS hora, t.duracion_seg
          FROM ordenes o
-         LEFT JOIN tiempos_pedido t ON t.orden_id = o.id AND t.entrega_n = (SELECT MAX(x.entrega_n) FROM tiempos_pedido x WHERE x.orden_id = o.id)
+         LEFT JOIN tiempos_pedido t ON t.orden_id = o.id AND t.entrega_n = 1
         WHERE o.negocio_id = ? AND o.sucursal_id = ? AND o.estado = 'entregada' AND o.creado_en >= NOW() - INTERVAL 1 DAY${buscar}
         ORDER BY COALESCE(t.entregado_en, o.creado_en) DESC, o.id DESC LIMIT 60`,
       q === '' ? [c.nid, c.sid] : [c.nid, c.sid, like, like, like, like],
     );
     return {
-      ok: true, meta_min: await metaDe(c.nid),
+      ok: true, meta_min: await metaDe(c.nid), puede_reabrir: yo.rol === 'admin' || yo.rol === 'gerente' || (await permisosDe(yo.id)).includes('entregadas_reabrir'),
       ordenes: r.map((o) => ({
         id: Number(o['id']), turno: `${o['fecha_turno']}-${String(o['turno']).padStart(3, '0')}`, cliente: o['nombre_cliente'] ?? '', modalidad: String(o['modalidad']), mesa: o['mesa'] ?? null,
         unidades: Number(o['unidades']), hora: o['hora'] ?? '', minutos: o['duracion_seg'] === null || o['duracion_seg'] === undefined ? null : Math.round(Number(o['duracion_seg']) / 6) / 10,
@@ -75,11 +83,14 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
     const nid = req.negocio.id;
     const q = req.query as Record<string, unknown>;
     const periodo = String(q['periodo'] ?? '7');
+    const f = (v: unknown): string | null => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null);
+    const rango = f(q['desde']) && f(q['hasta']);
     const desde = periodo === 'hoy' ? 'CURDATE()' : periodo === '30' ? 'CURDATE() - INTERVAL 29 DAY' : 'CURDATE() - INTERVAL 6 DAY';
     const sid = yo.alcance ?? entero(q['sucursal']);
     const meta = await metaDe(nid);
-    const base = `FROM tiempos_pedido WHERE negocio_id = ? AND fecha >= ${desde}${sid ? ' AND sucursal_id = ?' : ''}`;
-    const p = sid ? [nid, sid] : [nid];
+    // Solo cuenta la primera entrega de cada pedido: reabrirlo no cambia ni agrega tiempos
+    const base = `FROM tiempos_pedido WHERE negocio_id = ? AND entrega_n = 1 AND ${rango ? 'fecha BETWEEN ? AND ?' : `fecha >= ${desde}`}${sid ? ' AND sucursal_id = ?' : ''}`;
+    const p: unknown[] = [nid, ...(rango ? [f(q['desde']), f(q['hasta'])] : []), ...(sid ? [sid] : [])];
     const resumen = (await filas(`SELECT COUNT(*) AS n, COALESCE(AVG(duracion_seg), 0) AS prom, COALESCE(MAX(duracion_seg), 0) AS maxi, COALESCE(SUM(duracion_seg <= ${meta * 60}), 0) AS dentro ${base}`, p))[0];
     const horas = await filas(`SELECT HOUR(entregado_en) AS h, COUNT(*) AS n, AVG(duracion_seg) AS prom, SUM(duracion_seg <= ${meta * 60}) AS dentro ${base} GROUP BY HOUR(entregado_en) ORDER BY h`, p);
     const tipos = await filas(`SELECT modalidad, COUNT(*) AS n, AVG(duracion_seg) AS prom, SUM(duracion_seg <= ${meta * 60}) AS dentro ${base} GROUP BY modalidad ORDER BY n DESC`, p);
@@ -91,6 +102,24 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
       por_hora: horas.map((h) => ({ hora: Number(h['h']), ordenes: Number(h['n']), dentro_pct: pct(h['dentro'], h['n']), promedio_min: min(h['prom']) })),
       por_tipo: tipos.map((t) => ({ tipo: String(t['modalidad']), ordenes: Number(t['n']), dentro_pct: pct(t['dentro'], t['n']), promedio_min: min(t['prom']) })),
     };
+  });
+
+  app.get('/admin/cocina/pantallas', async (req) => {
+    const yo = await requerirGestion(req);
+    return { ok: true, ...(await pantallasActivas(req.negocio.id)), puede: yo.alcance === null };
+  });
+
+  app.post('/admin/cocina/pantallas', async (req) => {
+    exigirMetodo(req, 'POST');
+    const yo = await requerirGestion(req);
+    if (yo.alcance !== null) throw fallo('Solo el administrador de la empresa enciende o apaga estas pantallas.', 403);
+    const d = cuerpoJson(req);
+    for (const [k, clave, txt] of [['pendiente', 'pendiente_activo', 'Pendiente por preparar'], ['entregadas', 'entregadas_activo', 'Entregadas']] as const) {
+      if (d[k] === undefined) continue;
+      await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [req.negocio.id, clave, d[k] === true ? '1' : '0']);
+      req.resumenBitacora = `${d[k] === true ? 'Encendió' : 'Apagó'} la pantalla «${txt}»`;
+    }
+    return { ok: true, ...(await pantallasActivas(req.negocio.id)) };
   });
 
   app.post('/admin/cocina/velocidad', async (req) => {

@@ -17,8 +17,13 @@ export const PERMISOS: Record<string, { nombre: string; ayuda: string; roles?: s
   produccion_registrar: { nombre: 'Registrar producción', ayuda: 'Producir preparados (bases y salsas) y registrar sus mermas.' },
   resurtido_pedir: { nombre: 'Pedir resurtido', ayuda: 'Avisar desde Cocina qué insumos se están acabando. El aviso le llega a quien compra.' },
   agotados_indicar: { nombre: 'Gestionar agotados', ayuda: 'Ver los agotados del día desde Cocina e indicar qué insumo se acabó, para que llegue a Resurtir y a Por comprar.' },
+  entregadas_ver: { nombre: 'Ver pedidos entregados', ayuda: 'Ver la lista de pedidos entregados de las últimas 24 horas (en Cocina o en Tomar pedidos).' },
+  entregadas_reabrir: { nombre: 'Reabrir pedidos entregados', ayuda: 'Regresar a Cocina, con prioridad, un pedido ya entregado. El tiempo de entrega original no cambia.' },
   inventario_entradas: { nombre: 'Agregar inventario', ayuda: 'Registrar lo que llegó (entradas) a mano o por Excel.' },
 };
+
+/** Por puesto, mientras el dueño no elija otra cosa en Ajustes de Tomar pedidos. */
+export const ENTREGADAS_DEFECTO: Record<string, string[]> = { entregadas_ver: ['taquero'], entregadas_reabrir: ['taquero', 'caja', 'mesero'] };
 
 export async function permisosDe(usuarioId: number): Promise<string[]> {
   const propios = (await filas('SELECT permiso FROM usuario_permisos WHERE usuario_id = ?', [usuarioId])).map((r) => String(r['permiso']));
@@ -29,6 +34,14 @@ export async function permisosDe(usuarioId: number): Promise<string[]> {
       const m = JSON.parse(String(r['valor'])) as Record<string, string[]>;
       for (const [clave, roles] of Object.entries(m)) if (Array.isArray(roles) && roles.includes(String(r['rol'])) && !propios.includes(clave)) propios.push(clave);
     } catch { /* valor dañado: sin permisos por puesto */ }
+  }
+  // Pedidos entregados: quién los ve y quién los reabre por puesto (si el dueño no ha elegido, se conserva lo de siempre)
+  const u = (await filas('SELECT rol, negocio_id FROM usuarios WHERE id = ?', [usuarioId]))[0];
+  if (u) {
+    let m: Record<string, string[]> = ENTREGADAS_DEFECTO;
+    const g = (await filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'entregadas_roles'", [u['negocio_id']]))[0];
+    if (g) { try { m = { ...ENTREGADAS_DEFECTO, ...(JSON.parse(String(g['valor'])) as Record<string, string[]>) }; } catch { /* valor dañado: se usan los de fábrica */ } }
+    for (const [clave, roles] of Object.entries(m)) if (Array.isArray(roles) && roles.includes(String(u['rol'])) && !propios.includes(clave)) propios.push(clave);
   }
   return propios;
 }

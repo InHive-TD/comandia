@@ -10,6 +10,7 @@
  * para ese producto en esa parrilla (Normal 0 · Alta +10 · Urgente +20) + el bono de la modalidad del pedido.
  * Así lo urgente pasa adelante, pero nada se queda esperando para siempre.
  */
+import { permisosDe } from '../permisos.js';
 import { configClienteDe } from '../clienteConfig.js';
 import { prioridadDe } from '../prioridadCfg.js';
 import type { FastifyInstance } from 'fastify';
@@ -403,7 +404,9 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
 
         case 'reabrir_entregada':
           // Ya se entregó y el cliente quiere agregar algo: se reabre con prioridad sobre todos.
+          if (yo.rol !== 'admin' && yo.rol !== 'gerente' && !(await permisosDe(yo.id)).includes('entregadas_reabrir')) throw fallo('No tienes permiso para reabrir pedidos entregados. Pídelo al administrador.', 403);
           await reabrirEntregada(c, entero(datos['orden_id']));
+          req.resumenBitacora = 'Reabrió un pedido ya entregado';
           return { ok: true, orden_estado: 'lista' };
 
         case 'cancelar':

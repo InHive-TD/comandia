@@ -11,13 +11,15 @@ import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../../auth.js';
 import { ejecutar, fila, filas, transaccion } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
-import { permisosDe, requerirPermiso } from '../../permisos.js';
+import { ENTREGADAS_DEFECTO, permisosDe, requerirPermiso } from '../../permisos.js';
+import { pantallasActivas } from '../cocinaExtra.js';
 import { entero } from '../../util.js';
 import { recetasEncendidas } from '../../recetario.js';
 import { ajuste, redondo } from './inventario.js';
 import { causaActiva, contarPendientes, exigirAlCerrar } from '../../agotados.js';
 
 /** Permisos que se reparten desde Inventario → Ajustes. */
+export const PERMISOS_ENTREGADAS = ['entregadas_ver', 'entregadas_reabrir'] as const;
 export const PERMISOS_COCINA = ['produccion_registrar', 'resurtido_pedir', 'agotados_indicar'] as const;
 
 export async function cocinaInvActiva(nid: number): Promise<boolean> {
@@ -51,6 +53,7 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
     const gestion = u.rol === 'admin' || u.rol === 'gerente';
     const p = await permisosDe(u.id);
     const agotados = gestion || p.includes('agotados_indicar');
+    const pant = await pantallasActivas(nid);
     const sid = u.sucursalActiva ?? req.sucursalId ?? 0;
     return {
       ok: true, activo, gestion,
@@ -58,7 +61,9 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
       resurtir: activo && (gestion || p.includes('resurtido_pedir')),
       jornada: activo && (gestion || p.includes('jornada') || p.includes('inventario_conteo')),
       agotados, causa: await causaActiva(nid), agotados_pendientes: agotados && sid ? await contarPendientes(nid, sid) : 0,
-      pendiente: true, entregadas: true, velocidad: gestion,
+      pendiente: pant.pendiente && (gestion || u.rol === 'taquero'),
+      entregadas: pant.entregadas && (gestion || p.includes('entregadas_ver')),
+      reabrir: gestion || p.includes('entregadas_reabrir'),
     };
   });
 
@@ -115,14 +120,14 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
   });
 
   /** Equipo de la sucursal (o de toda la empresa para el administrador): quién puede preparar y quién pedir resurtido. */
-  const equipo = async (nid: number, alcance: number | null) => {
+  const equipo = async (nid: number, alcance: number | null, claves: readonly string[] = PERMISOS_COCINA) => {
     const us = await filas(
       `SELECT u.id, u.nombre, u.rol, s.nombre AS sucursal FROM usuarios u LEFT JOIN sucursales s ON s.id = u.sucursal_id
         WHERE u.negocio_id = ? AND u.activo = 1 AND u.rol IN ('taquero','caja','mesero')${alcance !== null ? ' AND u.sucursal_id = ?' : ''} ORDER BY u.nombre`,
       alcance !== null ? [nid, alcance] : [nid],
     );
     const ids = us.map((u) => Number(u['id']));
-    const asig = ids.length ? await filas(`SELECT usuario_id, permiso FROM usuario_permisos WHERE permiso IN ('produccion_registrar','resurtido_pedir','agotados_indicar') AND usuario_id IN (${ids.map(() => '?').join(',')})`, ids) : [];
+    const asig = ids.length ? await filas(`SELECT usuario_id, permiso FROM usuario_permisos WHERE permiso IN (${claves.map((c) => `'${c}'`).join(',')}) AND usuario_id IN (${ids.map(() => '?').join(',')})`, ids) : [];
     return { us, asig };
   };
 
@@ -175,6 +180,54 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
         }
       });
       req.resumenBitacora = 'Cambió quién puede preparar y pedir resurtido desde Cocina';
+    }
+    return { ok: true };
+  });
+
+  /** Pedidos entregados: quién los ve y quién los reabre (se configura en Ajustes de Tomar pedidos). */
+  const NOMBRE_ROL: Record<string, string> = { taquero: 'Cocina', caja: 'Caja', mesero: 'Mesero' };
+  app.get('/admin/entregadas/equipo', async (req) => {
+    const yo = await requerirGestion(req);
+    const nid = req.negocio.id;
+    const { us, asig } = await equipo(nid, yo.alcance, PERMISOS_ENTREGADAS);
+    let roles: Record<string, string[]> = { ...ENTREGADAS_DEFECTO };
+    try { const m = JSON.parse((await ajuste(nid, 'entregadas_roles')) ?? '{}') as Record<string, string[]>; for (const k of PERMISOS_ENTREGADAS) if (Array.isArray(m[k])) roles[k] = m[k].map(String); } catch { roles = { ...ENTREGADAS_DEFECTO }; }
+    return {
+      ok: true, roles: [{ id: 'taquero', nombre: 'Cocina' }, { id: 'caja', nombre: 'Caja' }, { id: 'mesero', nombre: 'Meseros' }],
+      asignados_roles: roles, puede_activar: yo.alcance === null,
+      usuarios: us.map((u) => ({ id: Number(u['id']), rol_id: String(u['rol']), nombre: u['nombre'], rol: NOMBRE_ROL[String(u['rol'])] ?? String(u['rol']), sucursal: u['sucursal'] ?? null })),
+      asignados: Object.fromEntries(PERMISOS_ENTREGADAS.map((c) => [c, asig.filter((a) => String(a['permiso']) === c).map((a) => Number(a['usuario_id']))])),
+    };
+  });
+
+  app.post('/admin/entregadas/equipo', async (req) => {
+    exigirMetodo(req, 'POST');
+    const yo = await requerirGestion(req);
+    const nid = req.negocio.id;
+    const d = cuerpoJson(req);
+    if (d['asignaciones_roles'] && yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el administrador de la empresa asigna por puesto.');
+    if (d['asignaciones_roles'] && typeof d['asignaciones_roles'] === 'object') {
+      const m: Record<string, string[]> = {};
+      for (const clave of PERMISOS_ENTREGADAS) { const l = (d['asignaciones_roles'] as Record<string, unknown>)[clave]; m[clave] = Array.isArray(l) ? l.map(String).filter((x) => ['taquero', 'caja', 'mesero'].includes(x)) : []; }
+      await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'entregadas_roles', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, JSON.stringify(m)]);
+      req.resumenBitacora = 'Cambió qué puestos ven y reabren pedidos entregados';
+    }
+    const asign = d['asignaciones'];
+    if (asign && typeof asign === 'object') {
+      const { us } = await equipo(nid, yo.alcance, PERMISOS_ENTREGADAS);
+      const validos = new Set(us.map((u) => Number(u['id'])));
+      await transaccion(async (tx) => {
+        for (const clave of PERMISOS_ENTREGADAS) {
+          const lista = (asign as Record<string, unknown>)[clave];
+          if (!Array.isArray(lista)) continue;
+          const quiere = new Set(lista.map(entero).filter((id) => validos.has(id)));
+          for (const id of validos) {
+            await tx.ejecutar('DELETE FROM usuario_permisos WHERE usuario_id = ? AND permiso = ?', [id, clave]);
+            if (quiere.has(id)) await tx.ejecutar('INSERT INTO usuario_permisos (usuario_id, permiso) VALUES (?, ?)', [id, clave]);
+          }
+        }
+      });
+      req.resumenBitacora = 'Cambió quién ve y reabre pedidos entregados';
     }
     return { ok: true };
   });

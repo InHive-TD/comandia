@@ -1,4 +1,4 @@
-/* Cocina: «Agotados» (marcar y decir qué se acabó), «Pendiente por preparar» (total por platillo), «Entregadas» (reabrir) y «Velocidad» (gerente).
+/* Cocina: «Agotados» (marcar y decir qué se acabó), «Pendiente por preparar» (total por platillo), «Entregadas» (reabrir) (la velocidad está en Inicio).
    Se carga después de cocina-equipo.js, que pone las entradas del menú y trae las ayudas (window.CE). */
 (() => {
   const { h, dialogo, cuerpo, fallo } = window.CE;
@@ -138,7 +138,7 @@
     const c = cuerpo(d); if (!d.open) { c.replaceChildren(h('p', 'ayuda', 'Cargando…')); d.showModal(); }
     try {
       const r = await pedir(API + 'cocina/entregadas.php' + (entQ ? '?q=' + encodeURIComponent(entQ) : ''));
-      c.replaceChildren(h('p', 'ayuda', 'Las últimas órdenes entregadas. Reábrela si hubo un error o una queja: vuelve a Cocina con prioridad.'));
+      c.replaceChildren(h('p', 'ayuda', 'Las últimas órdenes entregadas. ' + (r.puede_reabrir ? 'Reábrela si hubo un error o una queja: vuelve a Cocina con prioridad y su tiempo de entrega original no cambia.' : '')));
       const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar por turno, cliente o mesa'; q.value = entQ; c.append(q);
       let t = 0; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { entQ = q.value.trim(); entregadas(); }, 350); });
       const l = h('div', 'ce-lista cp-lista');
@@ -148,7 +148,7 @@
         n.append(h('b', '', '#' + o.turno.split('-').pop() + (o.cliente ? ' · ' + o.cliente : '') + (o.mesa ? ' · Mesa ' + o.mesa : '')), h('small', 'ayuda', (MOD[o.modalidad] || o.modalidad) + ' · ' + o.unidades + ' pza' + (o.hora ? ' · entregada ' + o.hora : '')));
         const der = h('div', 'ce-op');
         if (o.minutos !== null) { const tt = h('span', 'cp-min' + (o.minutos > r.meta_min ? ' mal' : ''), num(o.minutos) + ' min'); der.append(tt); }
-        const b = h('button', 'btn chico', 'Reabrir'); b.type = 'button';
+        const b = h('button', 'btn chico', 'Reabrir'); b.type = 'button'; b.hidden = !r.puede_reabrir;
         b.addEventListener('click', async () => {
           if (typeof confirmar === 'function' && !(await confirmar('¿Reabrir la orden #' + o.turno.split('-').pop() + '? Vuelve a Cocina con prioridad.', { si: 'Reabrir' }))) return;
           b.disabled = true;
@@ -162,37 +162,6 @@
     } catch (e) { c.replaceChildren(); fallo(d, e); }
   }
 
-  /* ---------------- Velocidad (administrador y gerente) ---------------- */
-  let velP = '7';
-  async function velocidad() {
-    const d = dialogo('dlg-cp-velocidad', 'Velocidad de la cocina'); fallo(d, null);
-    const c = cuerpo(d); if (!d.open) { c.replaceChildren(h('p', 'ayuda', 'Cargando…')); d.showModal(); }
-    try {
-      const r = await pedir(API + 'admin/cocina/velocidad.php?periodo=' + velP);
-      c.replaceChildren(h('p', 'ayuda', 'Qué tan rápido sale cada orden contra tu meta (del momento en que se levanta hasta que se entrega).'));
-      const fila = h('div', 'ce-fila'); const cp = h('div', 'ce-pastillas'); pastillas(cp, [['hoy', 'Hoy'], ['7', '7 días'], ['30', '30 días']], velP, (v) => { velP = v; velocidad(); });
-      const meta = h('label', 'promo-campo'); meta.style.flexDirection = 'row'; meta.style.alignItems = 'center'; meta.append(h('span', 'fa-et', 'Meta'));
-      const inp = h('input'); inp.type = 'number'; inp.min = '1'; inp.max = '180'; inp.value = r.meta_min; inp.style.width = '64px'; meta.append(inp, h('span', 'ayuda', 'min'));
-      inp.addEventListener('change', async () => { try { await enviarJson(API + 'admin/cocina/velocidad.php', { meta_min: inp.value }); aviso('Meta guardada'); velocidad(); } catch (e) { fallo(d, e); } });
-      fila.append(cp, meta); c.append(fila);
-      if (!r.ordenes) { c.append(h('p', 'ayuda', 'Todavía no hay órdenes entregadas en este periodo.')); return; }
-      const kp = h('div', 'cp-kpis');
-      for (const [v, t] of [[r.dentro_pct + '%', 'dentro de la meta'], [num(r.promedio_min) + ' min', 'tiempo promedio'], [num(r.mas_lenta_min) + ' min', 'la más lenta']]) { const k = h('div', 'cp-kpi'); k.append(h('b', '', v), h('span', 'ayuda', t)); kp.append(k); }
-      c.append(kp, h('p', 'ayuda', r.ordenes + ' órdenes en el periodo.'));
-      const barras = (titulo, filas, nombre) => {
-        c.append(h('h3', '', titulo));
-        for (const x of filas) {
-          const f = h('div', 'cp-barra'); f.append(h('span', 'cp-bn', nombre(x)));
-          const b = h('div', 'cp-b'); const i = h('i', x.dentro_pct >= 85 ? 'ok' : x.dentro_pct >= 65 ? 'med' : 'mal'); i.style.width = x.dentro_pct + '%'; b.append(i);
-          f.append(b, h('span', 'cp-bv', x.dentro_pct + '% · ' + num(x.promedio_min) + ' min')); c.append(f);
-        }
-      };
-      const MOD = { aqui: 'Comer aquí', llevar: 'Para llevar', recoger: 'Recoger', domicilio: 'Domicilio' };
-      barras('Por tipo de pedido', r.por_tipo, (x) => MOD[x.tipo] || x.tipo);
-      barras('Por hora', r.por_hora, (x) => String(x.hora).padStart(2, '0') + ':00');
-    } catch (e) { c.replaceChildren(); fallo(d, e); }
-  }
-
-  window.CocinaPantallas = { agotados, pendiente, entregadas, velocidad };
+  window.CocinaPantallas = { agotados, pendiente, entregadas };
   if (typeof window.iniciarCocinaMenu === 'function') window.iniciarCocinaMenu();   // ya cargó este archivo: que el menú incluya las entradas nuevas
 })();
