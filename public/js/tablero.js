@@ -221,13 +221,13 @@ const Tablero = (() => {
 
   /* ---------- el tablero ---------- */
   function montar(raiz, { alCargar } = {}) {
-    const estado = { desc: { f: { modalidad: '', origen: '', estado: 'activas', descuento: 'todos', promo: '', motivo: '', metodo: '', q: '' }, ordenar: 'fecha', pagina: 1, datos: null, cargando: false, error: '', abiertos: new Set(), detalle: {} }, extra: { personal: { f: { persona: '', tipo: '' }, datos: null, cargando: false, error: '' }, control: { datos: null, cargando: false, error: '' }, velocidad: { url: 'admin/cocina/velocidad.php', datos: null, cargando: false, error: '' }, inventario: { datos: null, cargando: false, error: '' }, reservas: { datos: null, cargando: false, error: '' }, promo_uso: { url: 'admin/promociones-reporte.php', repinta: 'descuentos', datos: null, cargando: false, error: '' }, 'x-ofertas': { cruce: 'ofertas', datos: null, cargando: false, error: '' }, 'x-perdidas': { cruce: 'perdidas', datos: null, cargando: false, error: '' }, 'x-inventario': { cruce: 'inventario', datos: null, cargando: false, error: '' }, 'x-reservas': { cruce: 'reservas', datos: null, cargando: false, error: '' }, 'x-personal': { cruce: 'personal', datos: null, cargando: false, error: '' }, 'x-hora': { cruce: 'hora', datos: null, cargando: false, error: '' }, 'x-clientes': { cruce: 'clientes', datos: null, cargando: false, error: '' } }, tab: 'resumen', grupos: {}, metDia: 'vendido', comparar: true, metCalor: 'pedidos', ordenProd: 'unidades', prodSel: null, dia: null, busca: '', expl: { fuente: 'ordenes', dimension: 'dia', metrica: 'vendido', vista: 'barras', datos: null, cargando: false } };
+    const estado = { desc: { f: { modalidad: '', origen: '', estado: 'activas', descuento: 'todos', promo: '', motivo: '', metodo: '', q: '' }, ordenar: 'fecha', pagina: 1, datos: null, cargando: false, error: '', abiertos: new Set(), detalle: {} }, extra: { personal: { f: { persona: '', tipo: '' }, datos: null, cargando: false, error: '' }, control: { datos: null, cargando: false, error: '' }, velocidad: { url: 'admin/cocina/velocidad.php', repinta: 'operacion', datos: null, cargando: false, error: '' }, inventario: { datos: null, cargando: false, error: '' }, reservas: { datos: null, cargando: false, error: '' }, promo_uso: { url: 'admin/promociones-reporte.php', repinta: 'descuentos', datos: null, cargando: false, error: '' }, 'x-ofertas': { cruce: 'ofertas', datos: null, cargando: false, error: '' }, 'x-perdidas': { cruce: 'perdidas', datos: null, cargando: false, error: '' }, 'x-inventario': { cruce: 'inventario', datos: null, cargando: false, error: '' }, 'x-reservas': { cruce: 'reservas', datos: null, cargando: false, error: '' }, 'x-personal': { cruce: 'personal', datos: null, cargando: false, error: '' }, 'x-hora': { cruce: 'hora', datos: null, cargando: false, error: '' }, 'x-clientes': { cruce: 'clientes', datos: null, cargando: false, error: '' } }, tab: 'resumen', grupos: {}, metDia: 'vendido', comparar: true, metCalor: 'pedidos', ordenProd: 'unidades', prodSel: null, dia: null, busca: '', expl: { fuente: 'ordenes', dimension: 'dia', metrica: 'vendido', vista: 'barras', datos: null, cargando: false } };
     let D = null;
     const cabecera = el('div', 'tb-cab'), tabs = el('nav', 'tb-lateral'), cuerpo = el('div', 'tb-cuerpo'), marco = el('div', 'tb-marco');
     tabs.setAttribute('aria-label', 'Reportes');
     marco.append(tabs, cuerpo);
     raiz.replaceChildren(cabecera, marco);
-    const TEMAS = [['resumen', 'Resumen'], ['ventas', 'Ventas'], ['productos', 'Productos'], ['operacion', 'Operación'], ['velocidad', 'Velocidad'], ['clientes', 'Clientes'], ['descuentos', 'Descuentos y ofertas'], ['personal', 'Caja y personal'], ['control', 'Control'], ['inventario', 'Inventario'], ['reservas', 'Reservas'], ['explorar', 'Explorar']];
+    const TEMAS = [['resumen', 'Resumen'], ['ventas', 'Ventas'], ['productos', 'Productos'], ['operacion', 'Operación'], ['clientes', 'Clientes'], ['descuentos', 'Descuentos y ofertas'], ['personal', 'Caja y personal'], ['control', 'Control'], ['inventario', 'Inventario'], ['reservas', 'Reservas'], ['explorar', 'Explorar']];
     const CRUCES = [['x-ofertas', 'Ofertas y ventas', '¿Venden más?'], ['x-perdidas', 'Descuentos e inventario', '¿Cuánto pierdo?'], ['x-inventario', 'Inventario y ventas', '¿Qué se acaba?'], ['x-reservas', 'Reservas y ocupación', '¿Llenan el salón?'], ['x-personal', 'Personal y control', '¿Quién cancela?'], ['x-hora', 'Hora pico y cocina', '¿Cuándo se atora?'], ['x-clientes', 'Clientes y ofertas', '¿Regresan?']];
     const GRUPOS = [{ id: 'temas', nombre: 'Por tema', items: TEMAS.map(([k, t]) => [k, t, '']) }, { id: 'cruces', nombre: 'Cruces', items: CRUCES }];
     function pintarTabs() {
@@ -475,7 +475,7 @@ const Tablero = (() => {
         kpi({ titulo: 'Cancelados', valor: n0.format(R.cancelados), actual: R.cancelados, previo: P.cancelados, inverso: true }),
         kpi({ titulo: 'Pedidos mixtos', valor: n0.format(D.pedidos_mixtos), nota: 'Aquí + para llevar' }),
       );
-      frag.append(grid);
+      frag.append(grid, bloqueMeta());
       if (!total) { frag.append(tarjeta('Tiempos de entrega', 'Cuando cocina marque pedidos como entregados, aquí verás cuánto tardan y si cumplen el tiempo prometido.', el('p', 'tb-vacio', 'Sin entregas registradas en este periodo.'))); return frag; }
       const dos = el('div', 'tb-dos');
       const res = el('div'), his = el('div', 'tb-graf');
@@ -795,19 +795,18 @@ const Tablero = (() => {
       return frag;
     }
 
-    /* ----- Velocidad de cocina: qué parte de las órdenes sale dentro de la meta (solo la primera entrega: reabrir no cambia los tiempos) ----- */
-    function tabVelocidad() {
-      const frag = document.createDocumentFragment();
-      const d = esperar('velocidad', frag); if (!d) return frag;
+    /* ----- Meta de entrega (dentro de Operación): qué parte de las órdenes sale dentro de la meta; solo cuenta la primera entrega de cada una ----- */
+    function bloqueMeta() {
+      const caja = el('div'), e = estado.extra.velocidad;
+      if (!e.datos && !e.cargando && !e.error) cargarExtra('velocidad');
+      if (e.cargando) { caja.append(el('p', 'tb-vacio', 'Calculando…')); return caja; }
+      if (e.error) { caja.append(el('p', 'msg-error', e.error)); return caja; }
+      const d = e.datos; if (!d) return caja;
       const grid = el('div', 'tb-kpis');
       grid.append(
         kpi({ titulo: 'Dentro de la meta', valor: d.ordenes ? d.dentro_pct + '%' : '—', nota: 'Meta: ' + n0.format(d.meta_min) + ' min', color: d.ordenes ? (d.dentro_pct >= 85 ? 'var(--ok)' : d.dentro_pct >= 65 ? undefined : 'var(--mal)') : undefined }),
-        kpi({ titulo: 'Tiempo promedio', valor: d.ordenes ? n1.format(d.promedio_min) + ' min' : '—' }),
         kpi({ titulo: 'La orden más lenta', valor: d.ordenes ? n1.format(d.mas_lenta_min) + ' min' : '—' }),
-        kpi({ titulo: 'Órdenes medidas', valor: n0.format(d.ordenes), nota: 'Solo la primera entrega de cada una' }),
       );
-      frag.append(grid);
-      // La meta es de toda la empresa: se cambia aquí mismo
       const fila = el('div', 'tb-expl-barra tb-desc-filtros');
       const l = el('label', 'tb-sel'); l.append(el('span', '', 'Meta de entrega (min)'));
       const inp = document.createElement('input'); inp.type = 'number'; inp.min = '1'; inp.max = '180'; inp.step = '1'; inp.value = d.meta_min; inp.style.width = '72px'; l.append(inp);
@@ -817,17 +816,11 @@ const Tablero = (() => {
       gu.addEventListener('click', async () => {
         err.textContent = ''; gu.disabled = true;
         try { await enviarJson(API + 'admin/cocina/velocidad.php', { meta_min: inp.value }); estado.extra.velocidad.datos = null; pintar(); }
-        catch (e) { err.textContent = e.message; gu.disabled = false; }
+        catch (x) { err.textContent = x.message; gu.disabled = false; }
       });
-      fila.append(l, tip, gu, err); frag.append(fila);
-      if (!d.ordenes) { frag.append(tarjeta('Velocidad de la cocina', 'Qué tan rápido sale cada orden contra tu meta.', el('p', 'tb-vacio', 'Sin entregas registradas en este periodo.'))); return frag; }
-      const dos = el('div', 'tb-dos');
-      const tp = el('div'), hr = el('div', 'tb-graf');
-      dos.append(tarjeta('Por tipo de pedido', '% de órdenes dentro de la meta.', tp), tarjeta('Por hora', '% de órdenes dentro de la meta en cada hora.', hr));
-      frag.append(dos);
-      hbarras(tp, { filas: d.por_tipo.map((x) => ({ clave: x.tipo, etiqueta: nom(x.tipo), v: x.dentro_pct, color: `var(--s${COLOR[x.tipo] || 8})`, extra: [['Órdenes', String(x.ordenes)], ['Tiempo promedio', n1.format(x.promedio_min) + ' min']] })), formato: 'pct' });
-      requestAnimationFrame(() => barras(hr, { datos: d.por_hora.map((x) => ({ k: x.hora, etiqueta: horaTxt(x.hora), corta: horaTxt(x.hora).replace(' ', ''), v: x.dentro_pct, nombreV: 'Dentro de la meta (%)', extra: [['Órdenes', String(x.ordenes)], ['Tiempo promedio', n1.format(x.promedio_min) + ' min']] })), formato: 'pct', alto: 200, colorVar: 'var(--s2)' }));
-      return frag;
+      fila.append(l, tip, gu, err);
+      caja.append(grid, fila);
+      return caja;
     }
 
     function tabControl() {
@@ -986,7 +979,7 @@ const Tablero = (() => {
       return frag;
     }
 
-    const VISTAS = { 'x-ofertas': tabXOfertas, 'x-perdidas': tabXPerdidas, 'x-inventario': tabXInventario, 'x-reservas': tabXReservas, 'x-personal': tabXPersonal, 'x-hora': tabXHora, 'x-clientes': tabXClientes, resumen: tabResumen, ventas: tabVentas, productos: tabProductos, operacion: tabOperacion, velocidad: tabVelocidad, clientes: tabClientes, descuentos: tabDescuentos, personal: tabPersonal, control: tabControl, inventario: tabInventario, reservas: tabReservas, explorar: tabExplorar };
+    const VISTAS = { 'x-ofertas': tabXOfertas, 'x-perdidas': tabXPerdidas, 'x-inventario': tabXInventario, 'x-reservas': tabXReservas, 'x-personal': tabXPersonal, 'x-hora': tabXHora, 'x-clientes': tabXClientes, resumen: tabResumen, ventas: tabVentas, productos: tabProductos, operacion: tabOperacion, clientes: tabClientes, descuentos: tabDescuentos, personal: tabPersonal, control: tabControl, inventario: tabInventario, reservas: tabReservas, explorar: tabExplorar };
     function pintar() {
       pintarTabs(); pintarCab(); ocultarTip();
       cuerpo.replaceChildren();
