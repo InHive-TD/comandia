@@ -140,13 +140,10 @@ async function jaCargar() {
     const c = ja.d.cfg;
     $('ja-activo').checked = c.activo; $('ja-frecuencia').value = c.frecuencia; $('ja-n').value = c.cada_n; $('ja-dia').value = c.dia_semana; $('ja-rot').checked = c.rotativo;
     const cont = $('ja-criticos'); cont.replaceChildren();
-    const cajas = [];
-    for (const i of ja.d.insumos) {
-      const x = el('input'); x.type = 'checkbox'; x.dataset.id = i.id; x.checked = i.critico;
-      const l = el('label', 'lote-op'); l.append(x, el('span', '', i.nombre + (i.categoria ? ' · ' + i.categoria : '')));
-      cont.append(l); cajas.push(x);
-    }
-    if (cajas.length > 1) cont.insertBefore(selTodoJerarquico(cont, cajas), cont.firstChild);
+    // Cascada estándar: «Todos los insumos» → categoría → insumo
+    const porCat = new Map();
+    for (const i of ja.d.insumos) { const c = i.categoria || 'Sin categoría'; if (!porCat.has(c)) porCat.set(c, []); porCat.get(c).push({ id: String(i.id), nombre: i.nombre, marcado: !!i.critico }); }
+    cont.append(arbolSel({ raiz: 'Todos los insumos', grupos: [...porCat].map(([c, hijos]) => ({ id: c, nombre: c, hijos })), dato: 'id' }).nodo);
     cont.addEventListener('change', acActualizar);
     jaVisibles(); ja.base = jaSnap(); acActualizar();
   } catch (e) { $('ja-error').textContent = e.message; }

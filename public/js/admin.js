@@ -4599,13 +4599,7 @@ function paPintarSucursales() {
   cont.replaceChildren();
   if (sucs.length < 2) return;
   const activas = paEstado.sucursales_activas;
-  const cajas = sucs.map((s) => {
-    const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.sid = String(s.id);
-    x.checked = activas === null || activas.includes(s.id);
-    const l = el('label', 'lote-op'); l.append(x, el('span', '', s.nombre)); return [x, l];
-  });
-  cont.append(selTodoJerarquico(cont, cajas.map(([x]) => x)));
-  for (const [, l] of cajas) cont.append(l);
+  ambitoArbol(cont, sucs.map((s) => [String(s.id), s.nombre]), sucs.filter((s) => activas === null || activas.includes(s.id)).map((s) => String(s.id)), 'sid');
 }
 $('pa-sucs').addEventListener('change', (ev) => {
   if (ev.target.dataset.sid !== undefined && paSucSel().length === 0) { ev.target.checked = true; avisar('Deja al menos una sucursal.', true); }
