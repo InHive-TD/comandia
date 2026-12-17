@@ -822,6 +822,19 @@ async function alternarAgotado(p) {
   } catch (err) { avisar(err.message, true); }
 }
 
+/** Marcar un combo agotado hoy (o volver a habilitarlo) solo en esta sucursal. No toca los platillos que lo forman. */
+async function alternarAgotadoCombo(k) {
+  const habilitar = !!k.agotado;
+  if (habilitar && k.motivo && k.motivo !== 'Agotado directamente') { avisar(`${k.nombre} está agotado porque ${k.motivo.charAt(0).toLowerCase() + k.motivo.slice(1)}. Vuelve cuando se habilite ese platillo.`, true); return; }
+  const pregunta = habilitar ? `¿Volver a habilitar el combo “${k.nombre}”?` : `¿Estás seguro de marcar el combo “${k.nombre}” como AGOTADO por hoy?\n\nYa no se podrá pedir (tampoco desde el celular del cliente). Mañana vuelve a estar habilitado solo.`;
+  if (!(await confirmar(pregunta, habilitar ? { si: 'Habilitar' } : { si: 'Sí, marcar agotado', peligro: true }))) return;
+  try {
+    await enviarJson(API + 'agotar.php', { combo_id: k.id, disponible: habilitar });
+    await cargarMenu();
+    avisar(habilitar ? `${k.nombre} habilitado` : `${k.nombre} marcado como agotado`);
+  } catch (err) { avisar(err.message, true); }
+}
+
 /** Con extras disponibles se abre la hoja de opciones; si no, se agrega directo. */
 /** Tocar la foto agrega el platillo completo (sin opciones); tocar la parte de abajo abre las opciones. */
 function tocarProducto(p, desdeFoto = false) {
@@ -1211,16 +1224,18 @@ const itemsParaServidor = () => carrito.map((l) => (l.combo
 
 function pintarCombos(caja) {
   for (const k of combosVisibles()) {
-    const b = el('button', 'pr'); b.type = 'button';
+    const b = el('button', 'pr' + (k.agotado ? ' agotado' : '')); b.type = 'button';
     const foto = el('div', 'pr-foto');
     if (k.foto) { const img = document.createElement('img'); img.src = '../' + k.foto; img.alt = ''; img.loading = 'lazy'; foto.append(img); }
     else { foto.classList.add('vacia'); foto.append(el('span', 'sin-foto', '🍱')); }
     const info = el('div', 'pr-info');
     info.append(el('span', 'pr-nombre', k.nombre));
     if (k.descripcion) info.append(el('span', 'pr-desc', k.descripcion));
-    info.append(el('span', 'pr-precio', dinero.format(k.precio)), el('span', 'pr-mas', 'armar combo ›'));
+    info.append(el('span', 'pr-precio', dinero.format(k.precio)), el('span', 'pr-mas', k.agotado ? '' : 'armar combo ›'));
+    if (k.agotado) info.append(el('span', 'pr-agotado', 'AGOTADO HOY'), el('span', 'pr-desc', k.motivo || ''));
     b.append(foto, info);
-    b.addEventListener('click', () => abrirCombo(k));
+    b.addEventListener('click', () => { if (k.agotado) avisar(`${k.nombre} está agotado hoy. Mantén presionado para habilitarlo.`, true); else abrirCombo(k); });
+    mantenerPresionado(b, () => alternarAgotadoCombo(k));   // mismo gesto que un platillo: marcar o volver a habilitar
     caja.append(b);
   }
 }

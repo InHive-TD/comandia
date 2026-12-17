@@ -145,13 +145,13 @@ $('btn-menu-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-men
 $('btn-inv-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-inv-ajustes'), 'btn-inv-ajustes'));
 $('ma-cerrar').addEventListener('click', () => $('dlg-menu-ajustes').close());
 /* ---- Inventario · Ajustes · Cocina: interruptor + quién puede preparar y quién puede pedir resurtido ---- */
-const iaC = { d: null, base: '', activo: false, sel: { produccion_registrar: new Set(), resurtido_pedir: new Set() }, roles: { produccion_registrar: new Set(), resurtido_pedir: new Set() } };
-const iaCSnap = () => JSON.stringify([iaC.activo, [...iaC.sel.produccion_registrar].sort(), [...iaC.sel.resurtido_pedir].sort(), [...iaC.roles.produccion_registrar].sort(), [...iaC.roles.resurtido_pedir].sort()]);
+const iaC = { d: null, base: '', activo: false, exigir: true, sel: { produccion_registrar: new Set(), resurtido_pedir: new Set(), agotados_indicar: new Set() }, roles: { produccion_registrar: new Set(), resurtido_pedir: new Set(), agotados_indicar: new Set() } };
+const iaCSnap = () => JSON.stringify([iaC.activo, iaC.exigir, ...Object.keys(iaC.sel).map((k) => [...iaC.sel[k]].sort()), ...Object.keys(iaC.roles).map((k) => [...iaC.roles[k]].sort())]);
 function iaCocinaSucio() { return !!iaC.d && iaCSnap() !== iaC.base; }
 async function iaCocinaGuardar() {
   if (!iaCocinaSucio()) return true;
-  const cuerpo = { asignaciones: { produccion_registrar: [...iaC.sel.produccion_registrar], resurtido_pedir: [...iaC.sel.resurtido_pedir] } };
-  if (iaC.d.puede_activar) { cuerpo.activo = iaC.activo; cuerpo.asignaciones_roles = { produccion_registrar: [...iaC.roles.produccion_registrar], resurtido_pedir: [...iaC.roles.resurtido_pedir] }; }
+  const cuerpo = { asignaciones: Object.fromEntries(Object.keys(iaC.sel).map((k) => [k, [...iaC.sel[k]]])) };
+  if (iaC.d.puede_activar) { cuerpo.activo = iaC.activo; cuerpo.exigir_agotados = iaC.exigir; cuerpo.asignaciones_roles = Object.fromEntries(Object.keys(iaC.roles).map((k) => [k, [...iaC.roles[k]]])); }
   await enviarJson(API + 'admin/resurtido/equipo.php', cuerpo);
   iaC.base = iaCSnap();
   if (typeof iniciarCocinaMenu === 'function') iniciarCocinaMenu();
@@ -162,7 +162,7 @@ async function iaCocinaCargar() {
   try {
     const d = await pedir(API + 'admin/resurtido/equipo.php');
     if (!d.interruptor_global) return;
-    iaC.d = d; iaC.activo = d.activo;
+    iaC.d = d; iaC.activo = d.activo; iaC.exigir = d.exigir_agotados !== false;
     for (const k of Object.keys(iaC.sel)) { iaC.sel[k] = new Set(d.asignados[k] || []); iaC.roles[k] = new Set((d.asignados_roles || {})[k] || []); }
     iaC.base = iaCSnap();
     iaCocinaPintar();
@@ -219,7 +219,18 @@ function iaCocinaPintar() {
   cuerpo.append(
     bloque('produccion_registrar', 'Quién puede preparar', 'Pueden registrar desde Cocina cuánto salió de cada preparado. No ven costos ni editan recetas. El administrador y el gerente siempre pueden.'),
     bloque('resurtido_pedir', 'Quién puede pedir resurtido', 'Pueden avisar desde Cocina qué insumos están por acabarse. No ven costos ni proveedores. El administrador y el gerente siempre pueden.'),
+    bloque('agotados_indicar', 'Quién gestiona agotados', 'Ven los agotados del día en Cocina, pueden marcarlos e indicar qué insumo se acabó (llega a Resurtir y a Por comprar). El administrador y el gerente siempre pueden.'),
   );
+  // Exigir indicar qué se acabó antes de cerrar la sucursal (encendido por defecto; solo el administrador)
+  const exi = document.createElement('label'); exi.className = 'switch';
+  const ce = document.createElement('input'); ce.type = 'checkbox'; ce.checked = iaC.exigir; ce.disabled = !d.puede_activar;
+  const se = document.createElement('span'); se.className = 'slider';
+  const te = document.createElement('span'); te.append('Exigir indicar qué se acabó para cerrar la sucursal ');
+  const tipE = document.createElement('span'); tipE.className = 'tip'; tipE.tabIndex = 0; tipE.textContent = 'i';
+  tipE.dataset.tip = 'Encendido: al cerrar la sucursal no se puede confirmar el cierre mientras haya agotados sin indicar qué insumo se acabó. Así la lista de resurtido siempre queda completa.' + (d.puede_activar ? '' : ' Solo el administrador de la empresa lo cambia.');
+  te.append(tipE); exi.append(ce, se, te);
+  ce.addEventListener('change', () => { iaC.exigir = ce.checked; acActualizar(); });
+  cuerpo.append(exi);
   cuerpo.hidden = !iaC.activo;
   ck.addEventListener('change', () => { iaC.activo = ck.checked; cuerpo.hidden = !ck.checked; acActualizar(); });
   caja.append(cuerpo);

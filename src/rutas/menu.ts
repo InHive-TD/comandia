@@ -103,7 +103,7 @@ export async function rutasMenu(app: FastifyInstance): Promise<void> {
     const cx = contexto(req);
     const ahora = String((await filas("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS f"))[0]?.['f']);
     const combos = (await combosVigentes(cx, suc, '', ahora)).map((k) => ({
-      id: k.id, nombre: k.nombre, descripcion: k.descripcion, foto: k.foto ? `uploads/${k.foto}` : null, precio: precioEnSucursal(k, suc), modalidades: k.modalidades,
+      id: k.id, nombre: k.nombre, descripcion: k.descripcion, foto: k.foto ? `uploads/${k.foto}` : null, precio: precioEnSucursal(k, suc), modalidades: k.modalidades, agotado: Boolean(k.agotado), motivo: k.motivo ?? null,
       espacios: k.espacios.map((e) => ({ id: e.id, nombre: e.nombre, cantidad: e.cantidad, opciones: e.opciones })),
     }));
     // Interruptor del dueño: ¿se muestra el código rápido en Tomar pedidos? (por defecto sí)

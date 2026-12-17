@@ -19,6 +19,7 @@
   }
   const cuerpo = (d) => d.querySelector('.ce-cuerpo');
   const fallo = (d, e) => { d.querySelector('.ce-error').textContent = e ? e.message : ''; };
+  window.CE = { h, dialogo, cuerpo, fallo };   // lo usa cocina-pantallas.js
 
   /* ---------- Preparar ---------- */
   async function abrirPreparar() {
@@ -130,6 +131,13 @@
         bAp.disabled = true; fallo(d, null);
         try { await enviarJson(API + 'admin/jornada.php', { accion: 'apertura', conteos, entradas: [] }); if (typeof avisar === 'function') avisar('Apertura confirmada'); abrirJornada(); } catch (e) { fallo(d, e); bAp.disabled = false; }
       });
+      // Agotados sin indicar: no se puede cerrar la sucursal hasta decir qué se acabó (si el administrador lo exige)
+      const faltan = r.agotados_pendientes || 0;
+      if (faltan && !j.cierre_en) {
+        c.append(h('h3', '', 'Agotados por indicar (' + faltan + ')'));
+        c.append(h('p', 'ayuda', r.exigir_agotados ? 'Antes de cerrar, indica qué se acabó en cada uno.' : 'Indica qué se acabó para que llegue a Resurtir.'));
+        const bI = h('button', 'btn', 'Indicar ahora'); bI.type = 'button'; bI.addEventListener('click', () => window.CocinaPantallas && window.CocinaPantallas.agotados(abrirJornada)); c.append(bI);
+      }
       // Cierre
       const cerrado = !!j.cierre_en;
       seccion('Cierre', cerrado ? 'Cerrado ' + hora(j.cierre_en) + (j.cierre_por ? ' · ' + j.cierre_por : '') : r.toca ? 'Toca contar (' + r.por_contar + ')' : 'Hoy no toca contar', cerrado ? '' : 'Escribe lo que contaste. Si difiere del sistema, elige el motivo.');
@@ -137,7 +145,7 @@
         const lCi = h('div', 'ce-lista'); for (const i of r.insumos.filter((x) => x.toca)) lCi.append(fila(i, 'Contado', r.motivos));
         if (!lCi.children.length) lCi.append(h('p', 'ayuda', 'No hay insumos para contar hoy.'));
         c.append(lCi);
-        const bCi = h('button', 'btn principal', 'Confirmar cierre'); bCi.type = 'button'; bCi.disabled = !puede; c.append(bCi);
+        const bCi = h('button', 'btn principal', 'Confirmar cierre'); bCi.type = 'button'; bCi.disabled = !puede || (!!r.exigir_agotados && faltan > 0); if (bCi.disabled && faltan) bCi.title = 'Indica primero qué se acabó en los agotados.'; c.append(bCi);
         bCi.addEventListener('click', async () => {
           const conteos = [...lCi.querySelectorAll('.ce-fila')].map((f) => ({ insumo_id: Number(f.dataset.id), contado: f.querySelector('[data-k=v]').value, motivo: f.querySelector('[data-k=m]').value })).filter((x) => x.contado !== '');
           if (!conteos.length) { fallo(d, new Error('Captura lo que contaste.')); return; }
@@ -152,19 +160,46 @@
   function montar() {
     const lista = document.querySelector('#menu-principal .menu-lista'); if (!lista) return;
     for (const n of lista.querySelectorAll('[data-ce]')) n.remove();
-    if (!estado || !estado.activo) return;
+    if (!estado) return;
     const ancla = [...lista.children].find((n) => n.getAttribute && n.getAttribute('aria-current') === 'page') || lista.firstChild;
     const nuevos = [];
-    const item = (clase, texto, fn, href) => { const a = h(href ? 'a' : 'button', 'btn nav-ico ' + clase, texto); a.dataset.ce = '1'; if (href) a.href = href; else { a.type = 'button'; a.addEventListener('click', fn); } a.title = texto; nuevos.push(a); };
-    if (estado.preparar) item('i-platillos', 'Preparar', abrirPreparar);
-    if (estado.resurtir) item('i-inventario', 'Resurtir', abrirResurtir);
-    if (estado.jornada) item('i-reloj', 'Apertura y cierre', abrirJornada);
+    const item = (clase, texto, fn, id) => { const a = h('button', 'btn nav-ico ' + clase, texto); a.dataset.ce = id || '1'; a.type = 'button'; a.addEventListener('click', fn); a.title = texto; nuevos.push(a); };
+    const P = window.CocinaPantallas || {};
+    if (estado.activo && estado.preparar) item('i-platillos', 'Preparar', abrirPreparar);
+    if (estado.activo && estado.resurtir) item('i-inventario', 'Resurtir', abrirResurtir);
+    if (estado.agotados && P.agotados) item('i-agotado', 'Agotados', () => P.agotados(), 'agotados');
+    if (estado.pendiente && P.pendiente) item('i-lista', 'Pendiente por preparar', () => P.pendiente());
+    if (estado.entregadas && P.entregadas) item('i-entregada', 'Entregadas', () => P.entregadas());
+    if (estado.activo && estado.jornada) item('i-reloj', 'Apertura y cierre', abrirJornada);
+    if (estado.velocidad && P.velocidad) item('i-reportes', 'Velocidad', () => P.velocidad());
     ancla.after(...nuevos);
+    marcarAgotados();
+  }
+  /** Globito con el número de agotados por indicar, junto a «Agotados». */
+  function marcarAgotados() {
+    const b = document.querySelector('#menu-principal [data-ce="agotados"]'); if (!b) return;
+    let g = b.querySelector('.ce-globo'); const n = (estado && estado.agotados_pendientes) || 0;
+    if (!n) { if (g) g.remove(); return; }
+    if (!g) { g = h('span', 'ce-globo'); b.append(g); }
+    g.textContent = String(n);
   }
   async function iniciar() {
-    try { const e = await pedir(API + 'admin/resurtido/estado.php'); const s = await pedir(API + 'sesion.php'); estado = { ...e, gestion: !!(s.usuario && (s.usuario.rol === 'admin' || s.usuario.rol === 'gerente')) }; } catch { estado = null; }
+    try { const e = await pedir(API + 'admin/resurtido/estado.php'); estado = e; } catch { estado = null; }
     montar();
   }
+  /** Cada 30 s: si llegaron agotados nuevos por indicar, avisa y actualiza el globo. */
+  let vistos = null;
+  async function sondear() {
+    if (!estado || !estado.agotados || document.hidden) return;
+    try {
+      const e = await pedir(API + 'admin/resurtido/estado.php');
+      const antes = vistos === null ? (estado.agotados_pendientes || 0) : vistos; estado = e; vistos = e.agotados_pendientes || 0;
+      marcarAgotados();
+      if (vistos > antes && typeof avisar === 'function') avisar('Hay ' + (vistos - antes) + ' agotado' + (vistos - antes === 1 ? '' : 's') + ' nuevo' + (vistos - antes === 1 ? '' : 's') + ': indica qué se acabó (Agotados).');
+    } catch { /* sin red: se intenta en el siguiente ciclo */ }
+  }
+  setInterval(sondear, 30000);
+  window.recargarEstadoCocina = async () => { await iniciar(); vistos = estado ? estado.agotados_pendientes || 0 : null; };
   window.iniciarCocinaMenu = iniciar;
   const login = document.getElementById('vista-login');
   if (login) new MutationObserver(() => { if (login.hidden) iniciar(); }).observe(login, { attributes: true, attributeFilter: ['hidden'] });

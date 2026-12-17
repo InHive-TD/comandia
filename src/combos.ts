@@ -8,13 +8,16 @@
 import type { Cx } from './ordenes.js';
 import { redondear } from './ordenes.js';
 import { contenidoEn, leerConjuntos, listaIds } from './conjuntos.js';
+import { CARTA_AGOTADO, cartaUnir } from './carta.js';
 
 export interface ComboOpcion { producto_id: number; extra: number; extras: number[] }
 export interface ComboEspacio { id: number; nombre: string; cantidad: number; opciones: ComboOpcion[]; conjuntos: number[] }
-export interface ComboSuc { sucursal_id: number; precio: number | null; activo: boolean }
+export interface ComboSuc { sucursal_id: number; precio: number | null; activo: boolean; agotado: boolean }
 export interface Combo {
   id: number; nombre: string; descripcion: string; precio: number; dias: number[]; hora_ini: string | null; hora_fin: string | null;
   modalidades: string[]; activo: boolean; foto: string | null; auto: boolean; espacios: ComboEspacio[]; sucursales: ComboSuc[];
+  /** Solo en combosVigentes: agotado hoy en la sucursal (directo, o porque a un espacio se le acabaron todas sus opciones) y por qué. */
+  agotado?: boolean; motivo?: string;
 }
 
 export async function combosEncendidos(c: Cx): Promise<boolean> {
@@ -31,7 +34,7 @@ export async function leerCombos(c: Cx, soloId?: number): Promise<Combo[]> {
   const marcas = ids.map(() => '?').join(',');
   const esp = await c.filas(`SELECT id, combo_id, nombre, cantidad, conjuntos FROM combo_espacios WHERE combo_id IN (${marcas}) ORDER BY orden, id`, ids);
   const opc = esp.length ? await c.filas(`SELECT espacio_id, producto_id, extra, extras FROM combo_opciones WHERE espacio_id IN (${esp.map(() => '?').join(',')}) ORDER BY id`, esp.map((e) => Number(e['id']))) : [];
-  const suc = await c.filas(`SELECT combo_id, sucursal_id, precio, activo FROM combo_sucursales WHERE combo_id IN (${marcas})`, ids);
+  const suc = await c.filas(`SELECT combo_id, sucursal_id, precio, activo, (agotado_fecha = CURDATE()) AS agotado_hoy FROM combo_sucursales WHERE combo_id IN (${marcas})`, ids);
   return base.map((b) => ({
     id: Number(b['id']), nombre: String(b['nombre']), descripcion: b['descripcion'] === null ? '' : String(b['descripcion']), precio: redondear(Number(b['precio'])),
     dias: String(b['dias'] ?? '').split(',').filter((x) => x !== '').map(Number),
@@ -42,7 +45,7 @@ export async function leerCombos(c: Cx, soloId?: number): Promise<Combo[]> {
       id: Number(e['id']), nombre: String(e['nombre']), cantidad: Number(e['cantidad']), conjuntos: listaIds(e['conjuntos']),
       opciones: opc.filter((o) => Number(o['espacio_id']) === Number(e['id'])).map((o) => ({ producto_id: Number(o['producto_id']), extra: redondear(Number(o['extra'])), extras: listaIds(o['extras']) })),
     })),
-    sucursales: suc.filter((s) => Number(s['combo_id']) === Number(b['id'])).map((s) => ({ sucursal_id: Number(s['sucursal_id']), precio: s['precio'] === null ? null : redondear(Number(s['precio'])), activo: Number(s['activo']) === 1 })),
+    sucursales: suc.filter((s) => Number(s['combo_id']) === Number(b['id'])).map((s) => ({ sucursal_id: Number(s['sucursal_id']), precio: s['precio'] === null ? null : redondear(Number(s['precio'])), activo: Number(s['activo']) === 1, agotado: Number(s['agotado_hoy']) === 1 })),
   }));
 }
 
@@ -69,7 +72,24 @@ export async function combosVigentes(c: Cx, sucursal: number, modalidad: string,
     }
     return true;
   });
-  return resolverConjuntos(c, vigentes, sucursal);
+  return marcarAgotados(c, await resolverConjuntos(c, vigentes, sucursal), sucursal);
+}
+
+/**
+ * Agotado hoy en la sucursal: lo marcaron directamente, o a un espacio se le acabaron TODAS sus opciones
+ * (si todavía queda otra opción por elegir, el combo sigue a la venta y la agotada sale deshabilitada).
+ */
+async function marcarAgotados(c: Cx, combos: Combo[], sucursal: number): Promise<Combo[]> {
+  if (!combos.length) return combos;
+  const agot = new Map((await c.filas(`SELECT p.id, p.nombre FROM productos p${cartaUnir(sucursal)} WHERE p.negocio_id = ? AND ${CARTA_AGOTADO}`, [c.nid])).map((f) => [Number(f['id']), String(f['nombre'])]));
+  return combos.map((k) => {
+    if (k.sucursales.find((x) => x.sucursal_id === sucursal)?.agotado) return { ...k, agotado: true, motivo: 'Agotado directamente' };
+    for (const e of k.espacios) {
+      if (!e.opciones.length || !e.opciones.every((o) => agot.has(o.producto_id))) continue;
+      return { ...k, agotado: true, motivo: 'Falta: ' + e.opciones.map((o) => agot.get(o.producto_id)).join(', ') };
+    }
+    return { ...k, agotado: false };
+  });
 }
 
 /**

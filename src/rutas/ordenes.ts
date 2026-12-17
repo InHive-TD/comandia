@@ -24,6 +24,7 @@ import {
 } from '../ordenes.js';
 import { entero, largo, noVacio } from '../util.js';
 import { pedirPorMesaEn } from './admin/prioridades.js';
+import { anotarAgotado } from '../agotados.js';
 
 const ROLES_PERSONAL = ['taquero', 'caja', 'admin', 'mesero', 'gerente'] as const;
 
@@ -228,11 +229,21 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
    * Cualquier persona del personal con sesión puede hacerlo. Al día siguiente todo vuelve a estar habilitado.
    */
   app.post('/agotar', async (req) => {
-    await requerirRol(req, ...ROLES_PERSONAL);
+    const yo = await requerirRol(req, ...ROLES_PERSONAL);
     const c = contexto(req);
     const d = cuerpoJson(req);
-    const id = entero(d['producto_id']);
     const disponible = noVacio(d['disponible']);
+
+    // Combo: se agota (o se habilita) directamente solo en esta sucursal; los platillos que lo forman no cambian.
+    if (d['combo_id'] !== undefined) {
+      const id = entero(d['combo_id']);
+      const k = await fila('SELECT k.nombre FROM combos k JOIN combo_sucursales s ON s.combo_id = k.id AND s.sucursal_id = ? WHERE k.id = ? AND k.negocio_id = ?', [c.sid, id, c.nid]);
+      if (!k) throw new ErrorHttp(404, 'validacion', 'Ese combo ya no existe.');
+      await ejecutar(`UPDATE combo_sucursales SET agotado_fecha = ${disponible ? 'NULL' : 'CURDATE()'} WHERE combo_id = ? AND sucursal_id = ?`, [id, c.sid]);
+      await anotarAgotado(c.nid, c.sid, 'combo', id, String(k['nombre']), yo.id, !disponible);
+      return { ok: true, combo_id: id, nombre: k['nombre'], disponible };
+    }
+    const id = entero(d['producto_id']);
 
     // Si es un producto propio de otra sucursal, o no existe, se responde "ya no existe".
     const p = await fila('SELECT nombre, sucursal_id FROM productos WHERE id = ? AND negocio_id = ?', [id, c.nid]);
@@ -242,6 +253,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
        ON DUPLICATE KEY UPDATE agotado_fecha = VALUES(agotado_fecha)`,
       [id, c.sid, c.nid],
     );
+    await anotarAgotado(c.nid, c.sid, 'producto', id, String(p['nombre']), yo.id, !disponible);
     return { ok: true, producto_id: id, nombre: p['nombre'], disponible };
   });
 

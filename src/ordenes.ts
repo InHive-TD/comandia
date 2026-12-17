@@ -475,6 +475,7 @@ async function armarCombo(c: Cx, reg: Record<string, unknown>, modalidad: string
   const ahora = String((await una(c, "SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS f"))?.['f']);
   const k = (await combosVigentes(c, c.sid, modalidad ?? '', ahora)).find((x) => x.id === entero(reg['combo_id']));
   if (!k) throw fallo('Ese combo ya no está disponible. Recarga el menú.');
+  if (k.agotado) throw fallo(`«${k.nombre}» está agotado hoy (${k.motivo ?? 'agotado'}).`);
 
   const elecciones = Array.isArray(reg['elecciones']) ? (reg['elecciones'] as unknown[]) : [];
   const cache = new Map<number, Fila>();
@@ -552,7 +553,7 @@ export interface AutoCombo { combo_id: number; nombre: string; ahorro: number; c
  */
 async function combosAutomaticos(c: Cx, entrada: unknown[], modalidad: string | undefined, autos: AutoCombo[]): Promise<unknown[]> {
   const ahora = String((await una(c, "SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS f"))?.['f']);
-  const combos = (await combosVigentes(c, c.sid, modalidad ?? '', ahora)).filter((k) => k.auto);
+  const combos = (await combosVigentes(c, c.sid, modalidad ?? '', ahora)).filter((k) => k.auto && !k.agotado);
   if (!combos.length) return entrada;
   const num = (v: unknown): number => { const x = Math.trunc(Number(v)); return Number.isFinite(x) ? x : 0; };
   interface Suelto { idx: number; reg: Record<string, unknown>; pid: number; extras: number[]; resto: number }

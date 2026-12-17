@@ -985,7 +985,7 @@ function tabPorComprar(c, d) {
       const f = el('div', 'pc-fila');
       const n1 = el('label', 'pc-ins'); n1.append(on, document.createTextNode(' ' + i.nombre));
       const av = avisoDe(i);
-      if (av) n1.append(el('span', 'ins-pill aviso', ' ' + (av.por ? av.por + ': ' : 'Aviso: ') + (av.nivel === 'agotado' ? 'se acabó' : 'poco')));
+      if (av) { const pa = el('span', 'ins-pill aviso', ' ' + (av.por ? av.por + ': ' : 'Aviso: ') + (av.nivel === 'agotado' ? 'se acabó' : 'poco') + (av.motivo ? ' · por ' + av.motivo : '')); n1.append(pa); }
       const pedir = el('span', 'pc-pedir'); pedir.append(cant, el('small', '', ' ' + UNIDAD_TXT[i.unidad]));
       f.append(n1, el('span', '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]), el('span', '', num(i.minimo) + ' ' + UNIDAD_TXT[i.unidad]), pedir, costo);
       on.addEventListener('change', calcula); cant.addEventListener('input', calcula);

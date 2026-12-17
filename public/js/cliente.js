@@ -648,17 +648,18 @@ function refrescarCombos() {
 }
 function pintarCombos(caja) {
   for (const k of combosVisibles()) {
-    const b = el('button', 'pr'); b.type = 'button';
-    if (!pedidosActivos) b.disabled = true;
+    const b = el('button', 'pr' + (k.agotado ? ' agotado' : '')); b.type = 'button';
+    if (!pedidosActivos || k.agotado) b.disabled = true;
     const foto = el('div', 'pr-foto');
     if (k.foto) { const img = document.createElement('img'); img.src = k.foto; img.alt = ''; img.loading = 'lazy'; foto.append(img); }
     else { foto.classList.add('vacia'); foto.append(el('span', 'sin-foto', '🍱')); }
     const info = el('div', 'pr-info');
     info.append(el('span', 'pr-nombre', k.nombre));
     if (k.descripcion) info.append(el('span', 'pr-desc', k.descripcion));
-    info.append(el('span', 'pr-precio', dinero.format(k.precio)), el('span', 'pr-mas', 'armar combo ›'));
+    info.append(el('span', 'pr-precio', dinero.format(k.precio)));
+    if (k.agotado) info.append(el('span', 'pr-agotado', 'Agotado por hoy')); else info.append(el('span', 'pr-mas', 'armar combo ›'));
     b.append(foto, info);
-    b.addEventListener('click', () => abrirCombo(k));
+    b.addEventListener('click', () => { if (!k.agotado) abrirCombo(k); });
     caja.append(b);
   }
 }

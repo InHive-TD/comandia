@@ -15,9 +15,10 @@ import { permisosDe, requerirPermiso } from '../../permisos.js';
 import { entero } from '../../util.js';
 import { recetasEncendidas } from '../../recetario.js';
 import { ajuste, redondo } from './inventario.js';
+import { causaActiva, contarPendientes, exigirAlCerrar } from '../../agotados.js';
 
 /** Permisos que se reparten desde Inventario → Ajustes. */
-export const PERMISOS_COCINA = ['produccion_registrar', 'resurtido_pedir'] as const;
+export const PERMISOS_COCINA = ['produccion_registrar', 'resurtido_pedir', 'agotados_indicar'] as const;
 
 export async function cocinaInvActiva(nid: number): Promise<boolean> {
   return (await ajuste(nid, 'inventario_activo')) === '1' && (await ajuste(nid, 'inv_cocina')) === '1';
@@ -30,7 +31,7 @@ export async function cerrarAvisos(nid: number, sid: number, insumos: number[]):
 }
 
 async function rolesAsignados(nid: number): Promise<Record<string, string[]>> {
-  const base: Record<string, string[]> = { produccion_registrar: [], resurtido_pedir: [] };
+  const base: Record<string, string[]> = { produccion_registrar: [], resurtido_pedir: [], agotados_indicar: [] };
   try { const m = JSON.parse((await ajuste(nid, 'inv_cocina_roles')) ?? '{}') as Record<string, string[]>; for (const k of Object.keys(base)) if (Array.isArray(m[k])) base[k] = m[k].map(String); } catch { /* sin puestos asignados */ }
   return base;
 }
@@ -48,8 +49,17 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
     const nid = req.negocio.id;
     const activo = await cocinaInvActiva(nid);
     const gestion = u.rol === 'admin' || u.rol === 'gerente';
-    const p = activo ? await permisosDe(u.id) : [];
-    return { ok: true, activo, preparar: activo && (await recetasEncendidas({ ejecutar, filas, nid, sid: 0 })) && (gestion || p.includes('produccion_registrar')), resurtir: activo && (gestion || p.includes('resurtido_pedir')), jornada: activo && (gestion || p.includes('jornada') || p.includes('inventario_conteo')) };
+    const p = await permisosDe(u.id);
+    const agotados = gestion || p.includes('agotados_indicar');
+    const sid = u.sucursalActiva ?? req.sucursalId ?? 0;
+    return {
+      ok: true, activo, gestion,
+      preparar: activo && (await recetasEncendidas({ ejecutar, filas, nid, sid: 0 })) && (gestion || p.includes('produccion_registrar')),
+      resurtir: activo && (gestion || p.includes('resurtido_pedir')),
+      jornada: activo && (gestion || p.includes('jornada') || p.includes('inventario_conteo')),
+      agotados, causa: await causaActiva(nid), agotados_pendientes: agotados && sid ? await contarPendientes(nid, sid) : 0,
+      pendiente: true, entregadas: true, velocidad: gestion,
+    };
   });
 
   app.get('/admin/resurtido', async (req) => {
@@ -59,7 +69,7 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
     const sid = await sucursalDe(nid, yo.alcance, (req.query as Record<string, unknown>)['sucursal'], req.sucursalId);
     const r = await filas(
       `SELECT i.id, i.nombre, i.categoria, i.unidad, i.minimo, COALESCE(e.cantidad, 0) AS existencia,
-              a.nivel AS aviso, a.creado_en AS aviso_en, ua.nombre AS aviso_por
+              a.nivel AS aviso, a.creado_en AS aviso_en, a.motivo AS aviso_motivo, ua.nombre AS aviso_por
          FROM inv_insumos i
          LEFT JOIN inv_existencias e ON e.insumo_id = i.id AND e.sucursal_id = ?
          LEFT JOIN inv_avisos a ON a.insumo_id = i.id AND a.sucursal_id = ? AND a.estado = 'abierto'
@@ -73,7 +83,7 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
       ok: true, sucursal_id: sid,
       insumos: r.map((x) => {
         const existencia = redondo(Number(x['existencia']), 3); const minimo = Number(x['minimo']);
-        return { id: Number(x['id']), nombre: x['nombre'], categoria: x['categoria'] ?? null, unidad: x['unidad'], existencia, minimo, bajo: minimo > 0 && existencia <= minimo, aviso: x['aviso'] ?? null, aviso_por: x['aviso_por'] ?? null, aviso_en: x['aviso_en'] ?? null };
+        return { id: Number(x['id']), nombre: x['nombre'], categoria: x['categoria'] ?? null, unidad: x['unidad'], existencia, minimo, bajo: minimo > 0 && existencia <= minimo, aviso: x['aviso'] ?? null, aviso_por: x['aviso_por'] ?? null, aviso_motivo: x['aviso_motivo'] ?? null, aviso_en: x['aviso_en'] ?? null };
       }),
     };
   });
@@ -112,7 +122,7 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
       alcance !== null ? [nid, alcance] : [nid],
     );
     const ids = us.map((u) => Number(u['id']));
-    const asig = ids.length ? await filas(`SELECT usuario_id, permiso FROM usuario_permisos WHERE permiso IN ('produccion_registrar','resurtido_pedir') AND usuario_id IN (${ids.map(() => '?').join(',')})`, ids) : [];
+    const asig = ids.length ? await filas(`SELECT usuario_id, permiso FROM usuario_permisos WHERE permiso IN ('produccion_registrar','resurtido_pedir','agotados_indicar') AND usuario_id IN (${ids.map(() => '?').join(',')})`, ids) : [];
     return { us, asig };
   };
 
@@ -123,7 +133,7 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
     const NOMBRE_ROL: Record<string, string> = { taquero: 'Cocina', caja: 'Caja', mesero: 'Mesero' };
     return {
       ok: true, activo: await cocinaInvActiva(nid), roles: [{ id: 'taquero', nombre: 'Cocina' }, { id: 'caja', nombre: 'Caja' }, { id: 'mesero', nombre: 'Meseros' }],
-      asignados_roles: await rolesAsignados(nid), interruptor_global: (await ajuste(nid, 'inventario_activo')) === '1', puede_activar: yo.alcance === null,
+      asignados_roles: await rolesAsignados(nid), exigir_agotados: await exigirAlCerrar(nid), interruptor_global: (await ajuste(nid, 'inventario_activo')) === '1', puede_activar: yo.alcance === null,
       usuarios: us.map((u) => ({ id: Number(u['id']), rol_id: String(u['rol']), nombre: u['nombre'], rol: NOMBRE_ROL[String(u['rol'])] ?? String(u['rol']), sucursal: u['sucursal'] ?? null })),
       asignados: Object.fromEntries(PERMISOS_COCINA.map((c) => [c, asig.filter((a) => String(a['permiso']) === c).map((a) => Number(a['usuario_id']))])),
     };
@@ -137,6 +147,10 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
     if (d['activo'] !== undefined) {
       if (yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el administrador de la empresa enciende o apaga esta función.');
       await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'inv_cocina', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, d['activo'] === true ? '1' : '0']);
+    }
+    if (d['exigir_agotados'] !== undefined) {
+      if (yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el administrador de la empresa cambia esta regla.');
+      await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'inv_agotados_exigir', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, d['exigir_agotados'] === true ? '1' : '0']);
     }
     if (d['asignaciones_roles'] && yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el administrador de la empresa asigna por puesto.');
     if (d['asignaciones_roles'] && typeof d['asignaciones_roles'] === 'object') {

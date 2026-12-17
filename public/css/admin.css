@@ -1937,3 +1937,26 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .apv .cinta-agregado.cinta-agenda { background: #0f766e; }
 .apv .comanda.modificado { box-shadow: 0 0 0 4px #7a3db8; } .apv .comanda.prioritaria { box-shadow: 0 0 0 4px #ff7a30; } .apv .comanda.urgente { box-shadow: 0 0 0 4px #c8261a; }
 .apv .comanda.todo-listo .com-cab { background: #bfe8cb; } .apv .comanda.completo { box-shadow: 0 0 0 3px #2f8f4e; }
+
+/* Cocina: Agotados, Pendiente por preparar, Entregadas y Velocidad */
+.i-agotado { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22/%3E%3Cpath d=%22M5.6 5.6l12.8 12.8%22/%3E%3C/svg%3E"); }
+.i-lista { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M8 6h12M8 12h12M8 18h12%22/%3E%3Cpath d=%22M3 6h.01M3 12h.01M3 18h.01%22/%3E%3C/svg%3E"); }
+.i-entregada { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22/%3E%3Cpath d=%22M8 12.5l2.7 2.7L16 9.8%22/%3E%3C/svg%3E"); }
+.ce-globo { margin-left: auto; background: #c8261a; color: #fff; border-radius: 999px; font-size: .72rem; font-weight: 700; padding: 1px 7px; }
+.ce-pastillas { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.cp-lista { max-height: 52vh; }
+.cp-pend { border: 1.5px solid #f0b8b2; background: #fdf1ef; border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+.cp-cant { font-size: 1.5rem; font-weight: 700; min-width: 44px; text-align: right; }
+.cp-min { font-size: .8rem; padding: 2px 8px; border-radius: 999px; background: var(--bg-neutral, #eee); }
+.cp-min.mal { background: #fbd9d5; color: #8c1c12; }
+.cp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.cp-kpi { background: var(--bg-neutral, #f3f3f3); border-radius: 8px; padding: 8px 10px; display: grid; }
+.cp-kpi b { font-size: 1.4rem; }
+.cp-barra { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: .9rem; }
+.cp-bn { width: 110px; flex: none; }
+.cp-b { flex: 1; height: 10px; border-radius: 5px; background: var(--bg-neutral, #eee); overflow: hidden; }
+.cp-b i { display: block; height: 100%; }
+.cp-b i.ok { background: #1e9e6a; } .cp-b i.med { background: #ff7a30; } .cp-b i.mal { background: #c8261a; }
+.cp-bv { width: 110px; flex: none; text-align: right; font-size: .82rem; }
+.cp-lista .switch input:checked + .slider { background: #c8261a; }   /* agotado = rojo */
+.dlg-cp-agotados details, #dlg-cp-agotados details { margin-top: 8px; }

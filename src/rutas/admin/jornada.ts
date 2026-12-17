@@ -16,6 +16,7 @@ import { aplicarConteos, aplicarEntradas, cfgDe, guardarCfg, hoyOperativo, insum
 import { permisosDe, requerirPermiso } from '../../permisos.js';
 import { entero } from '../../util.js';
 import { ajuste, redondo } from './inventario.js';
+import { causaActiva, contarPendientes, exigirAlCerrar } from '../../agotados.js';
 
 export async function rutasAdminJornada(app: FastifyInstance): Promise<void> {
   const moduloActivo = async (nid: number): Promise<void> => {
@@ -44,6 +45,7 @@ export async function rutasAdminJornada(app: FastifyInstance): Promise<void> {
       ok: true, sucursal_id: sid, cfg, fecha, dia, toca, jornada, insumos, permisos, gestion,
       motivos: Object.entries(MOTIVOS_CONTEO).map(([id, nombre]) => ({ id, nombre })),
       por_contar: insumos.filter((i) => i.toca).length,
+      agotados_pendientes: (await causaActiva(nid)) ? await contarPendientes(nid, sid) : 0, exigir_agotados: (await causaActiva(nid)) && (await exigirAlCerrar(nid)),
     };
   });
 
@@ -94,6 +96,10 @@ export async function rutasAdminJornada(app: FastifyInstance): Promise<void> {
     // cierre
     const coinciden = Array.isArray(d['coinciden']) ? (d['coinciden'] as unknown[]).map((x) => entero(x)).filter((x) => x > 0).slice(0, 2000) : [];
     if (conteos.length === 0 && coinciden.length === 0) throw fallo('No hay nada contado. Captura al menos un insumo o usa «Todo coincide».');
+    if ((await causaActiva(nid)) && (await exigirAlCerrar(nid))) {
+      const faltan = await contarPendientes(nid, sid);
+      if (faltan > 0) throw fallo(`Antes de cerrar indica qué se acabó en ${faltan} agotado${faltan === 1 ? '' : 's'} (Cocina → Agotados).`, 409);
+    }
     const previa = await jornadaDe(nid, sid, fecha, true);
     if (previa?.cierre_en) throw fallo('El inventario de hoy ya se cerró. Si necesitas corregir algo, usa el conteo en Inventario → Existencias.');
     const r = await transaccion(async (tx) => {

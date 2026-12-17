@@ -775,6 +775,28 @@ async function actualizarV2(): Promise<void> {
     INDEX idx_invavi_suc (negocio_id, sucursal_id, estado),
     INDEX idx_invavi_ins (insumo_id, sucursal_id, estado)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Agotados de cada día: quién lo marcó y qué se acabó (lo indica Cocina). Alimenta Resurtir, «Por comprar» y el cierre de la sucursal.
+  await asegurarColumna('inv_avisos', 'motivo', 'VARCHAR(120) NULL');
+  await asegurarColumna('combo_sucursales', 'agotado_fecha', 'DATE NULL');
+  await ejecutar(`CREATE TABLE IF NOT EXISTS agotados_registro (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    tipo ENUM('producto','combo') NOT NULL,
+    item_id INT UNSIGNED NOT NULL,
+    nombre VARCHAR(100) NOT NULL,
+    fecha DATE NOT NULL,
+    marcado_por INT UNSIGNED NULL,
+    marcado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reactivado_en DATETIME NULL,
+    estado ENUM('pendiente','resuelto') NOT NULL DEFAULT 'pendiente',
+    causa ENUM('insumos','solo_platillo') NULL,
+    insumos TEXT NULL,
+    indicado_por INT UNSIGNED NULL,
+    indicado_en DATETIME NULL,
+    UNIQUE KEY uq_agotado_dia (sucursal_id, tipo, item_id, fecha),
+    INDEX idx_agotado_pend (negocio_id, sucursal_id, estado)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_producciones (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,
