@@ -19,7 +19,7 @@ const UNIDAD_CORTO = { l: 'L' };
 const UNIDAD_TXT = new Proxy(UNIDAD_CORTO, { get: (o, k) => (k in o ? o[k] : String(k)) });   // lo que no esté en la lista se muestra tal cual (unidades propias)
 const num = (n) => Number(n).toLocaleString('es-MX', { maximumFractionDigits: 3 });
 
-async function iniciarInventario() {
+async function iniciarInventario(intento = 1) {
   try {
     const e = await pedir(API + 'admin/inventario/estado.php');
     if (e.catalogo_unidades) aplicarCatalogoUnidades(e.catalogo_unidades, e.unidades_propias || []);
@@ -29,8 +29,13 @@ async function iniciarInventario() {
     $('btn-inv-recetas').hidden = esGerente || !e.recetas_on;
     $('btn-inv-preparados').hidden = !e.recetas_on;
     $('btn-inv-ajustes').hidden = !e.activo || (esGerente && !e.recetas_on);   // el gerente entra solo a «Cocina» (quién prepara y pide resurtido)
-  } catch { $('grupo-inventario').hidden = true; }
+  } catch {
+    // Un fallo pasajero (por ejemplo, mientras el servidor se reinicia por una actualización) no debe esconder el menú: se reintenta solo
+    if (intento < 6) setTimeout(() => iniciarInventario(intento + 1), 3000 * intento);
+    else $('grupo-inventario').hidden = true;
+  }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('grupo-inventario').hidden) iniciarInventario(); });
 
 /** Conversión de una cantidad para un insumo concreto: por familia y, entre familias, con sus puentes (peso de una pieza y densidad). NaN si no se puede. */
 function factorIns(u, i) { const e = i && i.equiv && i.equiv[u]; if (e) return e; return U_FAMILIA[u] ? [U_FAMILIA[u], U_FACTOR[u]] : null; }
