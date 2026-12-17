@@ -170,41 +170,33 @@ async function iaCocinaCargar() {
 }
 /** Desplegable «quién puede…»: por puesto (incluye a quien entre después) y personas en específico, con «Seleccionar todo». st = { sel: {clave: Set de ids}, roles: {clave: Set de puestos} } */
 function selPermiso(d, st, clave, titulo, ayuda) {
-    const det = document.createElement('details'); det.className = 'ia-sel';
-    const sm = document.createElement('summary');
-    const resumen = () => { const pr = d.roles.filter((r) => st.roles[clave].has(r.id)).map((r) => r.nombre); const n = d.usuarios.filter((x) => st.sel[clave].has(x.id) && !st.roles[clave].has(x.rol_id)).length; const partes = [...pr, ...(n ? [n + (n === 1 ? ' persona' : ' personas')] : [])]; sm.replaceChildren(document.createTextNode(titulo + ' · ' + (partes.length ? partes.join(', ') : 'nadie'))); const t = document.createElement('span'); t.className = 'tip'; t.tabIndex = 0; t.textContent = 'i'; t.dataset.tip = ayuda; sm.append(' ', t); };
-    const lista = document.createElement('div'); lista.className = 'ia-sel-lista';
-    const etP = document.createElement('small'); etP.className = 'ayuda'; etP.textContent = 'Por puesto (incluye a quien entre después)';
-    lista.append(etP);
-    const filasPersona = [];
-    const aplicaRoles = () => { for (const f of filasPersona) { const por = st.roles[clave].has(f.u.rol_id); f.c.disabled = por; f.c.checked = por || st.sel[clave].has(f.u.id); f.s.textContent = ' ' + f.u.rol + (por ? ' · por puesto' : '') + (f.u.sucursal ? ' · ' + f.u.sucursal : ''); } };
-    for (const r of d.roles) {
-      const l = document.createElement('label'); l.className = 'ia-sel-fila';
-      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = st.roles[clave].has(r.id); c.disabled = !d.puede_activar;
-      if (!d.puede_activar) l.title = 'Solo el administrador de la empresa asigna por puesto.';
-      c.addEventListener('change', () => { c.checked ? st.roles[clave].add(r.id) : st.roles[clave].delete(r.id); aplicaRoles(); resumen(); acActualizar(); });
-      l.append(c, document.createTextNode(' ' + r.nombre)); lista.append(l);
-    }
-    const etQ = document.createElement('small'); etQ.className = 'ayuda'; etQ.textContent = 'Personas en específico'; lista.append(etQ);
-    if (!d.usuarios.length) { const v = document.createElement('p'); v.className = 'ayuda'; v.textContent = 'Aún no hay personal de cocina, caja o mesero en esta sucursal.'; lista.append(v); }
-    else {
-      const todos = document.createElement('label'); todos.className = 'ia-sel-fila'; const ct = document.createElement('input'); ct.type = 'checkbox'; todos.append(ct, document.createTextNode(' Seleccionar todo'));
-      const cajas = [];
-      const sync = () => { ct.checked = cajas.every((x) => x.checked); resumen(); };
-      todos.hidden = false;
-      ct.addEventListener('change', () => { for (const x of cajas) { if (x.disabled) continue; x.checked = ct.checked; ct.checked ? st.sel[clave].add(Number(x.value)) : st.sel[clave].delete(Number(x.value)); } resumen(); acActualizar(); });
-      lista.append(todos);
-      for (const u of d.usuarios) {
-        const l = document.createElement('label'); l.className = 'ia-sel-fila';
-        const c = document.createElement('input'); c.type = 'checkbox'; c.value = u.id; c.checked = st.sel[clave].has(u.id);
-        c.addEventListener('change', () => { c.checked ? st.sel[clave].add(u.id) : st.sel[clave].delete(u.id); sync(); acActualizar(); });
-        const s = document.createElement('small'); s.className = 'ayuda'; s.textContent = ' ' + u.rol + (u.sucursal ? ' · ' + u.sucursal : '');
-        l.append(c, document.createTextNode(' ' + u.nombre), s); lista.append(l); cajas.push(c); filasPersona.push({ u, c, s });
-      }
-      aplicaRoles(); sync();
-    }
-    resumen(); det.append(sm, lista); return det;
-  }
+  const det = document.createElement('details'); det.className = 'ia-sel';
+  const sm = document.createElement('summary');
+  const resumen = () => {
+    const pr = d.roles.filter((r) => st.roles[clave].has(r.id)).map((r) => r.nombre);
+    const n = d.usuarios.filter((x) => st.sel[clave].has(x.id) && !st.roles[clave].has(x.rol_id)).length;
+    const partes = [...pr, ...(n ? [n + (n === 1 ? ' persona' : ' personas')] : [])];
+    sm.replaceChildren(document.createTextNode(titulo + ' · ' + (partes.length ? partes.join(', ') : 'nadie')));
+    const t = document.createElement('span'); t.className = 'tip'; t.tabIndex = 0; t.textContent = 'i'; t.dataset.tip = ayuda; sm.append(' ', t);
+  };
+  // Cascada estándar: «Todos los roles» → puesto → personas. Marcar un puesto incluye a quien entre después.
+  const grupos = d.roles.map((r) => ({
+    id: r.id, nombre: r.nombre, propio: true, marcado: st.roles[clave].has(r.id), disabled: !d.puede_activar,
+    razon: 'Solo el administrador de la empresa asigna por puesto.',
+    hijos: d.usuarios.filter((u) => u.rol_id === r.id).map((u) => ({ id: u.id, nombre: u.nombre, nota: u.sucursal || '', marcado: st.sel[clave].has(u.id) })),
+  }));
+  const a = arbolSel({
+    raiz: 'Todos los roles', grupos,
+    alCambiar: () => {
+      st.roles[clave] = new Set(grupos.filter((g) => g.marcado).map((g) => g.id));
+      st.sel[clave] = new Set(grupos.flatMap((g) => g.hijos.filter((h) => h.marcado).map((h) => h.id)));
+      resumen(); acActualizar();
+    },
+  });
+  const lista = document.createElement('div'); lista.className = 'ia-sel-lista as-lista'; lista.append(a.nodo);
+  if (!d.usuarios.length) { const v = document.createElement('p'); v.className = 'ayuda'; v.textContent = 'Aún no hay personal de cocina, caja o mesero en esta sucursal.'; lista.append(v); }
+  resumen(); det.append(sm, lista); return det;
+}
 function iaCocinaPintar() {
   const caja = $('ia-cocina'); const d = iaC.d; caja.replaceChildren(); caja.hidden = false;
   const tit = document.createElement('h3'); tit.textContent = 'Cocina';

@@ -1964,3 +1964,21 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 /* Lo que se queda fijo al bajar la página (vista previa, listas laterales) se detiene justo debajo de la barra superior (título + Guardar), no detrás de ella */
 :root { --alto-barra-panel: 76px; }
 .tb-lateral, .pegado-bajo-barra { top: calc(var(--alto-barra-panel, 76px) + 8px) !important; }
+
+/* Selección en cascada estándar (arbolSel en comun.js) */
+.as-arbol { display: grid; border: 1px solid var(--color-borde, #e5e7eb); border-radius: 10px; overflow: hidden; background: var(--color-tarjeta, #fff); }
+.as-fila { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-top: 1px solid var(--color-borde, #eee); min-height: 38px; cursor: default; }
+.as-arbol > .as-fila:first-child, .as-arbol > .as-grupo:first-child > .as-fila { border-top: 0; }
+.as-raiz, .as-g { cursor: pointer; }
+.as-raiz { font-weight: 700; }
+.as-g { font-weight: 600; }
+.as-h { padding-left: 44px; font-weight: 400; }
+.as-fila input[type="checkbox"] { width: 1.05rem; height: 1.05rem; margin: 0; flex: none; }
+.as-flecha { width: 14px; flex: none; text-align: center; font-size: .7rem; color: var(--texto-suave, #6b7280); user-select: none; }
+.as-nom { flex: 1 1 auto; min-width: 0; }
+.as-chip { margin-left: auto; flex: none; font-size: .75rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #f3e3d6; color: #8a4b1c; }
+.as-chip.on { background: #dff1e4; color: #20703a; }
+.as-chip:empty { display: none; }
+.as-cuerpo[hidden] { display: none; }
+.ia-sel-lista.as-lista { padding: 0; max-height: none; overflow: visible; display: block; border-radius: 0 0 8px 8px; }
+.ia-sel-lista.as-lista .as-arbol { border: 0; border-radius: 0 0 8px 8px; }

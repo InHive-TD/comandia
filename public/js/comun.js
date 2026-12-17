@@ -1124,3 +1124,98 @@ function irAMiPantalla(rol) {
   location.replace('../' + destino);
   return true;
 }
+
+/**
+ * Selección en cascada (ESTÁNDAR de toda la aplicación para elegir uno o varios elementos que pertenecen a un grupo:
+ * sucursales, puestos con sus personas, categorías con sus platillos…). Sin botones de «Seleccionar todo» ni «Expandir todo»:
+ * una fila raíz («Todos los roles») hace de seleccionar todo y se abre para mostrar los grupos; cada grupo se abre para mostrar lo suyo.
+ *
+ *   const a = arbolSel({ raiz: 'Todos los roles', grupos: [{ id, nombre, propio, marcado, disabled, razon, hijos: [{ id, nombre, nota, marcado, disabled, razon }] }], alCambiar: () => {} });
+ *   contenedor.append(a.nodo);   a.refrescar() vuelve a pintar las casillas si cambias los datos por código.
+ *
+ * Dos modos de grupo: normal (la casilla del grupo se deduce de sus hijos) y `propio: true` (la casilla del grupo es un valor
+ * suyo —por ejemplo «todo el puesto, incluye a quien entre después»— y mientras esté marcada sus hijos se ven marcados y fijos).
+ * Sin `raiz` no hay fila superior. Con `plano: true` no hay raíz y los grupos se muestran abiertos.
+ */
+function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false }) {
+  const nodo = el('div', 'as-arbol');
+  const filas = [];
+  const lleno = (g) => (g.propio ? !!g.marcado : g.hijos.length > 0 && g.hijos.every((h) => h.marcado));
+  const parcial = (g) => !lleno(g) && g.hijos.some((h) => h.marcado);
+  const cuenta = (g) => (g.propio && g.marcado ? g.hijos.length : g.hijos.filter((h) => h.marcado).length);
+  const chip = (tx, on) => { const c = el('span', 'as-chip' + (on ? ' on' : ''), tx); return c; };
+  const fila = (clase, flecha, cb, texto, nota) => {
+    const f = el('div', 'as-fila ' + clase);
+    const fl = el('span', 'as-flecha', flecha ? '▸' : ''); if (flecha) fl.setAttribute('role', 'button');
+    f.append(fl, cb, el('span', 'as-nom', texto)); if (nota) f.append(el('small', 'ayuda', nota));
+    return { f, fl };
+  };
+  const caja = () => { const x = document.createElement('input'); x.type = 'checkbox'; return x; };
+  const abrirCerrar = (fl, cuerpo, v) => { const a = v === undefined ? cuerpo.hidden : v; cuerpo.hidden = !a; fl.textContent = a ? '▾' : '▸'; };
+
+  const cuerpoRaiz = el('div', 'as-cuerpo');
+  let cbRaiz = null, chipRaiz = null;
+  if (raiz) {
+    cbRaiz = caja();
+    const r = fila('as-raiz', true, cbRaiz, raiz); chipRaiz = chip('', false); r.f.append(chipRaiz);
+    cuerpoRaiz.hidden = !abierto; r.fl.textContent = abierto ? '▾' : '▸';
+    r.f.addEventListener('click', (ev) => { if (ev.target === cbRaiz) return; abrirCerrar(r.fl, cuerpoRaiz); });
+    cbRaiz.addEventListener('change', () => {
+      for (const g of grupos) {
+        if (g.disabled) continue;
+        if (g.propio) g.marcado = cbRaiz.checked; else for (const h of g.hijos) if (!h.disabled) h.marcado = cbRaiz.checked;
+        if (g.propio && !cbRaiz.checked) for (const h of g.hijos) if (!h.disabled) h.marcado = false;
+      }
+      refrescar(); alCambiar();
+    });
+    nodo.append(r.f);
+  }
+  nodo.append(cuerpoRaiz);
+
+  for (const g of grupos) {
+    const bloque = el('div', 'as-grupo');
+    const cb = caja(); cb.disabled = !!g.disabled; if (g.disabled && g.razon) bloque.title = g.razon;
+    const tieneHijos = g.hijos.length > 0;
+    const r = fila('as-g', tieneHijos, cb, g.nombre, g.nota); const ch = chip('', false); r.f.append(ch);
+    const cuerpo = el('div', 'as-cuerpo'); cuerpo.hidden = raiz ? true : !abierto; if (!raiz) r.fl.textContent = tieneHijos ? (abierto ? '▾' : '▸') : '';
+    r.f.addEventListener('click', (ev) => { if (ev.target === cb || !tieneHijos) return; abrirCerrar(r.fl, cuerpo); });
+    cb.addEventListener('change', () => {
+      if (g.propio) { g.marcado = cb.checked; if (!cb.checked) for (const h of g.hijos) if (!h.disabled) h.marcado = false; }
+      else for (const h of g.hijos) if (!h.disabled) h.marcado = cb.checked;
+      refrescar(); alCambiar();
+    });
+    const filasH = [];
+    for (const h of g.hijos) {
+      const hc = caja(); hc.disabled = !!h.disabled;
+      const hr = fila('as-h', false, hc, h.nombre, h.nota); if (h.disabled && h.razon) hr.f.title = h.razon;
+      hc.addEventListener('change', () => { h.marcado = hc.checked; refrescar(); alCambiar(); });
+      cuerpo.append(hr.f); filasH.push({ h, hc, hr });
+    }
+    bloque.append(r.f, cuerpo); cuerpoRaiz.append(bloque);
+    filas.push({ g, cb, ch, filasH });
+  }
+  if (!raiz) for (const x of filas) { /* sin raíz, los grupos cuelgan directo del nodo */ nodo.append(x.cb.closest('.as-grupo')); }
+
+  function refrescar() {
+    let llenos = 0;
+    for (const { g, cb, ch, filasH } of filas) {
+      const l = lleno(g), p = parcial(g); if (l) llenos++;
+      cb.checked = l; cb.indeterminate = p;
+      const n = cuenta(g);
+      ch.textContent = !g.hijos.length ? '' : l ? 'Todos' : n ? `${n} de ${g.hijos.length}` : 'Ninguno'; ch.className = 'as-chip' + (n || l ? ' on' : '');
+      for (const { h, hc, hr } of filasH) {
+        const porGrupo = g.propio && g.marcado;
+        hc.checked = porGrupo || !!h.marcado; hc.disabled = !!h.disabled || porGrupo;
+        const sm = hr.f.querySelector('.as-por'); if (porGrupo && !sm) hr.f.append(el('small', 'ayuda as-por', 'por puesto')); else if (!porGrupo && sm) sm.remove();
+      }
+    }
+    if (cbRaiz) {
+      const libres = filas.filter((x) => !x.g.disabled);
+      const todos = libres.length > 0 && libres.every((x) => lleno(x.g)), alguno = filas.some((x) => lleno(x.g) || parcial(x.g));
+      cbRaiz.checked = todos; cbRaiz.indeterminate = !todos && alguno;
+      chipRaiz.textContent = todos ? 'Todos' : alguno ? 'Algunos' : 'Ninguno'; chipRaiz.className = 'as-chip' + (alguno ? ' on' : '');
+    }
+  }
+  refrescar();
+  return { nodo, refrescar };
+}
