@@ -1983,3 +1983,7 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .ia-sel-lista.as-lista { padding: 0; max-height: none; overflow: visible; display: block; border-radius: 0 0 8px 8px; }
 .ia-sel-lista.as-lista .as-arbol { border: 0; border-radius: 0 0 8px 8px; }
 .lote-lista > .as-arbol { width: 100%; }
+/* Fila raíz «Todos» de las listas de casillas (cascada estándar) */
+.as-fila.as-raiz.sel-todo { flex: 1 0 100%; width: 100%; border: 1px solid var(--color-borde, #e5e7eb); border-radius: 10px; background: var(--color-fondo, #f6f6f6); }
+.con-raiz > label.lote-op, .con-raiz > .lote-cat, .con-raiz > details { margin-left: 22px; }
+.con-raiz.raiz-cerrada > :not(.sel-todo) { display: none !important; }

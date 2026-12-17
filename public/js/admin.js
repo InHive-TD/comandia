@@ -2406,21 +2406,37 @@ let crLista = [];        // carriles que se están editando
 const crAbiertos = new Set();   // ids de carriles expandidos (por defecto todos compactos)
 const COLORES_CR = [['verde', '🟢 Verde'], ['naranja', '🟠 Naranja'], ['azul', '🔵 Azul'], ['morado', '🟣 Morado'], ['rojo', '🔴 Rojo'], ['gris', '⚪ Gris']];
 const TIPOS_CR = [['aqui', '🍽 Comer aquí'], ['llevar', '🥡 Llevar'], ['recoger', '🛍 Recoger'], ['domicilio', '🛵 A domicilio']];
-/** «Seleccionar todo» de una lista jerárquica: marca o desmarca todas las `cajas` (las deshabilitadas no se tocan) y refleja su estado. */
-function selTodoJerarquico(contenedor, cajas) {
-  const x = document.createElement('input'); x.type = 'checkbox';
-  const l = el('label', 'lote-op sel-todo'); l.append(x, el('span', '', 'Seleccionar todo'));
-  const libres = () => cajas.filter((c) => !c.disabled);
-  const sincronizar = () => { const a = libres(); x.checked = a.length > 0 && a.every((c) => c.checked); x.indeterminate = !x.checked && a.some((c) => c.checked); };
+/**
+ * Fila raíz de la cascada estándar para listas de casillas ya pintadas: «Todos» (casilla con estado parcial + contador) que marca o
+ * desmarca todo y colapsa/expande la lista. Sustituye al antiguo botón «Seleccionar todo». `cajas` es un arreglo o una función que lo devuelve.
+ */
+function filaRaizSel(contenedor, cajas, nombre = 'Todos') {
+  const lista = () => (typeof cajas === 'function' ? cajas() : cajas);
+  const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.grupo = '1';
+  const fl = el('span', 'as-flecha', '▾'); const chip = el('span', 'as-chip', '');
+  const f = el('div', 'as-fila as-raiz sel-todo'); f.append(fl, x, el('span', 'as-nom', nombre), chip);
+  contenedor.classList.add('con-raiz');
+  const libres = () => lista().filter((c) => !c.disabled);
+  const sincronizar = () => {
+    const a = libres(), n = a.filter((c) => c.checked).length;
+    x.checked = a.length > 0 && n === a.length; x.indeterminate = n > 0 && n < a.length;
+    chip.textContent = !a.length ? '' : n === a.length ? 'Todos' : n ? `${n} de ${a.length}` : 'Ninguno'; chip.className = 'as-chip' + (n ? ' on' : '');
+  };
   x.addEventListener('change', () => {
     const v = x.checked;
     for (const c of libres()) if (c.checked !== v) { c.checked = v; c.dispatchEvent(new Event('change', { bubbles: true })); }
     sincronizar();
   });
+  f.addEventListener('click', (ev) => {
+    if (ev.target === x) return;
+    const cerrada = contenedor.classList.toggle('raiz-cerrada'); fl.textContent = cerrada ? '▸' : '▾';
+  });
   contenedor.addEventListener('change', (ev) => { if (ev.target !== x) sincronizar(); });
   sincronizar();
-  return l;
+  f._sincronizar = sincronizar;
+  return f;
 }
+const selTodoJerarquico = (contenedor, cajas) => filaRaizSel(contenedor, cajas);
 /** Lista «¿Para quién?» en cascada estándar: un grupo (todas las sucursales / toda la empresa) que se expande en sus destinos. `atributo` es el data-* de cada casilla (d, v). */
 function ambitoArbol(cont, opciones, marcar, atributo, titulo = 'Todas las sucursales') {
   const a = arbolSel({ grupos: [{ id: '*', nombre: titulo, hijos: opciones.map(([v, tx]) => ({ id: v, nombre: tx, marcado: marcar.includes(v) })) }], dato: atributo, abierto: false });
@@ -2542,7 +2558,6 @@ function crPintar() {
       }
       det.append(fila); gp.append(det);
     }
-    if (prodBoxes.length > 1) gp.insertBefore(selTodoJerarquico(gp, prodBoxes), gp.children[1] || null);
     t.append(gp);
     // Compactar / expandir: cada carril se pliega a su encabezado (con un resumen de su regla)
     const cuerpo = el('div', 'cr-cuerpo');
@@ -4544,7 +4559,6 @@ function paPintar() {
       if (!lista.length) fila.append(el('p', 'ayuda', 'Sin platillos.'));
       det.append(fila); gp.append(det);
     }
-    if (catBoxes.length > 1) gp.insertBefore(selTodoJerarquico(gp, catBoxes), gp.children[1] || null);
     cuerpo.append(gp);
 
     // Quién la atiende: grupo desplegable (solo personal de cocina)
@@ -4653,16 +4667,8 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
     for (const g of grupos) {
       if (g.dataset.sinSeltodo || g.querySelector(':scope > .sel-todo')) continue;
       if (cajas(g).length < 2) continue;
-      const x = document.createElement('input'); x.type = 'checkbox';
-      const l = el('label', 'lote-op sel-todo'); l.append(x, el('span', '', 'Seleccionar todo'));
-      x.addEventListener('change', () => {
-        const valor = x.checked;
-        for (const c of cajas(g)) if (!c.disabled && c.checked !== valor) { c.checked = valor; c.dispatchEvent(new Event('change', { bubbles: true })); }
-        sincronizar(g, x);
-      });
-      g.addEventListener('change', (ev) => { if (ev.target !== x) sincronizar(g, x); });
+      const l = filaRaizSel(g, () => cajas(g), g.dataset.raiz || 'Todos');
       g.prepend(l);
-      sincronizar(g, x);
     }
   }
   let pendiente = false;
