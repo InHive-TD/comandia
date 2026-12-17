@@ -1137,7 +1137,7 @@ function irAMiPantalla(rol) {
  * suyo —por ejemplo «todo el puesto, incluye a quien entre después»— y mientras esté marcada sus hijos se ven marcados y fijos).
  * Sin `raiz` no hay fila superior. Con `plano: true` no hay raíz y los grupos se muestran abiertos.
  */
-function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false }) {
+function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false, dato = '' }) {
   const nodo = el('div', 'as-arbol');
   const filas = [];
   const lleno = (g) => (g.propio ? !!g.marcado : g.hijos.length > 0 && g.hijos.every((h) => h.marcado));
@@ -1150,13 +1150,13 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false }) 
     f.append(fl, cb, el('span', 'as-nom', texto)); if (nota) f.append(el('small', 'ayuda', nota));
     return { f, fl };
   };
-  const caja = () => { const x = document.createElement('input'); x.type = 'checkbox'; return x; };
+  const caja = (esGrupo) => { const x = document.createElement('input'); x.type = 'checkbox'; if (esGrupo) x.dataset.grupo = '1'; return x; };
   const abrirCerrar = (fl, cuerpo, v) => { const a = v === undefined ? cuerpo.hidden : v; cuerpo.hidden = !a; fl.textContent = a ? '▾' : '▸'; };
 
   const cuerpoRaiz = el('div', 'as-cuerpo');
   let cbRaiz = null, chipRaiz = null;
   if (raiz) {
-    cbRaiz = caja();
+    cbRaiz = caja(true);
     const r = fila('as-raiz', true, cbRaiz, raiz); chipRaiz = chip('', false); r.f.append(chipRaiz);
     cuerpoRaiz.hidden = !abierto; r.fl.textContent = abierto ? '▾' : '▸';
     r.f.addEventListener('click', (ev) => { if (ev.target === cbRaiz) return; abrirCerrar(r.fl, cuerpoRaiz); });
@@ -1166,7 +1166,7 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false }) 
         if (g.propio) g.marcado = cbRaiz.checked; else for (const h of g.hijos) if (!h.disabled) h.marcado = cbRaiz.checked;
         if (g.propio && !cbRaiz.checked) for (const h of g.hijos) if (!h.disabled) h.marcado = false;
       }
-      refrescar(); alCambiar();
+      propagar(); refrescar(); alCambiar();
     });
     nodo.append(r.f);
   }
@@ -1174,7 +1174,7 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false }) 
 
   for (const g of grupos) {
     const bloque = el('div', 'as-grupo');
-    const cb = caja(); cb.disabled = !!g.disabled; if (g.disabled && g.razon) bloque.title = g.razon;
+    const cb = caja(true); cb.disabled = !!g.disabled; if (g.disabled && g.razon) bloque.title = g.razon;
     const tieneHijos = g.hijos.length > 0;
     const r = fila('as-g', tieneHijos, cb, g.nombre, g.nota); const ch = chip('', false); r.f.append(ch);
     const cuerpo = el('div', 'as-cuerpo'); cuerpo.hidden = raiz ? true : !abierto; if (!raiz) r.fl.textContent = tieneHijos ? (abierto ? '▾' : '▸') : '';
@@ -1182,13 +1182,13 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false }) 
     cb.addEventListener('change', () => {
       if (g.propio) { g.marcado = cb.checked; if (!cb.checked) for (const h of g.hijos) if (!h.disabled) h.marcado = false; }
       else for (const h of g.hijos) if (!h.disabled) h.marcado = cb.checked;
-      refrescar(); alCambiar();
+      propagar(); refrescar(); alCambiar();
     });
     const filasH = [];
     for (const h of g.hijos) {
-      const hc = caja(); hc.disabled = !!h.disabled;
+      const hc = caja(); hc.disabled = !!h.disabled; if (dato) { hc.dataset[dato] = h.id; hc.dataset.nombre = h.nombre; }
       const hr = fila('as-h', false, hc, h.nombre, h.nota); if (h.disabled && h.razon) hr.f.title = h.razon;
-      hc.addEventListener('change', () => { h.marcado = hc.checked; refrescar(); alCambiar(); });
+      hc.addEventListener('change', () => { h.marcado = hc.checked; refrescar(); alCambiar(); if (dato) setTimeout(() => { if (hc.checked !== !!h.marcado) { h.marcado = hc.checked; refrescar(); } }, 0); });
       cuerpo.append(hr.f); filasH.push({ h, hc, hr });
     }
     bloque.append(r.f, cuerpo); cuerpoRaiz.append(bloque);
@@ -1196,6 +1196,17 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false }) 
   }
   if (!raiz) for (const x of filas) { /* sin raíz, los grupos cuelgan directo del nodo */ nodo.append(x.cb.closest('.as-grupo')); }
 
+  /** Con `dato`, cada casilla de hijo avisa con un «change» real (otras partes de la pantalla escuchan esas casillas) y se relee por si alguien revirtió el cambio. */
+  function propagar() {
+    if (!dato) return;
+    const antes = new Map();
+    for (const { filasH } of filas) for (const { hc } of filasH) antes.set(hc, hc.checked);
+    refrescar();
+    for (const { filasH } of filas) for (const { hc } of filasH) {
+      if (hc.checked !== antes.get(hc) && !hc.disabled) hc.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    for (const { g, filasH } of filas) if (!(g.propio && g.marcado)) for (const { h, hc } of filasH) h.marcado = hc.checked;
+  }
   function refrescar() {
     let llenos = 0;
     for (const { g, cb, ch, filasH } of filas) {

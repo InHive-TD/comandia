@@ -1982,3 +1982,4 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .as-cuerpo[hidden] { display: none; }
 .ia-sel-lista.as-lista { padding: 0; max-height: none; overflow: visible; display: block; border-radius: 0 0 8px 8px; }
 .ia-sel-lista.as-lista .as-arbol { border: 0; border-radius: 0 0 8px 8px; }
+.lote-lista > .as-arbol { width: 100%; }

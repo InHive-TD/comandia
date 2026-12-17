@@ -2228,15 +2228,8 @@ function ptPoblar() {
   const opciones = [];
   if (pt.puede_general) opciones.push(['general', 'Toda la empresa (valor por defecto)']);
   for (const s of pt.sucursales) opciones.push([String(s.id), s.nombre]);
-  const cajas = opciones.map(([v, tx]) => {
-    const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.d = v;
-    const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); return [x, l];
-  });
-  if (cajas.length > 1) cont.append(selTodoJerarquico(cont, cajas.map(([x]) => x)));
-  for (const [, l] of cajas) cont.append(l);
   const quedan = previas.filter((v) => opciones.some(([o]) => o === v));
-  const marcar = quedan.length ? quedan : [opciones[0][0]];
-  for (const [x] of cajas) x.checked = marcar.includes(x.dataset.d);
+  ambitoArbol(cont, opciones, quedan.length ? quedan : [opciones[0][0]], 'd', pt.puede_general ? 'Toda la empresa y sucursales' : 'Todas las sucursales');
   ptMostrarDelPrimero();
 }
 $('pt-ambitos').addEventListener('change', (ev) => {
@@ -2427,6 +2420,12 @@ function selTodoJerarquico(contenedor, cajas) {
   contenedor.addEventListener('change', (ev) => { if (ev.target !== x) sincronizar(); });
   sincronizar();
   return l;
+}
+/** Lista «¿Para quién?» en cascada estándar: un grupo (todas las sucursales / toda la empresa) que se expande en sus destinos. `atributo` es el data-* de cada casilla (d, v). */
+function ambitoArbol(cont, opciones, marcar, atributo, titulo = 'Todas las sucursales') {
+  const a = arbolSel({ grupos: [{ id: '*', nombre: titulo, hijos: opciones.map(([v, tx]) => ({ id: v, nombre: tx, marcado: marcar.includes(v) })) }], dato: atributo, abierto: false });
+  cont.append(a.nodo);
+  return a;
 }
 const RAZON_OFF = 'Deshabilitado por el administrador (se activa en Ajustes de Tomar pedidos)';
 /** Todos los tipos; el tercer valor es true si el administrador lo tiene apagado (se muestra deshabilitado). */
@@ -2715,16 +2714,8 @@ function pgPoblarAmbitos(previas) {
   const opciones = [];
   if (cfgCliente.puede_general) opciones.push(['general', 'Toda la empresa (valor por defecto)']);
   for (const s of cfgCliente.sucursales) opciones.push([String(s.id), s.nombre]);
-  const cajas = opciones.map(([v, tx]) => {
-    const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.v = v;
-    const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); return [x, l];
-  });
-  const todas = cajas.map(([x]) => x);
-  if (todas.length > 1) cont.append(selTodoJerarquico(cont, todas));
-  for (const [, l] of cajas) cont.append(l);
   const quedan = (previas || []).filter((v) => opciones.some(([o]) => o === v));
-  const marcar = quedan.length ? quedan : [opciones[0][0]];
-  for (const x of todas) x.checked = marcar.includes(x.dataset.v);
+  ambitoArbol(cont, opciones, quedan.length ? quedan : [opciones[0][0]], 'v', cfgCliente.puede_general ? 'Toda la empresa y sucursales' : 'Todas las sucursales');
   pgSincronizarPrincipal();
 }
 /** El «principal» (el primero marcado) es el que se usa para mostrar los datos en el formulario. */
@@ -3982,16 +3973,9 @@ function cjPoblar() {
   const cont = $('cj-ambitos');
   cont.replaceChildren();
   const opciones = d.sucursales.map((s) => [String(s.id), s.nombre]);
-  const cajas = opciones.map(([v, tx]) => {
-    const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.d = v;
-    const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); return [x, l];
-  });
-  if (cajas.length > 1) cont.append(selTodoJerarquico(cont, cajas.map(([x]) => x)));
-  for (const [, l] of cajas) cont.append(l);
   // Por defecto todas las sucursales marcadas (= configuración de toda la empresa); se conserva lo que ya estaba marcado
   const quedan = previas.filter((v) => opciones.some(([o]) => o === v));
-  const marcar = quedan.length ? quedan : opciones.map(([o]) => o);
-  for (const [x] of cajas) x.checked = marcar.includes(x.dataset.d);
+  ambitoArbol(cont, opciones, quedan.length ? quedan : opciones.map(([o]) => o), 'd');
   $('prov-desp').hidden = !datosCaja.puede_general;
   cjMostrarDelPrimero(); cjPintarCajas(); cjCajasResumen(); cjPintarProveedores(); cjPintarTerminales();
 }
