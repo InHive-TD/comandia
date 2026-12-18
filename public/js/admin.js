@@ -2512,12 +2512,15 @@ function ambitoCascadaEmpresa(cont, opciones, marcar, atributo) {
   }
   const sync = () => {
     const todas = [cbRaiz, ...hijos], n = todas.filter((x) => x.checked).length;
-    cbRaiz.indeterminate = !cbRaiz.checked && hijos.some((x) => x.checked);
+    cbRaiz.indeterminate = !(cbRaiz.checked && hijos.every((x) => x.checked)) && (cbRaiz.checked || hijos.some((x) => x.checked)) && hijos.length > 0;
     const tx = n === todas.length ? 'Todos' : n ? `${n} de ${todas.length}` : 'Ninguno';
     if (chip.textContent !== tx) chip.textContent = tx;
     chip.className = 'as-chip' + (n ? ' on' : '');
   };
-  cbRaiz.addEventListener('change', () => { for (const h of hijos) h.checked = cbRaiz.checked; sync(); });
+  // Un clic en la raíz: si todo estaba marcado, desmarca todo; si no (vacío o parcial), marca todo
+  let llenoAntes = false;
+  cbRaiz.addEventListener('click', () => { llenoAntes = !cbRaiz.checked && hijos.every((h) => h.checked); }, true);   // en «click» la casilla ya cambió: lo de antes es lo contrario
+  cbRaiz.addEventListener('change', () => { cbRaiz.checked = !llenoAntes; for (const h of hijos) h.checked = cbRaiz.checked; sync(); });
   nodo.addEventListener('change', sync);
   raiz.addEventListener('click', (ev) => { if (ev.target === cbRaiz) return; cuerpo.hidden = !cuerpo.hidden; fl.textContent = cuerpo.hidden ? '▸' : '▾'; });
   nodo.append(raiz, cuerpo);
@@ -6188,10 +6191,18 @@ for (const b of $('f-mods-det').querySelectorAll('summary button')) b.addEventLi
       const cerrada = lista.classList.toggle('casc-cerrada'); fl.textContent = cerrada ? '▸' : '▾';
     });
     const raizCb = fila.querySelector('input[type="checkbox"]');
-    if (raizCb) raizCb.addEventListener('change', () => {   // marcar la raíz marca (o desmarca) todas las sucursales de golpe
-      for (const x of cajas()) if (x.checked !== raizCb.checked) { x.disabled = false; x.checked = raizCb.checked; x.dispatchEvent(new Event('change', { bubbles: true })); }
-      sync();
-    });
+    if (raizCb) {   // un clic en la raíz: si todo estaba marcado, desmarca todo; si estaba vacío o parcial, marca todo
+      let antes = { on: false, lleno: false }, rehaciendo = false;
+      raizCb.addEventListener('click', () => { antes = { on: !raizCb.checked, lleno: !raizCb.checked && cajas().every((x) => x.checked) }; }, true);
+      raizCb.addEventListener('change', () => {
+        if (rehaciendo) return;
+        if (antes.on && !antes.lleno) {   // estaba parcial: en vez de apagar, marca todas
+          rehaciendo = true; raizCb.checked = true; raizCb.dispatchEvent(new Event('change', { bubbles: true })); rehaciendo = false;
+        }
+        for (const x of cajas()) if (x.checked !== raizCb.checked) { x.disabled = false; x.checked = raizCb.checked; x.dispatchEvent(new Event('change', { bubbles: true })); }
+        sync();
+      });
+    }
     lista.addEventListener('change', sync);
     new MutationObserver(sync).observe(lista, { childList: true, subtree: true });
     setInterval(sync, 900);   // casillas marcadas desde el código no avisan
