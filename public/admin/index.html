@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181224">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181230">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -519,7 +519,7 @@
         <input id="pl-activo" type="checkbox"><span class="slider"></span><span>Usar el plano al elegir la mesa en Tomar pedidos</span>
       </label>
       <label id="pl-general-fila" class="lote-op" hidden>
-        <input id="pl-general" type="checkbox"><span><strong>Toda la empresa</strong> (valor por defecto; cada sucursal puede cambiarlo arriba)</span>
+        <input id="pl-general" type="checkbox"><span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Valor por defecto; cada sucursal puede cambiarlo arriba.">i</span></span>
       </label>
       <p class="ayuda">Si está apagado, el mesero sigue eligiendo la mesa de una lista sencilla.</p>
 
@@ -1218,7 +1218,7 @@
       <p class="ayuda">Si marcas “por mesa”, al levantar un pedido “Aquí” la mesa es obligatoria y el nombre del cliente es opcional (si no lo escriben, el pedido se llama “Mesa N”). Para llevar y recoger siempre se pide el nombre. Las mesas se crean en “Sucursales y mesas”.</p>
       <label id="tm-general-fila" class="lote-op" hidden>
         <input id="tm-general" type="checkbox">
-        <span><strong>Toda la empresa</strong> pide por mesa (cada sucursal puede cambiarlo abajo)</span>
+        <span><strong>Toda la empresa</strong> pide por mesa <span class="tip" tabindex="0" data-tip="Cada sucursal puede cambiarlo abajo.">i</span></span>
       </label>
       <div id="tm-lista" class="lote-lista" data-sin-seltodo="1"></div>
       <p id="tm-error" class="msg-error" role="alert"></p>
@@ -1226,7 +1226,7 @@
       <p class="ayuda">Muestra el buscador de códigos (como “2 AH XQ”) y su botón Agregar. Si lo desactivas, quienes toman pedidos solo ven las categorías y los platillos para tocar.</p>
       <label id="tp-general-fila" class="lote-op" hidden>
         <input id="tp-general" type="checkbox">
-        <span><strong>Toda la empresa</strong> (si lo apagas aquí, ninguna sucursal lo usa)</span>
+        <span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal lo usa.">i</span></span>
       </label>
       <div id="tp-lista" class="lote-lista" data-sin-seltodo="1"></div>
       <p id="tp-nota" class="ayuda" hidden>El dueño desactivó el código rápido en toda la empresa. Solo él puede volver a activarlo.</p>
@@ -1235,7 +1235,7 @@
       <p class="ayuda">Muestra el botón «Caja» en la pantalla de Pedidos para pasar a cobrar. Quién puede cobrar sigue dependiendo del rol de cada usuario (los que levantan pedidos necesitan el permiso de Ajustes de caja). Encendido por defecto.</p>
       <label id="ce-general-fila" class="lote-op" hidden>
         <input id="ce-general" type="checkbox">
-        <span><strong>Toda la empresa</strong> (si lo apagas aquí, ninguna sucursal lo usa)</span>
+        <span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal lo usa.">i</span></span>
       </label>
       <div id="ce-lista" class="lote-lista" data-sin-seltodo="1"></div>
       <p id="ce-nota" class="ayuda" hidden>El dueño apagó la caja en Pedidos para toda la empresa. Solo él puede volver a activarla.</p>
@@ -1401,19 +1401,21 @@
             <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cliente" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cliente ↗</a></div>
       <h2>Ajustes de cliente</h2>
       <div>
+        <h3 class="cp-sub">📲 Pedidos por QR</h3>
         <p class="ayuda">Si está <strong>activado</strong>, el cliente escanea el QR, arma y envía su propio pedido. Si está <strong>desactivado</strong>, solo puede ver el menú (y consultar sus pedidos) y pide en el mostrador.</p>
         <label id="cp-general-fila" class="lote-op" hidden>
           <input id="cp-general" type="checkbox">
-          <span><strong>Toda la empresa</strong> (si lo apagas aquí, ninguna sucursal puede recibir pedidos por QR)</span>
+          <span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal puede recibir pedidos por QR.">i</span></span>
         </label>
         <div id="cp-lista" class="lote-lista" data-sin-seltodo="1"></div>
         <p id="cp-nota" class="ayuda" hidden></p>
-        <div class="ex-botones">
-          <button id="ct-ir-pago" class="btn" type="button">💳 Datos de pago por transferencia…</button>
-        </div>
-        <h4 class="cp-sub">Pestañas que ve el cliente</h4>
-        <p class="ayuda">Elige qué pestañas aparecen: <strong>Menú</strong>, <strong>Mi pedido</strong> y <strong>Pagar</strong>. Debe quedar al menos una. Si solo queda una, desaparece la barra de pestañas. Sin <strong>Menú</strong>, el cliente no puede armar pedidos.</p>
+        <h3 class="cp-sub">🗂 Pestañas que ve el cliente</h3>
+        <p class="ayuda">Elige cuáles aparecen: <strong>Menú</strong>, <strong>Mi pedido</strong> y <strong>Pagar</strong>. Debe quedar al menos una por sucursal. Si solo queda una, desaparece la barra de pestañas. Sin <strong>Menú</strong>, el cliente no puede armar pedidos.</p>
         <div id="cp-pestanas"></div>
+        <h3 class="cp-sub">💳 Pago</h3>
+        <div class="ex-botones">
+          <button id="ct-ir-pago" class="btn" type="button">Datos de pago por transferencia…</button>
+        </div>
       </div>
       <p id="cp-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo">
@@ -1432,7 +1434,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612181224"></script>
+  <script src="../js/admin.js?v=202612181230"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/inventario.js?v=202612171626"></script>
   <script src="../js/jornada.js?v=202612171649"></script>

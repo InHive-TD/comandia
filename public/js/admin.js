@@ -2101,11 +2101,10 @@ function cpCambios() {
     const antes = cpOriginal.sucursales.find((s) => s.id === id);
     if (antes && x.checked !== antes.activo) cambios.push({ accion: 'sucursal', sucursal_id: id, activo: x.checked });
   });
-  // Pestañas "Mi pedido" / "Pagar" de cada sucursal (se mandan juntas si cambió cualquiera de las dos)
+  // Pestañas «Menú» / «Mi pedido» / «Pagar» de cada sucursal (se mandan juntas si cambió cualquiera)
   for (const s of cpOriginal.sucursales) {
-    const vm = document.querySelector(`#cp-pestanas input[data-id="${s.id}"][data-campo="menu"]`);
-    const vp = document.querySelector(`#cp-pestanas input[data-id="${s.id}"][data-campo="pedido"]`);
-    const vg = document.querySelector(`#cp-pestanas input[data-id="${s.id}"][data-campo="pagar"]`);
+    const v = (campo) => document.querySelector(`#cp-pestanas input[data-pest="${s.id}:${campo}"]`);
+    const vm = v('menu'), vp = v('pedido'), vg = v('pagar');
     if (vm && vp && vg && (vm.checked !== s.ver_menu || vp.checked !== s.ver_pedido || vg.checked !== s.ver_pagar)) cambios.push({ accion: 'pestanas', sucursal_id: s.id, ver_menu: vm.checked, ver_pedido: vp.checked, ver_pagar: vg.checked });
   }
   return cambios;
@@ -2130,25 +2129,25 @@ async function cargarClientePedidos() {
   // Pestañas visibles para el cliente, por sucursal
   const pest = $('cp-pestanas');
   pest.replaceChildren();
-  for (const s of r.sucursales) {
-    const bloque = el('div', 'cp-pest-suc');
-    if (r.sucursales.length > 1) bloque.append(el('strong', '', s.nombre));
-    const fila = el('div', 'lote-lista');
-    for (const [campo, texto, valor] of [['menu', 'Mostrar «Menú»', s.ver_menu !== false], ['pedido', 'Mostrar «Mi pedido»', s.ver_pedido], ['pagar', 'Mostrar «Pagar»', s.ver_pagar]]) {
-      const f = el('label', 'lote-op');
-      const x = document.createElement('input');
-      x.type = 'checkbox'; x.checked = valor; x.dataset.id = String(s.id); x.dataset.campo = campo;
-      x.addEventListener('change', () => {
-        const cajas = [...fila.querySelectorAll('input')];
-        if (!cajas.some((c) => c.checked)) { x.checked = true; avisar('Deja al menos una pestaña visible.', true); }
-        cpActualizarPendiente();
-      });
-      f.append(x, el('span', '', texto));
-      fila.append(f);
-    }
-    bloque.append(fila);
-    pest.append(bloque);
-  }
+  const unaSola = r.sucursales.length === 1;
+  const arbol = arbolSel({
+    raiz: unaSola ? '' : 'Todas las sucursales',
+    abierto: unaSola,
+    dato: 'pest',
+    alCambiar: cpActualizarPendiente,
+    grupos: r.sucursales.map((s) => ({
+      id: String(s.id), nombre: s.nombre,
+      hijos: [['menu', 'Menú', s.ver_menu !== false], ['pedido', 'Mi pedido', s.ver_pedido], ['pagar', 'Pagar', s.ver_pagar]].map(([campo, nombre, marcado]) => ({ id: `${s.id}:${campo}`, nombre, marcado })),
+    })),
+  });
+  pest.append(arbol.nodo);
+  pest.onchange = (ev) => {   // cada sucursal conserva al menos una pestaña
+    const x = ev.target;
+    if (!x.dataset || !x.dataset.pest) return;
+    const sid = x.dataset.pest.split(':')[0];
+    const cajas = [...pest.querySelectorAll(`input[data-pest^="${sid}:"]`)];
+    if (!cajas.some((c) => c.checked)) { x.checked = true; avisar('Deja al menos una pestaña visible.', true); cpActualizarPendiente(); }
+  };
   const nota = $('cp-nota');
   nota.hidden = r.general || r.puede_general;
   nota.textContent = 'El dueño desactivó los pedidos por QR en toda la empresa. Solo él puede volver a activarlos.';
@@ -6181,6 +6180,8 @@ for (const b of $('f-mods-det').querySelectorAll('summary button')) b.addEventLi
       if (chip.textContent !== tx) chip.textContent = tx;
       chip.className = 'as-chip' + (n ? ' on' : '');
     };
+    const pegar = () => { const g = parseFloat(getComputedStyle(lista.parentElement).rowGap); lista.style.marginTop = (g > 0 ? -g : 0) + 'px'; };   // la lista queda pegada a su raíz sea cual sea el espacio entre filas
+    pegar(); setTimeout(pegar, 600);
     fila.addEventListener('click', (ev) => {
       if (ev.target.closest('input')) return;
       ev.preventDefault();
