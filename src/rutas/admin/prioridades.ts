@@ -66,7 +66,7 @@ async function estadoPedirPorMesa(nid: number, alcance: number | null) {
  * `cocina_carriles` (toda la empresa) y `cocina_carriles@ID` (una sucursal; si no existe, usa el de la empresa).
  * ------------------------------------------------------------------------------------------- */
 export interface Carril { id: string; nombre: string; color: string; tipos: string[]; estaciones: number[]; categorias: string[]; productos: number[] }
-const COLORES_CARRIL = ['verde', 'naranja', 'azul', 'morado', 'rojo', 'gris'];
+import { COLORES_CARRIL } from './parrillas.js';
 const TIPOS_CARRIL = ['aqui', 'llevar', 'recoger', 'domicilio'];
 const MAX_CARRILES = 8;
 export const CARRILES_DEFECTO: Carril[] = [

@@ -16,12 +16,13 @@ import { tiposActivosEmpresa } from '../../clienteConfig.js';
 import { fallo } from '../../errores.js';
 import { enteros, largo, noVacio } from '../../util.js';
 
-const COLORES = ['verde', 'naranja', 'azul', 'morado', 'rojo', 'gris'];
+export const COLORES_CARRIL = ['verde', 'naranja', 'azul', 'morado', 'rojo', 'gris', 'amarillo', 'turquesa', 'rosa', 'cafe', 'indigo', 'lima', 'celeste', 'vino'];
+const COLORES = COLORES_CARRIL;
 const TIPOS = ['aqui', 'llevar', 'recoger', 'domicilio'];
 const MAX_PARRILLAS = 12;
 
-export interface ReglasParrilla { ver: 'completo' | 'mios'; color: string; categorias: string[]; productos: number[]; tipos: string[]; usuarios: number[] }
-const VACIAS: ReglasParrilla = { ver: 'completo', color: 'gris', categorias: [], productos: [], tipos: [], usuarios: [] };
+export interface ReglasParrilla { activa: boolean; ver: 'completo' | 'mios'; color: string; categorias: string[]; productos: number[]; tipos: string[]; usuarios: number[] }
+const VACIAS: ReglasParrilla = { activa: true, ver: 'completo', color: 'gris', categorias: [], productos: [], tipos: [], usuarios: [] };
 
 function leerReglas(valor: unknown): Record<string, ReglasParrilla> {
   try {
@@ -29,6 +30,7 @@ function leerReglas(valor: unknown): Record<string, ReglasParrilla> {
     const out: Record<string, ReglasParrilla> = {};
     for (const [id, r] of Object.entries(o)) {
       out[id] = {
+        activa: r['activa'] !== false,
         ver: r['ver'] === 'mios' ? 'mios' : 'completo',
         color: COLORES.includes(String(r['color'])) ? String(r['color']) : 'gris',
         categorias: (Array.isArray(r['categorias']) ? r['categorias'] : []).map(String),
@@ -61,19 +63,20 @@ export async function parrillasActivas(nid: number, sid?: number): Promise<boole
 }
 
 /** Parrillas con sus reglas, en su orden. */
-export async function parrillasDe(nid: number): Promise<Array<{ id: number; nombre: string } & ReglasParrilla>> {
+export async function parrillasDe(nid: number, incluirInactivas = false): Promise<Array<{ id: number; nombre: string } & ReglasParrilla>> {
   const [est, aj] = await Promise.all([
     filas('SELECT id, nombre FROM estaciones WHERE negocio_id = ? ORDER BY orden, id', [nid]),
     filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'parrillas_reglas'", [nid]),
   ]);
   const reglas = leerReglas(aj[0]?.['valor']);
-  return est.map((e) => ({ id: Number(e['id']), nombre: String(e['nombre']), ...(reglas[String(e['id'])] ?? VACIAS) }));
+  const todas = est.map((e) => ({ id: Number(e['id']), nombre: String(e['nombre']), ...(reglas[String(e['id'])] ?? VACIAS) }));
+  return incluirInactivas ? todas : todas.filter((p) => p.activa);
 }
 
 async function estado(nid: number) {
   const [activo, parrillas, categorias, productos, usuarios, sucursales, sucActivas] = await Promise.all([
     parrillasActivas(nid),
-    parrillasDe(nid),
+    parrillasDe(nid, true),
     filas('SELECT nombre FROM categorias WHERE negocio_id = ? ORDER BY orden, id', [nid]),
     filas('SELECT p.id, p.nombre, c.nombre AS categoria FROM productos p JOIN categorias c ON c.id = p.categoria_id WHERE p.negocio_id = ? ORDER BY c.orden, c.id, p.nombre', [nid]),
     filas("SELECT id, nombre, usuario, rol FROM usuarios WHERE negocio_id = ? AND activo = 1 AND rol = 'taquero' ORDER BY nombre", [nid]),
@@ -130,6 +133,7 @@ export async function rutasParrillas(app: FastifyInstance): Promise<void> {
           }
           quedan.add(id);
           reglas[String(id)] = {
+            activa: x['activa'] !== false,
             ver: x['ver'] === 'mios' ? 'mios' : 'completo',
             color: COLORES.includes(String(x['color'])) ? String(x['color']) : 'gris',
             categorias: [...new Set((Array.isArray(x['categorias']) ? x['categorias'] : []).map(String).filter((k) => categoriasValidas.has(k)))],

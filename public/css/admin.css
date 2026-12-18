@@ -2179,3 +2179,7 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ag-filtro .ag-busca { flex: 1; min-width: 0; }
 .ag-sel { flex: none; width: 210px; max-width: 45%; height: 46px; border: 1.5px solid var(--color-borde); border-radius: 999px; padding: 0 12px; background: #fff; font: inherit; font-weight: 600; }
 @media (max-width: 560px) { .ag-filtro { flex-direction: column; } .ag-sel { width: 100%; max-width: none; } }
+
+.cr-activa { flex: none; }
+.cr-carril.cr-off { opacity: .6; }
+.cr-carril.cr-off .cr-cab input[type=text] { text-decoration: line-through; }

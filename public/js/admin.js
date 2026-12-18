@@ -2420,7 +2420,7 @@ const dlgCarriles = $('dlg-carriles');
 let crEstado = null;     // lo que manda el servidor (carriles de la empresa y de cada sucursal, estaciones y categorías)
 let crLista = [];        // carriles que se están editando
 const crAbiertos = new Set();   // ids de carriles expandidos (por defecto todos compactos)
-const COLORES_CR = [['verde', '🟢 Verde'], ['naranja', '🟠 Naranja'], ['azul', '🔵 Azul'], ['morado', '🟣 Morado'], ['rojo', '🔴 Rojo'], ['gris', '⚪ Gris']];
+const COLORES_CR = [['verde', '🟢 Verde'], ['naranja', '🟠 Naranja'], ['azul', '🔵 Azul'], ['morado', '🟣 Morado'], ['rojo', '🔴 Rojo'], ['gris', '⚪ Gris'], ['amarillo', '🟡 Amarillo'], ['turquesa', '🩵 Turquesa'], ['rosa', '🌸 Rosa'], ['cafe', '🟤 Café'], ['indigo', '🫐 Índigo'], ['lima', '🍏 Lima'], ['celeste', '💧 Celeste'], ['vino', '🍷 Vino']];
 const TIPOS_CR = [['aqui', '🍽 Comer aquí'], ['llevar', '🥡 Llevar'], ['recoger', '🛍 Recoger'], ['domicilio', '🛵 A domicilio']];
 /**
  * Fila raíz de la cascada estándar para listas de casillas ya pintadas: «Todos» (casilla con estado parcial + contador) que marca o
@@ -4660,7 +4660,12 @@ function paPintar() {
       if (!(await confirmar(`¿Quitar la parrilla “${c.nombre || 'sin nombre'}”? Se aplica al guardar.`, { si: 'Quitar', peligro: true }))) return;
       paLista.splice(n, 1); paPintar(); acActualizar();
     });
-    cab.append(el('span', 'cr-num', String(n + 1)), nombre, color, sube, baja, borra);
+    const act = el('label', 'switch cr-activa'); act.title = c.activa ? 'Activa: recibe platillos' : 'Desactivada: se conserva guardada, pero no recibe platillos ni aparece en Cocina';
+    const ak = document.createElement('input'); ak.type = 'checkbox'; ak.checked = c.activa; ak.setAttribute('aria-label', 'Parrilla activa');
+    ak.addEventListener('change', () => { c.activa = ak.checked; t.classList.toggle('cr-off', !c.activa); act.title = c.activa ? 'Activa: recibe platillos' : 'Desactivada: se conserva guardada, pero no recibe platillos ni aparece en Cocina'; acActualizar(); });
+    act.append(ak, el('span', 'slider'));
+    t.classList.toggle('cr-off', !c.activa);
+    cab.append(el('span', 'cr-num', String(n + 1)), nombre, color, act, sube, baja, borra);
     t.append(cab);
 
     const poner = (lista, v, si) => { const i = lista.indexOf(v); if (si && i < 0) lista.push(v); if (!si && i >= 0) lista.splice(i, 1); };
@@ -4772,7 +4777,7 @@ function paPintar() {
 function paCargar(r) {
   paEstado = r;
   $('pa-activo').checked = r.activo;
-  paLista = r.parrillas.map((x) => ({ id: x.id, _k: 'p' + x.id, nombre: x.nombre, ver: x.ver || 'completo', color: x.color, tipos: [...x.tipos], categorias: [...x.categorias], productos: [...x.productos], usuarios: [...x.usuarios] }));
+  paLista = r.parrillas.map((x) => ({ id: x.id, _k: 'p' + x.id, nombre: x.nombre, activa: x.activa !== false, ver: x.ver || 'completo', color: x.color, tipos: [...x.tipos], categorias: [...x.categorias], productos: [...x.productos], usuarios: [...x.usuarios] }));
   paPintarSucursales();
   paPintar();
   paBase = paSnap();
@@ -4803,7 +4808,7 @@ $('btn-parrillas').addEventListener('click', async () => {
 $('pa-agregar').addEventListener('click', () => {
   if (paLista.length >= 12) { $('pa-error').textContent = 'Máximo 12 parrillas.'; return; }
   const k = 'n' + Date.now().toString(36);
-  paLista.push({ id: null, _k: k, nombre: `Parrilla ${paLista.length + 1}`, ver: 'completo', color: 'azul', tipos: [], categorias: [], productos: [], usuarios: [] });
+  paLista.push({ id: null, _k: k, nombre: `Parrilla ${paLista.length + 1}`, activa: true, ver: 'completo', color: 'azul', tipos: [], categorias: [], productos: [], usuarios: [] });
   paAbiertas.add(k);   // una parrilla nueva se abre para llenarla
   paPintar();
 });
