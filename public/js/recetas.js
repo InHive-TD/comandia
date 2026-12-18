@@ -900,15 +900,70 @@ async function uiGuardar() {
   uiPed.base = uiActual();
 }
 $('ui-ped').addEventListener('change', () => acActualizar());
+// Interfaz de la pantalla del cliente: propia, o la misma de Tomar pedidos (interruptor en las dos pantallas, mismo valor)
+const uc = { baseIgual: false, baseInterfaz: 'clasica', puede: true };
+{
+  const ops = $('uc-ops');
+  for (const l of $('ui-ped').querySelectorAll('label.ui-op')) {
+    const c = l.cloneNode(true);
+    c.querySelector('input').name = 'ui-cli';
+    ops.append(c);
+  }
+}
+const ucIgual = () => $('uc-igual').checked;
+const ucActual = () => (document.querySelector('input[name="ui-cli"]:checked') || {}).value || 'clasica';
+const ucSucio = () => uc.puede && (ucIgual() !== uc.baseIgual || (!ucIgual() && ucActual() !== uc.baseInterfaz));
+function ucPintar() {
+  const igual = ucIgual();
+  $('ui-igual').checked = igual;
+  for (const x of document.querySelectorAll('input[name="ui-cli"]')) {
+    x.checked = x.value === (igual ? uiActual() : (uc.elegida || uc.baseInterfaz));
+    x.disabled = !uc.puede || igual;
+  }
+  $('uc-igual').disabled = !uc.puede; $('ui-igual').disabled = !uc.puede;
+  $('uc-ops').classList.toggle('apagado', igual);
+  $('uc-ops').title = !uc.puede ? 'Solo el administrador de la empresa cambia la interfaz.' : igual ? 'Usa la misma interfaz que Tomar pedidos. Apaga el interruptor para elegir otra.' : '';
+}
+async function ucCargar() {
+  try {
+    const d = await pedir(API + 'admin/cliente/interfaz.php');
+    uc.baseIgual = d.igual; uc.baseInterfaz = d.interfaz; uc.elegida = d.interfaz; uc.puede = !!d.puede;
+    $('uc-igual').checked = d.igual;
+    ucPintar();
+  } catch { /* sin acceso */ }
+}
+async function ucGuardar(idError) {
+  if (!ucSucio()) return;
+  try {
+    const cuerpo = { igual: ucIgual() };
+    if (!ucIgual()) cuerpo.interfaz = ucActual();
+    await enviarJson(API + 'admin/cliente/interfaz.php', cuerpo);
+    uc.baseIgual = ucIgual(); if (!ucIgual()) { uc.baseInterfaz = ucActual(); uc.elegida = ucActual(); }
+  } catch (e) { $(idError).textContent = e.message; avisar(e.message, true); throw e; }
+}
+$('uc-ops').addEventListener('change', (ev) => { if (ev.target.name === 'ui-cli') uc.elegida = ucActual(); acActualizar(); });
+$('uc-igual').addEventListener('change', () => { ucPintar(); acActualizar(); });
+$('ui-igual').addEventListener('change', () => { $('uc-igual').checked = $('ui-igual').checked; ucPintar(); acActualizar(); });
+$('ui-ped').addEventListener('change', () => ucPintar());
+{
+  const prev = PAG['dlg-pedidos-qr'];
+  PAG['dlg-pedidos-qr'] = { ...prev, sucio: () => prev.sucio() || ucSucio(), guardar: async () => {
+    const a = await prev.guardar(); if (a === false) return false;
+    try { await ucGuardar('uc-error'); } catch { return false; }
+    return a;
+  } };
+  $('btn-pedidos-qr').addEventListener('click', async () => { await uiCargar(); await ucCargar(); });
+}
 {
   const TE = [['te-activo', 'entregadas']], previa = PAG['dlg-toma-pedidos'];
-  PAG['dlg-toma-pedidos'] = { ...previa, sucio: () => previa.sucio() || modSucio(TE) || enSucio() || uiSucio(), guardar: async () => {
+  PAG['dlg-toma-pedidos'] = { ...previa, sucio: () => previa.sucio() || modSucio(TE) || enSucio() || uiSucio() || ucSucio(), guardar: async () => {
     const a = await previa.guardar(); if (a === false) return false;
     try { await uiGuardar(); } catch (e) { $('ui-error').textContent = e.message; avisar(e.message, true); return false; }
+    try { await ucGuardar('ui-error'); } catch { return false; }
     try { await enGuardar(); } catch (e) { $('te-error').textContent = e.message; avisar(e.message, true); return false; }
     return modGuardar(TE, 'te-error');
   } };
-  $('btn-toma-pedidos').addEventListener('click', async () => { await modulosCargar(); modPintar(TE); await enCargar(); await uiCargar(); });
+  $('btn-toma-pedidos').addEventListener('click', async () => { await modulosCargar(); modPintar(TE); await enCargar(); await uiCargar(); await ucCargar(); });
   $('te-activo').addEventListener('change', () => { $('te-bloques').hidden = !$('te-activo').checked; acActualizar(); });
 }
 // Cocina → Ajustes: resumen de lo elegido en los desplegables «Distribución de las comandas» y «Preparar en lote»

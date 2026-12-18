@@ -16,6 +16,15 @@ const TERMINADOS = ['entregada', 'cancelada'];
 
 let menu = [];
 let categoriaActiva = 0;
+let interfaz = 'clasica';   // clasica | mosaico | panel (la elige el administrador en Ajustes de cliente)
+let catElegida = false;     // solo en «mosaico»: false = se ven las categorías; true = los platillos de la categoría activa
+const PALETA_CAT = [['#F5C4B3', '#712B13'], ['#B5D4F4', '#0C447C'], ['#F4C0D1', '#72243E'], ['#FAC775', '#633806'], ['#C0DD97', '#27500A'], ['#CECBF6', '#3C3489'], ['#9FE1CB', '#085041'], ['#D1D1D1', '#2C2C2C']];
+function aplicarInterfaz() {
+  const v = $('vista-pedido');
+  v.classList.remove('ui-mosaico', 'ui-panel');
+  if (interfaz !== 'clasica') v.classList.add('ui-' + interfaz);
+  v.dataset.vista = interfaz === 'mosaico' && !catElegida ? 'cats' : 'platos';
+}
 let combosMenu = [];            // combos que se pueden pedir ahora en esta sucursal
 let porIdCmb = new Map();
 let carrito = [];                 // [{producto, extras, cantidad, notas, plato}]
@@ -329,6 +338,8 @@ function irANuevoPedido() {
 async function cargarMenu() {
   const r = await pedir(API + 'productos.php');
   menu = r.menu;
+  interfaz = ['mosaico', 'panel'].includes(r.interfaz_cliente) ? r.interfaz_cliente : 'clasica';
+  aplicarInterfaz();
   combosMenu = r.combos || [];
   porIdCmb = new Map(menu.flatMap((c) => c.productos.map((p) => [p.id, p])));
   if (categoriaActiva > menu.length || (categoriaActiva === menu.length && !combosVisibles().length)) categoriaActiva = 0;
@@ -339,16 +350,20 @@ async function cargarMenu() {
 function pintarCategorias() {
   const caja = $('cats');
   caja.replaceChildren();
+  const color = (b, i) => { if (interfaz !== 'clasica') { const [f, t] = PALETA_CAT[i % PALETA_CAT.length]; b.style.setProperty('--cc', f); b.style.setProperty('--cf', t); } };
   menu.forEach((c, i) => {
     const b = el('button', 'cat', c.categoria);
-    b.type = 'button';
+    b.type = 'button'; color(b, i);
     b.setAttribute('aria-pressed', String(i === categoriaActiva));
-    b.addEventListener('click', () => { categoriaActiva = i; pintarCategorias(); pintarProductos(); });
+    b.addEventListener('click', () => {
+      categoriaActiva = i; catElegida = true; aplicarInterfaz(); pintarCategorias(); pintarProductos();
+      if (window.matchMedia('(max-width: 640px)').matches) $('productos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     caja.append(b);
   });
   if (combosVisibles().length) {
-    const b = el('button', 'cat', 'Combos'); b.type = 'button'; b.setAttribute('aria-pressed', String(categoriaActiva === menu.length));
-    b.addEventListener('click', () => { categoriaActiva = menu.length; pintarCategorias(); pintarProductos(); });
+    const b = el('button', 'cat', 'Combos'); b.type = 'button'; color(b, menu.length); b.setAttribute('aria-pressed', String(categoriaActiva === menu.length));
+    b.addEventListener('click', () => { categoriaActiva = menu.length; catElegida = true; aplicarInterfaz(); pintarCategorias(); pintarProductos(); });
     caja.append(b);
   }
 }
@@ -356,6 +371,13 @@ function pintarCategorias() {
 function pintarProductos() {
   const caja = $('productos');
   caja.replaceChildren();
+  if (interfaz === 'mosaico' && catElegida) {
+    const nombre = categoriaActiva === menu.length ? 'Combos' : (menu[categoriaActiva] || {}).categoria || '';
+    const volver = el('button', 'btn volver-cats', '‹ Categorías'); volver.type = 'button';
+    volver.addEventListener('click', () => { catElegida = false; aplicarInterfaz(); });
+    const cab = el('div', 'cab-cat'); cab.append(volver, el('strong', '', nombre));
+    caja.append(cab);
+  }
   if (categoriaActiva === menu.length && combosVisibles().length) { pintarCombos(caja); return; }
   if (menu.length === 0) { caja.append(el('p', 'vacio', 'Por ahora no hay productos disponibles.')); return; }
   for (const p of (menu[categoriaActiva] || { productos: [] }).productos) {

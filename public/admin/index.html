@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181230">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181235">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1246,6 +1246,7 @@
         <label class="ui-op"><input type="radio" name="ui-ped" value="mosaico"><span class="ui-vista"><span class="ui-mini ui-rej"><i style="background:#F5C4B3"></i><i style="background:#B5D4F4"></i><i style="background:#F4C0D1"></i><i style="background:#FAC775"></i><i style="background:#C0DD97"></i><i style="background:#CECBF6"></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>Mosaico</strong> <span class="info-i" title="Categorías como botones grandes de colores (estilo Soft Restaurant). Al tocar una se abren sus platillos y «Categorías» regresa. Ideal para pantallas táctiles.">ⓘ</span></span></label>
         <label class="ui-op"><input type="radio" name="ui-ped" value="panel"><span class="ui-vista"><span class="ui-mini ui-col"><i style="background:#F5C4B3"></i><i style="background:#B5D4F4"></i><i style="background:#F4C0D1"></i><i style="background:#FAC775"></i></span><span class="ui-mini ui-lista"><i></i><i></i><i></i><i></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>Panel</strong> <span class="info-i" title="Categorías de colores fijas en una columna a la izquierda y los platillos siempre a la vista. Menos toques por platillo.">ⓘ</span></span></label>
       </div>
+      <label class="switch"><input id="ui-igual" type="checkbox"><span class="slider"></span><span>Usar también esta interfaz en la pantalla del cliente <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, quien pide desde su celular (QR) ve la misma interfaz que elijas aquí, y la de Ajustes de cliente queda deshabilitada.">i</span></span></label>
       <p id="ui-error" class="msg-error" role="alert"></p>
       <h3 class="cp-sub">✅ Pedidos entregados</h3>
       <label class="switch"><input id="te-activo" type="checkbox"><span class="slider"></span><span>Pantalla «Entregadas» <span class="info-i" title="Apagado por defecto. Encendido, quienes elijas abajo ven los pedidos entregados de las últimas 24 horas, en Cocina y en Tomar pedidos. Sirve para atender reclamos o corregir un pedido marcado entregado por error.">ⓘ</span></span></label>
@@ -1412,6 +1413,11 @@
         <h3 class="cp-sub">🗂 Pestañas que ve el cliente</h3>
         <p class="ayuda">Elige cuáles aparecen: <strong>Menú</strong>, <strong>Mi pedido</strong> y <strong>Pagar</strong>. Debe quedar al menos una por sucursal. Si solo queda una, desaparece la barra de pestañas. Sin <strong>Menú</strong>, el cliente no puede armar pedidos.</p>
         <div id="cp-pestanas"></div>
+        <h3 class="cp-sub">🖥 Interfaz de la pantalla del cliente</h3>
+        <p class="ayuda">Cómo ve el menú quien pide desde su celular. Solo cambia cómo se ve y cómo se toca; el pedido funciona igual.</p>
+        <div id="uc-ops" class="ui-opciones"></div>
+        <label class="switch"><input id="uc-igual" type="checkbox"><span class="slider"></span><span>Usar la misma interfaz que Tomar pedidos <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, el cliente ve la interfaz elegida en Tomar pedidos → Ajustes y estas opciones quedan deshabilitadas.">i</span></span></label>
+        <p id="uc-error" class="msg-error" role="alert"></p>
         <h3 class="cp-sub">💳 Pago</h3>
         <div class="ex-botones">
           <button id="ct-ir-pago" class="btn" type="button">Datos de pago por transferencia…</button>
@@ -1434,11 +1440,11 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612181230"></script>
+  <script src="../js/admin.js?v=202612181235"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/inventario.js?v=202612171626"></script>
   <script src="../js/jornada.js?v=202612171649"></script>
-  <script src="../js/recetas.js?v=202612171700"></script>
+  <script src="../js/recetas.js?v=202612181235"></script>
   <script src="../js/cocina-apariencia.js?v=202612140847"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>

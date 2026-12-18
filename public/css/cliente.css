@@ -209,3 +209,11 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .lista-sucursales { display: grid; gap: .6rem; margin-top: .6rem; }
 .lista-sucursales .btn { display: block; text-align: center; text-decoration: none; padding: .8rem 1rem; }
 .lista-sucursales small { display: block; font-weight: normal; opacity: .85; }
+
+/* Interfaz del cliente «Panel»: categorías de colores en una columna a la izquierda y los platillos siempre a la vista */
+@media (min-width: 641px) {
+  #vista-pedido.ui-panel .menu-col { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 14px; align-items: start; }
+  #vista-pedido.ui-panel .menu-col > #agregando, #vista-pedido.ui-panel .menu-col > #ver-mis, #vista-pedido.ui-panel .menu-col > .tip-toque { grid-column: 1 / -1; }
+  #vista-pedido.ui-panel .cats { grid-column: 1 !important; grid-row: auto !important; padding-top: 14px; }
+  #vista-pedido.ui-panel #productos { grid-column: 2 !important; grid-row: auto !important; margin-top: 0; }
+}

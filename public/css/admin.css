@@ -2026,3 +2026,5 @@ label.lote-op.casc-raiz { margin: 0 !important; box-sizing: border-box; }
 /* Fila de grupo colapsable (cascada estándar) */
 label.lote-op.as-grupo-fila { cursor: pointer; }
 .ct-sub[hidden] { display: none !important; }
+
+.ui-opciones.apagado { opacity: .55; }

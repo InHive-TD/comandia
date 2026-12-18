@@ -31,6 +31,14 @@ export async function interfazPedidos(nid: number): Promise<string> {
   return INTERFACES_PEDIDOS.includes(v) ? v : 'clasica';
 }
 
+/** Interfaz de la pantalla del cliente: la suya, o la misma de Tomar pedidos si el administrador así lo indicó (apagado por defecto). */
+export async function interfazCliente(nid: number): Promise<{ interfaz: string; igual: boolean; efectiva: string }> {
+  const igual = (await ajuste(nid, 'interfaz_cliente_igual')) === '1';
+  const v = String((await ajuste(nid, 'interfaz_cliente')) ?? '');
+  const propia = INTERFACES_PEDIDOS.includes(v) ? v : 'clasica';
+  return { interfaz: propia, igual, efectiva: igual ? await interfazPedidos(nid) : propia };
+}
+
 export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
   app.get('/cocina/pendiente', async (req) => {
     await requerirRol(req, 'taquero', 'admin', 'gerente');
@@ -126,6 +134,31 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
     await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'interfaz_pedidos', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [req.negocio.id, v]);
     req.resumenBitacora = `Cambió la interfaz para levantar pedidos a «${v}»`;
     return { ok: true, interfaz: v };
+  });
+
+  /** Interfaz de la pantalla del cliente (la que ve quien pide desde su celular): propia o la misma de Tomar pedidos. */
+  app.get('/admin/cliente/interfaz', async (req) => {
+    const yo = await requerirGestion(req);
+    return { ok: true, ...(await interfazCliente(req.negocio.id)), pedidos: await interfazPedidos(req.negocio.id), puede: yo.alcance === null };
+  });
+  app.post('/admin/cliente/interfaz', async (req) => {
+    exigirMetodo(req, 'POST');
+    const yo = await requerirGestion(req);
+    if (yo.alcance !== null) throw fallo('Solo el administrador de la empresa cambia la interfaz del cliente.', 403);
+    const b = cuerpoJson(req);
+    const nid = req.negocio.id;
+    const guardar = (clave: string, valor: string) => ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [nid, clave, valor]);
+    if (b['interfaz'] !== undefined) {
+      const v = String(b['interfaz']);
+      if (!INTERFACES_PEDIDOS.includes(v)) throw fallo('Esa interfaz no existe.');
+      await guardar('interfaz_cliente', v);
+      req.resumenBitacora = `Cambió la interfaz del cliente a «${v}»`;
+    }
+    if (b['igual'] !== undefined) {
+      await guardar('interfaz_cliente_igual', b['igual'] ? '1' : '0');
+      req.resumenBitacora = b['igual'] ? 'La pantalla del cliente usa la misma interfaz que Tomar pedidos' : 'La pantalla del cliente usa su propia interfaz';
+    }
+    return { ok: true, ...(await interfazCliente(nid)) };
   });
 
   app.get('/admin/cocina/pantallas', async (req) => {
