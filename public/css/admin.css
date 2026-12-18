@@ -2173,3 +2173,9 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ag-ficha.insumo { border-left-color: #8a2a22; }
 .ag-tarj.confirma { background: #fffaf0; border-color: #f2d27a; flex-wrap: wrap; }
 .ag-nota { margin-top: 10px; }
+
+/* Agotados: buscador y categoría en una sola fila (categoría como lista desplegable, sin scroll lateral) */
+.ag-filtro { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
+.ag-filtro .ag-busca { flex: 1; min-width: 0; }
+.ag-sel { flex: none; width: 210px; max-width: 45%; height: 46px; border: 1.5px solid var(--color-borde); border-radius: 999px; padding: 0 12px; background: #fff; font: inherit; font-weight: 600; }
+@media (max-width: 560px) { .ag-filtro { flex-direction: column; } .ag-sel { width: 100%; max-width: none; } }

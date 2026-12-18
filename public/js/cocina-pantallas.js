@@ -44,21 +44,21 @@
       };
       if (agot.modo === 'insumo') {
         const busca = h('div', 'ag-busca'); busca.append(h('span', 'ag-lupa', '🔍'));
-        const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar insumo…'; q.value = agot.qi; q.setAttribute('aria-label', 'Buscar insumo'); busca.append(q); izq.append(busca);
+        const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar insumo…'; q.value = agot.qi; q.setAttribute('aria-label', 'Buscar insumo'); busca.append(q);
         const cats = [...new Set(r.insumos_dia.map((i) => i.categoria || 'Otros'))].sort((x, y) => x.localeCompare(y, 'es'));
         if (agot.cati !== 'todos' && !cats.includes(agot.cati)) agot.cati = 'todos';
-        const cp = h('div', 'ag-cats'); izq.append(cp);
+        const cp = h('select', 'ag-sel'); cp.setAttribute('aria-label', 'Categoría'); const fil = h('div', 'ag-filtro'); fil.append(busca, cp); izq.append(fil);
+        cp.addEventListener('change', () => { agot.cati = cp.value; lleno(); });
         const lista = h('div', 'ag-tarjetas'); izq.append(lista);
         izq.append(h('p', 'ayuda ag-nota', 'Al agotar un insumo se ocultan, solo por hoy, todos los platillos que lo llevan en su receta. Mañana vuelven solos.'));
         const lleno = () => {
           cp.replaceChildren();
-          for (const [v, t] of [['todos', 'Todos'], ...cats.map((x) => [x, x])]) {
+          for (const [v, t] of [['todos', 'Todas las categorías'], ...cats.map((x) => [x, x])]) {
             const del = r.insumos_dia.filter((i) => v === 'todos' || (i.categoria || 'Otros') === v);
             const off = del.filter((i) => i.agotado).length;
-            const b = h('button', 'ag-cat' + (v === agot.cati ? ' on' : ''), ''); b.type = 'button';
-            b.append(h('span', '', t), h('em', '', String(del.length - off))); if (off) b.append(h('i', 'ag-punto'));
-            b.addEventListener('click', () => { agot.cati = v; lleno(); }); cp.append(b);
+            cp.append(new Option(t + ' (' + (del.length - off) + ')' + (off ? ' · ' + off + ' agotado' + (off === 1 ? '' : 's') : ''), v));
           }
+          cp.value = agot.cati;
           lista.replaceChildren(); const t = agot.qi.trim().toLowerCase();
           for (const x of r.insumos_dia) {
             if (x.agotado || (t && !x.nombre.toLowerCase().includes(t))) continue;
@@ -81,22 +81,22 @@
         lleno();
       } else {
       const busca = h('div', 'ag-busca'); busca.append(h('span', 'ag-lupa', '🔍'));
-      const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar platillo o combo…'; q.value = agot.q; q.setAttribute('aria-label', 'Buscar platillo'); busca.append(q); izq.append(busca);
+      const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar platillo o combo…'; q.value = agot.q; q.setAttribute('aria-label', 'Buscar platillo'); busca.append(q);
       const todos = [...r.combos.map((x) => ({ tipo: 'combo', cat: '@combos', x })), ...r.productos.map((x) => ({ tipo: 'producto', cat: x.categoria, x }))];
       const cats = [...new Set(r.productos.map((p) => p.categoria))];
       const opciones = [['todos', 'Todos'], ...(r.combos.length ? [['@combos', 'Combos']] : []), ...cats.map((x) => [x, x])];
       if (!opciones.some(([v]) => v === agot.cat)) agot.cat = 'todos';
-      const cp = h('div', 'ag-cats'); izq.append(cp);
+      const cp = h('select', 'ag-sel'); cp.setAttribute('aria-label', 'Categoría'); const fil = h('div', 'ag-filtro'); fil.append(busca, cp); izq.append(fil);
+      cp.addEventListener('change', () => { agot.cat = cp.value; lleno(); });
       const lista = h('div', 'ag-tarjetas'); izq.append(lista);
       const lleno = () => {
         cp.replaceChildren();
         for (const [v, t] of opciones) {
           const del = v === 'todos' ? todos : todos.filter((e) => e.cat === v);
           const libres = del.filter((e) => !e.x.agotado).length, off = del.length - libres;
-          const b = h('button', 'ag-cat' + (v === agot.cat ? ' on' : ''), ''); b.type = 'button';
-          b.append(h('span', '', t), h('em', '', String(libres))); if (off) b.append(h('i', 'ag-punto')); b.title = off ? off + ' agotado' + (off === 1 ? '' : 's') + ' en esta categoría' : '';
-          b.addEventListener('click', () => { agot.cat = v; lleno(); }); cp.append(b);
+          cp.append(new Option((v === 'todos' ? 'Todas las categorías' : t) + ' (' + libres + ')' + (off ? ' · ' + off + ' agotado' + (off === 1 ? '' : 's') : ''), v));
         }
+        cp.value = agot.cat;
         lista.replaceChildren(); const t = agot.q.trim().toLowerCase();
         for (const { tipo, cat, x } of todos) {
           if (x.agotado || (t && !x.nombre.toLowerCase().includes(t))) continue;
