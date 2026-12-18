@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181203">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181214">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1180,9 +1180,8 @@
       <h2>Ajustes de Tomar pedidos</h2>
         <h3 class="cp-sub">🧾 Tipos de pedido que se ofrecen</h3>
         <p class="ayuda">Los tipos que se ofrecen al levantar un pedido, tanto en Tomar pedidos como en la pantalla del cliente. Si apagas uno, desaparece de ahí y su carril de cocina se oculta. «Llevar» es lo que el cliente se lleva en el momento; «Recoger», el que pasa a buscarlo después; «A domicilio», lo que se le envía (pide dirección y teléfono, y suma el costo de envío).</p>
-        <label class="ct-fila">¿Para quién?
-          <select id="ct-ambito"></select>
-        </label>
+        <div id="ct-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
+        <select id="ct-ambito" hidden></select>
         <div id="ct-mods" class="lote-lista" data-sin-seltodo="1" data-desplegable="Tipos de pedido" data-vacio="Ninguno">
           <label class="lote-op"><input type="checkbox" data-mod="aqui"><span>🍽 Comer aquí</span></label>
           <label class="lote-op"><input type="checkbox" data-grupo="llevar"><span>🥡 Para llevar</span></label>
@@ -1433,7 +1432,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612181203"></script>
+  <script src="../js/admin.js?v=202612181214"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/inventario.js?v=202612171626"></script>
   <script src="../js/jornada.js?v=202612171649"></script>
