@@ -4683,87 +4683,61 @@ function paPintar() {
       g.append(fila); return g;
     };
     const cuerpo = el('div', 'cr-cuerpo');
-    // Tipo de pedido: «Todos» por defecto; al marcar uno en particular se quita «Todos».
-    const gt = el('fieldset', 'cr-grupo');
-    gt.dataset.vacio = 'Todos';
-    gt.append(el('legend', '', 'Tipo de pedido'));
-    const filaT = el('div', 'lote-lista');
-    const opT = (tx, marcado, alCambiar, off) => {
-      const x = document.createElement('input'); x.type = 'checkbox'; x.checked = marcado; x.disabled = !!off; x.dataset.nombre = tx.replace(/^[^\p{L}\p{N}]+/u, '');
-      x.addEventListener('change', () => alCambiar(x.checked));
-      const l = el('label', 'lote-op'); l.append(x, el('span', '', tx)); if (off) l.title = RAZON_OFF; filaT.append(l);
+    /** Tarjeta de sección (título, subtítulo y, debajo del divisor, la cascada de selección). */
+    const tarjeta = (titulo, sub, nodo) => {
+      const s = el('div', 'sec'); const cb = el('div', 'sec-cab'); const tt = el('div', 'sec-tit'); tt.append(el('h3', '', titulo), el('p', 'sec-sub', sub)); cb.append(tt);
+      const cu = el('div', 'sec-cuerpo'); cu.append(nodo); s.append(cb, cu); cuerpo.append(s);
     };
+    // Tipo de pedido: todos marcados = «todos los tipos» (lista vacía); lo apagado por el administrador se ve deshabilitado.
     const tiposE = tiposConEstado(paEstado.tipos_habilitados);
-    const ofrecidos = tiposE.filter((t) => !t[2]);
-    opT('Todos', c.tipos.length === 0, () => { c.tipos.length = 0; paPintar(); });
-    for (const [v, tx, off] of tiposE) opT(tx, c.tipos.includes(v), (si) => { poner(c.tipos, v, si); if (c.tipos.length >= ofrecidos.length) c.tipos.length = 0; paPintar(); }, off);
-    filaT.dataset.sinSeltodo = '1';   // «Todos» ya hace de «Seleccionar todo»
-    gt.append(filaT); cuerpo.append(gt);
+    const todosT = c.tipos.length === 0;
+    const gT = { id: '*', nombre: 'Todos los tipos de pedido', hijos: tiposE.map(([v, tx, off]) => ({ id: v, nombre: tx.replace(/^[^\p{L}\p{N}]+/u, ''), marcado: !off && (todosT || c.tipos.includes(v)), disabled: !!off, razon: RAZON_OFF })) };
+    const aT = arbolSel({ grupos: [gT], alCambiar: () => {
+      const libres = gT.hijos.filter((h) => !h.disabled);
+      if (!libres.some((h) => h.marcado)) { for (const h of libres) h.marcado = true; aT.refrescar(); }
+      c.tipos = libres.every((h) => h.marcado) ? [] : libres.filter((h) => h.marcado).map((h) => h.id);
+      acActualizar();
+    } });
+    tarjeta('Tipo de pedido', 'Para qué pedidos prepara. Con todos marcados, recibe cualquiera.', aT.nodo);
 
-    // Qué prepara: cada categoría con su casilla (toda la categoría) y, al expandirla, sus platillos.
-    const gp = el('fieldset', 'cr-grupo');
-    gp.dataset.vacio = 'Todo';
-    gp.append(el('legend', '', 'Qué prepara'));
+    // Qué prepara: categorías (toda la categoría) con sus platillos. Sin marcar nada = todo el menú.
     const porCat = new Map();
     for (const k of paEstado.categorias) porCat.set(k, []);
     for (const pr of paEstado.productos) { if (!porCat.has(pr.categoria)) porCat.set(pr.categoria, []); porCat.get(pr.categoria).push(pr); }
-    if (!porCat.size) gp.append(el('p', 'ayuda', 'Aún no hay categorías ni platillos.'));
-    const catBoxes = [];
-    for (const [cat, lista] of porCat) {
-      const det = el('details', 'cr-platillos');
-      det.open = lista.some((pr) => c.productos.includes(pr.id));
-      const sum = el('summary', '');
-      const xc = document.createElement('input'); xc.type = 'checkbox'; xc.checked = c.categorias.includes(cat); catBoxes.push(xc); xc.dataset.nombre = cat; xc.setAttribute('aria-label', 'Toda la categoría ' + cat);
-      const cuenta = el('span', 'ayuda');
-      const pintaCuenta = () => { const k = lista.filter((q) => c.productos.includes(q.id)).length; cuenta.textContent = xc.checked ? ' · toda' : (k ? ` · ${k} de ${lista.length}` : ''); };
-      sum.append(xc, el('span', '', ' ' + cat), cuenta);
-      pintaCuenta(); det.append(sum);
-      const fila = el('div', 'lote-lista');
-      const cajas = [];
-      const bloquea = () => cajas.forEach((x) => { x.disabled = xc.checked; });
-      for (const pr of lista) {
-        const x = document.createElement('input'); x.type = 'checkbox'; x.checked = xc.checked || c.productos.includes(pr.id);
-        x.addEventListener('change', () => { poner(c.productos, pr.id, x.checked); pintaCuenta(); });
-        cajas.push(x);
-        const l = el('label', 'lote-op'); l.append(x, el('span', '', pr.nombre)); fila.append(l);
-      }
-      xc.addEventListener('change', () => {
-        poner(c.categorias, cat, xc.checked);
-        for (const pr of lista) poner(c.productos, pr.id, false);
-        cajas.forEach((x) => { x.checked = xc.checked; });
-        bloquea(); pintaCuenta();
-      });
-      bloquea();
-      if (!lista.length) fila.append(el('p', 'ayuda', 'Sin platillos.'));
-      det.append(fila); gp.append(det);
+    if (!porCat.size) tarjeta('Qué prepara', 'Aún no hay categorías ni platillos.', el('span'));
+    else {
+      const gP = [...porCat].map(([cat, lista]) => ({ id: cat, nombre: cat, propio: true, marcado: c.categorias.includes(cat), hijos: lista.map((pr) => ({ id: String(pr.id), nombre: pr.nombre, marcado: c.productos.includes(pr.id) })) }));
+      const aP = arbolSel({ raiz: 'Todo el menú', grupos: gP, porGrupoTxt: 'por categoría', alCambiar: () => {
+        c.categorias = gP.filter((g) => g.marcado).map((g) => g.nombre);
+        c.productos = gP.filter((g) => !g.marcado).flatMap((g) => g.hijos.filter((h) => h.marcado).map((h) => Number(h.id)));
+        acActualizar();
+      } });
+      tarjeta('Qué prepara', 'Categorías y platillos de esta parrilla. Sin marcar nada, recibe todo el menú.', aP.nodo);
     }
-    cuerpo.append(gp);
 
-    // Quién la atiende: grupo desplegable (solo personal de cocina)
-    const gu = el('fieldset', 'cr-grupo');
-    gu.dataset.vacio = 'Nadie';
-    gu.append(el('legend', '', 'Quién la atiende'));
-    const filaU = el('div', 'lote-lista');
-    if (!paEstado.usuarios.length) filaU.append(el('p', 'ayuda', 'Aún no hay usuarios de cocina. Créalos en Usuarios.'));
-    for (const u of paEstado.usuarios) {
-      const x = document.createElement('input'); x.type = 'checkbox'; x.checked = c.usuarios.includes(u.id); x.dataset.nombre = u.nombre;
-      x.addEventListener('change', () => poner(c.usuarios, u.id, x.checked));
-      const l = el('label', 'lote-op'); l.append(x, el('span', '', u.nombre)); filaU.append(l);
+    // Quién la atiende: personal de cocina
+    if (!paEstado.usuarios.length) tarjeta('Quién la atiende', 'Elige a quién le aparece esta parrilla.', el('p', 'ayuda', 'Aún no hay usuarios de cocina. Créalos en Usuarios.'));
+    else {
+      const gU = { id: 'cocina', nombre: 'Cocina', hijos: paEstado.usuarios.map((u) => ({ id: String(u.id), nombre: u.nombre, marcado: c.usuarios.includes(u.id) })) };
+      const aU = arbolSel({ raiz: 'Todos los roles', grupos: [gU], alCambiar: () => { c.usuarios = gU.hijos.filter((h) => h.marcado).map((h) => Number(h.id)); acActualizar(); } });
+      tarjeta('Quién la atiende', 'Quien tenga marcada esta parrilla puede cambiar a su vista. Sin marcar, nadie.', aU.nodo);
     }
-    gu.append(filaU); cuerpo.append(gu);
 
     const abierto = paAbiertas.has(c._k);
     cuerpo.hidden = !abierto;
-    const partes = [];
-    if (c.tipos.length) partes.push(c.tipos.map((v) => (TIPOS_CR.find((x) => x[0] === v) || [v, v])[1]).join(' + '));
-    if (c.categorias.length) partes.push(`${c.categorias.length} categoría${c.categorias.length === 1 ? '' : 's'}`);
-    if (c.productos.length) partes.push(`${c.productos.length} platillo${c.productos.length === 1 ? '' : 's'}`);
-    if (c.usuarios.length) partes.push(`${c.usuarios.length} cocinero${c.usuarios.length === 1 ? '' : 's'}`);
-    const resumen = el('p', 'cr-resumen ayuda', partes.length ? partes.join(' · ') : 'Sin reglas todavía');
+    const textoResumen = () => {
+      const partes = [];
+      if (c.tipos.length) partes.push(c.tipos.map((v) => (TIPOS_CR.find((x) => x[0] === v) || [v, v])[1]).join(' + '));
+      if (c.categorias.length) partes.push(`${c.categorias.length} categoría${c.categorias.length === 1 ? '' : 's'}`);
+      if (c.productos.length) partes.push(`${c.productos.length} platillo${c.productos.length === 1 ? '' : 's'}`);
+      if (c.usuarios.length) partes.push(`${c.usuarios.length} cocinero${c.usuarios.length === 1 ? '' : 's'}`);
+      return partes.length ? partes.join(' · ') : 'Sin reglas todavía';
+    };
+    const resumen = el('p', 'cr-resumen ayuda', textoResumen());
     resumen.hidden = abierto;
     const flecha = el('button', 'btn chico cr-flecha', abierto ? '▾' : '▸'); flecha.type = 'button'; flecha.title = 'Compactar o expandir';
     flecha.addEventListener('click', () => {
-      const ab = cuerpo.hidden; cuerpo.hidden = !ab; resumen.hidden = ab;
+      const ab = cuerpo.hidden; cuerpo.hidden = !ab; resumen.hidden = ab; resumen.textContent = textoResumen();
       if (ab) paAbiertas.add(c._k); else paAbiertas.delete(c._k);
       flecha.textContent = ab ? '▾' : '▸';
     });
@@ -4787,11 +4761,12 @@ function paCargar(r) {
 function paPintarSucursales() {
   const cont = $('pa-sucs');
   const sucs = paEstado.sucursales || [];
-  cont.hidden = sucs.length < 2 || !$('pa-activo').checked;
+  $('pa-sucs-sec').hidden = sucs.length < 2 || !$('pa-activo').checked;
   cont.replaceChildren();
   if (sucs.length < 2) return;
   const activas = paEstado.sucursales_activas;
-  ambitoArbol(cont, sucs.map((s) => [String(s.id), s.nombre]), sucs.filter((s) => activas === null || activas.includes(s.id)).map((s) => String(s.id)), 'sid');
+  const ar = arbolSel({ raiz: 'Toda la empresa', grupos: [{ id: '*', nombre: 'Sucursales', hijos: sucs.map((s) => ({ id: String(s.id), nombre: s.nombre, marcado: activas === null || activas.includes(s.id) })) }], dato: 'sid', abierto: false, alCambiar: () => acActualizar() });
+  cont.append(ar.nodo);
 }
 $('pa-sucs').addEventListener('change', (ev) => {
   if (ev.target.dataset.sid !== undefined && paSucSel().length === 0) { ev.target.checked = true; avisar('Deja al menos una sucursal.', true); }
@@ -4812,7 +4787,7 @@ $('pa-agregar').addEventListener('click', () => {
   paAbiertas.add(k);   // una parrilla nueva se abre para llenarla
   paPintar();
 });
-$('pa-activo').addEventListener('change', () => { $('pa-sucs').hidden = !$('pa-activo').checked || (paEstado.sucursales || []).length < 2; acActualizar(); });
+$('pa-activo').addEventListener('change', () => { $('pa-sucs-sec').hidden = !$('pa-activo').checked || (paEstado.sucursales || []).length < 2; acActualizar(); });
 $('pa-lista').addEventListener('input', () => setTimeout(acActualizar, 0));
 $('pa-lista').addEventListener('change', () => setTimeout(acActualizar, 0));
 

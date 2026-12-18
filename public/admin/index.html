@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181733">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181747">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -905,8 +905,16 @@
     <div class="formulario dialogo cr-dialogo">
       <h2>Parrillas de cocina</h2>
       <p class="ayuda">Una parrilla es un puesto de cocina con su propia vista: ve los pedidos que traen platillos suyos. Cada platillo va a la <strong>primera parrilla</strong> que lo acepta (de arriba hacia abajo); lo que ninguna acepte se ve solo en la vista general. Los carriles de siempre no cambian.</p>
-      <label class="switch"><input id="pa-activo" type="checkbox"><span class="slider"></span><span>Usar parrillas <span class="tip" tabindex="0" data-tip="Apagado, la cocina se ve igual que siempre. Encendido, los cocineros con parrillas asignadas pueden cambiar a su vista desde la pantalla de cocina.">i</span></span></label>
-      <div id="pa-sucs" class="lote-lista" data-sin-seltodo="1" data-desplegable="Sucursales donde se usan las parrillas" data-vacio="Ninguna" hidden></div>
+      <div class="sec">
+        <div class="sec-cab">
+          <div class="sec-tit"><h3>Usar parrillas <span class="tip" tabindex="0" data-tip="Apagado, la cocina se ve igual que siempre. Encendido, los cocineros con parrillas asignadas pueden cambiar a su vista desde la pantalla de cocina.">i</span></h3><p class="sec-sub">Apagado, la cocina se ve igual que siempre.</p></div>
+          <label class="switch sec-switch"><input id="pa-activo" type="checkbox" aria-label="Usar parrillas"><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="sec" id="pa-sucs-sec" hidden>
+        <div class="sec-cab"><div class="sec-tit"><h3>Sucursales donde se usan</h3><p class="sec-sub">Las parrillas solo funcionan en las sucursales marcadas.</p></div></div>
+        <div class="sec-cuerpo"><div id="pa-sucs"></div></div>
+      </div>
       <div id="pa-lista" class="cr-lista"></div>
       <div class="ex-botones"><button id="pa-agregar" class="btn" type="button">＋ Agregar parrilla</button></div>
       <p id="pa-error" class="msg-error" role="alert"></p>
@@ -1446,7 +1454,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612181320"></script>
+  <script src="../js/comun.js?v=202612181747"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>

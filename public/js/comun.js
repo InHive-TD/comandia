@@ -1137,7 +1137,7 @@ function irAMiPantalla(rol) {
  * suyo —por ejemplo «todo el puesto, incluye a quien entre después»— y mientras esté marcada sus hijos se ven marcados y fijos).
  * Sin `raiz` no hay fila superior. Con `plano: true` no hay raíz y los grupos se muestran abiertos.
  */
-function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false, dato = '' }) {
+function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false, dato = '', porGrupoTxt = 'por puesto' }) {
   const nodo = el('div', 'as-arbol');
   const filas = [];
   const lleno = (g) => (g.propio ? !!g.marcado : g.hijos.length > 0 && g.hijos.every((h) => h.marcado));
@@ -1217,7 +1217,7 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false, da
       for (const { h, hc, hr } of filasH) {
         const porGrupo = g.propio && g.marcado;
         hc.checked = porGrupo || !!h.marcado; hc.disabled = !!h.disabled || porGrupo;
-        const sm = hr.f.querySelector('.as-por'); if (porGrupo && !sm) hr.f.append(el('small', 'ayuda as-por', 'por puesto')); else if (!porGrupo && sm) sm.remove();
+        const sm = hr.f.querySelector('.as-por'); if (porGrupo && !sm) hr.f.append(el('small', 'ayuda as-por', porGrupoTxt)); else if (!porGrupo && sm) sm.remove();
       }
     }
     if (cbRaiz) {

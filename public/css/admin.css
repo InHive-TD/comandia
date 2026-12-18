@@ -2183,3 +2183,6 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .cr-activa { flex: none; }
 .cr-carril.cr-off { opacity: .6; }
 .cr-carril.cr-off .cr-cab input[type=text] { text-decoration: line-through; }
+
+#dlg-parrillas .cr-cuerpo .sec { margin-top: 0; }
+#dlg-parrillas .cr-cuerpo .sec-sub { margin: 2px 0 0; }
