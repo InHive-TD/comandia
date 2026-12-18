@@ -2488,9 +2488,43 @@ function grupoPlegable(fila, sub, hijos, alCambiar) {
 }
 /** Lista «¿Para quién?» en cascada estándar: un grupo (todas las sucursales / toda la empresa) que se expande en sus destinos. `atributo` es el data-* de cada casilla (d, v). */
 function ambitoArbol(cont, opciones, marcar, atributo, titulo = 'Todas las sucursales') {
+  if (opciones.length && opciones[0][0] === 'general') return ambitoCascadaEmpresa(cont, opciones, marcar, atributo);
   const a = arbolSel({ grupos: [{ id: '*', nombre: titulo, hijos: opciones.map(([v, tx]) => ({ id: v, nombre: tx, marcado: marcar.includes(v) })) }], dato: atributo, abierto: false });
   cont.append(a.nodo);
   return a;
+}
+/**
+ * «¿Para quién?» cuando hay «Toda la empresa»: esa fila es la raíz (su casilla es el destino «general») y las sucursales cuelgan de ella.
+ * Marcar o desmarcar la raíz marca o desmarca todas las sucursales de golpe.
+ */
+function ambitoCascadaEmpresa(cont, opciones, marcar, atributo) {
+  const nodo = el('div', 'as-arbol');
+  const [, nombreRaiz] = opciones[0];
+  const mk = (v, esRaiz) => { const x = document.createElement('input'); x.type = 'checkbox'; x.dataset[atributo] = v; if (esRaiz) x.dataset.grupo = '1'; x.checked = marcar.includes(v); return x; };
+  const cbRaiz = mk('general', true);
+  const fl = el('span', 'as-flecha', '▸'); const chip = el('span', 'as-chip', '');
+  const raiz = el('div', 'as-fila as-raiz'); raiz.append(fl, cbRaiz, el('span', 'as-nom', nombreRaiz), chip);
+  const cuerpo = el('div', 'as-cuerpo'); cuerpo.hidden = true;
+  const hijos = [];
+  for (const [v, tx] of opciones.slice(1)) {
+    const hc = mk(v, false); hijos.push(hc);
+    const f = el('div', 'as-fila as-h'); f.append(el('span', 'as-flecha', ''), hc, el('span', 'as-nom', tx));
+    cuerpo.append(f);
+  }
+  const sync = () => {
+    const todas = [cbRaiz, ...hijos], n = todas.filter((x) => x.checked).length;
+    cbRaiz.indeterminate = !cbRaiz.checked && hijos.some((x) => x.checked);
+    const tx = n === todas.length ? 'Todos' : n ? `${n} de ${todas.length}` : 'Ninguno';
+    if (chip.textContent !== tx) chip.textContent = tx;
+    chip.className = 'as-chip' + (n ? ' on' : '');
+  };
+  cbRaiz.addEventListener('change', () => { for (const h of hijos) h.checked = cbRaiz.checked; sync(); });
+  nodo.addEventListener('change', sync);
+  raiz.addEventListener('click', (ev) => { if (ev.target === cbRaiz) return; cuerpo.hidden = !cuerpo.hidden; fl.textContent = cuerpo.hidden ? '▸' : '▾'; });
+  nodo.append(raiz, cuerpo);
+  cont.append(nodo);
+  sync(); setInterval(() => { if (nodo.isConnected) sync(); }, 900);
+  return { nodo, refrescar: sync };
 }
 const RAZON_OFF = 'Deshabilitado por el administrador (se activa en Ajustes de Tomar pedidos)';
 /** Todos los tipos; el tercer valor es true si el administrador lo tiene apagado (se muestra deshabilitado). */
@@ -6151,6 +6185,11 @@ for (const b of $('f-mods-det').querySelectorAll('summary button')) b.addEventLi
       if (ev.target.closest('input')) return;
       ev.preventDefault();
       const cerrada = lista.classList.toggle('casc-cerrada'); fl.textContent = cerrada ? '▸' : '▾';
+    });
+    const raizCb = fila.querySelector('input[type="checkbox"]');
+    if (raizCb) raizCb.addEventListener('change', () => {   // marcar la raíz marca (o desmarca) todas las sucursales de golpe
+      for (const x of cajas()) if (x.checked !== raizCb.checked) { x.disabled = false; x.checked = raizCb.checked; x.dispatchEvent(new Event('change', { bubbles: true })); }
+      sync();
     });
     lista.addEventListener('change', sync);
     new MutationObserver(sync).observe(lista, { childList: true, subtree: true });
