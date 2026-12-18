@@ -731,6 +731,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
             if (cantidad > hay) throw fallo(`Solo hay ${redondo(hay, 3)} ${insumo['unidad']} de ${insumo['nombre']}. Haz un conteo si la existencia no es la correcta.`);
             await mover(tx, { nid, sid, insumo: Number(insumo['id']), tipo: 'merma', cantidad: -cantidad, costo: Number(insumo['costo']), motivo, nota: texto(d['nota'], 'La nota', 255), usuario: yo.id });
           });
+          req.resumenBitacora = `Registró una merma: ${cantidad} ${insumo['unidad']} de ${insumo['nombre']} (${MOTIVOS_MERMA[motivo]})`;
           reply.code(201);
           return { ok: true };
         }

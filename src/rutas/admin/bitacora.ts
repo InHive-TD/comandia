@@ -43,6 +43,58 @@ export async function rutasAdminBitacora(app: FastifyInstance): Promise<void> {
     return { ok: true, hay_mas: r.length > 100, registros: r.slice(0, 100).map((x) => ({ id: Number(x['id']), usuario_id: x['usuario_id'] === null ? null : Number(x['usuario_id']), usuario: x['usuario_nombre'], rol: x['rol'], sucursal: x['sucursal'], metodo: x['metodo'], ruta: x['ruta'], accion: x['accion'], entidad_id: x['entidad_id'], resumen: x['resumen'], estado: Number(x['estado']), ip: x['ip'], fecha: x['creado_en'] })) };
   });
 
+  /** Otros registros de consulta (solo lectura): movimientos de caja, agotados y apertura/cierre. */
+  app.get('/admin/registros', async (req) => {
+    const yo = await quienVe(req);
+    const q = req.query as Record<string, unknown>;
+    const nid = req.negocio.id;
+    const tipo = String(q['tipo'] ?? '');
+    const fecha = (v: unknown): string | null => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null);
+    const suc = yo.alcance !== null ? yo.alcance : entero(q['sucursal']);
+    const filtro = (col: string, sCol: string): { sql: string; par: unknown[] } => {
+      const c: string[] = []; const par: unknown[] = [];
+      if (suc > 0) { c.push(`${sCol} = ?`); par.push(suc); }
+      if (fecha(q['desde'])) { c.push(`${col} >= ?`); par.push(fecha(q['desde'])); }
+      if (fecha(q['hasta'])) { c.push(`${col} < ? + INTERVAL 1 DAY`); par.push(fecha(q['hasta'])); }
+      return { sql: c.length ? ' AND ' + c.join(' AND ') : '', par };
+    };
+    const TIPO_CAJA: Record<string, string> = { entrada: 'Entrada de dinero', salida: 'Salida de dinero (gasto)', retiro: 'Retiro', entrega: 'Entrega a caja general', recepcion: 'Recepción de caja', devolucion: 'Devolución al cliente' };
+    const dinero = (n: number): string => '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    type Reg = { fecha: string; titulo: string; detalle: string; quien: string | null; sucursal: string | null; signo?: number };
+    let reg: Reg[] = [];
+    if (tipo === 'caja') {
+      const f = filtro('m.creado_en', 't.sucursal_id');
+      const r = await filas(
+        `SELECT m.tipo, m.monto, m.motivo, m.creado_en, u.nombre AS quien, s.nombre AS sucursal
+           FROM caja_movimientos m JOIN caja_turnos t ON t.id = m.turno_id LEFT JOIN usuarios u ON u.id = m.creado_por LEFT JOIN sucursales s ON s.id = t.sucursal_id
+          WHERE m.negocio_id = ?${f.sql} ORDER BY m.id DESC LIMIT 200`, [nid, ...f.par]);
+      reg = r.map((x) => ({ fecha: String(x['creado_en']), titulo: `${TIPO_CAJA[String(x['tipo'])] ?? String(x['tipo'])} · ${dinero(Number(x['monto']))}`, detalle: String(x['motivo'] ?? ''), quien: (x['quien'] as string | null) ?? null, sucursal: (x['sucursal'] as string | null) ?? null, signo: ['entrada', 'recepcion'].includes(String(x['tipo'])) ? 1 : -1 }));
+    } else if (tipo === 'agotados') {
+      const f = filtro('g.marcado_en', 'g.sucursal_id');
+      const r = await filas(
+        `SELECT g.nombre, g.tipo, g.causa, g.insumos, g.marcado_en, g.reactivado_en, g.estado, u.nombre AS quien, i.nombre AS indico, s.nombre AS sucursal
+           FROM agotados_registro g LEFT JOIN usuarios u ON u.id = g.marcado_por LEFT JOIN usuarios i ON i.id = g.indicado_por LEFT JOIN sucursales s ON s.id = g.sucursal_id
+          WHERE g.negocio_id = ?${f.sql} ORDER BY g.id DESC LIMIT 200`, [nid, ...f.par]);
+      reg = r.map((x) => {
+        let ins: string[] = []; try { ins = x['insumos'] ? (JSON.parse(String(x['insumos'])) as string[]) : []; } catch { /* sin detalle */ }
+        const causa = x['causa'] === 'insumos' ? `Se acabó: ${ins.join(', ') || 'insumos'}${x['indico'] ? ` (lo indicó ${String(x['indico'])})` : ''}` : x['causa'] === 'solo_platillo' ? 'Solo se acabó el platillo' : x['estado'] === 'pendiente' ? 'Falta indicar qué se acabó' : 'No se indicó qué se acabó';
+        return { fecha: String(x['marcado_en']), titulo: `${String(x['nombre'])}${x['tipo'] === 'combo' ? ' (combo)' : ''} agotado`, detalle: causa + (x['reactivado_en'] ? ` · habilitado ${new Date(String(x['reactivado_en'])).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}` : ''), quien: (x['quien'] as string | null) ?? null, sucursal: (x['sucursal'] as string | null) ?? null };
+      });
+    } else if (tipo === 'jornada') {
+      const f = filtro('j.fecha', 'j.sucursal_id');
+      const r = await filas(
+        `SELECT j.apertura_en, j.apertura_ajustes, ua.nombre AS ap, j.cierre_en, j.cierre_contados, j.cierre_difs, j.cierre_valor, uc.nombre AS ci, s.nombre AS sucursal
+           FROM inv_jornadas j LEFT JOIN usuarios ua ON ua.id = j.apertura_por LEFT JOIN usuarios uc ON uc.id = j.cierre_por LEFT JOIN sucursales s ON s.id = j.sucursal_id
+          WHERE j.negocio_id = ?${f.sql} ORDER BY j.fecha DESC, j.id DESC LIMIT 100`, [nid, ...f.par]);
+      for (const x of r) {
+        if (x['cierre_en']) reg.push({ fecha: String(x['cierre_en']), titulo: 'Cierre de sucursal', detalle: `${Number(x['cierre_contados'])} insumos contados · ${Number(x['cierre_difs'])} con diferencia · ${dinero(Number(x['cierre_valor']))}`, quien: (x['ci'] as string | null) ?? null, sucursal: (x['sucursal'] as string | null) ?? null });
+        if (x['apertura_en']) reg.push({ fecha: String(x['apertura_en']), titulo: 'Apertura de sucursal', detalle: Number(x['apertura_ajustes']) ? `${Number(x['apertura_ajustes'])} ajustes al confirmar` : 'Sin ajustes', quien: (x['ap'] as string | null) ?? null, sucursal: (x['sucursal'] as string | null) ?? null });
+      }
+      reg.sort((a2, b2) => b2.fecha.localeCompare(a2.fecha));
+    } else throw new ErrorHttp(400, 'validacion', 'Ese registro no existe.');
+    return { ok: true, registros: reg };
+  });
+
   app.get('/admin/bitacora/usuarios', async (req) => {
     const yo = await quienVe(req);
     const r = await filas(

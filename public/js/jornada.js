@@ -170,7 +170,8 @@ $('jr-ir-ajustes').addEventListener('click', () => $('btn-jornada-ajustes').clic
 $('ja-cerrar').addEventListener('click', () => dlgJa.close());
 
 /* ------------------------------------------------------------------ Registro de actividad (solo lectura) */
-const bt = { ultimo: null, listo: false };
+const bt = { ultimo: null, listo: false, tab: 'cambios' };
+const BT_AYUDA = { cambios: 'Todo lo que hacen las personas en el sistema. Los registros no se pueden editar ni borrar.', caja: 'Dinero que entra y sale de la caja: gastos, retiros, entregas y devoluciones, con quién lo hizo.', agotados: 'Lo que se agotó, quién lo marcó y qué se acabó.', jornada: 'Cuándo y quién abrió y cerró cada sucursal, y qué diferencias hubo en el conteo.' };
 const ROLES_TXT = { admin: 'Administrador', gerente: 'Gerente', caja: 'Caja', mesero: 'Mesero', taquero: 'Cocina' };
 function btFila(r) {
   const f = el('div', 'jr-bt');
@@ -180,8 +181,30 @@ function btFila(r) {
   f.append(t);
   return f;
 }
+function btOtraFila(r) {
+  const f = el('div', 'jr-bt');
+  f.append(el('span', 'ayuda', new Date(String(r.fecha).replace(' ', 'T')).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })));
+  const t = el('span', ''); const tit = el('b', '', r.titulo); if (r.signo) tit.style.color = r.signo > 0 ? 'var(--text-success, #0a6b4e)' : 'var(--text-danger, #a32d2d)';
+  t.append(tit, el('span', 'ayuda', ' · ' + [r.quien, r.sucursal].filter(Boolean).join(' · ')));
+  if (r.detalle) t.append(el('br'), el('span', '', r.detalle));
+  f.append(t); return f;
+}
 async function btCargar(mas = false) {
   $('bt-error').textContent = '';
+  if (bt.tab !== 'cambios') {
+    const p = new URLSearchParams({ tipo: bt.tab });
+    if ($('bt-sucursal').value) p.set('sucursal', $('bt-sucursal').value);
+    if ($('bt-desde').value) p.set('desde', $('bt-desde').value);
+    if ($('bt-hasta').value) p.set('hasta', $('bt-hasta').value);
+    try {
+      const r = await pedir(API + 'admin/registros.php?' + p);
+      const lista = $('bt-lista'); lista.replaceChildren();
+      if (!r.registros.length) lista.append(el('p', 'ayuda', 'Sin registros con esos filtros.'));
+      for (const x of r.registros) lista.append(btOtraFila(x));
+      $('bt-mas').hidden = true;
+    } catch (e) { $('bt-error').textContent = e.message; }
+    return;
+  }
   const p = new URLSearchParams();
   if ($('bt-usuario').value) p.set('usuario', $('bt-usuario').value);
   if ($('bt-sucursal').value) p.set('sucursal', $('bt-sucursal').value);
@@ -215,6 +238,13 @@ async function btIniciar() {
   } catch { /* el filtro queda con "Todas" */ }
   await btCargar();
 }
+for (const b of document.querySelectorAll('#bt-tabs [data-bt]')) b.addEventListener('click', () => {
+  bt.tab = b.dataset.bt;
+  for (const x of document.querySelectorAll('#bt-tabs [data-bt]')) x.classList.toggle('activo', x === b);
+  $('bt-usuario-fila').hidden = $('bt-q-fila').hidden = bt.tab !== 'cambios';
+  $('bt-ayuda').firstChild.textContent = BT_AYUDA[bt.tab] + ' ';
+  btCargar();
+});
 for (const id of ['bt-usuario', 'bt-sucursal', 'bt-desde', 'bt-hasta']) $(id).addEventListener('change', () => btCargar());
 $('bt-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') btCargar(); });
 $('bt-mas').addEventListener('click', () => btCargar(true));

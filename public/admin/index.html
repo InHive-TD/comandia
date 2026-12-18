@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181400">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181405">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -155,7 +155,7 @@
           </div>
         </div>
         <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios<span class="info-i" title="Las personas que usan el sistema, su rol (administrador, gerente, mesero, caja, cocina) y sus permisos adicionales.">ⓘ</span></button>
-        <button id="btn-bitacora" data-titulo="Registro de actividad" class="btn nav-ico i-control" type="button">Registro de actividad<span class="info-i" title="Registro de todo lo que se hace en el sistema: quién, cuándo y qué cambió. No se puede editar ni borrar.">ⓘ</span></button>
+        <button id="btn-bitacora" data-titulo="Registros" class="btn nav-ico i-control" type="button">Registros<span class="info-i" title="Registros de consulta: cambios del sistema (quién, cuándo y qué cambió), movimientos de caja, agotados y apertura y cierre. No se pueden editar ni borrar.">ⓘ</span></button>
         <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación<span class="info-i" title="Datos fiscales de la empresa para facturar.">ⓘ</span></button>
         <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia<span class="info-i" title="Logo, colores y estilo de tu página de pedidos.">ⓘ</span></button>
         <button id="btn-carga-completa" data-titulo="Importación inicial" class="btn nav-ico i-control" type="button" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos">Importación inicial<span class="info-i" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos.">ⓘ</span></button>
@@ -826,13 +826,19 @@
 
   <dialog id="dlg-bitacora" class="pagina">
     <div class="formulario dialogo">
-      <p class="ayuda">Todo lo que hacen las personas en el sistema. Los registros no se pueden editar ni borrar. <span id="bt-integridad"></span></p>
+      <div id="bt-tabs" class="inv-tabs" role="tablist">
+        <button class="btn chico activo" data-bt="cambios" type="button">Cambios del sistema</button>
+        <button class="btn chico" data-bt="caja" type="button">Movimientos de caja</button>
+        <button class="btn chico" data-bt="agotados" type="button">Agotados</button>
+        <button class="btn chico" data-bt="jornada" type="button">Apertura y cierre</button>
+      </div>
+      <p id="bt-ayuda" class="ayuda">Todo lo que hacen las personas en el sistema. Los registros no se pueden editar ni borrar. <span id="bt-integridad"></span></p>
       <div class="jr-barra">
-        <label>Persona <select id="bt-usuario"><option value="">Todas</option></select></label>
+        <label id="bt-usuario-fila">Persona <select id="bt-usuario"><option value="">Todas</option></select></label>
         <label id="bt-suc-fila" hidden>Sucursal <select id="bt-sucursal"><option value="">Todas</option></select></label>
         <label>Desde <input id="bt-desde" type="date"></label>
         <label>Hasta <input id="bt-hasta" type="date"></label>
-        <label>Buscar <input id="bt-q" type="search" maxlength="60" placeholder="acción o texto"></label>
+        <label id="bt-q-fila">Buscar <input id="bt-q" type="search" maxlength="60" placeholder="acción o texto"></label>
       </div>
       <div id="bt-lista" class="jr-lista"></div>
       <div class="jr-acciones"><button id="bt-mas" class="btn chico" type="button" hidden>Ver más</button></div>
@@ -1452,7 +1458,7 @@
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612181400"></script>
   <script src="../js/inventario.js?v=202612181400"></script>
-  <script src="../js/jornada.js?v=202612181320"></script>
+  <script src="../js/jornada.js?v=202612181405"></script>
   <script src="../js/recetas.js?v=202612181400"></script>
   <script src="../js/cocina-apariencia.js?v=202612181321"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
