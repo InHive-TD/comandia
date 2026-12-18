@@ -2068,3 +2068,8 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ap-esq-col { display: grid; gap: 5px; align-content: start; background: rgba(0,0,0,.04); border-radius: 8px; padding: 4px; min-height: 40px; }
 .ap-esq-tit { display: block; font-size: .72rem; font-weight: 600; color: #fff; padding: 2px 6px; border-radius: 6px; }
 .ap-mini { display: block; height: 34px; }
+
+/* Ventanas de Cocina (Agotados, Preparar, Resurtir…): ✕ arriba a la izquierda, fija al desplazar */
+.ce-cab { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 6; background: var(--color-tarjeta, #fff); padding: 8px 0; margin-bottom: 6px; border-bottom: 1px solid var(--color-borde); }
+.ce-cab h2 { margin: 0; font-size: 1.25rem; }
+.ce-cab .btn-x { padding: 6px 12px; min-width: 40px; min-height: 40px; line-height: 1; font-weight: 700; flex: none; }

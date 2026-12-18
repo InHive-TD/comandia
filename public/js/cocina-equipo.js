@@ -7,13 +7,16 @@
   const u = (x) => UN[x] || x;
   let yaMontado = false, estado = null;
 
+  /** Ventana a pantalla completa con la ✕ arriba a la izquierda (como el resto del sistema) y el título al lado. */
   function dialogo(id, titulo) {
     let d = document.getElementById(id);
     if (!d) {
       d = h('dialog', 'pagina'); d.id = id;
-      const f = h('div', 'formulario dialogo'); f.append(h('h2', '', titulo), h('div', 'ce-cuerpo'), h('p', 'msg-error ce-error'));
-      const ac = h('div', 'acciones-dialogo'); const c = h('button', 'btn', 'Cerrar'); c.type = 'button'; c.addEventListener('click', () => d.close()); ac.append(c);
-      f.append(ac); d.append(f); document.body.append(d);
+      const f = h('div', 'formulario dialogo');
+      const cab = h('div', 'ce-cab'); const x = h('button', 'btn btn-x', '✕'); x.type = 'button'; x.title = 'Cerrar'; x.setAttribute('aria-label', 'Cerrar'); x.addEventListener('click', () => d.close());
+      cab.append(x, h('h2', '', titulo));
+      f.append(cab, h('div', 'ce-cuerpo'), h('p', 'msg-error ce-error'));
+      d.append(f); document.body.append(d);
     }
     return d;
   }
@@ -167,7 +170,7 @@
     const lista = document.querySelector('#menu-principal .menu-lista'); if (!lista) return;
     for (const n of lista.querySelectorAll('[data-ce]')) n.remove();
     if (!estado) return;
-    const ancla = [...lista.children].find((n) => n.getAttribute && n.getAttribute('aria-current') === 'page') || lista.firstChild;
+    const ancla = lista.firstElementChild;   // siempre en el mismo lugar (después del primer botón), sea cual sea la pantalla
     const nuevos = [];
     const item = (clase, texto, fn, id) => { const a = h('button', 'btn nav-ico ' + clase, texto); a.dataset.ce = id || '1'; a.type = 'button'; a.addEventListener('click', fn); a.title = texto; nuevos.push(a); };
     const P = window.CocinaPantallas || {};
