@@ -2250,7 +2250,7 @@ function ptPoblar() {
 }
 $('pt-ambitos').addEventListener('change', (ev) => {
   if (ev.target.dataset.d === undefined) return;
-  if (ptSeleccion().length === 0) { ev.target.checked = true; avisar('Deja al menos un destino seleccionado.', true); return; }
+  if (ptSeleccion().length === 0) ambitoPorDefecto('pt-ambitos', 'd');   // si quitas todo, queda «Toda la empresa» (o la primera sucursal)
   const campos = (({ s, ...r }) => JSON.stringify(r))(JSON.parse(ptSnap()));
   const base = (({ s, ...r }) => JSON.stringify(r))(JSON.parse(ptBase));
   if (campos === base) ptMostrarDelPrimero(); else acActualizar();   // con valores escritos, se aplicarán a todo lo marcado
@@ -2486,6 +2486,12 @@ function grupoPlegable(fila, sub, hijos, alCambiar) {
   return sincronizar;
 }
 /** Lista «¿Para quién?» en cascada estándar: un grupo (todas las sucursales / toda la empresa) que se expande en sus destinos. `atributo` es el data-* de cada casilla (d, v). */
+/** Si «¿Para quién?» se queda sin ningún destino, vuelve al valor por defecto: «Toda la empresa» (o la primera sucursal si no hay empresa), sin avisos. */
+function ambitoPorDefecto(contId, atributo) {
+  const x = document.querySelector(`#${contId} input[data-${atributo}]`);
+  if (!x || x.checked) return;
+  if (x.dataset.grupo) x.checked = true; else x.click();
+}
 function ambitoArbol(cont, opciones, marcar, atributo, titulo = 'Todas las sucursales') {
   if (opciones.length && opciones[0][0] === 'general') return ambitoCascadaEmpresa(cont, opciones, marcar, atributo);
   const a = arbolSel({ grupos: [{ id: '*', nombre: titulo, hijos: opciones.map(([v, tx]) => ({ id: v, nombre: tx, marcado: marcar.includes(v) })) }], dato: atributo, abierto: false });
@@ -2773,7 +2779,7 @@ function ctPintar() {
 }
 $('ct-ambitos').addEventListener('change', (ev) => {
   if (ev.target.dataset.v === undefined) return;
-  if (ctSeleccion().length === 0) { ev.target.checked = true; avisar('Deja al menos un destino seleccionado.', true); return; }
+  if (ctSeleccion().length === 0) ambitoPorDefecto('ct-ambitos', 'v');   // si quitas todo, queda «Toda la empresa» (o la primera sucursal)
   const sinA = (s) => (({ a, ...r }) => JSON.stringify(r))(JSON.parse(s));
   if (sinA(ctSnap()) === sinA(ctBase)) ctPintar();      // sin cambios escritos: muestra lo del primero marcado
   else { ctSincronizarPrincipal(); acActualizar(); }    // con cambios escritos: se aplicarán a todo lo marcado
@@ -2854,7 +2860,7 @@ function pgPintar() {
 }
 $('pg-ambitos').addEventListener('change', (ev) => {
   if (ev.target.dataset.v === undefined) return;
-  if (pgSeleccion().length === 0) { ev.target.checked = true; avisar('Deja al menos un destino seleccionado.', true); return; }
+  if (pgSeleccion().length === 0) ambitoPorDefecto('pg-ambitos', 'v');   // si quitas todo, queda «Toda la empresa» (o la primera sucursal)
   const campos = (JSON.parse(pgSnap()).a, (({ a, ...r }) => JSON.stringify(r))(JSON.parse(pgSnap())));
   const baseCampos = (({ a, ...r }) => JSON.stringify(r))(JSON.parse(pgBase));
   if (campos === baseCampos) pgPintar();      // sin cambios escritos: muestra los datos del primero marcado
@@ -4219,7 +4225,7 @@ async function guardarCaja() {
 PAG['dlg-caja'] = { sucio: cjSucio, guardar: guardarCaja };
 $('cj-ambitos').addEventListener('change', (ev) => {
   if (ev.target.dataset.d === undefined) return;
-  if (cjSeleccion().length === 0) { ev.target.checked = true; avisar('Deja al menos un destino seleccionado.', true); return; }
+  if (cjSeleccion().length === 0) ambitoPorDefecto('cj-ambitos', 'd');   // si quitas todo, queda «Toda la empresa» (o la primera sucursal)
   const sin = (j) => { const o = JSON.parse(j); return JSON.stringify(o.c); };
   if (sin(cjSnap()) === sin(cjBase)) cjMostrarDelPrimero(); else acActualizar();
 });
