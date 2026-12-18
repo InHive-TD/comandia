@@ -2028,3 +2028,26 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ct-sub[hidden] { display: none !important; }
 
 .ui-opciones.apagado { opacity: .55; }
+
+/* Tarjetas de sección: cada bloque de una página de ajustes va en su propia tarjeta con título, divisor y cuerpo */
+.sec { border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-fondo, #fff); overflow: hidden; margin-top: 12px; }
+.sec-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
+.sec-tit h3 { margin: 0; font-size: 1rem; }
+.sec-sub { margin: 2px 0 0; font-size: .85rem; color: var(--color-suave, #666); }
+.sec-cab + .sec-cuerpo { border-top: 1px solid var(--color-borde); }
+.sec-cuerpo { padding: 14px 16px; display: grid; gap: 12px; }
+.sec-cuerpo[hidden], .sec > .lote-lista { margin: 0; }
+.sec > .lote-lista { padding: 8px 12px; }
+.sec-switch { flex: none; }
+/* Cuentas de transferencia */
+.cuentas { display: grid; gap: 10px; }
+.cuenta { border: 1px solid var(--color-borde); border-radius: 10px; overflow: hidden; }
+.cuenta-cab { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(0,0,0,.03); cursor: pointer; }
+.cuenta-nombre { flex: 1 1 140px; min-width: 0; font-weight: 600; }
+.cuenta-resumen { flex: 2 1 120px; min-width: 0; font-size: .82rem; color: var(--color-suave, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cuenta-primera { flex: none; font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: #e6f4ea; color: #1e6b34; }
+.cuenta-primera[hidden], .cuenta-cuerpo[hidden], .cuenta-quitar[hidden] { display: none; }
+.cuenta-cuerpo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; padding: 12px; border-top: 1px solid var(--color-borde); }
+.cuenta-campo { display: grid; gap: 4px; font-size: .85rem; }
+.cuenta-donde { grid-column: 1 / -1; }
+@media (max-width: 560px) { .cuenta-cuerpo { grid-template-columns: 1fr; } }

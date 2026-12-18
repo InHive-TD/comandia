@@ -16,9 +16,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/estilos.css?v=1795842000">
-  <link rel="stylesheet" href="css/admin.css?v=202612171654">
-  <link rel="stylesheet" href="css/pedidos.css?v=202612171556">
-  <link rel="stylesheet" href="css/cliente.css?v=202612181239">
+  <link rel="stylesheet" href="css/admin.css?v=202612181307">
+  <link rel="stylesheet" href="css/pedidos.css?v=202612181306">
+  <link rel="stylesheet" href="css/cliente.css?v=202612181306">
   <link rel="stylesheet" href="css/plano.css?v=202612131100">
   <link rel="stylesheet" href="api/tema.php">
 </head>
@@ -189,15 +189,7 @@
     </section>
     <section id="transferencias" class="transferencia" aria-label="Pago por transferencia">
       <strong class="transf-titulo">📲 Pagar por transferencia</strong>
-      <div class="transf-fila">
-        <div class="transf-texto">
-          <span class="transf-etq">Clave interbancaria (CLABE)</span>
-          <code id="clabe" class="clabe"></code>
-        </div>
-        <button id="clabe-copiar" class="btn" type="button">Copiar</button>
-      </div>
-      <span id="transf-benef" class="transf-dato" hidden><b>Beneficiario:</b> <span></span></span>
-      <span id="transf-inst" class="transf-dato" hidden><b>Institución:</b> <span></span></span>
+      <div id="transf-cuentas" class="transf-cuentas"></div>
       <form id="concepto-form" class="transf-buscar" autocomplete="off">
         <label for="concepto-numero" class="transf-etq">Concepto: escribe tu número de pedido</label>
         <div class="transf-fila">
@@ -350,9 +342,9 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="js/comun.js?v=202612171648"></script>
+  <script src="js/comun.js?v=202612181306"></script>
   <script src="js/eventos.js?v=1795557467"></script>
   <script src="js/selectorMesa.js?v=202612131100"></script>
-  <script src="js/cliente.js?v=202612181239"></script>
+  <script src="js/cliente.js?v=202612181306"></script>
 </body>
 </html>

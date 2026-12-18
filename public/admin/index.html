@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181252">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181307">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -845,28 +845,25 @@
     <div class="formulario dialogo">
             <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cliente" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cliente ↗</a></div>
       <h2>Datos de pago</h2>
-      <p class="ayuda">Es lo que el cliente ve en la pestaña <strong>Pagar</strong>: la clave interbancaria (CLABE), el beneficiario y la institución. Cada sucursal puede tener los suyos; si no, usa los de la empresa.</p>
-      <div id="pg-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
+      <p class="ayuda">Es lo que el cliente ve en la pestaña <strong>Pagar</strong>. Cada sucursal puede tener sus cuentas; si no, usa las de la empresa.</p>
+      <div class="sec">
+        <div id="pg-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
+      </div>
       <select id="pg-ambito" hidden></select>
-      <label class="switch" id="pg-activo-fila">
-        <input id="pg-activo" type="checkbox" checked><span class="slider"></span><span>Aceptar pagos por transferencia</span>
-      </label>
-      <p id="pg-activo-nota" class="ayuda" hidden></p>
-      <div id="pg-campos">
-      <p id="pg-nota" class="ayuda" hidden></p>
-      <label>Clave interbancaria (CLABE, 18 dígitos)
-        <input id="pg-clabe" type="text" inputmode="numeric" maxlength="24" autocomplete="off" placeholder="18 dígitos">
-      </label>
-      <label>Beneficiario
-        <input id="pg-benef" type="text" maxlength="80" autocomplete="off" placeholder="Nombre de quien recibe">
-      </label>
-      <label>Institución
-        <input id="pg-inst" type="text" maxlength="80" autocomplete="off" placeholder="Ej. BBVA, Mercado Pago W">
-      </label>
+      <div class="sec">
+        <div class="sec-cab">
+          <div class="sec-tit"><h3>Pago por transferencia</h3><p class="sec-sub">Las cuentas donde tus clientes pueden depositarte.</p></div>
+          <label class="switch sec-switch" id="pg-activo-fila" title="Aceptar pagos por transferencia"><input id="pg-activo" type="checkbox" checked aria-label="Aceptar pagos por transferencia"><span class="slider"></span></label>
+        </div>
+        <div id="pg-campos" class="sec-cuerpo">
+          <p id="pg-activo-nota" class="ayuda" hidden></p>
+          <p id="pg-nota" class="ayuda" hidden></p>
+          <div id="pg-cuentas" class="cuentas"></div>
+          <div><button id="pg-agregar" class="btn" type="button">＋ Agregar otra cuenta</button> <span class="tip" tabindex="0" data-tip="El cliente ve todas las cuentas en la pestaña Pagar, con un botón para copiar cada una. La primera aparece primero. Hasta 5 cuentas.">i</span></div>
+        </div>
       </div>
       <p id="pg-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo">
-        <button id="pg-quitar" class="btn peligro" type="button" hidden>Quitar los de esta sucursal</button>
         <button id="pg-cerrar" class="btn" type="button">Cerrar</button>
       </div>
     </div>
@@ -1432,7 +1429,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612171648"></script>
+  <script src="../js/comun.js?v=202612181306"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1440,11 +1437,11 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612181252"></script>
+  <script src="../js/admin.js?v=202612181307"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/inventario.js?v=202612171626"></script>
-  <script src="../js/jornada.js?v=202612171649"></script>
-  <script src="../js/recetas.js?v=202612181235"></script>
+  <script src="../js/jornada.js?v=202612181306"></script>
+  <script src="../js/recetas.js?v=202612181306"></script>
   <script src="../js/cocina-apariencia.js?v=202612140847"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>

@@ -217,3 +217,8 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
   #vista-pedido.ui-panel .cats { grid-column: 1 !important; grid-row: auto !important; padding-top: 14px; }
   #vista-pedido.ui-panel #productos { grid-column: 2 !important; grid-row: auto !important; margin-top: 0; }
 }
+
+.transf-cuentas { display: grid; gap: 10px; }
+.transf-cuenta { display: grid; gap: 6px; padding: 10px 0; border-top: 1px dashed var(--color-borde); }
+.transf-cuenta:first-child { border-top: 0; padding-top: 0; }
+.transf-nombre { font-size: 1rem; }

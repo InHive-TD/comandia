@@ -4,7 +4,9 @@
  *   `cliente_modalidades`  / `cliente_modalidades@<sid>`  → JSON ["aqui","llevar","recoger"]: qué botones de tipo de pedido existen
  *   `cliente_envio`        / `cliente_envio@<sid>`        → costo fijo de envío a domicilio (número; por defecto 0)
  *   `cliente_mixto`        / `cliente_mixto@<sid>`        → "1"/"0": ¿puede elegir plato por plato (uno aquí y otro para llevar)?
- *   `cliente_pago`         / `cliente_pago@<sid>`         → JSON { clabe, beneficiario, institucion }: datos de la pestaña "Pagar"
+ *   `cliente_cuentas`                                      → JSON [{ id, tipo, nombre, numero, beneficiario, institucion, para }]: cuentas de la pestaña "Pagar";
+ *                                                           `para` = "todas" (toda la empresa) o la lista de ids de sucursal donde se muestra.
+ *                                                           (Antes: `cliente_pago` / `cliente_pago@<sid>` con una sola cuenta; se leen mientras no exista `cliente_cuentas`.)
  *   `cliente_mesa`         / `cliente_mesa@<sid>`         → "no" | "opcional" | "obligatoria": ¿pide la mesa en pedidos para comer aquí?
  *                                                           (obligatoria = el nombre pasa a ser opcional). Por defecto: no.
  *   `cliente_transferencia` / `cliente_transferencia@<sid>` → "1"/"0": ¿la empresa acepta pago por transferencia? Si el dueño la apaga
@@ -22,12 +24,17 @@ export const TIPOS_POR_DEFECTO = ['aqui', 'llevar', 'recoger'];
 export const MODOS_MESA = ['no', 'opcional', 'obligatoria'] as const;
 export type ModoMesa = (typeof MODOS_MESA)[number];
 
-export interface PagoCliente { clabe: string; beneficiario: string; institucion: string }
+export const TIPOS_CUENTA = ['clabe', 'tarjeta', 'cuenta'] as const;
+export type TipoCuenta = (typeof TIPOS_CUENTA)[number];
+/** Una cuenta para recibir transferencias: la empresa (o la sucursal) puede tener varias. */
+export interface CuentaPago { id: string; tipo: TipoCuenta; nombre: string; numero: string; beneficiario: string; institucion: string; para: 'todas' | number[] }
+export type PagoCliente = CuentaPago[];
+export const MAX_CUENTAS = 5;
 
 export interface ConfigCliente {
   modalidades: string[];
   mixto: boolean;
-  pago: PagoCliente | null;
+  pago: PagoPublico[] | null;
   transferencia: boolean;
   mesa: ModoMesa;
   envio: number;
@@ -39,7 +46,6 @@ export interface ConfigCliente {
 export interface NivelCliente {
   modalidades: string[] | null;
   mixto: boolean | null;
-  pago: PagoCliente | null;
   transferencia: boolean | null;
   mesa: ModoMesa | null;
   envio: number | null;
@@ -49,7 +55,7 @@ export interface NivelCliente {
 export type AjustesCliente = Map<string, string>;
 
 export async function cargarAjustesCliente(negocioId: number): Promise<AjustesCliente> {
-  const r = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND (clave LIKE 'cliente\\_modalidades%' OR clave LIKE 'cliente\\_mixto%' OR clave LIKE 'cliente\\_pago%' OR clave LIKE 'cliente\\_transferencia%' OR clave LIKE 'cliente\\_mesa%' OR clave LIKE 'cliente\\_envio%')", [negocioId]);
+  const r = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND (clave LIKE 'cliente\\_modalidades%' OR clave LIKE 'cliente\\_mixto%' OR clave LIKE 'cliente\\_pago%' OR clave = 'cliente_cuentas' OR clave LIKE 'cliente\\_transferencia%' OR clave LIKE 'cliente\\_mesa%' OR clave LIKE 'cliente\\_envio%')", [negocioId]);
   return new Map(r.map((f) => [String(f['clave']), String(f['valor'] ?? '')]));
 }
 
@@ -69,14 +75,47 @@ export function leerEnvio(v: string | undefined): number | null {
   return Number.isFinite(x) && x >= 0 ? Math.min(9999, Math.round(x * 100) / 100) : null;
 }
 
-function leerPago(v: string | undefined): PagoCliente | null {
-  if (v === undefined) return null;
+/** Lo que ve el cliente de cada cuenta. */
+export type PagoPublico = Pick<CuentaPago, 'id' | 'tipo' | 'nombre' | 'numero' | 'beneficiario' | 'institucion'>;
+
+function limpiarCuenta(c: Record<string, unknown>, id: string, para: CuentaPago['para']): CuentaPago | null {
+  const numero = String(c['numero'] ?? '').replace(/\D+/g, '');
+  if (numero === '') return null;
+  const tipo = TIPOS_CUENTA.find((t) => t === c['tipo']) ?? 'clabe';
+  return { id, tipo, nombre: String(c['nombre'] ?? '').trim(), numero, beneficiario: String(c['beneficiario'] ?? '').trim(), institucion: String(c['institucion'] ?? '').trim(), para };
+}
+
+/** Todas las cuentas de la empresa (las de `cliente_cuentas`; si aún no existe, las del formato anterior). */
+export function leerCuentas(a: AjustesCliente): CuentaPago[] {
+  const crudo = a.get('cliente_cuentas');
+  const salida: CuentaPago[] = [];
   try {
-    const o = JSON.parse(v) as Record<string, unknown>;
-    const clabe = String(o['clabe'] ?? '').replace(/\D+/g, '');
-    if (clabe === '') return null;
-    return { clabe, beneficiario: String(o['beneficiario'] ?? '').trim(), institucion: String(o['institucion'] ?? '').trim() };
-  } catch { return null; }
+    if (crudo !== undefined) {
+      const lista: unknown = JSON.parse(crudo);
+      if (Array.isArray(lista)) {
+        for (const c of lista as Record<string, unknown>[]) {
+          const para = c['para'] === 'todas' || !Array.isArray(c['para']) ? 'todas' : (c['para'] as unknown[]).map(Number).filter((n) => Number.isFinite(n));
+          const k = limpiarCuenta(c, String(c['id'] ?? ''), para);
+          if (k && k.id) salida.push(k);
+        }
+      }
+      return salida.slice(0, MAX_CUENTAS);
+    }
+    for (const [clave, valor] of a) {
+      if (clave !== 'cliente_pago' && !clave.startsWith('cliente_pago@')) continue;
+      const o = JSON.parse(valor) as Record<string, unknown>;
+      const sid = clave === 'cliente_pago' ? null : Number(clave.slice('cliente_pago@'.length));
+      const k = limpiarCuenta({ tipo: 'clabe', numero: o['clabe'], beneficiario: o['beneficiario'], institucion: o['institucion'] }, sid === null ? 'previa-empresa' : `previa-${sid}`, sid === null ? 'todas' : [sid]);
+      if (k) salida.push(k);
+    }
+  } catch { /* datos dañados: sin cuentas */ }
+  return salida.slice(0, MAX_CUENTAS);
+}
+
+/** Las cuentas que ve el cliente de una sucursal (null si no tiene ninguna). */
+export function cuentasDeSucursal(a: AjustesCliente, sucursalId: number): PagoPublico[] | null {
+  const v = leerCuentas(a).filter((c) => c.para === 'todas' || c.para.includes(sucursalId)).map(({ id, tipo, nombre, numero, beneficiario, institucion }) => ({ id, tipo, nombre, numero, beneficiario, institucion }));
+  return v.length ? v : null;
 }
 
 /** Valores propios de un nivel: sucursal = id, empresa = null. */
@@ -86,7 +125,6 @@ export function nivelCliente(a: AjustesCliente, sucursalId: number | null): Nive
   return {
     modalidades: leerModalidades(a.get(`cliente_modalidades${sufijo}`)),
     mixto: mixto === undefined ? null : mixto !== '0',
-    pago: leerPago(a.get(`cliente_pago${sufijo}`)),
     mesa: MODOS_MESA.find((m) => m === a.get(`cliente_mesa${sufijo}`)) ?? null,
     transferencia: a.get(`cliente_transferencia${sufijo}`) === undefined ? null : a.get(`cliente_transferencia${sufijo}`) !== '0',
     envio: leerEnvio(a.get(`cliente_envio${sufijo}`)),
@@ -102,7 +140,7 @@ export function configEfectiva(a: AjustesCliente, sucursalId: number): ConfigCli
   // "Uno aquí y otro para llevar" necesita que existan los dos tipos
   const mixto = (s.mixto ?? g.mixto ?? false) && modalidades.includes('aqui') && modalidades.includes('llevar');
   // Transferencia: deben permitirla la empresa Y la sucursal (por defecto NO: la empresa debe activarla; los negocios anteriores a la versión nueva ya quedan con ella activada)
-  return { modalidades, mixto, pago: s.pago ?? g.pago, transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0 };
+  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0 };
 }
 
 export async function configClienteDe(negocioId: number, sucursalId: number): Promise<ConfigCliente> {

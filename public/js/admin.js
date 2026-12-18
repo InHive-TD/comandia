@@ -2841,11 +2841,7 @@ function pgPintar() {
   pgSincronizarPrincipal();
   const v = $('pg-ambito').value;
   const suc = cfgCliente.sucursales.find((s) => String(s.id) === v);
-  const propio = v === 'general' ? cfgCliente.general.pago : suc.propio.pago;
-  const mostrado = propio || (suc && suc.efectivo.pago) || null;
-  $('pg-clabe').value = mostrado ? mostrado.clabe : '';
-  $('pg-benef').value = mostrado ? mostrado.beneficiario : '';
-  $('pg-inst').value = mostrado ? mostrado.institucion : '';
+  pgCuentasPintar(cfgCliente.cuentas || []);
   // ¿Se acepta transferencia? El gerente no puede encenderla si el dueño la apagó para toda la empresa
   const generalOk = cfgCliente.general.transferencia === true;
   $('pg-activo').checked = v === 'general' ? generalOk : (generalOk && suc.propio.transferencia !== false);
@@ -2853,50 +2849,123 @@ function pgPintar() {
   $('pg-activo-nota').hidden = !($('pg-activo').disabled || (v !== 'general' && !generalOk));
   $('pg-activo-nota').textContent = !generalOk ? 'El pago por transferencia no está activado en toda la empresa.' + (cfgCliente.puede_general ? ' Actívalo en «Toda la empresa» para poder usarlo en una sucursal.' : ' Solo el dueño puede activarlo.') : '';
   $('pg-campos').hidden = !$('pg-activo').checked;
-  $('pg-quitar').hidden = !pgSeleccion().some((x) => x !== 'general' && (cfgCliente.sucursales.find((s) => String(s.id) === x) || {}).propio?.pago);
-  $('pg-nota').hidden = !(suc && !propio);
   pgBase = pgSnap(); acActualizar();
-  $('pg-nota').textContent = suc && !propio ? (mostrado ? 'Esta sucursal usa los datos de la empresa. Al guardar, tendrá los suyos.' : 'Esta sucursal todavía no tiene datos de pago: el cliente ve «paga en caja».') : '';
 }
 $('pg-ambitos').addEventListener('change', (ev) => {
   if (ev.target.dataset.v === undefined) return;
   if (pgSeleccion().length === 0) ambitoPorDefecto('pg-ambitos', 'v');   // si quitas todo, queda «Toda la empresa» (o la primera sucursal)
-  const campos = (JSON.parse(pgSnap()).a, (({ a, ...r }) => JSON.stringify(r))(JSON.parse(pgSnap())));
-  const baseCampos = (({ a, ...r }) => JSON.stringify(r))(JSON.parse(pgBase));
-  if (campos === baseCampos) pgPintar();      // sin cambios escritos: muestra los datos del primero marcado
-  else { pgSincronizarPrincipal(); acActualizar(); }   // con cambios escritos: se aplicarán a todo lo marcado
-  $('pg-ambito').dispatchEvent(new Event('change'));
+  const cambiosEscritos = pgCuentasCambiaron() || $('pg-activo').checked !== JSON.parse(pgBase).t;
+  if (!cambiosEscritos) pgPintar();      // sin cambios escritos: muestra el estado del primero marcado
+  else { pgSincronizarPrincipal(); acActualizar(); }
 });
 $('pg-activo').addEventListener('change', () => { $('pg-campos').hidden = !$('pg-activo').checked; acActualizar(); });
-for (const id of ['pg-clabe', 'pg-benef', 'pg-inst']) $(id).addEventListener('input', acActualizar);
+/* Cuentas de transferencia: tarjetas plegables con nombre propio (hasta 5) */
+const TIPOS_CUENTA_UI = [['clabe', 'CLABE (18 dígitos)', '18 dígitos', 18], ['tarjeta', 'Tarjeta (16 dígitos)', '16 dígitos', 16], ['cuenta', 'Número de cuenta', 'De 6 a 20 dígitos', 20]];
+const MAX_CUENTAS_UI = 5;
+const pgParaLeer = (c) => {
+  const cajas = [...c.querySelectorAll('input[data-p]')];
+  if (!cajas.length) return c._para;                                   // gerente: no puede cambiarlo
+  const sucs = cajas.filter((x) => x.dataset.p !== 'general');
+  if (cajas.some((x) => x.dataset.p === 'general' && x.checked) && sucs.every((x) => x.checked)) return 'todas';   // «Toda la empresa» = todas marcadas
+  return sucs.filter((x) => x.checked).map((x) => Number(x.dataset.p));
+};
+const pgCuentasLeer = () => [...document.querySelectorAll('#pg-cuentas .cuenta')].map((c) => ({
+  id: c.dataset.id || undefined, para: pgParaLeer(c),
+  tipo: c.querySelector('[data-f="tipo"]').value, nombre: c.querySelector('[data-f="nombre"]').value.trim(), numero: c.querySelector('[data-f="numero"]').value.replace(/\D+/g, ''),
+  beneficiario: c.querySelector('[data-f="beneficiario"]').value.trim(), institucion: c.querySelector('[data-f="institucion"]').value.trim(),
+}));
+function pgCuentaResumen(c) {
+  const t = TIPOS_CUENTA_UI.find((x) => x[0] === c.tipo) || TIPOS_CUENTA_UI[0];
+  const ult = c.numero ? '•••• ' + c.numero.slice(-4) : 'sin número';
+  const donde = c.para === 'todas' ? 'Toda la empresa' : Array.isArray(c.para) ? c.para.map((id) => (cfgCliente.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', ') : '';
+  return [t[1].split(' (')[0], ult, c.institucion, donde].filter(Boolean).join(' · ');
+}
+function pgCuentaNueva(datos, abierta) {
+  const d = datos || { tipo: 'clabe', nombre: '', numero: '', beneficiario: '', institucion: '', para: cfgCliente.puede_general ? 'todas' : [] };
+  const c = el('div', 'cuenta'); if (d.id) c.dataset.id = d.id; c._para = d.para;
+  const cab = el('div', 'cuenta-cab');
+  const fl = el('span', 'as-flecha', abierta ? '▾' : '▸'); fl.setAttribute('role', 'button');
+  const nombre = el('input', 'cuenta-nombre'); nombre.type = 'text'; nombre.maxLength = 40; nombre.placeholder = 'Nombre de la cuenta (ej. Ventas BBVA)'; nombre.value = d.nombre; nombre.dataset.f = 'nombre';
+  const resumen = el('span', 'cuenta-resumen', '');
+  const primera = el('span', 'cuenta-primera', 'Se muestra primero');
+  const quitar = el('button', 'btn chico cuenta-quitar', '🗑'); quitar.type = 'button'; quitar.title = 'Quitar esta cuenta'; quitar.setAttribute('aria-label', 'Quitar esta cuenta');
+  cab.append(fl, nombre, resumen, primera, quitar);
+  const cuerpo = el('div', 'cuenta-cuerpo'); cuerpo.hidden = !abierta;
+  const campo = (et, f, ctrl) => { const l = el('label', 'cuenta-campo'); l.append(et); ctrl.dataset.f = f; l.append(ctrl); return l; };
+  const tipo = el('select'); for (const [v, tx] of TIPOS_CUENTA_UI) tipo.append(new Option(tx, v)); tipo.value = d.tipo;
+  const numero = el('input'); numero.type = 'text'; numero.inputMode = 'numeric'; numero.autocomplete = 'off'; numero.value = d.numero;
+  const benef = el('input'); benef.type = 'text'; benef.maxLength = 80; benef.placeholder = 'Nombre de quien recibe'; benef.value = d.beneficiario;
+  const inst = el('input'); inst.type = 'text'; inst.maxLength = 80; inst.placeholder = 'Ej. BBVA, Mercado Pago W'; inst.value = d.institucion;
+  const ajustar = () => { const t = TIPOS_CUENTA_UI.find((x) => x[0] === tipo.value); numero.placeholder = t[2]; numero.maxLength = t[3] + 8; };
+  ajustar();
+  cuerpo.append(campo('Tipo', 'tipo', tipo), campo('Número', 'numero', numero), campo('Beneficiario', 'benef-x', benef), campo('Institución', 'inst-x', inst));
+  benef.dataset.f = 'beneficiario'; inst.dataset.f = 'institucion';
+  if (cfgCliente.puede_general) {   // solo el dueño decide dónde se muestra cada cuenta
+    const donde = el('div', 'cuenta-campo cuenta-donde');
+    donde.append(el('span', '', 'Se muestra en'));
+    const opciones = [['general', 'Toda la empresa'], ...cfgCliente.sucursales.map((s) => [String(s.id), s.nombre])];
+    const marcadas = d.para === 'todas' ? ['general', ...cfgCliente.sucursales.map((s) => String(s.id))] : d.para.map(String);
+    const caja = el('div', 'lote-lista'); donde.append(caja);
+    ambitoArbol(caja, opciones, marcadas, 'p');
+    cuerpo.append(donde);
+  }
+  const refrescar = () => { resumen.textContent = cuerpo.hidden ? pgCuentaResumen(pgCuentasLeer()[[...$('pg-cuentas').children].indexOf(c)] || d) : ''; };
+  const alternar = () => { cuerpo.hidden = !cuerpo.hidden; fl.textContent = cuerpo.hidden ? '▸' : '▾'; refrescar(); };
+  fl.addEventListener('click', alternar);
+  cab.addEventListener('click', (ev) => { if (ev.target === cab || ev.target === resumen || ev.target === primera) alternar(); });
+  tipo.addEventListener('change', () => { ajustar(); acActualizar(); });
+  c.addEventListener('input', () => acActualizar());
+  quitar.hidden = !cfgCliente.puede_general;
+  quitar.addEventListener('click', () => { c.remove(); pgCuentasMarcar(); acActualizar(); });
+  c.append(cab, cuerpo); refrescar();
+  return c;
+}
+function pgCuentasMarcar() {
+  const lista = [...document.querySelectorAll('#pg-cuentas .cuenta')];
+  lista.forEach((c, i) => { c.querySelector('.cuenta-primera').hidden = i !== 0; c.querySelector('.cuenta-quitar').hidden = !cfgCliente.puede_general || lista.length === 1; });
+  $('pg-agregar').parentElement.hidden = !cfgCliente.puede_general || lista.length >= MAX_CUENTAS_UI;
+}
+function pgCuentasPintar(cuentas) {
+  const caja = $('pg-cuentas'); caja.replaceChildren();
+  const lista = cuentas.length ? cuentas : (cfgCliente.puede_general ? [null] : []);
+  lista.forEach((c, i) => caja.append(pgCuentaNueva(c, lista.length === 1 || i === 0)));
+  for (const c of caja.children) { const r = c.querySelector('.cuenta-resumen'); r.textContent = c.querySelector('.cuenta-cuerpo').hidden ? pgCuentaResumen(pgCuentasLeer()[[...caja.children].indexOf(c)]) : ''; }
+  pgCuentasMarcar();
+}
+$('pg-agregar').addEventListener('click', () => {
+  if ($('pg-cuentas').children.length >= MAX_CUENTAS_UI) return;
+  for (const c of $('pg-cuentas').children) { const cu = c.querySelector('.cuenta-cuerpo'); if (!cu.hidden) { cu.hidden = true; c.querySelector('.as-flecha').textContent = '▸'; c.querySelector('.cuenta-resumen').textContent = pgCuentaResumen(pgCuentasLeer()[[...$('pg-cuentas').children].indexOf(c)]); } }
+  const n = pgCuentaNueva(null, true); $('pg-cuentas').append(n); pgCuentasMarcar(); n.querySelector('[data-f="nombre"]').focus(); acActualizar();
+});
 PAG['dlg-pago'] = { sucio: () => pgBase !== null && pgSnap() !== pgBase, guardar: guardarPago };
 /** Guarda los datos de pago de lo seleccionado en «¿Para quién?». Devuelve true si salió bien. */
 async function guardarPago() {
   $('pg-error').textContent = '';
   try {
+    if (pgCuentasCambiaron()) {
+      const cuentas = pgCuentasLeer();
+      if (cfgCliente.puede_general) {
+        if (!cuentas.length) throw new Error('Agrega al menos una cuenta.');
+        cuentas.forEach((c, i) => { if (c.para !== 'todas' && !c.para.length) throw new Error(`${c.nombre || 'La cuenta ' + (i + 1)}: elige dónde se muestra.`); });
+      }
+      await enviarJson(API + 'admin/cliente-config.php', { accion: 'cuentas', cuentas });
+    }
     for (const v of pgSeleccion()) {
       const ambito = cfgAmbitoV(v);
       const suc = cfgCliente.sucursales.find((s) => String(s.id) === v);
       const antes = v === 'general' ? cfgCliente.general.transferencia === true : suc.propio.transferencia !== false && cfgCliente.general.transferencia === true;
       const bloqueado = v !== 'general' && cfgCliente.general.transferencia !== true && !cfgCliente.puede_general;
       if (!bloqueado && $('pg-activo').checked !== antes) await enviarJson(API + 'admin/cliente-config.php', { accion: 'transferencia', ...ambito, activo: $('pg-activo').checked });
-      if ($('pg-activo').checked && ($('pg-clabe').value.trim() || !(v === 'general' ? cfgCliente.general.pago : (suc.propio.pago || suc.efectivo.pago)))) await enviarJson(API + 'admin/cliente-config.php', { accion: 'pago', ...ambito, clabe: $('pg-clabe').value, beneficiario: $('pg-benef').value, institucion: $('pg-inst').value });
     }
     avisar('Pago por transferencia guardado');
     await cargarCfgCliente();
+    pgPintar();
     return true;
   } catch (err) { $('pg-error').textContent = err.message; return false; }
 }
 let pgBase = null;
-const pgSnap = () => JSON.stringify({ a: pgSeleccion().join(','), t: $('pg-activo').checked, c: $('pg-clabe').value, b: $('pg-benef').value, i: $('pg-inst').value });
-$('pg-quitar').addEventListener('click', async () => {
-  $('pg-error').textContent = '';
-  try {
-    for (const v of pgSeleccion().filter((x) => x !== 'general')) await enviarJson(API + 'admin/cliente-config.php', { accion: 'pago_quitar', ...cfgAmbitoV(v) });
-    avisar('Esta sucursal volvió a usar los datos de la empresa');
-    await cargarCfgCliente();
-  } catch (err) { $('pg-error').textContent = err.message; }
-});
+const pgSnap = () => JSON.stringify({ a: pgSeleccion().join(','), t: $('pg-activo').checked, c: pgCuentasLeer() });
+const pgCuentasCambiaron = () => { try { return JSON.stringify(JSON.parse(pgSnap()).c) !== JSON.stringify(JSON.parse(pgBase).c); } catch { return true; } };
 async function abrirPago() {
   $('pg-error').textContent = '';
   try { await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }

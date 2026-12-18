@@ -8,7 +8,6 @@
 const API = 'api/';
 
 /* Datos de pago por transferencia: vienen de la configuración de la sucursal (panel de administración). */
-let CLABE_TRANSFERENCIA = '';
 const $ = (id) => document.getElementById(id);
 const ESTADO_ITEM = { pendiente: 'Pendiente', preparando: 'Preparando', listo: 'Listo' };
 const CLAVE_LS = 'taqueria_pedidos';
@@ -85,17 +84,28 @@ function aplicarTipos(suc) {
   fijarModalidad(modalidadesOk.includes(modalidad) ? modalidad : modalidadesOk[0]);
   aplicarMesas(suc);
 }
+const ETQ_CUENTA = { clabe: 'Clave interbancaria (CLABE)', tarjeta: 'Número de tarjeta', cuenta: 'Número de cuenta' };
 function aplicarPago(suc) {
-  const p = suc.pago;
-  CLABE_TRANSFERENCIA = p ? p.clabe : '';
-  const caja = document.getElementById('clabe');
-  if (caja) caja.textContent = CLABE_TRANSFERENCIA.replace(/(\d{4})(?=\d)/g, '$1 ');
-  $('transferencias').hidden = !p;
-  $('sin-pago').hidden = !!p;
-  for (const [id, valor] of [['transf-benef', p && p.beneficiario], ['transf-inst', p && p.institucion]]) {
-    $(id).hidden = !valor;
-    if (valor) $(id).querySelector('span').textContent = valor;
+  const cuentas = Array.isArray(suc.pago) ? suc.pago : [];
+  const caja = $('transf-cuentas');
+  caja.replaceChildren();
+  for (const c of cuentas) {
+    const bloque = el('div', 'transf-cuenta');
+    if (c.nombre || cuentas.length > 1) bloque.append(el('strong', 'transf-nombre', c.nombre || ETQ_CUENTA[c.tipo]));
+    const fila = el('div', 'transf-fila');
+    const texto = el('div', 'transf-texto');
+    const codigo = el('code', 'clabe', c.numero.replace(/(\d{4})(?=\d)/g, '$1 '));
+    texto.append(el('span', 'transf-etq', ETQ_CUENTA[c.tipo] || ETQ_CUENTA.clabe), codigo);
+    const copiar = el('button', 'btn', 'Copiar'); copiar.type = 'button';
+    copiar.addEventListener('click', (ev) => copiarTexto(c.numero, codigo, ev.currentTarget));   // se ve en grupos, se copia sin espacios
+    fila.append(texto, copiar);
+    bloque.append(fila);
+    if (c.beneficiario) { const s = el('span', 'transf-dato'); s.append(el('b', '', 'Beneficiario: '), c.beneficiario); bloque.append(s); }
+    if (c.institucion) { const s = el('span', 'transf-dato'); s.append(el('b', '', 'Institución: '), c.institucion); bloque.append(s); }
+    caja.append(bloque);
   }
+  $('transferencias').hidden = cuentas.length === 0;
+  $('sin-pago').hidden = cuentas.length > 0;
 }
 const subtotalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
 const envioAplicado = () => (envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde ? 0 : envioDom);
@@ -1013,10 +1023,7 @@ async function copiarTexto(texto, zona, boton) {
   setTimeout(() => { boton.textContent = 'Copiar'; }, 2200);
 }
 (function () {
-  const caja = document.getElementById('clabe');
-  if (!caja) return;
-  caja.textContent = CLABE_TRANSFERENCIA.replace(/(\d{4})(?=\d)/g, '$1 ');   // se ve en grupos, se copia sin espacios
-  document.getElementById('clabe-copiar').addEventListener('click', (ev) => copiarTexto(CLABE_TRANSFERENCIA, caja, ev.currentTarget));
+  if (!document.getElementById('transf-cuentas')) return;
   const concepto = document.getElementById('transf-concepto');
   document.getElementById('concepto-copiar').addEventListener('click', (ev) => copiarTexto(concepto.textContent, concepto, ev.currentTarget));
   const err = document.getElementById('concepto-error');
