@@ -28,60 +28,57 @@
         catch (e) { fallo(d, e); boton.disabled = false; }
       };
       /* ---- Izquierda: lo disponible ---- */
-      const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar platillo…'; q.value = agot.q; izq.append(q);
+      const busca = h('div', 'ag-busca'); busca.append(h('span', 'ag-lupa', '🔍'));
+      const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar platillo o combo…'; q.value = agot.q; q.setAttribute('aria-label', 'Buscar platillo'); busca.append(q); izq.append(busca);
+      const todos = [...r.combos.map((x) => ({ tipo: 'combo', cat: '@combos', x })), ...r.productos.map((x) => ({ tipo: 'producto', cat: x.categoria, x }))];
       const cats = [...new Set(r.productos.map((p) => p.categoria))];
-      const cp = h('div', 'ce-pastillas'); izq.append(cp);
       const opciones = [['todos', 'Todos'], ...(r.combos.length ? [['@combos', 'Combos']] : []), ...cats.map((x) => [x, x])];
       if (!opciones.some(([v]) => v === agot.cat)) agot.cat = 'todos';
-      const lista = h('div', 'ce-lista cp-lista'); izq.append(lista);
+      const cp = h('div', 'ag-cats'); izq.append(cp);
+      const lista = h('div', 'ag-tarjetas'); izq.append(lista);
       const lleno = () => {
-        pastillas(cp, opciones, agot.cat, (v) => { agot.cat = v; lleno(); });
+        cp.replaceChildren();
+        for (const [v, t] of opciones) {
+          const del = v === 'todos' ? todos : todos.filter((e) => e.cat === v);
+          const libres = del.filter((e) => !e.x.agotado).length, off = del.length - libres;
+          const b = h('button', 'ag-cat' + (v === agot.cat ? ' on' : ''), ''); b.type = 'button';
+          b.append(h('span', '', t), h('em', '', String(libres))); if (off) b.append(h('i', 'ag-punto')); b.title = off ? off + ' agotado' + (off === 1 ? '' : 's') + ' en esta categoría' : '';
+          b.addEventListener('click', () => { agot.cat = v; lleno(); }); cp.append(b);
+        }
         lista.replaceChildren(); const t = agot.q.trim().toLowerCase();
-        const fila = (tipo, x, sub) => {
-          if (x.agotado || (t && !x.nombre.toLowerCase().includes(t))) return;
-          const f = h('div', 'ce-fila'); const n = h('div', 'ce-nom'); n.append(h('b', '', x.nombre), h('small', 'ayuda', sub));
-          const b = h('button', 'btn chico', 'Agotar →'); b.type = 'button'; b.addEventListener('click', () => cambiar(tipo, x, true, b));
+        for (const { tipo, cat, x } of todos) {
+          if (x.agotado || (t && !x.nombre.toLowerCase().includes(t))) continue;
+          if (agot.cat !== 'todos' && cat !== agot.cat) continue;
+          const f = h('div', 'ag-tarj'); const n = h('div', 'ag-nom'); n.append(h('b', '', x.nombre), h('small', '', tipo === 'combo' ? 'Combo' : x.categoria));
+          const b = h('button', 'btn ag-agotar', 'Agotar'); b.type = 'button'; b.addEventListener('click', () => cambiar(tipo, x, true, b));
           f.append(n, b); lista.append(f);
-        };
-        if (agot.cat === 'todos' || agot.cat === '@combos') for (const k of r.combos) fila('combo', k, 'Combo');
-        if (agot.cat !== '@combos') for (const p of r.productos) { if (agot.cat !== 'todos' && p.categoria !== agot.cat) continue; fila('producto', p, p.categoria); }
+        }
         if (!lista.children.length) lista.append(h('p', 'ayuda', t ? 'Sin resultados.' : 'No queda nada por agotar aquí.'));
       };
       q.addEventListener('input', () => { agot.q = q.value; lleno(); });
       lleno();
-      /* ---- Derecha: agotados de hoy ---- */
+      /* ---- Derecha: agotados de hoy, con quién lo marcó y qué se acabó ---- */
       const ago = [...r.combos.filter((k) => k.agotado).map((x) => ['combo', x]), ...r.productos.filter((p) => p.agotado).map((x) => ['producto', x])];
       const reg = (x, tipo) => r.registro.find((g) => g.nombre === x.nombre && (g.tipo === 'combo') === (tipo === 'combo') && !g.habilitado);
-      der.append(h('h3', 'ag-tit', 'Agotados hoy (' + ago.length + ')'));
+      const cab = h('div', 'ag-der-cab'); cab.append(h('h3', 'ag-tit', 'Agotados hoy'), h('span', 'ag-cuenta', String(ago.length))); der.append(cab);
       const pend = r.registro.filter((x) => x.pendiente);
-      if (pend.length) der.append(h('p', 'ag-aviso', 'Falta indicar qué se acabó en ' + pend.length + (pend.length === 1 ? ' platillo.' : ' platillos.')));
+      if (pend.length) der.append(h('p', 'ag-aviso', '⚠ Falta indicar qué se acabó en ' + pend.length + (pend.length === 1 ? ' platillo.' : ' platillos.')));
       for (const [tipo, x] of ago) {
         const g = reg(x, tipo);
-        const f = h('div', 'ce-fila ag-fila'); const n = h('div', 'ce-nom'); n.append(h('b', '', x.nombre + (tipo === 'combo' ? ' (combo)' : '')));
+        const f = h('div', 'ag-ficha' + (g && g.pendiente ? ' pendiente' : '')); const n = h('div', 'ag-nom'); n.append(h('b', '', x.nombre + (tipo === 'combo' ? ' (combo)' : '')));
         const porPlatillo = tipo === 'combo' && !x.directo;
-        if (g && g.pendiente) n.append(h('small', 'ag-falta', 'Falta indicar qué se acabó'));
-        else if (g && g.causa === 'insumos') n.append(h('small', 'ayuda', 'Se acabó: ' + (g.insumos || []).join(', ')));
-        else if (g && g.causa === 'solo_platillo') n.append(h('small', 'ayuda', 'Solo se acabó el platillo'));
-        if (porPlatillo) n.append(h('small', 'ayuda', x.motivo || 'Agotado por un platillo'));
-        else if (g && !g.pendiente) n.append(h('small', 'ayuda', 'Marcó ' + (g.marcado_por || 'alguien') + ' · ' + g.hora));
+        if (g) n.append(h('small', '', 'Lo marcó ' + (g.marcado_por || 'alguien') + ' · ' + g.hora));
+        if (porPlatillo) n.append(h('small', '', x.motivo || 'Agotado por un platillo'));
+        if (g && g.pendiente) n.append(h('span', 'ag-falta', 'Falta indicar qué se acabó'));
+        else if (g && g.causa === 'insumos') { const ins = h('span', 'ag-insumos'); ins.append(h('small', '', 'Se acabó:')); for (const nom of g.insumos || []) ins.append(h('span', 'ag-ins', nom)); n.append(ins); if (g.indicado_por) n.append(h('small', '', 'Lo indicó ' + g.indicado_por)); }
+        else if (g && g.causa === 'solo_platillo') n.append(h('small', '', 'Solo se acabó el platillo' + (g.indicado_por ? ' · lo indicó ' + g.indicado_por : '')));
+        else if (g && !g.causa) n.append(h('small', '', 'No se indicó qué se acabó'));
         const acc = h('div', 'ag-acc');
-        if (g && g.pendiente) { const bi = h('button', 'btn principal chico', 'Indicar'); bi.type = 'button'; bi.addEventListener('click', () => indicar(d, r, g, () => agotados(alCerrar))); acc.append(bi); }
+        if (g && g.pendiente) { const bi = h('button', 'btn principal chico', 'Indicar qué se acabó'); bi.type = 'button'; bi.addEventListener('click', () => indicar(d, r, g, () => agotados(alCerrar))); acc.append(bi); }
         if (!porPlatillo) { const bh = h('button', 'btn chico', 'Habilitar'); bh.type = 'button'; bh.addEventListener('click', () => cambiar(tipo, x, false, bh)); acc.append(bh); }
         f.append(n, acc); der.append(f);
       }
       if (!ago.length) der.append(h('p', 'ayuda', 'Nada agotado por ahora. 🎉'));
-      const hoy = r.registro.filter((x) => !x.pendiente);
-      if (hoy.length) {
-        const det = h('details', 'ia-sel'); det.append(h('summary', '', 'Registro de hoy (' + hoy.length + ')'));
-        const l = h('div', 'ce-lista');
-        for (const x of hoy) {
-          const f = h('div', 'ce-fila'); const n = h('div', 'ce-nom');
-          const que = x.causa === 'insumos' ? 'Se acabó: ' + (x.insumos || []).join(', ') : x.causa === 'solo_platillo' ? 'Solo se acabó el platillo' : '';
-          n.append(h('b', '', x.nombre), h('small', 'ayuda', 'Marcó ' + (x.marcado_por || 'alguien') + ' · ' + x.hora + (x.habilitado ? ' · habilitado de nuevo' : '')), ...(que ? [h('small', 'ayuda', que + (x.indicado_por ? ' (' + x.indicado_por + ')' : ''))] : []));
-          f.append(n); l.append(f);
-        }
-        det.append(l); der.append(det);
-      }
     };
     pintar();
   }

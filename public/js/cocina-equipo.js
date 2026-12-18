@@ -13,19 +13,22 @@
     if (!d) {
       d = h('dialog', 'pagina'); d.id = id; d.dataset.menu = menu || '';
       const f = h('div', 'formulario dialogo');
-      const cab = h('div', 'ce-cab'); const x = h('button', 'btn btn-x', '✕'); x.type = 'button'; x.title = 'Cerrar'; x.setAttribute('aria-label', 'Cerrar'); x.addEventListener('click', () => d.close());
-      cab.append(x, h('h2', '', titulo));
+      const cab = h('div', 'ce-cab'); cab.append(h('h2', '', titulo));   // el título visible es el de la barra de arriba; se sale desde el menú
       f.append(cab, h('div', 'ce-cuerpo'), h('p', 'msg-error ce-error'));
       d.append(f); (document.querySelector('main') || document.body).append(d);   // dentro del área de contenido: una pantalla más, con el menú a la vista
-      d.addEventListener('close', () => {
-        for (const n of d._ocultas || []) n.hidden = false;
-        const mi = document.querySelector(`#menu-principal [data-ce="${d.dataset.menu}"]`); if (mi) mi.classList.remove('activo');
-        for (const n of d._activos || []) n.classList.add('activo');
-        const h1 = tituloPagina(); if (h1 && d._h1 !== undefined) setTimeout(() => { h1.textContent = d._h1; }, 0);
-        d._ocultas = d._activos = null;
-      });
+      d.addEventListener('close', () => restaurar(d));
     }
     return d;
+  }
+  /** Devuelve la pantalla a como estaba (idempotente: se llama al cerrar y al elegir otra entrada del menú). */
+  function restaurar(d) {
+    if (!d._ocultas) return;
+    for (const n of d._ocultas) n.hidden = false;
+    const mi = document.querySelector(`#menu-principal [data-ce="${d.dataset.menu}"]`); if (mi) mi.classList.remove('activo');
+    for (const n of d._activos || []) n.classList.add('activo');
+    const h1 = tituloPagina(); if (h1 && d._h1 !== undefined) setTimeout(() => { h1.textContent = d._h1; }, 0);
+    d._ocultas = d._activos = null;
+    if (d._alMenu) { document.getElementById('menu-principal')?.removeEventListener('click', d._alMenu, true); d._alMenu = null; }
   }
   const tituloPagina = () => [...document.querySelectorAll('h1')].find((n) => !n.closest('.ac-marca'));
   /** Abre la ventana como PANTALLA: oculta lo que había en el área de contenido y marca su entrada en el menú (al cerrar, todo vuelve). */
@@ -37,6 +40,9 @@
     for (const n of d._activos) n.classList.remove('activo');
     const mi = document.querySelector(`#menu-principal [data-ce="${d.dataset.menu}"]`); if (mi) mi.classList.add('activo');
     const h1 = tituloPagina(); if (h1) { d._h1 = h1.textContent; const t = d.querySelector('.ce-cab h2').textContent; setTimeout(() => { h1.textContent = t; }, 0); }   // el título de arriba pasa a ser el de esta pantalla
+    // Elegir otra entrada del menú cierra esta pantalla antes de que la otra se muestre
+    d._alMenu = (ev) => { const t = ev.target.closest('.nav-ico, a'); if (t && t.dataset.ce !== d.dataset.menu) { d.close(); restaurar(d); } };
+    document.getElementById('menu-principal')?.addEventListener('click', d._alMenu, true);
     d.show(); window.scrollTo({ top: 0 });
   }
   const cuerpo = (d) => d.querySelector('.ce-cuerpo');
