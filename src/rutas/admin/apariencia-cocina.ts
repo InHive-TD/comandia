@@ -10,7 +10,7 @@ import { ejecutar } from '../../db.js';
 import { ajuste } from './inventario.js';
 
 const COLORES = ['aqui', 'llevar', 'recoger', 'domicilio', 'combo', 'modificado', 'prioridad', 'prioridad_cinta', 'urgente', 'espera_ok', 'espera_media', 'espera_larga', 'preparando', 'listo', 'agenda', 'notas'];
-const MEDIDAS: Record<string, [number, number]> = { ancho: [220, 560], franja: [2, 16], aro: [0, 10], radio: [0, 24], separacion: [4, 32], escala: [80, 160], turno: [70, 160], cliente: [70, 160], platillo: [70, 160] };
+const MEDIDAS: Record<string, [number, number]> = { ancho: [220, 560], franja: [2, 16], aro: [0, 10], radio: [0, 24], separacion: [4, 32], escala: [70, 200], turno: [60, 220], cliente: [60, 220], platillo: [60, 220], tiempo: [60, 220], etiquetas: [60, 220], notas: [60, 220] };
 
 function limpiar(entrada: unknown): { colores: Record<string, string>; medidas: Record<string, number>; animaciones: boolean } {
   const e = (entrada && typeof entrada === 'object' ? entrada : {}) as Record<string, unknown>;

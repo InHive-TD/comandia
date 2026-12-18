@@ -2033,7 +2033,7 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .sec { border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-fondo, #fff); overflow: hidden; margin-top: 12px; }
 .sec-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
 .sec-tit h3 { margin: 0; font-size: 1rem; }
-.sec-sub { margin: 2px 0 0; font-size: .85rem; color: var(--color-suave, #666); }
+.sec-sub { margin: 2px 0 0; font-size: .85rem; color: #6b5a4a; }
 .sec-cab + .sec-cuerpo { border-top: 1px solid var(--color-borde); }
 .sec-cuerpo { padding: 14px 16px; display: grid; gap: 12px; }
 .sec-cuerpo[hidden], .sec > .lote-lista { margin: 0; }
@@ -2059,3 +2059,12 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ui-coc i { display: block; border-radius: 4px; background: #dcd6cf; }
 .ui-coc-t { grid-template-columns: repeat(4, 1fr); }
 .ui-coc-t i { border-top: 4px solid #9ccdb0; background: #ece8e3; }
+
+/* Editor de apariencia de cocina: deslizadores de texto y esquema de la interfaz */
+.ap-desliz input[type=range] { flex: 1 1 110px; min-width: 80px; width: auto !important; }
+.ap-valor { flex: none; width: 3.4em; text-align: right; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.ap-esq { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: start; }
+.ap-esq[data-v="tickets"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ap-esq-col { display: grid; gap: 5px; align-content: start; background: rgba(0,0,0,.04); border-radius: 8px; padding: 4px; min-height: 40px; }
+.ap-esq-tit { display: block; font-size: .72rem; font-weight: 600; color: #fff; padding: 2px 6px; border-radius: 6px; }
+.ap-mini { display: block; height: 34px; }

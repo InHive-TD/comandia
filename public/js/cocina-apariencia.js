@@ -3,7 +3,7 @@
    - En el panel (Cocina → Ajustes): editor con vista previa en vivo. Se carga después de admin.js. */
 (() => {
   const DEF = { aqui: '#5aa878', llevar: '#3f8fcb', recoger: '#7b4fb8', domicilio: '#34d399', combo: '#e8741a', modificado: '#7a3db8', prioridad: '#ff7a30', prioridad_cinta: '#c8261a', urgente: '#c8261a', espera_ok: '#1e9e6a', espera_media: '#ff7a30', espera_larga: '#c8261a', preparando: '#ff7a30', listo: '#2f8f4e', agenda: '#0f766e', notas: '#fff0b3' };
-  const MED = { ancho: 320, franja: 6, aro: 4, radio: 10, separacion: 14, escala: 100, turno: 100, cliente: 100, platillo: 100 };
+  const MED = { ancho: 320, franja: 6, aro: 4, radio: 10, separacion: 14, escala: 100, turno: 100, cliente: 100, platillo: 100, tiempo: 100, etiquetas: 100, notas: 100 };
   const mix = (c, p, con = 'white') => `color-mix(in srgb, ${c} ${p}%, ${con})`;
 
   /** Reglas CSS de lo que se apartó de fábrica. `p` es el ámbito: '' en Cocina, '.apv ' en la vista previa. */
@@ -33,12 +33,15 @@
     if (c.notas) r.push(`${p}.com-notas{background:${c.notas}}`);
     if (m.franja !== undefined) r.push(`${p}.comanda{border-top-width:${m.franja}px}`);
     if (m.radio !== undefined) r.push(`${p}.comanda{border-radius:${m.radio}px}`);
-    if (tablero && m.ancho !== undefined) r.push(`.tablero:not(.carriles){grid-template-columns:repeat(auto-fill,minmax(min(100%,${m.ancho}px),1fr))}`);
+    if (tablero && m.ancho !== undefined) r.push(`.tablero:not(.carriles):not(.alt-tablero){grid-template-columns:repeat(auto-fill,minmax(min(100%,${m.ancho}px),1fr))}`);
     if (tablero && m.separacion !== undefined) r.push(`.tablero{gap:${m.separacion}px}`);
     if (tablero && m.escala !== undefined) r.push(`html{font-size:${m.escala}%}`);
     if (m.turno !== undefined) r.push(`${p}.com-turno{zoom:${m.turno / 100}}`);
     if (m.cliente !== undefined) r.push(`${p}.com-cliente{zoom:${m.cliente / 100}}`);
     if (m.platillo !== undefined) r.push(`${p}.it{zoom:${m.platillo / 100}}`);
+    if (m.tiempo !== undefined) r.push(`${p}.com-espera{zoom:${m.tiempo / 100}}`);
+    if (m.etiquetas !== undefined) r.push(`${p}.com-tipo,${p}.chip-mesa{zoom:${m.etiquetas / 100}}`);
+    if (m.notas !== undefined) r.push(`${p}.com-notas{zoom:${m.notas / 100}}`);
     if (cfg.animaciones === false) r.push(`${p}.comanda.recien{animation:none}`);
     return r.join('\n');
   }
@@ -77,16 +80,21 @@
     ['agenda', 'Pedido agendado', 'Cinta «Para las…» de pedidos programados.'],
     ['notas', 'Notas del pedido', 'Fondo del recuadro de notas.'],
   ];
+  const TXT = [
+    ['escala', 'Todo el texto de Cocina', 'Agranda o achica toda la pantalla de Cocina de una vez (órdenes, botones y títulos).'],
+    ['turno', 'Número de turno', 'Tamaño del #turno de cada orden.'],
+    ['cliente', 'Nombre del cliente', ''],
+    ['platillo', 'Platillos y cantidades', 'Qué tan grande se lee cada platillo con su cantidad. Es lo más importante para leer a distancia.'],
+    ['tiempo', 'Minutos de espera', 'El tiempo que aparece arriba a la derecha de cada orden.'],
+    ['etiquetas', 'Etiquetas (Llevar, mesa…)', 'Las etiquetas del tipo de orden y de la mesa.'],
+    ['notas', 'Notas del pedido', 'El recuadro con las notas del cliente.'],
+  ];
   const MEDS = [
-    ['ancho', 'Ancho mínimo de la orden', 'px', 'Cuántas caben por fila. Más ancho, menos órdenes a la vez.'],
+    ['ancho', 'Ancho mínimo de la orden', 'px', 'Cuántas caben por fila (Clásica y Tickets). Más ancho, menos órdenes a la vez.'],
     ['franja', 'Franja de arriba', 'px', 'Grosor de la franja de color del tipo de orden y del tiempo.'],
     ['aro', 'Aro de estado', 'px', 'Grosor del aro de modificado, prioridad y urgente.'],
     ['radio', 'Esquinas redondeadas', 'px', '0 para esquinas rectas.'],
     ['separacion', 'Separación entre órdenes', 'px', ''],
-    ['escala', 'Tamaño general de todo el texto', '%', 'Agranda o achica toda la pantalla de Cocina.'],
-    ['turno', 'Número de turno', '%', 'Tamaño relativo del #turno.'],
-    ['cliente', 'Nombre del cliente', '%', ''],
-    ['platillo', 'Platillos y cantidades', '%', 'Qué tan grande se lee cada platillo.'],
   ];
   const ap = { cfg: { colores: {}, medidas: {}, animaciones: true }, base: '', ver: { tipo: 'aqui', espera: 'ok', combo: true, modificado: false, prioridad: false, urgente: false, agenda: false, notas: true, prep: true, listo: false } };
   const snap = () => JSON.stringify(ap.cfg);
@@ -110,11 +118,44 @@
     tarj.append(items); caja.append(tarj);
     let s = document.getElementById('ap-prev-css'); if (!s) { s = document.createElement('style'); s.id = 'ap-prev-css'; document.head.append(s); }
     s.textContent = apReglas(ap.cfg, '.apv ');
+    esquema();
   }
+
+  /** Esquema de cómo se reparten las órdenes según la interfaz de cocina elegida (usa los colores y la forma actuales). */
+  const interfazVista = () => (document.querySelector('input[name="ui-coc"]:checked') || {}).value || 'clasica';
+  function esquema() {
+    const caja = document.getElementById('ap-esq'); if (!caja) return;
+    const c = ap.cfg.colores, m = ap.cfg.medidas, tipos = { aqui: c.aqui || DEF.aqui, llevar: c.llevar || DEF.llevar, recoger: c.recoger || DEF.recoger };
+    const tiempos = { ok: c.espera_ok || DEF.espera_ok, media: c.espera_media || DEF.espera_media, larga: c.espera_larga || DEF.espera_larga };
+    const mini = (tipo, t) => { const x = el('i', 'ap-mini'); x.style.cssText = `border:1px solid ${mix(tipos[tipo], 35)};border-top:${Math.min(m.franja ?? MED.franja, 9)}px solid ${tiempos[t]};background:${mix(tipos[tipo], 9)};border-radius:${Math.min(m.radio ?? MED.radio, 12)}px`; return x; };
+    const col = (titulo, color, minis) => { const k = el('div', 'ap-esq-col'); const h = el('b', 'ap-esq-tit', titulo); h.style.background = color; k.append(h, ...minis); return k; };
+    const v = interfazVista(); caja.replaceChildren(); caja.dataset.v = v;
+    if (v === 'tablero') caja.append(col('Nuevos', '#3f8fcb', [mini('aqui', 'ok'), mini('llevar', 'ok')]), col('Preparando', '#e08a1e', [mini('llevar', 'media'), mini('aqui', 'larga'), mini('recoger', 'ok')]), col('Listos', '#4f9a6a', []));
+    else if (v === 'tickets') caja.append(mini('llevar', 'larga'), mini('aqui', 'media'), mini('aqui', 'ok'), mini('recoger', 'ok'));
+    else caja.append(col('Comer aquí', tipos.aqui, [mini('aqui', 'media'), mini('aqui', 'ok')]), col('Para llevar', tipos.llevar, [mini('llevar', 'larga'), mini('llevar', 'ok')]));
+  }
+  document.addEventListener('change', (ev) => { if (ev.target && ev.target.name === 'ui-coc') esquema(); });
 
   function montar() {
     cont.replaceChildren();
     const izq = el('div', 'ap-izq'), der = el('div', 'ap-der apv');
+    const tt = el('h4', '', 'Tamaño del texto '); tt.append(tip('Muévelo para ver cómo queda en la vista previa. 100 % es el tamaño de fábrica; el botón ↺ regresa uno a 100 %.')); izq.append(tt);
+    for (const [k, nombre, ayuda] of TXT) {
+      const f = el('div', 'ap-fila ap-desliz'); const n = el('span', 'ap-nom', nombre + ' '); if (ayuda) n.append(tip(ayuda));
+      const s = el('input'); s.type = 'range'; s.min = k === 'escala' ? '70' : '60'; s.max = k === 'escala' ? '200' : '220'; s.step = '5'; s.value = ap.cfg.medidas[k] ?? 100; s.setAttribute('aria-label', nombre);
+      const v = el('output', 'ap-valor', (ap.cfg.medidas[k] ?? 100) + ' %');
+      const r = el('button', 'btn chico ap-r', '↺'); r.type = 'button'; r.title = 'Tamaño de fábrica (100 %)'; r.style.visibility = ap.cfg.medidas[k] === undefined ? 'hidden' : '';
+      s.addEventListener('input', () => { const x = Number(s.value); if (x === 100) delete ap.cfg.medidas[k]; else ap.cfg.medidas[k] = x; v.textContent = x + ' %'; r.style.visibility = x === 100 ? 'hidden' : ''; vista(); acActualizar(); });
+      r.addEventListener('click', () => { delete ap.cfg.medidas[k]; s.value = 100; v.textContent = '100 %'; r.style.visibility = 'hidden'; vista(); acActualizar(); });
+      f.append(n, s, v, r); izq.append(f);
+    }
+    const tm = el('h4', '', 'Forma y espacio '); tm.append(tip('Déjalo vacío para usar el tamaño de fábrica.')); izq.append(tm);
+    for (const [k, nombre, un, ayuda] of MEDS) {
+      const f = el('div', 'ap-fila'); const n = el('span', 'ap-nom', nombre + ' '); if (ayuda) n.append(tip(ayuda));
+      const i = el('input'); i.type = 'number'; i.step = '1'; i.inputMode = 'numeric'; i.placeholder = String(MED[k]); i.value = ap.cfg.medidas[k] ?? ''; i.setAttribute('aria-label', nombre);
+      i.addEventListener('input', () => { if (i.value === '' || Number(i.value) === MED[k]) delete ap.cfg.medidas[k]; else ap.cfg.medidas[k] = Number(i.value); vista(); acActualizar(); });
+      f.append(n, i, el('span', 'ayuda', un)); izq.append(f);
+    }
     const th = el('h4', '', 'Colores '); th.append(tip('Escoge el color de cada tipo de orden y de cada aviso. El botón ↺ regresa uno al color de fábrica. Los minutos en que cambia el color del tiempo se ajustan en «Prioridad y tiempos».')); izq.append(th);
     for (const [k, nombre, ayuda] of ETQ) {
       const f = el('div', 'ap-fila'); const n = el('span', 'ap-nom', nombre + ' '); n.append(tip(ayuda));
@@ -123,13 +164,6 @@
       i.addEventListener('input', () => { if (i.value === DEF[k]) delete ap.cfg.colores[k]; else ap.cfg.colores[k] = i.value; r.hidden = !ap.cfg.colores[k]; vista(); acActualizar(); });
       r.addEventListener('click', () => { delete ap.cfg.colores[k]; i.value = DEF[k]; r.hidden = true; vista(); acActualizar(); });
       f.append(n, i, r); izq.append(f);
-    }
-    const tm = el('h4', '', 'Tamaño y forma '); tm.append(tip('Déjalo vacío para usar el tamaño de fábrica.')); izq.append(tm);
-    for (const [k, nombre, un, ayuda] of MEDS) {
-      const f = el('div', 'ap-fila'); const n = el('span', 'ap-nom', nombre + ' '); if (ayuda) n.append(tip(ayuda));
-      const i = el('input'); i.type = 'number'; i.step = '1'; i.inputMode = 'numeric'; i.placeholder = String(MED[k]); i.value = ap.cfg.medidas[k] ?? ''; i.setAttribute('aria-label', nombre);
-      i.addEventListener('input', () => { if (i.value === '' || Number(i.value) === MED[k]) delete ap.cfg.medidas[k]; else ap.cfg.medidas[k] = Number(i.value); vista(); acActualizar(); });
-      f.append(n, i, el('span', 'ayuda', un)); izq.append(f);
     }
     const an = el('label', 'ap-fila ap-anim'); const ca = el('input'); ca.type = 'checkbox'; ca.checked = ap.cfg.animaciones !== false;
     ca.addEventListener('change', () => { ap.cfg.animaciones = ca.checked; vista(); acActualizar(); });
@@ -143,6 +177,7 @@
     const sw = el('div', 'ap-grupo'); sw.append(el('small', 'ayuda', 'Mostrar'));
     for (const [k, t] of [['combo', 'Combo'], ['modificado', 'Modificado'], ['prioridad', 'Prioridad'], ['urgente', 'Urgente'], ['agenda', 'Agendado'], ['notas', 'Notas'], ['prep', 'Preparando'], ['listo', 'Todo listo']]) { const l = el('label'); const x = el('input'); x.type = 'checkbox'; x.checked = ap.ver[k]; x.addEventListener('change', () => { ap.ver[k] = x.checked; vista(); }); l.append(x, el('span', '', t)); sw.append(l); }
     ctl.append(sw); der.append(ctl); const pv = el('div', 'ap-prev'); pv.id = 'ap-prev'; der.append(pv);
+    const et = el('h4', '', 'Así se acomodan '); et.append(tip('Un esquema de cómo se reparten las órdenes en la interfaz de cocina elegida en «Interfaz de cocina» (arriba). Usa tus colores y la forma de las órdenes.')); const ee = el('div', 'ap-esq'); ee.id = 'ap-esq'; der.append(et, ee);
     cont.append(izq, der); vista();
   }
 
