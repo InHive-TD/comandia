@@ -10,7 +10,7 @@
   const aviso = (t, mal) => { if (typeof avisar === 'function') avisar(t, !!mal); };
 
   /* ---------------- Agotados ---------------- */
-  let agot = { cat: 'todos', q: '' };
+  let agot = { cat: 'todos', q: '', modo: 'platillo', qi: '', cati: 'todos' };
   async function agotados(alCerrar) {
     const d = dialogo('dlg-cp-agotados', 'Agotados de hoy', 'agotados'); fallo(d, null);
     d.onclose = () => { if (typeof window.recargarEstadoCocina === 'function') window.recargarEstadoCocina(); if (typeof alCerrar === 'function') alCerrar(); };
@@ -19,7 +19,7 @@
     try { r = await pedir(API + 'admin/agotados.php'); } catch (e) { c.replaceChildren(); fallo(d, e); return; }
     const pintar = () => {
       c.replaceChildren();
-      c.append(h('p', 'ayuda', 'Lo que agotes sale al instante del menú del cliente y de Tomar pedidos. Mañana vuelve solo.'));
+      c.append(h('p', 'ayuda', 'Lo que agotes sale al instante del menú del cliente y de Tomar pedidos, solo por hoy. Mañana vuelve solo.'));
       const cols = h('div', 'ag-cols'); c.append(cols);
       const izq = h('div', 'ag-izq'), der = h('div', 'ag-der'); cols.append(izq, der);
       const cambiar = async (tipo, x, agotar, boton) => {
@@ -27,7 +27,59 @@
         try { await enviarJson(API + 'admin/agotados.php', { accion: 'agotar', tipo, id: x.id, disponible: !agotar }); aviso(x.nombre + (agotar ? ' agotado' : ' habilitado')); agotados(alCerrar); }
         catch (e) { fallo(d, e); boton.disabled = false; }
       };
-      /* ---- Izquierda: lo disponible ---- */
+      /* ---- Izquierda: lo disponible (por platillo o por insumo) ---- */
+      if (!r.por_insumo) agot.modo = 'platillo';
+      if (r.por_insumo) {
+        const seg = h('div', 'ag-modo'); seg.setAttribute('role', 'tablist');
+        for (const [v, t, s] of [['platillo', 'Por platillo', r.productos.length + r.combos.length], ['insumo', 'Por insumo', r.insumos_dia.length]]) {
+          const b = h('button', 'ag-modo-b' + (agot.modo === v ? ' on' : ''), ''); b.type = 'button'; b.append(h('span', '', t), h('em', '', String(s)));
+          b.addEventListener('click', () => { agot.modo = v; pintar(); }); seg.append(b);
+        }
+        izq.append(seg);
+      }
+      const accionInsumo = async (x, agotar, boton) => {
+        boton.disabled = true;
+        try { const res = await enviarJson(API + 'admin/agotados.php', { accion: 'agotar_insumo', id: x.id, disponible: !agotar }); aviso(agotar ? x.nombre + ' agotado' + (res.platillos && res.platillos.length ? ' · ' + res.platillos.length + ' platillo' + (res.platillos.length === 1 ? '' : 's') + ' oculto' + (res.platillos.length === 1 ? '' : 's') : '') : x.nombre + ' habilitado' + (res.platillos && res.platillos.length ? ' · volvieron ' + res.platillos.length : '')); agotados(alCerrar); }
+        catch (e) { fallo(d, e); boton.disabled = false; }
+      };
+      if (agot.modo === 'insumo') {
+        const busca = h('div', 'ag-busca'); busca.append(h('span', 'ag-lupa', '🔍'));
+        const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar insumo…'; q.value = agot.qi; q.setAttribute('aria-label', 'Buscar insumo'); busca.append(q); izq.append(busca);
+        const cats = [...new Set(r.insumos_dia.map((i) => i.categoria || 'Otros'))].sort((x, y) => x.localeCompare(y, 'es'));
+        if (agot.cati !== 'todos' && !cats.includes(agot.cati)) agot.cati = 'todos';
+        const cp = h('div', 'ag-cats'); izq.append(cp);
+        const lista = h('div', 'ag-tarjetas'); izq.append(lista);
+        izq.append(h('p', 'ayuda ag-nota', 'Al agotar un insumo se ocultan, solo por hoy, todos los platillos que lo llevan en su receta. Mañana vuelven solos.'));
+        const lleno = () => {
+          cp.replaceChildren();
+          for (const [v, t] of [['todos', 'Todos'], ...cats.map((x) => [x, x])]) {
+            const del = r.insumos_dia.filter((i) => v === 'todos' || (i.categoria || 'Otros') === v);
+            const off = del.filter((i) => i.agotado).length;
+            const b = h('button', 'ag-cat' + (v === agot.cati ? ' on' : ''), ''); b.type = 'button';
+            b.append(h('span', '', t), h('em', '', String(del.length - off))); if (off) b.append(h('i', 'ag-punto'));
+            b.addEventListener('click', () => { agot.cati = v; lleno(); }); cp.append(b);
+          }
+          lista.replaceChildren(); const t = agot.qi.trim().toLowerCase();
+          for (const x of r.insumos_dia) {
+            if (x.agotado || (t && !x.nombre.toLowerCase().includes(t))) continue;
+            if (agot.cati !== 'todos' && (x.categoria || 'Otros') !== agot.cati) continue;
+            const f = h('div', 'ag-tarj'); const n = h('div', 'ag-nom');
+            const sub = h('small', '', (x.categoria || 'Otros') + ' · ' + (x.platillos.length ? 'Lo llevan ' + x.platillos.length + ' platillo' + (x.platillos.length === 1 ? '' : 's') : 'Sin platillos con receta')); sub.title = x.platillos.join(', ');
+            n.append(h('b', '', x.nombre), sub);
+            const b = h('button', 'btn ag-agotar', 'Agotar insumo'); b.type = 'button';
+            b.addEventListener('click', () => {
+              f.replaceChildren(); f.classList.add('confirma');
+              const m = h('div', 'ag-nom'); m.append(h('b', '', '¿Agotar ' + x.nombre + '?'), h('small', '', x.platillos.length ? 'Hoy se ocultarán: ' + x.platillos.slice(0, 6).join(', ') + (x.platillos.length > 6 ? ' y ' + (x.platillos.length - 6) + ' más' : '') + '.' : 'No hay platillos con receta; solo avisará a Resurtir y a «Por comprar».'));
+              const ac = h('div', 'ag-acc'); const si = h('button', 'btn principal chico', 'Sí, agotar'); si.type = 'button'; si.addEventListener('click', () => accionInsumo(x, true, si));
+              const no = h('button', 'btn chico', 'No'); no.type = 'button'; no.addEventListener('click', lleno); ac.append(si, no); f.append(m, ac);
+            });
+            f.append(n, b); lista.append(f);
+          }
+          if (!lista.children.length) lista.append(h('p', 'ayuda', t ? 'Sin resultados.' : 'No queda ningún insumo por agotar aquí.'));
+        };
+        q.addEventListener('input', () => { agot.qi = q.value; lleno(); });
+        lleno();
+      } else {
       const busca = h('div', 'ag-busca'); busca.append(h('span', 'ag-lupa', '🔍'));
       const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar platillo o combo…'; q.value = agot.q; q.setAttribute('aria-label', 'Buscar platillo'); busca.append(q); izq.append(busca);
       const todos = [...r.combos.map((x) => ({ tipo: 'combo', cat: '@combos', x })), ...r.productos.map((x) => ({ tipo: 'producto', cat: x.categoria, x }))];
@@ -57,10 +109,24 @@
       };
       q.addEventListener('input', () => { agot.q = q.value; lleno(); });
       lleno();
+      }
       /* ---- Derecha: agotados de hoy, con quién lo marcó y qué se acabó ---- */
       const ago = [...r.combos.filter((k) => k.agotado).map((x) => ['combo', x]), ...r.productos.filter((p) => p.agotado).map((x) => ['producto', x])];
       const reg = (x, tipo) => r.registro.find((g) => g.nombre === x.nombre && (g.tipo === 'combo') === (tipo === 'combo') && !g.habilitado);
-      const cab = h('div', 'ag-der-cab'); cab.append(h('h3', 'ag-tit', 'Agotados hoy'), h('span', 'ag-cuenta', String(ago.length))); der.append(cab);
+      const insAgot = (r.insumos_dia || []).filter((i) => i.agotado);
+      const cab = h('div', 'ag-der-cab'); cab.append(h('h3', 'ag-tit', 'Agotados hoy'), h('span', 'ag-cuenta', String(ago.length + insAgot.length))); der.append(cab);
+      if (insAgot.length) {
+        der.append(h('div', 'ag-sub', 'Insumos (' + insAgot.length + ')'));
+        for (const x of insAgot) {
+          const f = h('div', 'ag-ficha insumo'); const n = h('div', 'ag-nom'); n.append(h('b', '', x.nombre), h('small', '', 'Lo marcó ' + (x.marcado_por || 'alguien') + ' · ' + x.hora));
+          const ocultos = r.productos.filter((p) => p.agotado && x.platillos.includes(p.nombre)).map((p) => p.nombre);
+          if (ocultos.length) { const ch = h('span', 'ag-insumos'); ch.append(h('small', '', 'Ocultos hoy:')); for (const nm of ocultos) ch.append(h('span', 'ag-ins', nm)); n.append(ch); }
+          else n.append(h('small', '', x.platillos.length ? 'Sus platillos ya estaban agotados.' : 'Sin platillos con receta.'));
+          const acc = h('div', 'ag-acc'); const bh = h('button', 'btn chico', 'Habilitar insumo'); bh.type = 'button'; bh.addEventListener('click', () => accionInsumo(x, false, bh)); acc.append(bh);
+          f.append(n, acc); der.append(f);
+        }
+        if (ago.length) der.append(h('div', 'ag-sub', 'Platillos y combos (' + ago.length + ')'));
+      }
       const pend = r.registro.filter((x) => x.pendiente);
       if (pend.length) der.append(h('p', 'ag-aviso', '⚠ Falta indicar qué se acabó en ' + pend.length + (pend.length === 1 ? ' platillo.' : ' platillos.')));
       for (const [tipo, x] of ago) {
@@ -78,7 +144,7 @@
         if (!porPlatillo) { const bh = h('button', 'btn chico', 'Habilitar'); bh.type = 'button'; bh.addEventListener('click', () => cambiar(tipo, x, false, bh)); acc.append(bh); }
         f.append(n, acc); der.append(f);
       }
-      if (!ago.length) der.append(h('p', 'ayuda', 'Nada agotado por ahora. 🎉'));
+      if (!ago.length && !insAgot.length) der.append(h('p', 'ayuda', 'Nada agotado por ahora. 🎉'));
     };
     pintar();
   }

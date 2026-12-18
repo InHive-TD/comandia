@@ -2163,3 +2163,13 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .mm-hoy-fila small { color: #6b5a4a; }
 .mm-hoy-fila em { font-style: normal; font-weight: 600; color: #a32d2d; white-space: nowrap; }
 @media (max-width: 900px) { .mm-cols { grid-template-columns: minmax(0, 1fr); } .mm-der { position: static; order: -1; } .mm-lista { max-height: 300px; } }
+
+/* Agotados: selector Por platillo / Por insumo, insumos agotados */
+.ag-modo { display: inline-flex; padding: 4px; gap: 4px; background: #eef1ef; border-radius: 999px; margin-bottom: 10px; max-width: 100%; }
+.ag-modo-b { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-weight: 600; color: #5b524a; cursor: pointer; }
+.ag-modo-b em { font-style: normal; font-size: .75rem; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, .07); }
+.ag-modo-b.on { background: #fff; color: #0a6b4e; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+.ag-sub { margin: 10px 0 2px; font-size: .8rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #8a2a22; }
+.ag-ficha.insumo { border-left-color: #8a2a22; }
+.ag-tarj.confirma { background: #fffaf0; border-color: #f2d27a; flex-wrap: wrap; }
+.ag-nota { margin-top: 10px; }

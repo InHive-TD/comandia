@@ -75,3 +75,78 @@ export async function indicarCausa(nid: number, sid: number, usuarioId: number, 
   });
   return { nombre: String(r['nombre']), insumos: nombres };
 }
+
+/** Platillos (de la carta de la sucursal) cuya receta lleva el insumo. */
+async function platillosConInsumo(nid: number, insumoId: number): Promise<{ id: number; nombre: string }[]> {
+  const r = await filas(
+    `SELECT DISTINCT p.id, p.nombre FROM inv_recetas r JOIN productos p ON p.id = r.producto_id
+      WHERE r.insumo_id = ? AND p.negocio_id = ? AND p.disponible = 1 ORDER BY p.nombre`, [insumoId, nid]);
+  return r.map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']) }));
+}
+
+/** Insumos de la sucursal con lo que afectan y si están agotados hoy (para la pestaña «Por insumo» de Agotados). */
+export async function insumosDelDia(nid: number, sid: number): Promise<{ id: number; nombre: string; categoria: string | null; agotado: boolean; platillos: string[]; marcado_por: string | null; hora: string | null }[]> {
+  const ins = await filas(
+    `SELECT i.id, i.nombre, i.categoria, g.id AS gid, g.reactivado_en, DATE_FORMAT(g.marcado_en, '%H:%i') AS hora, u.nombre AS quien
+       FROM inv_insumos i
+       LEFT JOIN agotados_insumos g ON g.insumo_id = i.id AND g.sucursal_id = ? AND g.fecha = CURDATE()
+       LEFT JOIN usuarios u ON u.id = g.marcado_por
+      WHERE i.negocio_id = ? AND i.activo = 1 AND (i.sucursal_id IS NULL OR i.sucursal_id = ?)
+        AND NOT EXISTS (SELECT 1 FROM inv_insumo_off o WHERE o.insumo_id = i.id AND o.sucursal_id = ?)
+      ORDER BY i.categoria IS NULL, i.categoria, i.nombre`, [sid, nid, sid, sid]);
+  const rel = await filas(
+    `SELECT r.insumo_id, p.nombre FROM inv_recetas r JOIN productos p ON p.id = r.producto_id WHERE p.negocio_id = ? AND p.disponible = 1 ORDER BY p.nombre`, [nid]);
+  const por = new Map<number, string[]>();
+  for (const x of rel) { const k = Number(x['insumo_id']); (por.get(k) ?? por.set(k, []).get(k)!).push(String(x['nombre'])); }
+  return ins.map((i) => ({
+    id: Number(i['id']), nombre: String(i['nombre']), categoria: (i['categoria'] as string | null) ?? null,
+    agotado: i['gid'] !== null && i['reactivado_en'] === null, platillos: por.get(Number(i['id'])) ?? [],
+    marcado_por: i['gid'] !== null && i['reactivado_en'] === null ? ((i['quien'] as string | null) ?? null) : null, hora: i['gid'] !== null && i['reactivado_en'] === null ? String(i['hora']) : null,
+  }));
+}
+
+/**
+ * Agota (o habilita) un insumo SOLO por hoy en la sucursal: todos los platillos con ese insumo en su receta salen de la carta y de Tomar pedidos,
+ * y el insumo llega a Resurtir y a «Por comprar» como «se acabó». Al habilitarlo vuelven los platillos que se ocultaron por él
+ * (si no les falta otro insumo agotado).
+ */
+export async function agotarInsumo(nid: number, sid: number, usuarioId: number, insumoId: number, agotar: boolean): Promise<{ nombre: string; platillos: string[] }> {
+  const ins = await fila('SELECT id, nombre FROM inv_insumos WHERE id = ? AND negocio_id = ? AND activo = 1', [insumoId, nid]);
+  if (!ins) throw fallo('Ese insumo ya no existe.', 404);
+  const nombre = String(ins['nombre']);
+  const prods = await platillosConInsumo(nid, insumoId);
+  const afectados: string[] = [];
+  if (agotar) {
+    await ejecutar(
+      `INSERT INTO agotados_insumos (negocio_id, sucursal_id, insumo_id, fecha, marcado_por) VALUES (?, ?, ?, CURDATE(), ?)
+       ON DUPLICATE KEY UPDATE marcado_por = VALUES(marcado_por), marcado_en = NOW(), reactivado_en = NULL`, [nid, sid, insumoId, usuarioId]);
+    const ab = await fila("SELECT id FROM inv_avisos WHERE negocio_id = ? AND sucursal_id = ? AND insumo_id = ? AND estado = 'abierto'", [nid, sid, insumoId]);
+    if (ab) await ejecutar("UPDATE inv_avisos SET nivel = 'agotado', usuario_id = ?, creado_en = NOW(), motivo = ? WHERE id = ?", [usuarioId, 'Agotado en Cocina', Number(ab['id'])]);
+    else await ejecutar("INSERT INTO inv_avisos (negocio_id, sucursal_id, insumo_id, nivel, usuario_id, estado, motivo) VALUES (?, ?, ?, 'agotado', ?, 'abierto', ?)", [nid, sid, insumoId, usuarioId, 'Agotado en Cocina']);
+    for (const p of prods) {
+      const ya = await fila('SELECT agotado_fecha = CURDATE() AS a FROM producto_sucursal WHERE producto_id = ? AND sucursal_id = ?', [p.id, sid]);
+      if (ya && Number(ya['a']) === 1) continue;
+      await ejecutar('INSERT INTO producto_sucursal (producto_id, sucursal_id, negocio_id, agotado_fecha) VALUES (?, ?, ?, CURDATE()) ON DUPLICATE KEY UPDATE agotado_fecha = CURDATE()', [p.id, sid, nid]);
+      await anotarAgotado(nid, sid, 'producto', p.id, p.nombre, usuarioId, true);
+      await ejecutar(
+        "UPDATE agotados_registro SET estado = 'resuelto', causa = 'insumos', insumos = ?, indicado_por = ?, indicado_en = NOW() WHERE sucursal_id = ? AND tipo = 'producto' AND item_id = ? AND fecha = CURDATE()",
+        [JSON.stringify([nombre]), usuarioId, sid, p.id]);
+      afectados.push(p.nombre);
+    }
+  } else {
+    await ejecutar('UPDATE agotados_insumos SET reactivado_en = NOW() WHERE sucursal_id = ? AND insumo_id = ? AND fecha = CURDATE()', [sid, insumoId]);
+    await ejecutar("UPDATE inv_avisos SET estado = 'atendido' WHERE negocio_id = ? AND sucursal_id = ? AND insumo_id = ? AND estado = 'abierto' AND motivo = 'Agotado en Cocina'", [nid, sid, insumoId]).catch(() => undefined);
+    for (const p of prods) {
+      const otro = await fila(
+        `SELECT 1 FROM inv_recetas r JOIN agotados_insumos g ON g.insumo_id = r.insumo_id AND g.sucursal_id = ? AND g.fecha = CURDATE() AND g.reactivado_en IS NULL
+          WHERE r.producto_id = ? AND r.insumo_id <> ? LIMIT 1`, [sid, p.id, insumoId]);
+      if (otro) continue;
+      const reg = await fila("SELECT insumos FROM agotados_registro WHERE sucursal_id = ? AND tipo = 'producto' AND item_id = ? AND fecha = CURDATE() AND reactivado_en IS NULL AND causa = 'insumos'", [sid, p.id]);
+      if (!reg || !String(reg['insumos'] ?? '').includes(JSON.stringify(nombre).slice(1, -1))) continue;
+      await ejecutar('UPDATE producto_sucursal SET agotado_fecha = NULL WHERE producto_id = ? AND sucursal_id = ?', [p.id, sid]);
+      await anotarAgotado(nid, sid, 'producto', p.id, p.nombre, usuarioId, false);
+      afectados.push(p.nombre);
+    }
+  }
+  return { nombre, platillos: afectados };
+}

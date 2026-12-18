@@ -797,6 +797,17 @@ async function actualizarV2(): Promise<void> {
     UNIQUE KEY uq_agotado_dia (sucursal_id, tipo, item_id, fecha),
     INDEX idx_agotado_pend (negocio_id, sucursal_id, estado)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await ejecutar(`CREATE TABLE IF NOT EXISTS agotados_insumos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    negocio_id INT UNSIGNED NOT NULL,
+    sucursal_id INT UNSIGNED NOT NULL,
+    insumo_id INT UNSIGNED NOT NULL,
+    fecha DATE NOT NULL,
+    marcado_por INT UNSIGNED NULL,
+    marcado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reactivado_en DATETIME NULL,
+    UNIQUE KEY uq_agot_insumo_dia (sucursal_id, insumo_id, fecha)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_producciones (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

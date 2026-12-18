@@ -6,10 +6,11 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo } from '../../auth.js';
-import { causaActiva, exigirAlCerrar, indicarCausa, insumosSugeridos } from '../../agotados.js';
+import { agotarInsumo, causaActiva, exigirAlCerrar, indicarCausa, insumosDelDia, insumosSugeridos } from '../../agotados.js';
 import { CARTA_AGOTADO, cartaUnir, cartaVisible } from '../../carta.js';
 import { combosVigentes } from '../../combos.js';
 import { ejecutar, fila, filas } from '../../db.js';
+import { ajuste } from './inventario.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { anotarAgotado } from '../../agotados.js';
 import { contexto } from '../../ordenes.js';
@@ -61,7 +62,9 @@ export async function rutasAdminAgotados(app: FastifyInstance): Promise<void> {
         WHERE i.negocio_id = ? AND i.activo = 1 AND (i.sucursal_id IS NULL OR i.sucursal_id = ?)
           AND NOT EXISTS (SELECT 1 FROM inv_insumo_off o WHERE o.insumo_id = i.id AND o.sucursal_id = ?) ORDER BY i.nombre`, [nid, sid, sid],
     )).map((i) => ({ id: Number(i['id']), nombre: String(i['nombre']), categoria: i['categoria'] ?? null })) : [];
-    return { ok: true, sucursal_id: sid, causa, exigir: await exigirAlCerrar(nid), productos, combos, registro, insumos, pendientes: registro.filter((r) => r.pendiente).length };
+    const porInsumo = (await ajuste(nid, 'inventario_activo')) === '1';
+    const insumosDia = porInsumo ? await insumosDelDia(nid, sid) : [];
+    return { ok: true, sucursal_id: sid, por_insumo: porInsumo, insumos_dia: insumosDia, causa, exigir: await exigirAlCerrar(nid), productos, combos, registro, insumos, pendientes: registro.filter((r) => r.pendiente).length };
   });
 
   app.post('/admin/agotados', async (req) => {
@@ -93,6 +96,14 @@ export async function rutasAdminAgotados(app: FastifyInstance): Promise<void> {
         req.resumenBitacora = `${disponible ? 'Habilitó' : 'Marcó agotado'} ${String(p['nombre'])}`;
       }
       return { ok: true };
+    }
+
+    if (accion === 'agotar_insumo') {
+      if ((await ajuste(nid, 'inventario_activo')) !== '1') throw new ErrorHttp(403, 'modulo_apagado', 'Esta función necesita el inventario encendido.');
+      const disponible = noVacio(d['disponible']);
+      const r = await agotarInsumo(nid, sid, yo.id, entero(d['id']), !disponible);
+      req.resumenBitacora = disponible ? `Habilitó el insumo ${r.nombre}${r.platillos.length ? ` (volvieron: ${r.platillos.join(', ')})` : ''}` : `Agotó el insumo ${r.nombre}${r.platillos.length ? ` (se ocultaron: ${r.platillos.join(', ')})` : ''}`;
+      return { ok: true, ...r };
     }
 
     if (accion === 'indicar') {
