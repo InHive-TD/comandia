@@ -19,6 +19,7 @@ export const PERMISOS: Record<string, { nombre: string; ayuda: string; roles?: s
   agotados_indicar: { nombre: 'Gestionar agotados', ayuda: 'Ver los agotados del día desde Cocina e indicar qué insumo se acabó, para que llegue a Resurtir y a Por comprar.' },
   entregadas_ver: { nombre: 'Ver pedidos entregados', ayuda: 'Ver la lista de pedidos entregados de las últimas 24 horas (en Cocina o en Tomar pedidos).' },
   entregadas_reabrir: { nombre: 'Reabrir pedidos entregados', ayuda: 'Regresar a Cocina, con prioridad, un pedido ya entregado. El tiempo de entrega original no cambia.' },
+  mermas_registrar: { nombre: 'Registrar mermas', ayuda: 'Anotar lo que se perdió (caducó, se cayó, error de cocina…). Solo funciona si Mermas está activado en Inventario → Ajustes.' },
   inventario_entradas: { nombre: 'Agregar inventario', ayuda: 'Registrar lo que llegó (entradas) a mano o por Excel.' },
 };
 

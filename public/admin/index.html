@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181341">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181400">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -111,7 +111,7 @@
             <button id="btn-inv-insumos" data-titulo="Inventario · Insumos" class="btn nav-ico i-inventario" type="button">Insumos<span class="info-i" title="Catálogo de ingredientes y materiales (carne, tortilla, vasos), agrupado por categoría: elige uno a la izquierda para editarlo a la derecha. Crea con «＋ Insumo» y «＋ Categoría», filtra con el embudo, e importa o exporta Excel en «Importar». Sin categoría, un insumo queda en «Otros». No guarda cantidades; eso es Existencias.">ⓘ</span></button>
             <button id="btn-inv-preparados" data-titulo="Inventario · Preparados" class="btn nav-ico i-inventario" type="button" hidden>Preparados<span class="info-i" title="Bases y salsas que se preparan con otros insumos (ej. base de horchata, salsa roja).">ⓘ</span></button>
             <button id="btn-inv-proveedores" data-titulo="Inventario · Proveedores y compras" class="btn nav-ico i-inventario" type="button">Proveedores y compras<span class="info-i" title="Tus proveedores y las compras que les haces; al recibir una compra suben las existencias.">ⓘ</span></button>
-            <button id="btn-inv-mermas" data-titulo="Inventario · Mermas y movimientos" class="btn nav-ico i-inventario" type="button">Mermas y movimientos<span class="info-i" title="Registro de lo que se pierde (merma, caducado, desperdicio) y de todos los movimientos del inventario.">ⓘ</span></button>
+            <button id="btn-inv-mermas" data-titulo="Inventario · Mermas" class="btn nav-ico i-inventario" type="button">Mermas<span class="info-i" title="Registro de lo que se pierde (caducó, se cayó, error de cocina…) y la bitácora de todos los movimientos del inventario. Se enciende y se asigna en Inventario → Ajustes.">ⓘ</span></button>
             <button id="btn-inv-ajustes" data-titulo="Inventario · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Reglas del inventario con recetas: cuándo descontar, qué hacer si no alcanza, recetas obligatorias, aviso de caducidad y el control por envase (beta, apagado por defecto).">ⓘ</span></button>
           </div>
         </div>
@@ -764,7 +764,7 @@
         <button class="btn chico" data-tab="compras" type="button">Compras</button>
         <button class="btn chico" data-tab="mermas" type="button">Mermas</button>
         <button class="btn chico" data-tab="proveedores" type="button">Proveedores</button>
-        <button class="btn chico" data-tab="movimientos" type="button">Movimientos</button>
+        <button class="btn chico" data-tab="movimientos" type="button">Bitácora de inventario</button>
         <button class="btn chico primario" id="inv-corregir" type="button" hidden style="margin-left:auto">Corregir existencia</button>
       </div>
       <div id="inv-suc-fila" class="inv-suc-fila" hidden></div>
@@ -1312,6 +1312,7 @@
         </div>
         <label class="switch" id="ia-env-caja"><input id="ia-envases" type="checkbox"><span class="slider"></span><span>Control por envase (beta) <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, puedes controlar cada envase por separado en los insumos que elijas (se abre con el primer uso y cuenta su vida «una vez abierto») y aparece la lista «Ingredientes por usar primero» en cocina. Apagado, todo sigue con el total y la caducidad por compra.">i</span></span></label>
       </div>
+      <div id="ia-mermas" class="ia-cocina" hidden></div>
       <div id="ia-cocina" class="ia-cocina" hidden></div>
       <p id="ia-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="ia-cerrar" class="btn" type="button">Cerrar</button></div>
@@ -1449,9 +1450,10 @@
   <script src="../js/importador.js?v=202612131100"></script>
   <script src="../js/admin.js?v="></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
-  <script src="../js/inventario.js?v=202612171626"></script>
+  <script src="../js/mermas.js?v=202612181400"></script>
+  <script src="../js/inventario.js?v=202612181400"></script>
   <script src="../js/jornada.js?v=202612181320"></script>
-  <script src="../js/recetas.js?v=202612181320"></script>
+  <script src="../js/recetas.js?v=202612181400"></script>
   <script src="../js/cocina-apariencia.js?v=202612181321"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>

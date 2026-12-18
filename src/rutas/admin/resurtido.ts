@@ -20,7 +20,12 @@ import { causaActiva, contarPendientes, exigirAlCerrar } from '../../agotados.js
 
 /** Permisos que se reparten desde Inventario → Ajustes. */
 export const PERMISOS_ENTREGADAS = ['entregadas_ver', 'entregadas_reabrir'] as const;
-export const PERMISOS_COCINA = ['produccion_registrar', 'resurtido_pedir', 'agotados_indicar'] as const;
+export const PERMISOS_COCINA = ['produccion_registrar', 'resurtido_pedir', 'agotados_indicar', 'mermas_registrar'] as const;
+
+/** ¿Mermas está encendido (inventario activo + interruptor «inv_mermas»)? */
+export async function mermasActivas(nid: number): Promise<boolean> {
+  return (await ajuste(nid, 'inventario_activo')) === '1' && (await ajuste(nid, 'inv_mermas')) === '1';
+}
 
 export async function cocinaInvActiva(nid: number): Promise<boolean> {
   return (await ajuste(nid, 'inventario_activo')) === '1' && (await ajuste(nid, 'inv_cocina')) === '1';
@@ -33,7 +38,7 @@ export async function cerrarAvisos(nid: number, sid: number, insumos: number[]):
 }
 
 async function rolesAsignados(nid: number): Promise<Record<string, string[]>> {
-  const base: Record<string, string[]> = { produccion_registrar: [], resurtido_pedir: [], agotados_indicar: [] };
+  const base: Record<string, string[]> = { produccion_registrar: [], resurtido_pedir: [], agotados_indicar: [], mermas_registrar: [] };
   try { const m = JSON.parse((await ajuste(nid, 'inv_cocina_roles')) ?? '{}') as Record<string, string[]>; for (const k of Object.keys(base)) if (Array.isArray(m[k])) base[k] = m[k].map(String); } catch { /* sin puestos asignados */ }
   return base;
 }
@@ -58,6 +63,7 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
     return {
       ok: true, activo, gestion,
       preparar: activo && (await recetasEncendidas({ ejecutar, filas, nid, sid: 0 })) && (gestion || p.includes('produccion_registrar')),
+      mermas: (await mermasActivas(nid)) && (gestion || p.includes('mermas_registrar')),
       resurtir: activo && (gestion || p.includes('resurtido_pedir')),
       jornada: activo && (gestion || p.includes('jornada') || p.includes('inventario_conteo')),
       agotados, causa: await causaActiva(nid), agotados_pendientes: agotados && sid ? await contarPendientes(nid, sid) : 0,
@@ -137,7 +143,7 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
     const { us, asig } = await equipo(nid, yo.alcance);
     const NOMBRE_ROL: Record<string, string> = { taquero: 'Cocina', caja: 'Caja', mesero: 'Mesero' };
     return {
-      ok: true, activo: await cocinaInvActiva(nid), roles: [{ id: 'taquero', nombre: 'Cocina' }, { id: 'caja', nombre: 'Caja' }, { id: 'mesero', nombre: 'Meseros' }],
+      ok: true, activo: await cocinaInvActiva(nid), mermas: await mermasActivas(nid), roles: [{ id: 'taquero', nombre: 'Cocina' }, { id: 'caja', nombre: 'Caja' }, { id: 'mesero', nombre: 'Meseros' }],
       asignados_roles: await rolesAsignados(nid), exigir_agotados: await exigirAlCerrar(nid), interruptor_global: (await ajuste(nid, 'inventario_activo')) === '1', puede_activar: yo.alcance === null,
       usuarios: us.map((u) => ({ id: Number(u['id']), rol_id: String(u['rol']), nombre: u['nombre'], rol: NOMBRE_ROL[String(u['rol'])] ?? String(u['rol']), sucursal: u['sucursal'] ?? null })),
       asignados: Object.fromEntries(PERMISOS_COCINA.map((c) => [c, asig.filter((a) => String(a['permiso']) === c).map((a) => Number(a['usuario_id']))])),
@@ -152,6 +158,11 @@ export async function rutasAdminResurtido(app: FastifyInstance): Promise<void> {
     if (d['activo'] !== undefined) {
       if (yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el administrador de la empresa enciende o apaga esta función.');
       await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'inv_cocina', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, d['activo'] === true ? '1' : '0']);
+    }
+    if (d['mermas'] !== undefined) {
+      if (yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el administrador de la empresa enciende o apaga Mermas.');
+      await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'inv_mermas', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, d['mermas'] === true ? '1' : '0']);
+      req.resumenBitacora = d['mermas'] === true ? 'Activó Mermas' : 'Desactivó Mermas';
     }
     if (d['exigir_agotados'] !== undefined) {
       if (yo.alcance !== null) throw new ErrorHttp(403, 'sin_permiso', 'Solo el administrador de la empresa cambia esta regla.');

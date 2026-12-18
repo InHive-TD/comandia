@@ -7,7 +7,7 @@ const INV_PAGINAS = {
   insumos: { titulo: 'Insumos', boton: 'btn-inv-insumos', tabs: ['insumos'], kpi: false },
   preparados: { titulo: 'Preparados', boton: 'btn-inv-preparados', tabs: ['preparados'], kpi: false },
   proveedores: { titulo: 'Proveedores y compras', boton: 'btn-inv-proveedores', tabs: ['porcomprar', 'compras', 'proveedores'], kpi: false },
-  mermas: { titulo: 'Mermas y movimientos', boton: 'btn-inv-mermas', tabs: ['mermas', 'movimientos'], kpi: true },
+  mermas: { titulo: 'Mermas', boton: 'btn-inv-mermas', tabs: ['mermas', 'movimientos'], kpi: true },
 };
 /* Unidades estándar con su grupo: se pueden convertir entre sí dentro del mismo grupo (g↔kg, ml↔L…). Las propias de la empresa van aparte. */
 const UNIDAD_GRUPOS = [
@@ -26,6 +26,7 @@ async function iniciarInventario(intento = 1) {
     $('grupo-inventario').hidden = !e.activo;
     $('grupo-jornada').hidden = !e.activo;
     // Insumos: el gerente también entra (agrega los suyos y deshabilita los generales); las recetas siguen siendo del administrador
+    $('btn-inv-mermas').hidden = !e.activo || !e.mermas_on;
     $('btn-inv-recetas').hidden = esGerente || !e.recetas_on;
     $('btn-inv-preparados').hidden = !e.recetas_on;
     $('btn-inv-ajustes').hidden = !e.activo || (esGerente && !e.recetas_on);   // el gerente entra solo a «Cocina» (quién prepara y pide resurtido)
@@ -194,7 +195,7 @@ function pintarInventario() {
   if (pg.kpi) c.append(res);
   // Filtro por categoría de insumo (se comparte entre existencias, insumos, compras y mermas)
   let dv = d;
-  if (['existencias', 'mermas'].includes(inv.tab) && d.categorias.length) {
+  if (['existencias'].includes(inv.tab) && d.categorias.length) {
     if (inv.cat && !d.categorias.includes(inv.cat) && inv.cat !== '__sin') inv.cat = '';
     const fs = selector([['', 'Todas las categorías'], ...d.categorias.map((k) => [k, k])], inv.cat || '');
     fs.addEventListener('change', () => { inv.cat = fs.value; pintarInventario(); });
@@ -203,7 +204,7 @@ function pintarInventario() {
     const fb = el('div', 'inv-filtro'); fb.append(bq, fs); c.append(fb);
     if (inv.cat) dv = { ...d, insumos: d.insumos.filter((i) => (inv.cat === '__sin' ? !i.categoria : i.categoria === inv.cat)) };
   }
-  if (inv.q && ['existencias', 'mermas'].includes(inv.tab)) { const t = inv.q.toLowerCase(); dv = { ...dv, insumos: dv.insumos.filter((i) => i.nombre.toLowerCase().includes(t)) }; }
+  if (inv.q && ['existencias'].includes(inv.tab)) { const t = inv.q.toLowerCase(); dv = { ...dv, insumos: dv.insumos.filter((i) => i.nombre.toLowerCase().includes(t)) }; }
   ({ existencias: tabExistencias, insumos: tabInsumos, porcomprar: tabPorComprar, compras: tabCompras, mermas: tabMermas, proveedores: tabProveedores, preparados: tabPreparados, movimientos: tabMovimientos, caducidad: tabCaducidad })[inv.tab](c, dv);
 }
 
@@ -1120,15 +1121,16 @@ function tabCompras(c, d) {
 }
 
 function tabMermas(c, d) {
-  const ins = selector(d.insumos.map((i) => [i.id, i.nombre + ' — hay ' + num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]]), d.insumos[0]?.id);
-  const cant = entrada('number', '', { min: 0, step: '0.001' });
-  const mot = selector(d.motivos_merma.map((m) => [m.id, m.nombre]), 'caducado');
-  const nota = entrada('text', '', { maxLength: 255, placeholder: 'Opcional' });
-  const f = el('div', 'inv-form');
-  f.append(campo('Insumo', ins), campo('Cantidad perdida', cant), campo('Motivo', mot), campo('Nota', nota), boton('Registrar merma', () => invEnviar({ accion: 'merma', sucursal_id: inv.sucursal, insumo_id: ins.value, cantidad: cant.value, motivo: mot.value, nota: nota.value }, 'Merma registrada'), 'btn principal'));
-  c.append(f);
-  c.append(el('h3', '', 'Mermas de los últimos 30 días'));
-  c.append(d.resumen.mermas_por_motivo.length ? tabla(['Motivo', 'Veces', 'Valor'], d.resumen.mermas_por_motivo.map((m) => [m.nombre, String(m.veces), dinero.format(m.valor)])) : el('p', 'ayuda', 'Sin mermas registradas.'));
+  const motivos = d.motivos_merma;
+  const ins = d.insumos.filter((i) => !i.deshabilitado).map((i) => ({ id: i.id, nombre: i.nombre, categoria: i.categoria || 'Otros', unidad: i.unidad, existencia: Number(i.existencia), costo: Number(i.costo) }));
+  const sec = el('div', 'sec'); const cab = el('div', 'sec-cab'); const tt = el('div'); tt.append(el('div', 'sec-tit', 'Registrar merma'), el('div', 'sec-sub', 'Elige el insumo y anota cuánto se perdió y por qué.')); cab.append(tt);
+  const cu = el('div', 'sec-cuerpo');
+  cu.append(window.MermasUI.crear({ insumos: ins, motivos, registrar: async (x) => { const r = await invEnviar({ accion: 'merma', sucursal_id: inv.sucursal, insumo_id: x.insumo_id, cantidad: x.cantidad, motivo: x.motivo, nota: x.nota }, 'Merma registrada'); if (!r) throw new Error($('inv-error').textContent || 'No se pudo registrar.'); } }));
+  sec.append(cab, cu); c.append(sec);
+  const s2 = el('div', 'sec'); const c2 = el('div', 'sec-cab'); const t2 = el('div'); t2.append(el('div', 'sec-tit', 'Mermas de los últimos 30 días')); c2.append(t2);
+  const b2 = el('div', 'sec-cuerpo');
+  b2.append(d.resumen.mermas_por_motivo.length ? tabla(['Motivo', 'Veces', 'Valor'], d.resumen.mermas_por_motivo.map((m) => [m.nombre, String(m.veces), dinero.format(m.valor)])) : el('p', 'ayuda', 'Sin mermas registradas.'));
+  s2.append(c2, b2); c.append(s2);
   const dif = el('details', 'inv-nuevo'); dif.append(el('summary', '', 'Diferencias de conteo: lo real contra el sistema (30 días)'));
   dif.addEventListener('toggle', async () => {
     if (!dif.open || dif.dataset.listo) return; dif.dataset.listo = '1';

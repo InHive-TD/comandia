@@ -145,24 +145,25 @@ $('btn-menu-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-men
 $('btn-inv-ajustes').addEventListener('click', () => abrirAjustesMod($('dlg-inv-ajustes'), 'btn-inv-ajustes'));
 $('ma-cerrar').addEventListener('click', () => $('dlg-menu-ajustes').close());
 /* ---- Inventario · Ajustes · Cocina: interruptor + quién puede preparar y quién puede pedir resurtido ---- */
-const iaC = { d: null, base: '', activo: false, exigir: true, sel: { produccion_registrar: new Set(), resurtido_pedir: new Set(), agotados_indicar: new Set() }, roles: { produccion_registrar: new Set(), resurtido_pedir: new Set(), agotados_indicar: new Set() } };
-const iaCSnap = () => JSON.stringify([iaC.activo, iaC.exigir, ...Object.keys(iaC.sel).map((k) => [...iaC.sel[k]].sort()), ...Object.keys(iaC.roles).map((k) => [...iaC.roles[k]].sort())]);
+const iaC = { d: null, base: '', activo: false, mermas: false, exigir: true, sel: { produccion_registrar: new Set(), resurtido_pedir: new Set(), agotados_indicar: new Set(), mermas_registrar: new Set() }, roles: { produccion_registrar: new Set(), resurtido_pedir: new Set(), agotados_indicar: new Set(), mermas_registrar: new Set() } };
+const iaCSnap = () => JSON.stringify([iaC.activo, iaC.mermas, iaC.exigir, ...Object.keys(iaC.sel).map((k) => [...iaC.sel[k]].sort()), ...Object.keys(iaC.roles).map((k) => [...iaC.roles[k]].sort())]);
 function iaCocinaSucio() { return !!iaC.d && iaCSnap() !== iaC.base; }
 async function iaCocinaGuardar() {
   if (!iaCocinaSucio()) return true;
   const cuerpo = { asignaciones: Object.fromEntries(Object.keys(iaC.sel).map((k) => [k, [...iaC.sel[k]]])) };
-  if (iaC.d.puede_activar) { cuerpo.activo = iaC.activo; cuerpo.exigir_agotados = iaC.exigir; cuerpo.asignaciones_roles = Object.fromEntries(Object.keys(iaC.roles).map((k) => [k, [...iaC.roles[k]]])); }
+  if (iaC.d.puede_activar) { cuerpo.activo = iaC.activo; cuerpo.mermas = iaC.mermas; cuerpo.exigir_agotados = iaC.exigir; cuerpo.asignaciones_roles = Object.fromEntries(Object.keys(iaC.roles).map((k) => [k, [...iaC.roles[k]]])); }
   await enviarJson(API + 'admin/resurtido/equipo.php', cuerpo);
   iaC.base = iaCSnap();
   if (typeof iniciarCocinaMenu === 'function') iniciarCocinaMenu();
+  if (typeof iniciarInventario === 'function') iniciarInventario();
   return true;
 }
 async function iaCocinaCargar() {
-  const caja = $('ia-cocina'); caja.hidden = true; iaC.d = null;
+  const caja = $('ia-cocina'); caja.hidden = true; iaC.d = null; $('ia-mermas').hidden = true;
   try {
     const d = await pedir(API + 'admin/resurtido/equipo.php');
     if (!d.interruptor_global) return;
-    iaC.d = d; iaC.activo = d.activo; iaC.exigir = d.exigir_agotados !== false;
+    iaC.d = d; iaC.activo = d.activo; iaC.mermas = !!d.mermas; iaC.exigir = d.exigir_agotados !== false;
     for (const k of Object.keys(iaC.sel)) { iaC.sel[k] = new Set(d.asignados[k] || []); iaC.roles[k] = new Set((d.asignados_roles || {})[k] || []); }
     iaC.base = iaCSnap();
     iaCocinaPintar();
@@ -228,6 +229,28 @@ function iaCocinaPintar() {
   cuerpo.hidden = !iaC.activo;
   ck.addEventListener('change', () => { iaC.activo = ck.checked; cuerpo.hidden = !ck.checked; acActualizar(); });
   caja.append(cuerpo);
+  iaMermasPintar();
+}
+/** Tarjeta «Mermas»: interruptor + quién puede registrarlas (puestos y personas, en cascada). */
+function iaMermasPintar() {
+  const caja = $('ia-mermas'); const d = iaC.d; caja.replaceChildren(); caja.hidden = false;
+  const sec = document.createElement('section'); sec.className = 'sec';
+  const cab = document.createElement('div'); cab.className = 'sec-cab';
+  const bloqueT = document.createElement('div');
+  const tit = document.createElement('div'); tit.className = 'sec-tit'; tit.textContent = 'Mermas ';
+  const tip = document.createElement('span'); tip.className = 'tip'; tip.tabIndex = 0; tip.textContent = 'i';
+  tip.dataset.tip = 'Apagado por defecto. Encendido, aparece «Mermas» en Inventario y, para las personas que elijas abajo, también en Cocina, Caja y Tomar pedidos. Cada merma queda con el nombre de quien la registró en la bitácora de inventario.' + (d.puede_activar ? '' : ' Solo el administrador de la empresa lo cambia.');
+  tit.append(tip);
+  const sub = document.createElement('div'); sub.className = 'sec-sub'; sub.textContent = 'Registrar lo que se pierde: caducó, se cayó, error de cocina…';
+  bloqueT.append(tit, sub);
+  const interr = document.createElement('label'); interr.className = 'switch sec-switch';
+  const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = iaC.mermas; ck.disabled = !d.puede_activar;
+  const sl = document.createElement('span'); sl.className = 'slider'; interr.append(ck, sl);
+  cab.append(bloqueT, interr);
+  const cuerpo = document.createElement('div'); cuerpo.className = 'sec-cuerpo'; cuerpo.hidden = !iaC.mermas;
+  cuerpo.append(selPermiso(d, iaC, 'mermas_registrar', 'Quién puede registrar mermas', 'Además del administrador y el gerente, que siempre pueden. Marca un puesto (Cocina, Caja, Meseros) para incluir a quien entre después, o elige personas en específico. No ven costos.'));
+  ck.addEventListener('change', () => { iaC.mermas = ck.checked; cuerpo.hidden = !ck.checked; acActualizar(); });
+  sec.append(cab, cuerpo); caja.append(sec);
 }
 $('ia-cerrar').addEventListener('click', () => $('dlg-inv-ajustes').close());
 

@@ -133,6 +133,23 @@
     } catch (e) { c.replaceChildren(); fallo(d, e); }
   }
 
+  /* ---------- Mermas ---------- */
+  async function abrirMermas() {
+    const d = dialogo('dlg-ce-mermas', 'Mermas', 'mermas'); fallo(d, null);
+    const c = cuerpo(d); c.replaceChildren(h('p', 'ayuda', 'Cargando…')); if (!d.open) abrir(d);
+    try {
+      const r = await pedir(API + 'admin/mermas.php');
+      c.replaceChildren(h('p', 'ayuda', 'Anota lo que se perdió. Baja de inmediato del inventario y queda con tu nombre.'));
+      c.append(window.MermasUI.crear({ insumos: r.insumos, motivos: r.motivos, registrar: async (x) => { await enviarJson(API + 'admin/mermas.php', x); if (typeof avisar === 'function') avisar('Merma registrada'); abrirMermas(); } }));
+      if (r.hoy.length) {
+        c.append(h('h3', 'mm-hoy-tit', 'Registradas hoy'));
+        const l = h('div', 'mm-hoy');
+        for (const m of r.hoy) { const f = h('div', 'mm-hoy-fila'); const n = h('span'); n.append(h('b', '', m.insumo), h('small', '', m.motivo + (m.nota ? ' · ' + m.nota : '') + (m.quien ? ' · ' + m.quien : '') + ' · ' + new Date(m.hora).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }))); f.append(n, h('em', '', '−' + Number(m.cantidad).toLocaleString('es-MX', { maximumFractionDigits: 3 }) + ' ' + (m.unidad === 'l' ? 'L' : m.unidad))); l.append(f); }
+        c.append(l);
+      }
+    } catch (e) { c.replaceChildren(); fallo(d, e); }
+  }
+
   /* ---------- Apertura y cierre ---------- */
   async function abrirJornada() {
     const d = dialogo('dlg-ce-jornada', 'Apertura y cierre', 'jornada'); fallo(d, null);
@@ -201,6 +218,7 @@
     const P = window.CocinaPantallas || {};
     if (estado.activo && estado.preparar) item('i-platillos', 'Preparar', abrirPreparar, 'preparar');
     if (estado.activo && estado.resurtir) item('i-inventario', 'Resurtir', abrirResurtir, 'resurtir');
+    if (estado.mermas) item('i-inventario', 'Mermas', abrirMermas, 'mermas');
     if (estado.agotados && P.agotados) item('i-agotado', 'Agotados', () => P.agotados(), 'agotados');
     if (estado.pendiente && P.pendiente) item('i-lista', 'Pendiente por preparar', () => P.pendiente(), 'pendiente');
     if (estado.entregadas && P.entregadas) item('i-entregada', 'Entregadas', () => P.entregadas(), 'entregadas');

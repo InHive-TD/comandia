@@ -192,7 +192,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
 
   app.get('/admin/inventario/estado', async (req) => {
     const { activo, recetas, nid } = await entrada(req, false);
-    return { ok: true, activo, recetas, recetas_on: recetas && (await recetasActivasDe(nid)), catalogo_unidades: CATALOGO, unidades_propias: activo ? await unidadesPropiasDe(nid) : [] };
+    return { ok: true, activo, recetas, mermas_on: activo && (await ajuste(nid, 'inv_mermas')) === '1', recetas_on: recetas && (await recetasActivasDe(nid)), catalogo_unidades: CATALOGO, unidades_propias: activo ? await unidadesPropiasDe(nid) : [] };
   });
 
   /** Insumos que se parecen (para revisar duplicados y combinarlos). Solo el administrador de la empresa. */
@@ -720,6 +720,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
 
         /* ---------------- Mermas ---------------- */
         case 'merma': {
+          if ((await ajuste(nid, 'inv_mermas')) !== '1') throw new ErrorHttp(403, 'modulo_apagado', 'Mermas no está activado. Se enciende en Inventario → Ajustes.');
           const sid = await sucursal(d['sucursal_id']);
           const insumo = await insumoPropio(entero(d['insumo_id']));
           const cantidad = redondo(numero(d['cantidad'], 'La cantidad', { permitirCero: false }), 3);

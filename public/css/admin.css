@@ -2121,3 +2121,45 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ag-acc { display: flex; flex-wrap: wrap; gap: 8px; }
 .ag-acc .btn { min-height: 40px; }
 @media (max-width: 900px) { .ag-cols { grid-template-columns: minmax(0, 1fr); } .ag-der { order: -1; } }
+
+/* Mermas: lista de insumos + panel de captura (Administración, Cocina, Caja y Tomar pedidos) */
+.mm-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.mm-filtro { display: flex; gap: 8px; margin-bottom: 10px; }
+.mm-filtro select { width: 150px; flex: none; }
+.mm-busca { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border: 1.5px solid var(--color-borde); border-radius: 999px; background: #fff; }
+.mm-busca:focus-within { border-color: #0a6b4e; box-shadow: 0 0 0 3px rgba(10, 107, 78, .15); }
+.mm-busca input { flex: 1; min-width: 0; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; padding: 0 !important; height: auto !important; width: auto !important; font-size: 1rem; }
+.mm-lupa { opacity: .7; }
+.mm-lista { display: grid; gap: 6px; max-height: 420px; overflow-y: auto; padding: 2px; }
+.mm-ins { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-borde); border-radius: 10px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.mm-ins:hover { background: #f4f8f6; }
+.mm-ins.on { border: 2px solid #0a6b4e; background: #eaf5f0; padding: 9px 11px; }
+.mm-nom { display: grid; gap: 2px; min-width: 0; }
+.mm-nom small { color: #6b5a4a; }
+.mm-pil { flex: none; font-size: .8rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #e6f4ec; color: #0a5c3f; }
+.mm-pil.cero { background: #fdeeee; color: #a32d2d; }
+.mm-der { border: 1px solid var(--color-borde); border-radius: 12px; padding: 14px; display: grid; gap: 12px; background: #fff; position: sticky; top: 8px; }
+.mm-vacio { text-align: center; padding: 28px 8px; }
+.mm-tit { display: grid; gap: 2px; }
+.mm-tit b { font-size: 1.1rem; }
+.mm-tit small { color: #6b5a4a; }
+.mm-campo { display: grid; gap: 6px; }
+.mm-campo > label { font-size: .85rem; color: #6b5a4a; }
+.mm-step { display: flex; align-items: center; gap: 8px; }
+.mm-step .mm-cant { width: 110px; text-align: center; font-size: 1.3rem; font-weight: 600; height: 48px; }
+.mm-paso { width: 48px; height: 48px; border: 1.5px solid var(--color-borde); border-radius: 10px; background: #fff; font-size: 1.4rem; cursor: pointer; }
+.mm-paso:hover { background: #f4f8f6; }
+.mm-uni { color: #6b5a4a; min-width: 28px; }
+.mm-calc { font-size: .85rem; color: #6b5a4a; min-height: 1.2em; }
+.mm-calc.mal { color: #a32d2d; font-weight: 600; }
+.mm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mm-chip { padding: 8px 14px; border: 1.5px solid var(--color-borde); border-radius: 999px; background: #fff; font: inherit; cursor: pointer; }
+.mm-chip.on { background: #fdeeee; border-color: #e3b5b0; color: #a32d2d; font-weight: 600; }
+.mm-reg { min-height: 48px; }
+.mm-hoy-tit { margin: 18px 0 6px; }
+.mm-hoy { display: grid; gap: 6px; }
+.mm-hoy-fila { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--color-borde); border-radius: 10px; background: #fff; }
+.mm-hoy-fila span { display: grid; gap: 2px; }
+.mm-hoy-fila small { color: #6b5a4a; }
+.mm-hoy-fila em { font-style: normal; font-weight: 600; color: #a32d2d; white-space: nowrap; }
+@media (max-width: 900px) { .mm-cols { grid-template-columns: minmax(0, 1fr); } .mm-der { position: static; order: -1; } .mm-lista { max-height: 300px; } }
