@@ -4685,8 +4685,9 @@ function paPintar() {
     const cuerpo = el('div', 'cr-cuerpo');
     /** Tarjeta de sección (título, subtítulo y, debajo del divisor, la cascada de selección). */
     const tarjeta = (titulo, sub, nodo) => {
-      const s = el('div', 'sec'); const cb = el('div', 'sec-cab'); const tt = el('div', 'sec-tit'); tt.append(el('h3', '', titulo), el('p', 'sec-sub', sub)); cb.append(tt);
-      const cu = el('div', 'sec-cuerpo'); cu.append(nodo); s.append(cb, cu); cuerpo.append(s);
+      const b = el('div', 'cr-bloque'); const h = el('h4', 'cr-bt', titulo);
+      const t = el('span', 'tip', 'i'); t.tabIndex = 0; t.dataset.tip = sub; h.append(t);
+      b.append(h, nodo); cuerpo.append(b);
     };
     // Tipo de pedido: todos marcados = «todos los tipos» (lista vacía); lo apagado por el administrador se ve deshabilitado.
     const tiposE = tiposConEstado(paEstado.tipos_habilitados);
