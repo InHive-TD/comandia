@@ -21,12 +21,13 @@
         for (const n of d._ocultas || []) n.hidden = false;
         const mi = document.querySelector(`#menu-principal [data-ce="${d.dataset.menu}"]`); if (mi) mi.classList.remove('activo');
         for (const n of d._activos || []) n.classList.add('activo');
-        const h1 = document.querySelector('header h1'); if (h1 && d._h1 !== undefined) h1.textContent = d._h1;
+        const h1 = tituloPagina(); if (h1 && d._h1 !== undefined) setTimeout(() => { h1.textContent = d._h1; }, 0);
         d._ocultas = d._activos = null;
       });
     }
     return d;
   }
+  const tituloPagina = () => [...document.querySelectorAll('h1')].find((n) => !n.closest('.ac-marca'));
   /** Abre la ventana como PANTALLA: oculta lo que había en el área de contenido y marca su entrada en el menú (al cerrar, todo vuelve). */
   function abrir(d) {
     if (d.open) return;
@@ -35,7 +36,7 @@
     d._activos = [...document.querySelectorAll('#menu-principal .nav-ico.activo')];
     for (const n of d._activos) n.classList.remove('activo');
     const mi = document.querySelector(`#menu-principal [data-ce="${d.dataset.menu}"]`); if (mi) mi.classList.add('activo');
-    const h1 = document.querySelector('header h1'); if (h1) { d._h1 = h1.textContent; h1.textContent = d.querySelector('.ce-cab h2').textContent; }   // el título de arriba pasa a ser el de esta pantalla
+    const h1 = tituloPagina(); if (h1) { d._h1 = h1.textContent; const t = d.querySelector('.ce-cab h2').textContent; setTimeout(() => { h1.textContent = t; }, 0); }   // el título de arriba pasa a ser el de esta pantalla
     d.show(); window.scrollTo({ top: 0 });
   }
   const cuerpo = (d) => d.querySelector('.ce-cuerpo');
