@@ -2186,3 +2186,15 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 
 #dlg-parrillas .cr-cuerpo .sec { margin-top: 0; }
 #dlg-parrillas .cr-cuerpo .sec-sub { margin: 2px 0 0; }
+/* Cascada con raíz: los grupos quedan sangrados bajo la raíz y sus hijos otro nivel más */
+.as-arbol > .as-cuerpo > .as-grupo > .as-fila.as-g { padding-left: 34px; }
+.as-arbol > .as-cuerpo > .as-grupo .as-h { padding-left: 64px; }
+.as-arbol > .as-cuerpo > .as-grupo > .as-cuerpo { background: #fafafa; }
+/* Parrillas: tarjetas blancas (sin fondo verdoso) y separación pareja */
+#dlg-parrillas .sec { background: #fff; margin-top: 0; }
+#dlg-parrillas .sec-cab { padding: 14px 18px; }
+#dlg-parrillas .sec-cuerpo { padding: 16px 18px; }
+#dlg-parrillas .cr-carril { gap: 16px; padding: 16px; }
+#dlg-parrillas .cr-cuerpo { gap: 16px; }
+#dlg-parrillas #pa-lista, #dlg-parrillas .cr-lista { gap: 16px; }
+#dlg-parrillas > .sec, #dlg-parrillas .sec + .sec, #dlg-parrillas .sec + .cr-lista { margin-top: 16px; }
