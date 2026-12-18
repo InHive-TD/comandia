@@ -900,6 +900,28 @@ async function uiGuardar() {
   uiPed.base = uiActual();
 }
 $('ui-ped').addEventListener('change', () => acActualizar());
+// Interfaz de cocina por defecto (Clásica, Tablero o Tickets): una por empresa; solo el administrador la cambia
+const ic = { base: 'clasica', puede: true };
+const icActual = () => (document.querySelector('input[name="ui-coc"]:checked') || {}).value || 'clasica';
+const icSucio = () => ic.puede && icActual() !== ic.base;
+async function icCargar() {
+  try {
+    const d = await pedir(API + 'admin/cocina/interfaz.php');
+    ic.base = d.interfaz; ic.puede = !!d.puede;
+    for (const x of document.querySelectorAll('input[name="ui-coc"]')) { x.checked = x.value === d.interfaz; x.disabled = !d.puede; }
+    $('ui-coc').title = d.puede ? '' : 'Solo el administrador de la empresa cambia la interfaz por defecto.';
+  } catch { /* sin acceso */ }
+}
+$('ui-coc').addEventListener('change', () => acActualizar());
+{
+  const previaC = PAG['dlg-prioridades'];
+  PAG['dlg-prioridades'] = { ...previaC, sucio: () => previaC.sucio() || icSucio(), guardar: async () => {
+    const r = await previaC.guardar(); if (r === false) return false;
+    if (icSucio()) { try { await enviarJson(API + 'admin/cocina/interfaz.php', { interfaz: icActual() }); ic.base = icActual(); } catch (e) { $('pr-error').textContent = e.message; return false; } }
+    return r;
+  } };
+  $('btn-prioridades').addEventListener('click', icCargar);
+}
 // Interfaz de la pantalla del cliente: propia, o la misma de Tomar pedidos (interruptor en las dos pantallas, mismo valor)
 const uc = { baseIgual: false, baseInterfaz: 'clasica', puede: true };
 {

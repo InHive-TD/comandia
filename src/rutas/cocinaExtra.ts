@@ -31,6 +31,13 @@ export async function interfazPedidos(nid: number): Promise<string> {
   return INTERFACES_PEDIDOS.includes(v) ? v : 'clasica';
 }
 
+export const INTERFACES_COCINA = ['clasica', 'tablero', 'tickets'];
+/** Interfaz por defecto de la pantalla de Cocina (la clásica de carriles si el dueño no elige otra). Cada dispositivo puede cambiarla en su pantalla. */
+export async function interfazCocina(nid: number): Promise<string> {
+  const v = String((await ajuste(nid, 'interfaz_cocina')) ?? '');
+  return INTERFACES_COCINA.includes(v) ? v : 'clasica';
+}
+
 /** Interfaz de la pantalla del cliente: la suya, o la misma de Tomar pedidos si el administrador así lo indicó (apagado por defecto). */
 export async function interfazCliente(nid: number): Promise<{ interfaz: string; igual: boolean; efectiva: string }> {
   const igual = (await ajuste(nid, 'interfaz_cliente_igual')) === '1';
@@ -133,6 +140,22 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
     if (!INTERFACES_PEDIDOS.includes(v)) throw fallo('Esa interfaz no existe.');
     await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'interfaz_pedidos', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [req.negocio.id, v]);
     req.resumenBitacora = `Cambió la interfaz para levantar pedidos a «${v}»`;
+    return { ok: true, interfaz: v };
+  });
+
+  /** Interfaz por defecto de Cocina: clásica (carriles), tablero (por avance) o tickets (por llegada). */
+  app.get('/admin/cocina/interfaz', async (req) => {
+    const yo = await requerirGestion(req);
+    return { ok: true, interfaz: await interfazCocina(req.negocio.id), puede: yo.alcance === null };
+  });
+  app.post('/admin/cocina/interfaz', async (req) => {
+    exigirMetodo(req, 'POST');
+    const yo = await requerirGestion(req);
+    if (yo.alcance !== null) throw fallo('Solo el administrador de la empresa cambia la interfaz por defecto de Cocina.', 403);
+    const v = String(cuerpoJson(req)['interfaz'] ?? '');
+    if (!INTERFACES_COCINA.includes(v)) throw fallo('Esa interfaz no existe.');
+    await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'interfaz_cocina', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [req.negocio.id, v]);
+    req.resumenBitacora = `Cambió la interfaz por defecto de Cocina a «${v}»`;
     return { ok: true, interfaz: v };
   });
 

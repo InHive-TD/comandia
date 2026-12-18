@@ -367,8 +367,10 @@ function pintar() {
   const scrollAntes = window.scrollY;
   caja.style.minHeight = caja.offsetHeight + 'px';
   caja.replaceChildren();
-  caja.classList.add('carriles');
-  caja.classList.toggle('horizontal', !!datos.horizontal);
+  const alterna = interfazActual() !== 'clasica';
+  caja.classList.toggle('carriles', !alterna);
+  caja.classList.toggle('horizontal', !alterna && !!datos.horizontal);
+  caja.classList.remove('alt-tablero', 'alt-tickets');
   for (const [id, c] of cancelAvisos) {
     const b = el('div', 'aviso-cancel');
     b.append(el('strong', '', `🚫 CANCELADO · #${c.turno.slice(-3)} ${c.cliente}`), el('span', '', 'No lo prepares; si ya empezaste, avisa a quien levanta pedidos.'));
@@ -378,6 +380,7 @@ function pintar() {
     b.append(ok);
     caja.append(b);
   }
+  if (alterna) { pintarAlterna(caja, interfazActual()); finPintar(caja, scrollAntes); return; }
   // Dos carriles: "para llevar" a la izquierda y "comer aquí" (con prioridad, por orden de llegada) a la derecha.
   // "Por entregar": primero los que ya casi o están atrasados; los reabiertos con prioridad van primero (misma sección).
   // Un pedido que estaba en "por entregar" (urgente o con prioridad) y ya quedó completo se queda ahí
@@ -465,6 +468,10 @@ function pintar() {
     carril.append(cuerpo);
     caja.append(carril);
   }
+  finPintar(caja, scrollAntes);
+}
+
+function finPintar(caja, scrollAntes) {
   pintarHamburguesas();
   ajustarHuecos();
   caja.style.minHeight = '';
@@ -475,6 +482,62 @@ function pintar() {
     ? `${datos.ordenes.length} en cocina`
     : `${pendientes} con trabajo para ti · ${datos.ordenes.length} en cocina`;
 }
+
+/* Interfaces de cocina: «clasica» (carriles, la de siempre), «tablero» (columnas por avance) y «tickets» (fila por orden de llegada).
+   El administrador fija la de la empresa; cada dispositivo puede cambiarla desde el botón «Interfaz» y se recuerda ahí. */
+const INTERFACES_COCINA_UI = [['clasica', 'Clásica', 'Carriles por tipo de pedido'], ['tablero', 'Tablero', 'Columnas: nuevos, preparando, listos'], ['tickets', 'Tickets', 'Una fila por orden de llegada']];
+let interfazLocal = leer('cocina_interfaz') || '';
+function interfazActual() {
+  if (INTERFACES_COCINA_UI.some(([v]) => v === interfazLocal)) return interfazLocal;
+  const d = datos && datos.interfaz;
+  return INTERFACES_COCINA_UI.some(([v]) => v === d) ? d : 'clasica';
+}
+function pintarAlterna(caja, interfaz) {
+  const lista = [...datos.ordenes];
+  const llegada = (a, b) => a.orden_ts - b.orden_ts || a.id - b.id;
+  if (interfaz === 'tickets') {
+    caja.classList.add('alt-tickets');
+    lista.sort(llegada);
+    if (!lista.length) caja.append(el('p', 'vacio', 'Sin pedidos en cocina.'));
+    for (const o of lista) { const c = comanda(o, 'urgentes'); c.classList.add('ticket'); caja.append(c); }
+    return;
+  }
+  caja.classList.add('alt-tablero');
+  const estadoDe = (o) => (o.items.length && o.items.every((i) => i.estado === 'pendiente') ? 'nuevos' : 'preparando');
+  const cols = [['nuevos', 'Nuevos'], ['preparando', 'Preparando'], ['listos', 'Listos para entregar']];
+  for (const [clave, titulo] of cols) {
+    const col = el('section', 'alt-col alt-' + clave);
+    const cuerpo = el('div', 'alt-cuerpo');
+    let n;
+    if (clave === 'listos') {
+      n = datos.listas.length;
+      for (const o of datos.listas) {
+        const b = el('button', 'chip-lista', `#${o.turno.slice(-3)} · ${quienDe(o)}`);
+        b.type = 'button'; b.addEventListener('click', () => abrirPedido(o.id));
+        cuerpo.append(b);
+      }
+      if (!n) cuerpo.append(el('p', 'vacio', 'Nada por entregar.'));
+    } else {
+      const delaCol = lista.filter((o) => estadoDe(o) === clave).sort(ordenVista === 'llegada' ? llegada : () => 0);
+      n = delaCol.length;
+      for (const o of delaCol) cuerpo.append(comanda(o, 'urgentes'));
+      if (!n) cuerpo.append(el('p', 'vacio', clave === 'nuevos' ? 'Sin pedidos nuevos.' : 'Nada en preparación.'));
+    }
+    col.append(el('h3', 'alt-titulo', `${titulo} (${n})`), cuerpo);
+    caja.append(col);
+  }
+}
+/** Botón «Interfaz»: elige cómo se ve la pantalla en este dispositivo. */
+function etiquetaInterfaz() { const v = interfazActual(); $('btn-interfaz').textContent = 'Interfaz: ' + INTERFACES_COCINA_UI.find(([k]) => k === v)[1] + ' ▾'; }
+$('btn-interfaz').addEventListener('click', () => {
+  abrirMenu($('btn-interfaz'), $('menu-interfaz'), (menu) => {
+    for (const [v, tx, ayuda] of INTERFACES_COCINA_UI) {
+      opcionMenu(menu, `${tx} · ${ayuda}`, interfazActual() === v, () => {
+        interfazLocal = v; guardar('cocina_interfaz', v); cerrarMenus(); etiquetaInterfaz(); firma = ''; pintar(); pintarListas(); avanzarReloj();
+      });
+    }
+  });
+});
 
 /* Hamburguesas: cuántas y de qué tipo hay por preparar en TODOS los pedidos (casi siempre las hace una sola parrilla) */
 let lotePlegado = leer('cocina_lote_plegado') === '1';
@@ -797,7 +860,7 @@ function textoEntradaAgendados() {
 
 function pintarListas() {
   const bloque = $('bloque-listas');
-  bloque.hidden = datos.listas.length === 0;
+  bloque.hidden = datos.listas.length === 0 || interfazActual() === 'tablero';   // en el tablero ya van en su columna
   $('cuenta-listas').textContent = `(${datos.listas.length})`;
   $('listas').replaceChildren(...datos.listas.map((o) => {
     const c = el('button', 'chip-lista', `#${o.turno.slice(-3)} · ${quienDe(o)}`);
@@ -966,6 +1029,7 @@ function nombresVista(p) {
 function ajustarVista(p) {
   const caja = $('vistas');
   if (!caja) return;
+  etiquetaInterfaz();
   $('btn-orden').textContent = (ordenVista === 'llegada' ? 'Orden: Llegada' : 'Orden: Sistema') + ' ▾';
   if (!p || !p.activo || !p.lista.length) { $('desp-vista').hidden = true; $('desp-solo').hidden = true; if (vistaParrillas.length) { vistaParrillas = []; guardar('cocina_vista', ''); } return; }
   $('desp-vista').hidden = false;

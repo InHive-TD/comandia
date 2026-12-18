@@ -2053,3 +2053,9 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 @media (max-width: 560px) { .cuenta-cuerpo { grid-template-columns: 1fr; } }
 .cuenta-activa { flex: none; }
 .cuenta-off > .cuenta-cab .cuenta-nombre, .cuenta-off > .cuenta-cab .cuenta-resumen { opacity: .55; }
+
+/* Miniaturas de la interfaz de cocina */
+.ui-coc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 70px; padding: 6px; background: var(--color-fondo, #f6f6f6); border-radius: 8px; }
+.ui-coc i { display: block; border-radius: 4px; background: #dcd6cf; }
+.ui-coc-t { grid-template-columns: repeat(4, 1fr); }
+.ui-coc-t i { border-top: 4px solid #9ccdb0; background: #ece8e3; }

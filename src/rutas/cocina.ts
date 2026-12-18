@@ -24,6 +24,7 @@ import {
 } from '../ordenes.js';
 import { entero } from '../util.js';
 import { carrilesEn, cocinaHorizontalEn } from './admin/prioridades.js';
+import { interfazCocina } from './cocinaExtra.js';
 import { platillosUsarPrimero } from '../recetario.js';
 import { diasAvisoDe, envasesEstado, inventarioEncendido, lotesUrgentes } from '../insumosUrgentes.js';
 import { parrillaDeRenglon, parrillasActivas, parrillasDe, parrillasPermitidas } from './admin/parrillas.js';
@@ -258,6 +259,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           bonos: BONO_MINUTOS, bonos_modalidad: bonoModalidad,
           prioridad: { urgentes: pc.urgentes, urgente_min: pc.urgente_min, amarillo_min: pc.amarillo_min, naranja_min: pc.naranja_min },   // sección de prioridad y colores del tiempo que falta
           control: await (async () => { const cf = await cajaDe(c.nid, c.sid); return { activo: cf.control, puede_cancelar: puede(cf, yo, 'cancelar'), motivos: cf.control ? MOTIVOS : {} }; })(),   // cancelar con permiso y motivo
+          interfaz: await interfazCocina(c.nid),   // interfaz por defecto de la pantalla (cada dispositivo puede elegir otra)
           horizontal: await cocinaHorizontalEn(c.nid, c.sid),   // comandas en una fila con scroll lateral
           tipos_pedido: (await configClienteDe(c.nid, c.sid)).modalidades,   // tipos de pedido que esta sucursal ofrece (el carril de un tipo apagado se oculta)
           carriles: await carrilesEn(c.nid, c.sid),            // carriles configurables (por defecto: Comer aquí / Para llevar)

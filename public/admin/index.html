@@ -1107,7 +1107,17 @@
             <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cocina" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cocina ↗</a></div>
       <h2>Ajustes de cocina</h2>
       <p class="ayuda">En cocina los pedidos <strong>para comer aquí</strong> se preparan primero, por orden de llegada; los <strong>para llevar</strong> y los de <strong>recoger</strong> van después, también por orden de llegada.</p>
-<label class="switch"><input id="ca-parrillas" type="checkbox"><span class="slider"></span><span>Usar parrillas <span class="info-i" title="Apagado, la cocina se ve igual que siempre y Parrillas desaparece del menú. Tus parrillas se conservan.">ⓘ</span></span></label>
+<div class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Interfaz de cocina <span class="tip" tabindex="0" data-tip="Es la que ve la cocina al abrir. Cada dispositivo puede cambiarla desde el botón «Interfaz» de su pantalla y se queda recordada ahí. Solo el administrador de la empresa fija la de por defecto.">i</span></h3><p class="sec-sub">Cómo se ven los pedidos en la pantalla de Cocina.</p></div></div>
+        <div class="sec-cuerpo">
+          <div id="ui-coc" class="ui-opciones">
+            <label class="ui-op"><input type="radio" name="ui-coc" value="clasica"><span class="ui-coc"><i style="grid-column:1"></i><i style="grid-column:2"></i></span><span class="ui-nom"><strong>Clásica</strong> <span class="info-i" title="Por defecto. Carriles por tipo de pedido (Comer aquí, Para llevar…) y sección de prioridad arriba.">ⓘ</span></span></label>
+            <label class="ui-op"><input type="radio" name="ui-coc" value="tablero"><span class="ui-coc"><i style="background:#9cc4e4"></i><i style="background:#f0c27d"></i><i style="background:#9ccdb0"></i></span><span class="ui-nom"><strong>Tablero</strong> <span class="info-i" title="Columnas por avance: Nuevos, Preparando y Listos para entregar. Fácil de entender de un vistazo.">ⓘ</span></span></label>
+            <label class="ui-op"><input type="radio" name="ui-coc" value="tickets"><span class="ui-coc ui-coc-t"><i></i><i></i><i></i><i></i></span><span class="ui-nom"><strong>Tickets</strong> <span class="info-i" title="Una fila de comandas por orden de llegada, con letra grande y franja de color. Ideal para ver a distancia.">ⓘ</span></span></label>
+          </div>
+        </div>
+      </div>
+      <label class="switch"><input id="ca-parrillas" type="checkbox"><span class="slider"></span><span>Usar parrillas <span class="info-i" title="Apagado, la cocina se ve igual que siempre y Parrillas desaparece del menú. Tus parrillas se conservan.">ⓘ</span></span></label>
       <label class="switch"><input id="ca-pendiente" type="checkbox"><span class="slider"></span><span>Pantalla «Pendiente por preparar» <span class="info-i" title="Apagado por defecto. Encendido, todo el personal de Cocina ve en su menú el total por platillo de lo que falta preparar en las órdenes abiertas (con filtro por parrilla).">ⓘ</span></span></label>
       <label>📅 Pedidos agendados: pasan a la comanda de cocina (min) antes de la hora
         <input id="pm-prep" type="number" min="0" max="120" step="1" inputmode="numeric">
@@ -1429,7 +1439,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612181306"></script>
+  <script src="../js/comun.js?v=202612181316"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1440,8 +1450,8 @@
   <script src="../js/admin.js?v="></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/inventario.js?v=202612171626"></script>
-  <script src="../js/jornada.js?v=202612181306"></script>
-  <script src="../js/recetas.js?v=202612181306"></script>
+  <script src="../js/jornada.js?v=202612181316"></script>
+  <script src="../js/recetas.js?v=202612181316"></script>
   <script src="../js/cocina-apariencia.js?v=202612140847"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
