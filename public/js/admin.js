@@ -2434,8 +2434,12 @@ function filaRaizSel(contenedor, cajas, nombre = 'Todos') {
   contenedor.addEventListener('change', (ev) => { if (ev.target !== x) sincronizar(); });
   sincronizar();
   f._sincronizar = sincronizar;
+  RAICES_SEL.add(f); f._sync = sincronizar;
   return f;
 }
+// Las casillas que se marcan desde el código no avisan: las raíces se re-sincronizan solas mientras están en pantalla
+const RAICES_SEL = new Set();
+setInterval(() => { for (const f of RAICES_SEL) { if (!f.isConnected) RAICES_SEL.delete(f); else if (f.offsetParent) f._sync(); } }, 700);
 const selTodoJerarquico = (contenedor, cajas) => filaRaizSel(contenedor, cajas);
 /** Lista «¿Para quién?» en cascada estándar: un grupo (todas las sucursales / toda la empresa) que se expande en sus destinos. `atributo` es el data-* de cada casilla (d, v). */
 function ambitoArbol(cont, opciones, marcar, atributo, titulo = 'Todas las sucursales') {
@@ -4666,6 +4670,8 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
     document.querySelectorAll('label.lote-op').forEach((l) => { if (l.parentElement && l.querySelector('input[type="checkbox"]')) grupos.add(l.parentElement); });
     for (const g of grupos) {
       if (g.dataset.sinSeltodo || g.querySelector(':scope > .sel-todo')) continue;
+      // Solo listas de selección (no formularios con varios interruptores sueltos)
+      if (!g.classList.contains('lote-lista') && !g.classList.contains('cr-grupo') && !g.dataset.raiz) continue;
       if (cajas(g).length < 2) continue;
       const l = filaRaizSel(g, () => cajas(g), g.dataset.raiz || 'Todos');
       g.prepend(l);
