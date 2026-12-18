@@ -2051,3 +2051,5 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .cuenta-campo { display: grid; gap: 4px; font-size: .85rem; }
 .cuenta-donde { grid-column: 1 / -1; }
 @media (max-width: 560px) { .cuenta-cuerpo { grid-template-columns: 1fr; } }
+.cuenta-activa { flex: none; }
+.cuenta-off > .cuenta-cab .cuenta-nombre, .cuenta-off > .cuenta-cab .cuenta-resumen { opacity: .55; }

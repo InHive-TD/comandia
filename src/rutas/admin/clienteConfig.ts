@@ -4,7 +4,7 @@
  *
  *   GET  /admin/cliente-config → { puede_general, general: Nivel, sucursales: [{ id, nombre, propio: Nivel, efectivo: Config }] }
  *   POST { accion: 'tipos', ambito: 'general'|'sucursal', sucursal_id?, modalidades: [...], mixto, mesa?: 'no'|'opcional'|'obligatoria' }
- *   POST { accion: 'cuentas', cuentas: [{ id?, tipo, nombre, numero, beneficiario, institucion, para }] }   (hasta 5; `para` = 'todas' o ids de sucursal; un gerente solo corrige los datos de las suyas)
+ *   POST { accion: 'cuentas', cuentas: [{ id?, tipo, nombre, numero, beneficiario, institucion, para }] }   (hasta 5; `para` = 'todas' o ids de sucursal; un gerente solo corrige o deshabilita las suyas)
  *   POST { accion: 'transferencia', ambito, sucursal_id?, activo }   acepta o no pago por transferencia (si la empresa la apaga, el gerente no puede encenderla)
  *
  * El dueño cambia la empresa y cualquier sucursal; el gerente solo la suya (si manda otro id se ignora).
@@ -83,7 +83,7 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
           const crudas = Array.isArray(d['cuentas']) ? (d['cuentas'] as Record<string, unknown>[]) : [];
           if (crudas.length > MAX_CUENTAS) throw fallo(`Puedes guardar hasta ${MAX_CUENTAS} cuentas.`);
           const largos = { clabe: 18, tarjeta: 16 } as const;
-          const validar = (c: Record<string, unknown>, i: number): Omit<CuentaPago, 'id' | 'para'> => {
+          const validar = (c: Record<string, unknown>, i: number): Omit<CuentaPago, 'id' | 'para' | 'activa'> => {
             const tipo = TIPOS_CUENTA.find((t) => t === c['tipo']) ?? 'clabe';
             const numero = String(c['numero'] ?? '').replace(/\D+/g, '');
             const nombre = String(c['nombre'] ?? '').trim();
@@ -104,14 +104,14 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
               const para: CuentaPago['para'] = c['para'] === 'todas' ? 'todas' : (Array.isArray(c['para']) ? (c['para'] as unknown[]).map(Number).filter((n) => sucs.has(n)) : []);
               if (para !== 'todas' && para.length === 0) throw fallo(`${String(c['nombre'] ?? '').trim() || `La cuenta ${i + 1}`}: elige dónde se muestra.`);
               const id = typeof c['id'] === 'string' && /^[\w-]{1,24}$/.test(c['id']) ? c['id'] : Math.random().toString(36).slice(2, 10);
-              return { id, ...validar(c, i), para };
+              return { id, ...validar(c, i), para, activa: c['activa'] !== false };
             });
           } else {
             // Un gerente solo corrige los datos de las cuentas que se le asignaron: no agrega, no quita ni cambia dónde se muestran
             const mias = (c: CuentaPago): boolean => c.para !== 'todas' && c.para.includes(Math.trunc(alcance));
             nuevas = actuales.map((act) => {
               const c = mias(act) ? crudas.find((x) => x['id'] === act.id) : undefined;
-              return c ? { ...act, ...validar(c, 0) } : act;
+              return c ? { ...act, ...validar(c, 0), activa: c['activa'] !== false } : act;
             });
           }
           await guardar('cliente_cuentas', JSON.stringify(nuevas));

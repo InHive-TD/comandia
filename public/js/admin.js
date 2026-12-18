@@ -2870,7 +2870,7 @@ const pgParaLeer = (c) => {
   return sucs.filter((x) => x.checked).map((x) => Number(x.dataset.p));
 };
 const pgCuentasLeer = () => [...document.querySelectorAll('#pg-cuentas .cuenta')].map((c) => ({
-  id: c.dataset.id || undefined, para: pgParaLeer(c),
+  id: c.dataset.id || undefined, para: pgParaLeer(c), activa: c.querySelector('[data-f="activa"]').checked,
   tipo: c.querySelector('[data-f="tipo"]').value, nombre: c.querySelector('[data-f="nombre"]').value.trim(), numero: c.querySelector('[data-f="numero"]').value.replace(/\D+/g, ''),
   beneficiario: c.querySelector('[data-f="beneficiario"]').value.trim(), institucion: c.querySelector('[data-f="institucion"]').value.trim(),
 }));
@@ -2878,7 +2878,7 @@ function pgCuentaResumen(c) {
   const t = TIPOS_CUENTA_UI.find((x) => x[0] === c.tipo) || TIPOS_CUENTA_UI[0];
   const ult = c.numero ? '•••• ' + c.numero.slice(-4) : 'sin número';
   const donde = c.para === 'todas' ? 'Toda la empresa' : Array.isArray(c.para) ? c.para.map((id) => (cfgCliente.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', ') : '';
-  return [t[1].split(' (')[0], ult, c.institucion, donde].filter(Boolean).join(' · ');
+  return [c.activa === false ? 'No se muestra' : '', t[1].split(' (')[0], ult, c.institucion, donde].filter(Boolean).join(' · ');
 }
 function pgCuentaNueva(datos, abierta) {
   const d = datos || { tipo: 'clabe', nombre: '', numero: '', beneficiario: '', institucion: '', para: cfgCliente.puede_general ? 'todas' : [] };
@@ -2887,9 +2887,15 @@ function pgCuentaNueva(datos, abierta) {
   const fl = el('span', 'as-flecha', abierta ? '▾' : '▸'); fl.setAttribute('role', 'button');
   const nombre = el('input', 'cuenta-nombre'); nombre.type = 'text'; nombre.maxLength = 40; nombre.placeholder = 'Nombre de la cuenta (ej. Ventas BBVA)'; nombre.value = d.nombre; nombre.dataset.f = 'nombre';
   const resumen = el('span', 'cuenta-resumen', '');
+  const sw = el('label', 'switch cuenta-activa'); sw.title = 'Mostrar esta cuenta al cliente (apagada se conserva guardada pero no se muestra)';
+  const swIn = document.createElement('input'); swIn.type = 'checkbox'; swIn.dataset.f = 'activa'; swIn.checked = d.activa !== false; swIn.setAttribute('aria-label', 'Mostrar esta cuenta al cliente');
+  sw.append(swIn, el('span', 'slider'));
+  sw.addEventListener('click', (ev) => ev.stopPropagation());
+  const pintarActiva = () => { c.classList.toggle('cuenta-off', !swIn.checked); };
+  swIn.addEventListener('change', () => { pintarActiva(); refrescar(); acActualizar(); });
   const primera = el('span', 'cuenta-primera', 'Se muestra primero');
   const quitar = el('button', 'btn chico cuenta-quitar', '🗑'); quitar.type = 'button'; quitar.title = 'Quitar esta cuenta'; quitar.setAttribute('aria-label', 'Quitar esta cuenta');
-  cab.append(fl, nombre, resumen, primera, quitar);
+  cab.append(fl, nombre, resumen, primera, sw, quitar);
   const cuerpo = el('div', 'cuenta-cuerpo'); cuerpo.hidden = !abierta;
   const campo = (et, f, ctrl) => { const l = el('label', 'cuenta-campo'); l.append(et); ctrl.dataset.f = f; l.append(ctrl); return l; };
   const tipo = el('select'); for (const [v, tx] of TIPOS_CUENTA_UI) tipo.append(new Option(tx, v)); tipo.value = d.tipo;
@@ -2917,12 +2923,12 @@ function pgCuentaNueva(datos, abierta) {
   c.addEventListener('input', () => acActualizar());
   quitar.hidden = !cfgCliente.puede_general;
   quitar.addEventListener('click', () => { c.remove(); pgCuentasMarcar(); acActualizar(); });
-  c.append(cab, cuerpo); refrescar();
+  c.append(cab, cuerpo); pintarActiva(); refrescar();
   return c;
 }
 function pgCuentasMarcar() {
   const lista = [...document.querySelectorAll('#pg-cuentas .cuenta')];
-  lista.forEach((c, i) => { c.querySelector('.cuenta-primera').hidden = i !== 0; c.querySelector('.cuenta-quitar').hidden = !cfgCliente.puede_general || lista.length === 1; });
+  lista.forEach((c, i) => { c.querySelector('.cuenta-primera').hidden = i !== 0 || !c.querySelector('[data-f="activa"]').checked; c.querySelector('.cuenta-quitar').hidden = !cfgCliente.puede_general || lista.length === 1; });
   $('pg-agregar').parentElement.hidden = !cfgCliente.puede_general || lista.length >= MAX_CUENTAS_UI;
 }
 function pgCuentasPintar(cuentas) {

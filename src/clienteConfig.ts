@@ -27,7 +27,7 @@ export type ModoMesa = (typeof MODOS_MESA)[number];
 export const TIPOS_CUENTA = ['clabe', 'tarjeta', 'cuenta'] as const;
 export type TipoCuenta = (typeof TIPOS_CUENTA)[number];
 /** Una cuenta para recibir transferencias: la empresa (o la sucursal) puede tener varias. */
-export interface CuentaPago { id: string; tipo: TipoCuenta; nombre: string; numero: string; beneficiario: string; institucion: string; para: 'todas' | number[] }
+export interface CuentaPago { id: string; tipo: TipoCuenta; nombre: string; numero: string; beneficiario: string; institucion: string; para: 'todas' | number[]; activa: boolean }
 export type PagoCliente = CuentaPago[];
 export const MAX_CUENTAS = 5;
 
@@ -82,7 +82,7 @@ function limpiarCuenta(c: Record<string, unknown>, id: string, para: CuentaPago[
   const numero = String(c['numero'] ?? '').replace(/\D+/g, '');
   if (numero === '') return null;
   const tipo = TIPOS_CUENTA.find((t) => t === c['tipo']) ?? 'clabe';
-  return { id, tipo, nombre: String(c['nombre'] ?? '').trim(), numero, beneficiario: String(c['beneficiario'] ?? '').trim(), institucion: String(c['institucion'] ?? '').trim(), para };
+  return { id, tipo, nombre: String(c['nombre'] ?? '').trim(), numero, beneficiario: String(c['beneficiario'] ?? '').trim(), institucion: String(c['institucion'] ?? '').trim(), para, activa: c['activa'] !== false };
 }
 
 /** Todas las cuentas de la empresa (las de `cliente_cuentas`; si aún no existe, las del formato anterior). */
@@ -114,7 +114,7 @@ export function leerCuentas(a: AjustesCliente): CuentaPago[] {
 
 /** Las cuentas que ve el cliente de una sucursal (null si no tiene ninguna). */
 export function cuentasDeSucursal(a: AjustesCliente, sucursalId: number): PagoPublico[] | null {
-  const v = leerCuentas(a).filter((c) => c.para === 'todas' || c.para.includes(sucursalId)).map(({ id, tipo, nombre, numero, beneficiario, institucion }) => ({ id, tipo, nombre, numero, beneficiario, institucion }));
+  const v = leerCuentas(a).filter((c) => c.activa && (c.para === 'todas' || c.para.includes(sucursalId))).map(({ id, tipo, nombre, numero, beneficiario, institucion }) => ({ id, tipo, nombre, numero, beneficiario, institucion }));
   return v.length ? v : null;
 }
 
