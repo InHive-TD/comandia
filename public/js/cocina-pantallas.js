@@ -1,7 +1,7 @@
 /* Cocina: «Agotados» (marcar y decir qué se acabó), «Pendiente por preparar» (total por platillo), «Entregadas» (reabrir) (la velocidad está en Inicio).
    Se carga después de cocina-equipo.js, que pone las entradas del menú y trae las ayudas (window.CE). */
 (() => {
-  const { h, dialogo, cuerpo, fallo } = window.CE;
+  const { h, dialogo, cuerpo, fallo, abrir } = window.CE;
   const num = (n) => Number(n).toLocaleString('es-MX', { maximumFractionDigits: 1 });
   const pastillas = (cont, opciones, actual, fn) => {
     cont.replaceChildren();
@@ -12,9 +12,9 @@
   /* ---------------- Agotados ---------------- */
   let agot = { cat: 'todos', q: '' };
   async function agotados(alCerrar) {
-    const d = dialogo('dlg-cp-agotados', 'Agotados de hoy'); fallo(d, null);
+    const d = dialogo('dlg-cp-agotados', 'Agotados de hoy', 'agotados'); fallo(d, null);
     d.onclose = () => { if (typeof window.recargarEstadoCocina === 'function') window.recargarEstadoCocina(); if (typeof alCerrar === 'function') alCerrar(); };
-    const c = cuerpo(d); if (!d.open) { c.replaceChildren(h('p', 'ayuda', 'Cargando…')); d.showModal(); }
+    const c = cuerpo(d); if (!d.open) { c.replaceChildren(h('p', 'ayuda', 'Cargando…')); abrir(d); }
     let r;
     try { r = await pedir(API + 'admin/agotados.php'); } catch (e) { c.replaceChildren(); fallo(d, e); return; }
     const pintar = () => {
@@ -125,8 +125,8 @@
   /* ---------------- Pendiente por preparar ---------------- */
   let pen = { parrilla: 0 };
   async function pendiente() {
-    const d = dialogo('dlg-cp-pendiente', 'Pendiente por preparar'); fallo(d, null);
-    const c = cuerpo(d); if (!d.open) { c.replaceChildren(h('p', 'ayuda', 'Cargando…')); d.showModal(); }
+    const d = dialogo('dlg-cp-pendiente', 'Pendiente por preparar', 'pendiente'); fallo(d, null);
+    const c = cuerpo(d); if (!d.open) { c.replaceChildren(h('p', 'ayuda', 'Cargando…')); abrir(d); }
     clearTimeout(d._t); d.onclose = () => clearTimeout(d._t);
     try {
       const r = await pedir(API + 'cocina/pendiente.php' + (pen.parrilla ? '?parrilla=' + pen.parrilla : ''));
@@ -146,8 +146,8 @@
   /* ---------------- Entregadas ---------------- */
   let entQ = '';
   async function entregadas() {
-    const d = dialogo('dlg-cp-entregadas', 'Entregadas'); fallo(d, null);
-    const c = cuerpo(d); if (!d.open) { c.replaceChildren(h('p', 'ayuda', 'Cargando…')); d.showModal(); }
+    const d = dialogo('dlg-cp-entregadas', 'Entregadas', 'entregadas'); fallo(d, null);
+    const c = cuerpo(d); if (!d.open) { c.replaceChildren(h('p', 'ayuda', 'Cargando…')); abrir(d); }
     try {
       const r = await pedir(API + 'cocina/entregadas.php' + (entQ ? '?q=' + encodeURIComponent(entQ) : ''));
       c.replaceChildren(h('p', 'ayuda', 'Las últimas órdenes entregadas. ' + (r.puede_reabrir ? 'Reábrela si hubo un error o una queja: vuelve a Cocina con prioridad y su tiempo de entrega original no cambia.' : '')));

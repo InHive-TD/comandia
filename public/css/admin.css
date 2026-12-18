@@ -2070,7 +2070,7 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ap-mini { display: block; height: 34px; }
 
 /* Ventanas de Cocina (Agotados, Preparar, Resurtir…): ✕ arriba a la izquierda, fija al desplazar */
-.ce-cab { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 6; background: var(--color-tarjeta, #fff); padding: 8px 0; margin-bottom: 6px; border-bottom: 1px solid var(--color-borde); }
+.ce-cab { display: flex; align-items: center; gap: 12px; padding: 4px 0 10px; margin-bottom: 6px; border-bottom: 1px solid var(--color-borde); }
 .ce-cab h2 { margin: 0; font-size: 1.25rem; }
 .ce-cab .btn-x { padding: 6px 12px; min-width: 40px; min-height: 40px; line-height: 1; font-weight: 700; flex: none; }
 
@@ -2085,3 +2085,7 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ag-acc { display: flex; gap: 6px; flex: none; }
 .ag-der .ce-fila { align-items: center; }
 @media (max-width: 760px) { .ag-cols { grid-template-columns: 1fr; } .ag-der { order: -1; } }
+
+#dlg-cp-agotados .ce-lista, #dlg-cp-pendiente .ce-lista, #dlg-cp-entregadas .ce-lista { max-height: none; overflow: visible; }
+.ce-cab h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.ce-cab { padding-bottom: 4px; border-bottom: 0; }

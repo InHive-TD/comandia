@@ -8,26 +8,44 @@
   let yaMontado = false, estado = null;
 
   /** Ventana a pantalla completa con la ✕ arriba a la izquierda (como el resto del sistema) y el título al lado. */
-  function dialogo(id, titulo) {
+  function dialogo(id, titulo, menu) {
     let d = document.getElementById(id);
     if (!d) {
-      d = h('dialog', 'pagina'); d.id = id;
+      d = h('dialog', 'pagina'); d.id = id; d.dataset.menu = menu || '';
       const f = h('div', 'formulario dialogo');
       const cab = h('div', 'ce-cab'); const x = h('button', 'btn btn-x', '✕'); x.type = 'button'; x.title = 'Cerrar'; x.setAttribute('aria-label', 'Cerrar'); x.addEventListener('click', () => d.close());
       cab.append(x, h('h2', '', titulo));
       f.append(cab, h('div', 'ce-cuerpo'), h('p', 'msg-error ce-error'));
-      d.append(f); document.body.append(d);
+      d.append(f); (document.querySelector('main') || document.body).append(d);   // dentro del área de contenido: una pantalla más, con el menú a la vista
+      d.addEventListener('close', () => {
+        for (const n of d._ocultas || []) n.hidden = false;
+        const mi = document.querySelector(`#menu-principal [data-ce="${d.dataset.menu}"]`); if (mi) mi.classList.remove('activo');
+        for (const n of d._activos || []) n.classList.add('activo');
+        const h1 = document.querySelector('header h1'); if (h1 && d._h1 !== undefined) h1.textContent = d._h1;
+        d._ocultas = d._activos = null;
+      });
     }
     return d;
   }
+  /** Abre la ventana como PANTALLA: oculta lo que había en el área de contenido y marca su entrada en el menú (al cerrar, todo vuelve). */
+  function abrir(d) {
+    if (d.open) return;
+    d._ocultas = [...d.parentElement.children].filter((n) => n !== d && n.tagName !== 'DIALOG' && !n.hidden);
+    for (const n of d._ocultas) n.hidden = true;
+    d._activos = [...document.querySelectorAll('#menu-principal .nav-ico.activo')];
+    for (const n of d._activos) n.classList.remove('activo');
+    const mi = document.querySelector(`#menu-principal [data-ce="${d.dataset.menu}"]`); if (mi) mi.classList.add('activo');
+    const h1 = document.querySelector('header h1'); if (h1) { d._h1 = h1.textContent; h1.textContent = d.querySelector('.ce-cab h2').textContent; }   // el título de arriba pasa a ser el de esta pantalla
+    d.show(); window.scrollTo({ top: 0 });
+  }
   const cuerpo = (d) => d.querySelector('.ce-cuerpo');
   const fallo = (d, e) => { d.querySelector('.ce-error').textContent = e ? e.message : ''; };
-  window.CE = { h, dialogo, cuerpo, fallo };   // lo usa cocina-pantallas.js
+  window.CE = { h, dialogo, cuerpo, fallo, abrir };   // lo usa cocina-pantallas.js
 
   /* ---------- Preparar ---------- */
   async function abrirPreparar() {
-    const d = dialogo('dlg-ce-preparar', 'Preparar'); fallo(d, null);
-    const c = cuerpo(d); c.replaceChildren(h('p', 'ayuda', 'Cargando…')); if (!d.open) d.showModal();
+    const d = dialogo('dlg-ce-preparar', 'Preparar', 'preparar'); fallo(d, null);
+    const c = cuerpo(d); c.replaceChildren(h('p', 'ayuda', 'Cargando…')); if (!d.open) abrir(d);
     try {
       const r = await pedir(API + 'admin/produccion.php');
       c.replaceChildren(h('p', 'ayuda', 'Elige lo que preparaste y anota cuánto salió. Se descuenta lo que se usó y se suma lo preparado.'));
@@ -73,8 +91,8 @@
 
   /* ---------- Resurtir ---------- */
   async function abrirResurtir() {
-    const d = dialogo('dlg-ce-resurtir', 'Resurtir'); fallo(d, null);
-    const c = cuerpo(d); c.replaceChildren(h('p', 'ayuda', 'Cargando…')); if (!d.open) d.showModal();
+    const d = dialogo('dlg-ce-resurtir', 'Resurtir', 'resurtir'); fallo(d, null);
+    const c = cuerpo(d); c.replaceChildren(h('p', 'ayuda', 'Cargando…')); if (!d.open) abrir(d);
     try {
       const r = await pedir(API + 'admin/resurtido.php');
       c.replaceChildren(h('p', 'ayuda', 'Marca lo que se está acabando. Le llega un aviso a quien hace las compras.'));
@@ -110,8 +128,8 @@
 
   /* ---------- Apertura y cierre ---------- */
   async function abrirJornada() {
-    const d = dialogo('dlg-ce-jornada', 'Apertura y cierre'); fallo(d, null);
-    const c = cuerpo(d); c.replaceChildren(h('p', 'ayuda', 'Cargando…')); if (!d.open) d.showModal();
+    const d = dialogo('dlg-ce-jornada', 'Apertura y cierre', 'jornada'); fallo(d, null);
+    const c = cuerpo(d); c.replaceChildren(h('p', 'ayuda', 'Cargando…')); if (!d.open) abrir(d);
     try {
       const r = await pedir(API + 'admin/jornada.php'); const j = r.jornada || {}; const hora = (t) => (t ? String(t).slice(11, 16) : '');
       const puede = r.permisos.includes('jornada') || r.permisos.includes('inventario_conteo');
@@ -174,12 +192,12 @@
     const nuevos = [];
     const item = (clase, texto, fn, id) => { const a = h('button', 'btn nav-ico ' + clase, texto); a.dataset.ce = id || '1'; a.type = 'button'; a.addEventListener('click', fn); a.title = texto; nuevos.push(a); };
     const P = window.CocinaPantallas || {};
-    if (estado.activo && estado.preparar) item('i-platillos', 'Preparar', abrirPreparar);
-    if (estado.activo && estado.resurtir) item('i-inventario', 'Resurtir', abrirResurtir);
+    if (estado.activo && estado.preparar) item('i-platillos', 'Preparar', abrirPreparar, 'preparar');
+    if (estado.activo && estado.resurtir) item('i-inventario', 'Resurtir', abrirResurtir, 'resurtir');
     if (estado.agotados && P.agotados) item('i-agotado', 'Agotados', () => P.agotados(), 'agotados');
-    if (estado.pendiente && P.pendiente) item('i-lista', 'Pendiente por preparar', () => P.pendiente());
-    if (estado.entregadas && P.entregadas) item('i-entregada', 'Entregadas', () => P.entregadas());
-    if (estado.activo && estado.jornada) item('i-reloj', 'Apertura y cierre', abrirJornada);
+    if (estado.pendiente && P.pendiente) item('i-lista', 'Pendiente por preparar', () => P.pendiente(), 'pendiente');
+    if (estado.entregadas && P.entregadas) item('i-entregada', 'Entregadas', () => P.entregadas(), 'entregadas');
+    if (estado.activo && estado.jornada) item('i-reloj', 'Apertura y cierre', abrirJornada, 'jornada');
     ancla.after(...nuevos);
     marcarAgotados();
   }
