@@ -2020,3 +2020,6 @@ label.lote-op.casc-raiz .as-chip { margin-left: auto; }
 .lote-lista.casc-hijos { display: flex; margin-left: 22px; margin-top: 6px; }
 .lote-lista.casc-hijos.casc-cerrada { display: none; }
 label.lote-op.casc-raiz { margin: 0 !important; box-sizing: border-box; }
+/* Fila de grupo colapsable (cascada estándar) */
+label.lote-op.as-grupo-fila { cursor: pointer; }
+.ct-sub[hidden] { display: none !important; }

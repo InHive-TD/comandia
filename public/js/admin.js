@@ -2441,6 +2441,32 @@ function filaRaizSel(contenedor, cajas, nombre = 'Todos') {
 const RAICES_SEL = new Set();
 setInterval(() => { for (const f of RAICES_SEL) { if (!f.isConnected) RAICES_SEL.delete(f); else if (f.offsetParent) f._sync(); } }, 700);
 const selTodoJerarquico = (contenedor, cajas) => filaRaizSel(contenedor, cajas);
+/**
+ * Grupo colapsable de la cascada estándar: la fila del grupo (casilla del padre) y su bloque de hijos. Marcar el padre marca todos
+ * los hijos, desmarcarlo los desmarca, y el padre queda parcial cuando solo algunos están marcados. Solo el nombre/flecha pliega.
+ */
+function grupoPlegable(fila, sub, hijos, alCambiar) {
+  const padre = fila.querySelector('input[type="checkbox"]');
+  const fl = el('span', 'as-flecha', '▾'); fila.prepend(fl); fila.classList.add('as-grupo-fila');
+  const lista = () => (typeof hijos === 'function' ? hijos() : hijos);
+  const sincronizar = () => {
+    const h = lista().filter((x) => !x.disabled);
+    padre.checked = h.length > 0 && h.every((x) => x.checked);
+    padre.indeterminate = !padre.checked && h.some((x) => x.checked);
+  };
+  padre.addEventListener('change', () => {
+    for (const x of lista()) if (!x.disabled && x.checked !== padre.checked) { x.checked = padre.checked; x.dispatchEvent(new Event('change', { bubbles: true })); }
+    sincronizar(); if (alCambiar) alCambiar();
+  });
+  sub.addEventListener('change', () => { sincronizar(); if (alCambiar) alCambiar(); });
+  fila.addEventListener('click', (ev) => {
+    if (ev.target.closest('input')) return;
+    ev.preventDefault();
+    sub.hidden = !sub.hidden; fl.textContent = sub.hidden ? '▸' : '▾';
+  });
+  sincronizar();
+  return sincronizar;
+}
 /** Lista «¿Para quién?» en cascada estándar: un grupo (todas las sucursales / toda la empresa) que se expande en sus destinos. `atributo` es el data-* de cada casilla (d, v). */
 function ambitoArbol(cont, opciones, marcar, atributo, titulo = 'Todas las sucursales') {
   const a = arbolSel({ grupos: [{ id: '*', nombre: titulo, hijos: opciones.map(([v, tx]) => ({ id: v, nombre: tx, marcado: marcar.includes(v) })) }], dato: atributo, abierto: false });
@@ -2700,11 +2726,9 @@ $('ct-envio').addEventListener('input', acActualizar); $('ct-envio-gratis').addE
   const grupo = cont.querySelector('input[data-grupo]');
   const hijos = () => cajas().filter((x) => x.dataset.mod !== 'aqui');
   cont.insertBefore(selTodoJerarquico(cont, cajas()), cont.firstChild);
-  grupo.addEventListener('change', () => { for (const x of hijos()) if (x.checked !== grupo.checked) { x.checked = grupo.checked; x.dispatchEvent(new Event('change', { bubbles: true })); } });
+  const sincronizarPadre = grupoPlegable(grupo.closest('label'), cont.querySelector('.ct-sub'), hijos);
   window.ctSincronizarGrupo = () => {
-    const h = hijos();
-    grupo.checked = h.every((x) => x.checked);
-    grupo.indeterminate = !grupo.checked && h.some((x) => x.checked);
+    sincronizarPadre();
     $('ct-envio-fila').hidden = !cont.querySelector('input[data-mod="domicilio"]').checked;
   };
   cont.addEventListener('change', () => ctSincronizarGrupo());
