@@ -19,45 +19,57 @@
     try { r = await pedir(API + 'admin/agotados.php'); } catch (e) { c.replaceChildren(); fallo(d, e); return; }
     const pintar = () => {
       c.replaceChildren();
-      c.append(h('p', 'ayuda', 'Lo que marques sale al instante del menú del cliente y de Tomar pedidos. Mañana vuelve solo.'));
-      const pend = r.registro.filter((x) => x.pendiente);
-      if (pend.length) {
-        const bloque = h('div', 'cp-pend'); bloque.append(h('b', '', 'Falta indicar qué se acabó (' + pend.length + ')'));
-        for (const x of pend) {
-          const f = h('div', 'ce-fila'); const n = h('div', 'ce-nom'); n.append(h('b', '', x.nombre + (x.tipo === 'combo' ? ' (combo)' : '')), h('small', 'ayuda', 'Marcó ' + (x.marcado_por || 'alguien') + ' · ' + x.hora + (x.habilitado ? ' · ya se habilitó' : '')));
-          const b = h('button', 'btn principal chico', 'Indicar'); b.type = 'button'; b.addEventListener('click', () => indicar(d, r, x, () => agotados(alCerrar)));
-          f.append(n, b); bloque.append(f);
-        }
-        c.append(bloque);
-      }
-      const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar platillo…'; q.value = agot.q; c.append(q);
+      c.append(h('p', 'ayuda', 'Lo que agotes sale al instante del menú del cliente y de Tomar pedidos. Mañana vuelve solo.'));
+      const cols = h('div', 'ag-cols'); c.append(cols);
+      const izq = h('div', 'ag-izq'), der = h('div', 'ag-der'); cols.append(izq, der);
+      const cambiar = async (tipo, x, agotar, boton) => {
+        boton.disabled = true;
+        try { await enviarJson(API + 'admin/agotados.php', { accion: 'agotar', tipo, id: x.id, disponible: !agotar }); aviso(x.nombre + (agotar ? ' agotado' : ' habilitado')); agotados(alCerrar); }
+        catch (e) { fallo(d, e); boton.disabled = false; }
+      };
+      /* ---- Izquierda: lo disponible ---- */
+      const q = h('input'); q.type = 'search'; q.placeholder = 'Buscar platillo…'; q.value = agot.q; izq.append(q);
       const cats = [...new Set(r.productos.map((p) => p.categoria))];
-      const cp = h('div', 'ce-pastillas'); c.append(cp);
-      const opciones = [['todos', 'Todos'], ...(r.combos.length ? [['@combos', 'Combos']] : []), ...cats.map((x) => [x, x]), ['@agotados', 'Agotados (' + (r.productos.filter((p) => p.agotado).length + r.combos.filter((k) => k.agotado).length) + ')']];
-      const lista = h('div', 'ce-lista cp-lista'); c.append(lista);
+      const cp = h('div', 'ce-pastillas'); izq.append(cp);
+      const opciones = [['todos', 'Todos'], ...(r.combos.length ? [['@combos', 'Combos']] : []), ...cats.map((x) => [x, x])];
+      if (!opciones.some(([v]) => v === agot.cat)) agot.cat = 'todos';
+      const lista = h('div', 'ce-lista cp-lista'); izq.append(lista);
       const lleno = () => {
         pastillas(cp, opciones, agot.cat, (v) => { agot.cat = v; lleno(); });
         lista.replaceChildren(); const t = agot.q.trim().toLowerCase();
         const fila = (tipo, x, sub) => {
-          if (t && !x.nombre.toLowerCase().includes(t)) return;
+          if (x.agotado || (t && !x.nombre.toLowerCase().includes(t))) return;
           const f = h('div', 'ce-fila'); const n = h('div', 'ce-nom'); n.append(h('b', '', x.nombre), h('small', 'ayuda', sub));
-          const sw = h('label', 'switch'); const ck = h('input'); ck.type = 'checkbox'; ck.checked = x.agotado; const sl = h('span', 'slider');
-          const porPlatillo = tipo === 'combo' && x.agotado && !x.directo;
-          if (porPlatillo) { ck.disabled = true; sw.title = x.motivo || 'Agotado por un platillo'; n.append(h('small', 'ayuda', x.motivo || '')); }
-          sw.append(ck, sl);
-          ck.addEventListener('change', async () => {
-            ck.disabled = true;
-            try { await enviarJson(API + 'admin/agotados.php', { accion: 'agotar', tipo, id: x.id, disponible: !ck.checked }); aviso(x.nombre + (ck.checked ? ' agotado' : ' habilitado')); agotados(alCerrar); }
-            catch (e) { fallo(d, e); ck.checked = !ck.checked; ck.disabled = false; }
-          });
-          f.append(n, sw); lista.append(f);
+          const b = h('button', 'btn chico', 'Agotar →'); b.type = 'button'; b.addEventListener('click', () => cambiar(tipo, x, true, b));
+          f.append(n, b); lista.append(f);
         };
-        if (agot.cat === '@combos' || agot.cat === 'todos' || agot.cat === '@agotados') for (const k of r.combos) if (agot.cat !== '@agotados' || k.agotado) fila('combo', k, 'Combo' + (k.agotado ? ' · agotado hoy' : ''));
-        for (const p of r.productos) { if (agot.cat === '@combos') break; if (agot.cat === '@agotados' ? !p.agotado : agot.cat !== 'todos' && p.categoria !== agot.cat) continue; fila('producto', p, p.categoria + (p.agotado ? ' · agotado hoy' : '')); }
-        if (!lista.children.length) lista.append(h('p', 'ayuda', 'Sin resultados.'));
+        if (agot.cat === 'todos' || agot.cat === '@combos') for (const k of r.combos) fila('combo', k, 'Combo');
+        if (agot.cat !== '@combos') for (const p of r.productos) { if (agot.cat !== 'todos' && p.categoria !== agot.cat) continue; fila('producto', p, p.categoria); }
+        if (!lista.children.length) lista.append(h('p', 'ayuda', t ? 'Sin resultados.' : 'No queda nada por agotar aquí.'));
       };
       q.addEventListener('input', () => { agot.q = q.value; lleno(); });
       lleno();
+      /* ---- Derecha: agotados de hoy ---- */
+      const ago = [...r.combos.filter((k) => k.agotado).map((x) => ['combo', x]), ...r.productos.filter((p) => p.agotado).map((x) => ['producto', x])];
+      const reg = (x, tipo) => r.registro.find((g) => g.nombre === x.nombre && (g.tipo === 'combo') === (tipo === 'combo') && !g.habilitado);
+      der.append(h('h3', 'ag-tit', 'Agotados hoy (' + ago.length + ')'));
+      const pend = r.registro.filter((x) => x.pendiente);
+      if (pend.length) der.append(h('p', 'ag-aviso', 'Falta indicar qué se acabó en ' + pend.length + (pend.length === 1 ? ' platillo.' : ' platillos.')));
+      for (const [tipo, x] of ago) {
+        const g = reg(x, tipo);
+        const f = h('div', 'ce-fila ag-fila'); const n = h('div', 'ce-nom'); n.append(h('b', '', x.nombre + (tipo === 'combo' ? ' (combo)' : '')));
+        const porPlatillo = tipo === 'combo' && !x.directo;
+        if (g && g.pendiente) n.append(h('small', 'ag-falta', 'Falta indicar qué se acabó'));
+        else if (g && g.causa === 'insumos') n.append(h('small', 'ayuda', 'Se acabó: ' + (g.insumos || []).join(', ')));
+        else if (g && g.causa === 'solo_platillo') n.append(h('small', 'ayuda', 'Solo se acabó el platillo'));
+        if (porPlatillo) n.append(h('small', 'ayuda', x.motivo || 'Agotado por un platillo'));
+        else if (g && !g.pendiente) n.append(h('small', 'ayuda', 'Marcó ' + (g.marcado_por || 'alguien') + ' · ' + g.hora));
+        const acc = h('div', 'ag-acc');
+        if (g && g.pendiente) { const bi = h('button', 'btn principal chico', 'Indicar'); bi.type = 'button'; bi.addEventListener('click', () => indicar(d, r, g, () => agotados(alCerrar))); acc.append(bi); }
+        if (!porPlatillo) { const bh = h('button', 'btn chico', 'Habilitar'); bh.type = 'button'; bh.addEventListener('click', () => cambiar(tipo, x, false, bh)); acc.append(bh); }
+        f.append(n, acc); der.append(f);
+      }
+      if (!ago.length) der.append(h('p', 'ayuda', 'Nada agotado por ahora. 🎉'));
       const hoy = r.registro.filter((x) => !x.pendiente);
       if (hoy.length) {
         const det = h('details', 'ia-sel'); det.append(h('summary', '', 'Registro de hoy (' + hoy.length + ')'));
@@ -68,7 +80,7 @@
           n.append(h('b', '', x.nombre), h('small', 'ayuda', 'Marcó ' + (x.marcado_por || 'alguien') + ' · ' + x.hora + (x.habilitado ? ' · habilitado de nuevo' : '')), ...(que ? [h('small', 'ayuda', que + (x.indicado_por ? ' (' + x.indicado_por + ')' : ''))] : []));
           f.append(n); l.append(f);
         }
-        det.append(l); c.append(det);
+        det.append(l); der.append(det);
       }
     };
     pintar();

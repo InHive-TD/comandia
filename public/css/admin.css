@@ -2073,3 +2073,15 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ce-cab { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 6; background: var(--color-tarjeta, #fff); padding: 8px 0; margin-bottom: 6px; border-bottom: 1px solid var(--color-borde); }
 .ce-cab h2 { margin: 0; font-size: 1.25rem; }
 .ce-cab .btn-x { padding: 6px 12px; min-width: 40px; min-height: 40px; line-height: 1; font-weight: 700; flex: none; }
+
+/* Agotados: disponibles a la izquierda, agotados de hoy a la derecha */
+.ag-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.ag-izq { min-width: 0; }
+.ag-der { min-width: 0; background: #fdeeee; border: 1px solid #f0c4c0; border-radius: 12px; padding: 8px 12px 10px; }
+.ag-tit { margin: 4px 0 6px; font-size: 1rem; color: #a32d2d; }
+.ag-aviso { margin: 0 0 6px; padding: 6px 8px; border-radius: 8px; background: #fff4d6; color: #7a5300; font-size: .85rem; }
+.ag-falta { color: #a32d2d; font-weight: 600; }
+.ag-fila { border-color: #f0c4c0; }
+.ag-acc { display: flex; gap: 6px; flex: none; }
+.ag-der .ce-fila { align-items: center; }
+@media (max-width: 760px) { .ag-cols { grid-template-columns: 1fr; } .ag-der { order: -1; } }
