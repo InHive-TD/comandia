@@ -2455,7 +2455,9 @@ function grupoPlegable(fila, sub, hijos, alCambiar) {
     padre.indeterminate = !padre.checked && h.some((x) => x.checked);
   };
   padre.addEventListener('change', () => {
-    for (const x of lista()) if (!x.disabled && x.checked !== padre.checked) { x.checked = padre.checked; x.dispatchEvent(new Event('change', { bubbles: true })); }
+    const valor = padre.checked; // se fija antes: cada change de un hijo resincroniza al padre
+    for (const x of lista()) if (!x.disabled && x.checked !== valor) { x.checked = valor; x.dispatchEvent(new Event('change', { bubbles: true })); }
+    padre.checked = valor; padre.indeterminate = false;
     sincronizar(); if (alCambiar) alCambiar();
   });
   sub.addEventListener('change', () => { sincronizar(); if (alCambiar) alCambiar(); });
@@ -2726,6 +2728,8 @@ $('ct-envio').addEventListener('input', acActualizar); $('ct-envio-gratis').addE
   const grupo = cont.querySelector('input[data-grupo]');
   const hijos = () => cajas().filter((x) => x.dataset.mod !== 'aqui');
   cont.insertBefore(selTodoJerarquico(cont, cajas()), cont.firstChild);
+  const aquiLabel = cont.querySelector('input[data-mod="aqui"]').closest('label'); // mismo sangrado que «Para llevar»
+  aquiLabel.prepend(el('span', 'as-flecha', ''));
   const sincronizarPadre = grupoPlegable(grupo.closest('label'), cont.querySelector('.ct-sub'), hijos);
   window.ctSincronizarGrupo = () => {
     sincronizarPadre();
