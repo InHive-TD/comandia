@@ -4751,7 +4751,7 @@ function paPintar() {
 
 function paCargar(r) {
   paEstado = r;
-  $('pa-activo').checked = r.activo;
+  $('pa-activo').checked = r.activo; $('pa-apagado').hidden = !!r.activo;
   paLista = r.parrillas.map((x) => ({ id: x.id, _k: 'p' + x.id, nombre: x.nombre, activa: x.activa !== false, ver: x.ver || 'completo', color: x.color, tipos: [...x.tipos], categorias: [...x.categorias], productos: [...x.productos], usuarios: [...x.usuarios] }));
   paPintarSucursales();
   paPintar();
