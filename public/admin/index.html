@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181825">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181836">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1133,10 +1133,9 @@
         <input id="pm-prep" type="number" min="0" max="120" step="1" inputmode="numeric">
       </label>
       <details id="pt-desp" class="desplegable pt-desp">
-        <summary><span class="desp-titulo">⏱ Prioridad y tiempos</span><span id="pt-resumen" class="desp-resumen ayuda"></span></summary>
+        <summary><span class="desp-titulo">⏱ Prioridad y tiempos</span><span id="pt-resumen" class="desp-resumen ayuda"></span><label class="switch desp-sw"><input id="pt-urgentes" type="checkbox"><span class="slider"></span><span>Sección de prioridad <span class="tip" tabindex="0" data-tip="Apagada, los pedidos nunca saltan a la sección de arriba: solo se ordenan en sus carriles. Los pedidos reabiertos siguen con su prioridad. Si la apagas, esta sección no se puede abrir.">i</span></span></label></summary>
         <div class="desp-cuerpo">
           <div id="pt-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
-          <label class="switch"><input id="pt-urgentes" type="checkbox"><span class="slider"></span><span>Sección de prioridad («Por entregar») <span class="tip" tabindex="0" data-tip="Apagada, los pedidos nunca saltan a la sección de arriba: solo se ordenan en sus carriles. Los pedidos reabiertos siguen con su prioridad.">i</span></span></label>
           <p class="ayuda"><strong>Cuándo cambia un pedido (minutos que faltan para la hora de entrega)</strong></p>
           <div class="pt-rejilla">
             <label>Prioridad a <span class="tip" tabindex="0" data-tip="Cuando a un pedido le faltan estos minutos o menos (o ya va atrasado) sube a la sección de arriba.">i</span>
@@ -1459,7 +1458,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612181825"></script>
+  <script src="../js/admin.js?v=202612181836"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612181400"></script>
   <script src="../js/inventario.js?v=202612181400"></script>

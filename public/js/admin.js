@@ -2197,8 +2197,14 @@ function ptMostrarDelPrimero() {
 }
 function ptResumen() {
   const c = ptLeer();
-  $('pt-resumen').textContent = `${c.urgentes ? `Prioridad a ${c.urgente_min} min` : 'Sin sección de prioridad'} · colores ${c.amarillo_min}/${c.naranja_min} min · lugares ${c.t1}-${c.t2}-${c.t3}-${c.t4} min`;
+  $('pt-resumen').textContent = c.urgentes ? `Prioridad a ${c.urgente_min} min · colores ${c.amarillo_min}/${c.naranja_min} min · lugares ${c.t1}-${c.t2}-${c.t3}-${c.t4} min` : 'Apagada';
+  const d = $('pt-desp'); d.classList.toggle('pt-off', !c.urgentes); if (!c.urgentes) d.open = false;
 }
+$('pt-desp').querySelector('summary').addEventListener('click', (ev) => {
+  const d = $('pt-desp');
+  if (ev.target.closest('.desp-sw')) { const abierto = d.open; setTimeout(() => { d.open = abierto && $('pt-urgentes').checked; }, 0); return; }   // el interruptor no abre ni cierra la sección
+  if (!$('pt-urgentes').checked) ev.preventDefault();
+});
 function ptPoblar() {
   const pt = datosPrio.prioridad_tiempos;
   const previas = ptSeleccion();

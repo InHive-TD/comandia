@@ -2219,3 +2219,9 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #pt-desp .pt-tiempos > label::after { content: none; }
 #pt-desp .desp-cuerpo > .ayuda { margin: 8px 0 0; }
 #pt-desp .ex-botones .btn { min-height: 34px; padding: 0 14px; font-size: .88rem; }
+/* Prioridad y tiempos: interruptor en el encabezado, a la derecha; apagado, no se abre */
+#pt-desp { position: relative; }
+#pt-desp > summary { position: relative; padding-right: 230px; }
+#pt-desp > summary > .desp-sw { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); margin: 0; font-size: .85rem; font-weight: 500; cursor: pointer; }
+#pt-desp.pt-off > summary { cursor: default; }
+#pt-desp.pt-off > summary::before { opacity: .3; }
