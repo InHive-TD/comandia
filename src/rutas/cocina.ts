@@ -19,7 +19,7 @@ import { fallo } from '../errores.js';
 import { cajaDe } from '../cajaCfg.js';
 import { MOTIVOS, anotarCancelacion, puede, revisarCancelacion } from '../control.js';
 import {
-  ESTADOS_ACTIVOS, actualizarEstadoOrden, activarAgendados, bonosModalidad, calcularHoraPrometida, cambiarCantidad, cancelarOrden, categoriasLote, cerrarOrden, productosLote,
+  ESTADOS_ACTIVOS, actualizarEstadoOrden, activarAgendados, bonosModalidad, calcularHoraPrometida, cambiarCantidad, cancelarOrden, categoriasLote, cerrarOrden, modificadoresLote, productosLote,
   colaActiva, contexto, enTransaccion, hacerPrioritaria, leerMesa, leerModalidad, minutosPreparacion, quitarRenglon, reabrirEntregada, recalcularTotal, registrarEntrega, textoTurno,
 } from '../ordenes.js';
 import { entero } from '../util.js';
@@ -256,6 +256,13 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           min_preparacion: prep,
           lote: (await categoriasLote(c)).filter((k) => k.activa).map((k) => k.nombre),
           lote_productos: await productosLote(c),   // platillos sueltos que también van al lote
+          lote_modificadores: await (async () => {   // [{ producto_id, nombre }]: platillo + modificador que lo manda al lote
+            const ms = await modificadoresLote(c);
+            if (!ms.length) return [];
+            const ns = await c.filas(`SELECT id, nombre FROM extras WHERE negocio_id = ? AND id IN (${ms.map(() => '?').join(',')})`, [c.nid, ...ms.map((m) => m.extra_id)]);
+            const nom = new Map(ns.map((n) => [Number(n['id']), String(n['nombre'])]));
+            return ms.filter((m) => nom.has(m.extra_id)).map((m) => ({ producto_id: m.producto_id, nombre: nom.get(m.extra_id) }));
+          })(),
           bonos: BONO_MINUTOS, bonos_modalidad: bonoModalidad,
           prioridad: { urgentes: pc.urgentes, urgente_min: pc.urgente_min, amarillo_min: pc.amarillo_min, naranja_min: pc.naranja_min },   // sección de prioridad y colores del tiempo que falta
           control: await (async () => { const cf = await cajaDe(c.nid, c.sid); return { activo: cf.control, puede_cancelar: puede(cf, yo, 'cancelar'), motivos: cf.control ? MOTIVOS : {} }; })(),   // cancelar con permiso y motivo

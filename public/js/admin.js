@@ -1966,25 +1966,60 @@ async function cargarAjustes() {
    (incluye también los platillos que agregues después) o solo platillos concretos. Se guarda al marcar. */
 const loteCats = new Set();      // categorías elegidas completas
 const loteProds = new Set();     // platillos sueltos elegidos
+const loteMods = new Set();      // modificadores elegidos: «idPlatillo:idModificador»
 const loteAbiertas = new Set();  // categorías expandidas en pantalla
 
 function pintarLote() {
-  loteCats.clear(); loteProds.clear();
+  loteCats.clear(); loteProds.clear(); loteMods.clear();
   for (const c of datosPrio.lote) if (c.activa) loteCats.add(c.id);
   for (const id of datosPrio.lote_productos || []) loteProds.add(id);
+  for (const m of datosPrio.lote_modificadores || []) loteMods.add(`${m.producto_id}:${m.extra_id}`);
   const lista = $('lote-lista');
   lista.replaceChildren();
   const grupos = datosPrio.lote.map((c) => ({ id: String(c.id), nombre: c.nombre, propio: true, marcado: loteCats.has(c.id),
     hijos: datosPrio.productos.filter((p) => p.categoria_id === c.id).map((p) => ({ id: String(p.id), nombre: p.nombre, marcado: loteProds.has(p.id) })) }));
-  const arbol = arbolSel({ raiz: 'Todo el menú', grupos, porGrupoTxt: 'por categoría', alCambiar: () => {
+  const arbol = arbolSel({ raiz: 'Todo el menú', grupos, dato: 'lp', porGrupoTxt: 'por categoría', alCambiar: () => {
     loteCats.clear(); loteProds.clear();
     for (const g of grupos) { if (g.marcado) loteCats.add(Number(g.id)); else for (const h of g.hijos) if (h.marcado) loteProds.add(Number(h.id)); }
     acActualizar();
   } });
   lista.append(arbol.nodo);
+  // Tercer nivel: los modificadores de cada platillo (con el platillo completo ya van incluidos)
+  const sincs = [];
+  for (const p of datosPrio.productos) {
+    if (!(p.extras || []).length) continue;
+    const cb = arbol.nodo.querySelector(`input[data-lp="${p.id}"]`);
+    const fila = cb?.closest('.as-fila');
+    if (!fila) continue;
+    const fl = fila.querySelector('.as-flecha'); fl.textContent = '▸'; fl.setAttribute('role', 'button');
+    const chip = el('span', 'as-chip', '');
+    fila.append(chip);
+    const cuerpo = el('div', 'as-cuerpo as-mods'); cuerpo.hidden = true;
+    const xs = p.extras.map((e) => {
+      const x = document.createElement('input'); x.type = 'checkbox';
+      const clave = `${p.id}:${e.id}`;
+      x.addEventListener('change', () => { if (x.checked) loteMods.add(clave); else loteMods.delete(clave); sinc(); acActualizar(); });
+      const f = el('div', 'as-fila as-h as-m'); f.append(el('span', 'as-flecha', ''), x, el('span', 'as-nom', e.nombre));
+      cuerpo.append(f);
+      return { x, clave };
+    });
+    fila.after(cuerpo);
+    fila.addEventListener('click', (ev) => { if (ev.target === cb || ev.target === chip && false) return; if (ev.target.closest('input')) return; cuerpo.hidden = !cuerpo.hidden; fl.textContent = cuerpo.hidden ? '▸' : '▾'; });
+    const sinc = () => {
+      const completo = cb.checked;
+      let n = 0;
+      for (const { x, clave } of xs) { x.checked = completo || loteMods.has(clave); x.disabled = completo; if (loteMods.has(clave)) n++; }
+      chip.textContent = completo || !n ? '' : `${n} modificador${n === 1 ? '' : 'es'}`;
+      chip.className = 'as-chip' + (n ? ' on' : '');
+    };
+    sincs.push(sinc);
+  }
+  const todoSinc = () => setTimeout(() => sincs.forEach((f) => f()), 0);
+  arbol.nodo.addEventListener('change', todoSinc); arbol.nodo.addEventListener('click', todoSinc);
+  sincs.forEach((f) => f());
   loteOrig = loteSnap();
 }
-const loteSnap = () => JSON.stringify({ c: [...loteCats].sort(), p: [...loteProds].sort() });
+const loteSnap = () => JSON.stringify({ c: [...loteCats].sort(), p: [...loteProds].sort(), m: [...loteMods].sort() });
 let loteOrig = '';
 
 /* Pedidos del cliente por QR: interruptor de toda la empresa (dueño) y de cada sucursal (dueño o gerente).
@@ -2245,7 +2280,8 @@ async function guardarCocina() {
     if (loteSnap() !== loteOrig) {
       // Los platillos de una categoría completa ya van incluidos: solo se guardan los sueltos de las demás
       const completas = new Set(datosPrio.productos.filter((p) => loteCats.has(p.categoria_id)).map((p) => p.id));
-      await enviarJson(API + 'admin/prioridades.php', { accion: 'lote', categorias: [...loteCats], productos: [...loteProds].filter((id) => !completas.has(id)) });
+      await enviarJson(API + 'admin/prioridades.php', { accion: 'lote', categorias: [...loteCats], productos: [...loteProds].filter((id) => !completas.has(id)),
+        modificadores: [...loteMods].map((k) => { const [producto_id, extra_id] = k.split(':').map(Number); return { producto_id, extra_id }; }).filter((m) => !completas.has(m.producto_id) && !loteProds.has(m.producto_id)) });
     }
     if (ptSucio()) {
       const cfg = ptLeer();

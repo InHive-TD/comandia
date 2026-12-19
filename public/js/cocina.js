@@ -545,10 +545,12 @@ function pintarHamburguesas() {
   const caja = $('hamb');
   const lote = new Set((datos.lote || []).map((n) => String(n).toLowerCase()));
   const loteProductos = new Set(datos.lote_productos || []);   // platillos sueltos elegidos en Ajustes
+  const loteMods = new Set((datos.lote_modificadores || []).map((m) => `${m.producto_id}|${String(m.nombre).toLowerCase()}`));   // platillo + modificador elegidos en Ajustes
+  const llevaMod = (i) => loteMods.size > 0 && (i.extras || []).some((x) => loteMods.has(`${i.producto_id}|${String(x.nombre).toLowerCase()}`));
   const grupos = new Map();
   for (const o of datos.ordenes) {
     for (const i of o.items) {
-      if (!i.mio || i.estado === 'listo' || !(lote.has(String(i.categoria || '').toLowerCase()) || loteProductos.has(i.producto_id))) continue;
+      if (!i.mio || i.estado === 'listo' || !(lote.has(String(i.categoria || '').toLowerCase()) || loteProductos.has(i.producto_id) || llevaMod(i))) continue;
       const k = textoItem(i);
       const g = grupos.get(k) || { cant: 0, detalle: detalleItem(i), lineas: [] };
       g.cant += i.cantidad;

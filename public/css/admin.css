@@ -2225,3 +2225,6 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #pt-desp > summary > .desp-sw { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); margin: 0; font-size: .85rem; font-weight: 500; cursor: pointer; }
 #pt-desp.pt-off > summary { cursor: default; }
 #pt-desp.pt-off > summary::before { opacity: .3; }
+.as-arbol .as-m { padding-left: 112px; }
+.as-arbol .as-cuerpo.as-mods { background: #f4f4f4; }
+.as-arbol .as-h:has(+ .as-mods) { cursor: pointer; }

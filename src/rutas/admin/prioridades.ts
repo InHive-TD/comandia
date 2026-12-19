@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { fallo, ErrorHttp } from '../../errores.js';
 import { PRIORIDAD_DEFECTO, efectivaPrioridad, nivelesPrioridad, validarPrioridad } from '../../prioridadCfg.js';
-import { bonosModalidad, categoriasLote, contexto, enTransaccion, minutosPreparacion, productosLote } from '../../ordenes.js';
+import { bonosModalidad, categoriasLote, contexto, enTransaccion, minutosPreparacion, modificadoresLote, productosLote } from '../../ordenes.js';
 import { enteros, entero, noVacio } from '../../util.js';
 import { filas } from '../../db.js';
 
@@ -207,9 +207,13 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
               WHERE p.negocio_id = ? AND c.negocio_id = p.negocio_id ORDER BY c.orden, c.id, p.nombre`,
             [c.nid],
           )
-        ).map((f) => ({ id: Number(f['id']), nombre: f['nombre'], categoria_id: Number(f['categoria_id']), categoria: f['categoria'], prioridades: niveles.get(Number(f['id'])) ?? {} }));
+        ).map((f) => ({ id: Number(f['id']), nombre: f['nombre'], categoria_id: Number(f['categoria_id']), categoria: f['categoria'], prioridades: niveles.get(Number(f['id'])) ?? {}, extras: [] as { id: number; nombre: string }[] }));
+        const extrasProd = await c.filas(
+          `SELECT pe.producto_id, e.id, e.nombre FROM producto_extras pe JOIN extras e ON e.id = pe.extra_id JOIN productos p ON p.id = pe.producto_id
+            WHERE p.negocio_id = ? AND e.negocio_id = p.negocio_id ORDER BY e.orden, e.id`, [c.nid]);
+        for (const x of extrasProd) productos.find((p) => p.id === Number(x['producto_id']))?.extras.push({ id: Number(x['id']), nombre: String(x['nombre']) });
         const general = alcance === null;
-        return { ok: true, estaciones, productos, modalidad: await bonosModalidad(c, general), min_preparacion: await minutosPreparacion(c, general), lote: await categoriasLote(c, general), lote_productos: await productosLote(c, general), general,
+        return { ok: true, estaciones, productos, modalidad: await bonosModalidad(c, general), min_preparacion: await minutosPreparacion(c, general), lote: await categoriasLote(c, general), lote_productos: await productosLote(c, general), lote_modificadores: await modificadoresLote(c, general), general,
           codigo_rapido: await estadoCodigoRapido(c.nid, alcance), caja_en_pedidos: await estadoCajaEnPedidos(c.nid, alcance), cocina_horizontal: await estadoCocinaHorizontal(c.nid, alcance), pedir_por_mesa: await estadoPedirPorMesa(c.nid, alcance), carriles: await estadoCarriles(c.nid, alcance), prioridad_tiempos: await estadoPrioridad(c.nid, alcance) };
       }
 
@@ -340,6 +344,12 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
           const pedidos = enteros(datos['productos']);
           const validos = pedidos.length ? (await c.filas(`SELECT id FROM productos WHERE negocio_id = ? AND id IN (${pedidos.map(() => '?').join(',')})`, [c.nid, ...pedidos])).map((f) => Number(f['id'])) : [];
           await guardar('lote_productos' + sufijo, JSON.stringify(validos));
+        }
+        // Modificadores concretos de un platillo (opcional): solo pares platillo+modificador que existen en ESTA empresa
+        if (datos['modificadores'] !== undefined) {
+          const pares = (Array.isArray(datos['modificadores']) ? datos['modificadores'] : []).map((x) => ({ producto_id: Number((x as Record<string, unknown>)?.['producto_id']), extra_id: Number((x as Record<string, unknown>)?.['extra_id']) })).filter((x) => x.producto_id > 0 && x.extra_id > 0);
+          const ok = pares.length ? await c.filas(`SELECT pe.producto_id, pe.extra_id FROM producto_extras pe JOIN productos p ON p.id = pe.producto_id WHERE p.negocio_id = ? AND (${pares.map(() => '(pe.producto_id = ? AND pe.extra_id = ?)').join(' OR ')})`, [c.nid, ...pares.flatMap((x) => [x.producto_id, x.extra_id])]) : [];
+          await guardar('lote_modificadores' + sufijo, JSON.stringify(ok.map((f) => ({ producto_id: Number(f['producto_id']), extra_id: Number(f['extra_id']) }))));
         }
         return { ok: true };
       }

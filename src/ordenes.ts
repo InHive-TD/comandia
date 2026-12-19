@@ -329,6 +329,18 @@ export async function productosLote(c: Cx, general = false): Promise<number[]> {
   }
 }
 
+/** Modificadores de platillos que también van al lote: [{ producto_id, extra_id }] (solo los platillos que no se eligieron completos). */
+export async function modificadoresLote(c: Cx, general = false): Promise<{ producto_id: number; extra_id: number }[]> {
+  const v = await ajusteValor(c, 'lote_modificadores', general);
+  if (v === null) return [];
+  try {
+    const j: unknown = JSON.parse(v);
+    return (Array.isArray(j) ? j : []).map((x) => ({ producto_id: entero((x as Record<string, unknown>)?.['producto_id']), extra_id: entero((x as Record<string, unknown>)?.['extra_id']) })).filter((x) => x.producto_id > 0 && x.extra_id > 0);
+  } catch {
+    return [];
+  }
+}
+
 /** Minutos que la cocina necesita para tener listo un pedido programado (se ve en cocina desde "hora − esto"). */
 export async function minutosPreparacion(c: Cx, general = false): Promise<number> {
   const v = await ajusteValor(c, 'min_preparacion', general);
