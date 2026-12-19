@@ -2205,3 +2205,6 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #dlg-parrillas .cr-carril { gap: 10px; padding: 12px; }
 #dlg-parrillas .sec { overflow: visible; }
 #dlg-parrillas .sec-cab { border-radius: 12px; }
+/* Ajustes de cocina: desplegables más pegados (sin margen propio, solo el espacio del formulario) */
+#dlg-prioridades .formulario { gap: 10px; }
+#dlg-prioridades .pt-desp { margin: 0; }
