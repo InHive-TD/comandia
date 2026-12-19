@@ -640,6 +640,7 @@ function comanda(o, carril = '') {
   const c = el('article', 'comanda' + (o.puntaje === null ? ' sin-trabajo' : '') + (recientes.has(o.id) ? ' recien' : ''));
   c.dataset.id = String(o.id);
   c.classList.add(o.modalidad === 'aqui' ? 'aqui' : 'llevar');
+  c.dataset.tipo = o.modalidad;   // para el estilo del tipo de pedido (Ajustes de cocina → Código de colores)
   if (o.modalidad === 'recoger') c.classList.add('recoger');
   if (o.modalidad === 'domicilio') c.classList.add('domicilio');
   if (o.prioritario) { c.classList.add('prioritaria'); c.append(cintaPrioridad()); }
@@ -652,7 +653,8 @@ function comanda(o, carril = '') {
   const datosLinea = el('div', 'com-datos');
   // Fuera de «Comer aquí» se rotula cómo sale el pedido: Llevar, Recoger o A domicilio (así se entiende de un vistazo)
   const rotulo = o.modalidad === 'aqui' ? [] : [el('span', 'com-tipo ' + o.modalidad, { llevar: 'Llevar', recoger: 'Recoger', domicilio: 'A domicilio' }[o.modalidad] || '')];
-  datosLinea.append(el('span', 'com-turno', '#' + o.turno.slice(-3)), ...rotulo, ...(o.mesa ? [el('span', 'chip-mesa', '🪑 ' + etiquetaMesa(o))] : []));
+  const idLinea = el('span', 'com-id'); idLinea.append(el('span', 'com-turno', '#' + o.turno.slice(-3)), ...rotulo);   // número y tipo siempre en el mismo renglón
+  datosLinea.append(idLinea, ...(o.mesa ? [el('span', 'chip-mesa', '🪑 ' + etiquetaMesa(o))] : []));
   const izq = el('div', 'com-izq');
   izq.append(quien, datosLinea);
   const espera = el('div', 'com-espera');

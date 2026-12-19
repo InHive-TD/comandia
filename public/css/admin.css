@@ -2228,3 +2228,30 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .as-arbol .as-m { padding-left: 112px; }
 .as-arbol .as-cuerpo.as-mods { background: #f4f4f4; }
 .as-arbol .as-h:has(+ .as-mods) { cursor: pointer; }
+
+/* ---------- Cómo se marca el tipo de pedido (Ajustes de cocina → Código de colores). D de fábrica; «actual» = solo la franja ---------- */
+.com-id { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; max-width: 100%; }
+.comanda[data-tipo="aqui"] { --tc: #5aa878; }
+.comanda[data-tipo="llevar"] { --tc: var(--color-llevar, #3f8fcb); }
+.comanda[data-tipo="recoger"] { --tc: #7b4fb8; }
+.comanda[data-tipo="domicilio"] { --tc: #34d399; }
+.comanda[data-tipo] { --tt: color-mix(in srgb, var(--tc) 14%, white); --td: color-mix(in srgb, var(--tc) 55%, black); }
+[data-est-tipo="A"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) .com-cab,
+[data-est-tipo="C"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) .com-cab { background: var(--tt); padding-bottom: 8px; }
+[data-est-tipo="A"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) :is(.com-cliente, .com-turno),
+[data-est-tipo="C"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) :is(.com-cliente, .com-turno) { color: var(--td); }
+[data-est-tipo="C"] .comanda[data-tipo] { border-left: 8px solid var(--tc); }
+[data-est-tipo="B"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) .com-cab,
+[data-est-tipo="D"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) .com-cab { background: var(--tc); padding-bottom: 8px; }
+[data-est-tipo="B"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) :is(.com-cliente, .com-turno),
+[data-est-tipo="D"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) :is(.com-cliente, .com-turno) { color: #fff; }
+[data-est-tipo="B"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) .com-tipo,
+[data-est-tipo="D"] .comanda[data-tipo]:not(.todo-listo):not(.parte-lista) .com-tipo { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.8); color: #fff; }
+[data-est-tipo="D"] .comanda[data-tipo] { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 8%, white); }
+/* Selector del estilo en el editor */
+.ap-estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 10px; }
+.ap-estilo { display: grid; gap: 4px; cursor: pointer; border: 1px solid var(--color-borde, #ddd); border-radius: 10px; padding: 6px; background: #fff; }
+.ap-estilo:has(input:checked) { border-color: var(--color-verde, #0f6b4f); box-shadow: 0 0 0 2px var(--color-verde, #0f6b4f); }
+.ap-estilo input { position: absolute; opacity: 0; pointer-events: none; }
+.ap-estilo-n { font-size: .8rem; font-weight: 600; text-align: center; }
+.ap-estilo-v .comanda { zoom: .62; pointer-events: none; }

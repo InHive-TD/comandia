@@ -10,6 +10,7 @@
   function apReglas(cfg, p = '') {
     const c = cfg.colores || {}, m = cfg.medidas || {}, r = [];
     const tablero = p === '';
+    for (const t of ['aqui', 'llevar', 'recoger', 'domicilio']) if (c[t]) r.push(`${p}.comanda[data-tipo="${t}"]{--tc:${c[t]}}`);
     if (c.aqui) r.push(`${p}.comanda.aqui{border-color:${mix(c.aqui, 35)};border-top-color:${c.aqui};background:${mix(c.aqui, 9)}}`);
     if (c.llevar) r.push(`${p}.comanda.llevar{border-color:${mix(c.llevar, 35)};border-top-color:${c.llevar};background:${mix(c.llevar, 9)}}${p}.carril.llevar .carril-titulo,${p}.chip-mod.llevar{background:${c.llevar}}`);
     if (c.recoger) r.push(`${p}.comanda.recoger{border-color:${mix(c.recoger, 35)};border-top-color:${c.recoger};background:${mix(c.recoger, 9)}}`);
@@ -49,6 +50,7 @@
     let s = document.getElementById('ap-cocina-css');
     if (!s) { s = document.createElement('style'); s.id = 'ap-cocina-css'; document.head.append(s); }
     s.textContent = apReglas(cfg);
+    document.documentElement.dataset.estTipo = cfg.estilo_tipo || 'D';   // cómo se marca el tipo de pedido (A, B, C, D o actual)
   }
 
   /* ---------------- Pantalla de Cocina ---------------- */
@@ -96,18 +98,20 @@
     ['radio', 'Esquinas redondeadas', 'px', '0 para esquinas rectas.'],
     ['separacion', 'Separación entre órdenes', 'px', ''],
   ];
-  const ap = { cfg: { colores: {}, medidas: {}, animaciones: true }, base: '', ver: { tipo: 'aqui', espera: 'ok', combo: true, modificado: false, prioridad: false, urgente: false, agenda: false, notas: true, prep: true, listo: false } };
+  const ap = { cfg: { colores: {}, medidas: {}, animaciones: true, estilo_tipo: 'D' }, base: '', ver: { tipo: 'aqui', espera: 'ok', combo: true, modificado: false, prioridad: false, urgente: false, agenda: false, notas: true, prep: true, listo: false } };
   const snap = () => JSON.stringify(ap.cfg);
   const tip = (t) => { const s = el('span', 'tip', 'i'); s.tabIndex = 0; s.dataset.tip = t; return s; };
 
   function vista() {
     const v = ap.ver, caja = $('ap-prev'); caja.replaceChildren();
     const tarj = el('article', 'comanda ' + (v.tipo === 'aqui' ? 'aqui' : 'llevar') + (v.tipo === 'recoger' ? ' recoger' : '') + ' espera-' + (v.espera === 'ok' ? 'ok' : v.espera === 'media' ? 'media' : 'larga') + (v.modificado ? ' modificado' : '') + (v.prioridad ? ' prioritaria' : '') + (v.urgente ? ' urgente' : '') + (v.listo ? ' todo-listo completo' : ''));
+    tarj.dataset.tipo = v.tipo;
     if (v.prioridad) tarj.append(Object.assign(el('div', 'cinta-agregado', '★ PRIORIDAD · REABIERTO')));
     if (v.agenda) tarj.append(el('div', 'cinta-agregado cinta-agenda', '🕒 Para las 2:30 pm'));
     const cab = el('div', 'com-cab'); const izq = el('div', 'com-izq'); izq.append(el('div', 'com-cliente', 'Ana López'));
-    const dat = el('div', 'com-datos'); dat.append(el('span', 'com-turno', '#042'));
-    if (v.tipo !== 'aqui') dat.append(el('span', 'com-tipo ' + v.tipo, { llevar: 'Llevar', recoger: 'Recoger', domicilio: 'A domicilio' }[v.tipo]));
+    const dat = el('div', 'com-datos'); const idl = el('span', 'com-id'); idl.append(el('span', 'com-turno', '#042'));
+    if (v.tipo !== 'aqui') idl.append(el('span', 'com-tipo ' + v.tipo, { llevar: 'Llevar', recoger: 'Recoger', domicilio: 'A domicilio' }[v.tipo]));
+    dat.append(idl);
     izq.append(dat); const esp = el('div', 'com-espera'); esp.append(el('span', 'com-min', v.espera === 'ok' ? '4 min' : v.espera === 'media' ? '12 min' : '21 min'));
     cab.append(izq, esp); tarj.append(cab);
     if (v.modificado) tarj.append(el('div', 'com-modificado', '✎ Modificado · 2:12 pm'));
@@ -118,6 +122,7 @@
     tarj.append(items); caja.append(tarj);
     let s = document.getElementById('ap-prev-css'); if (!s) { s = document.createElement('style'); s.id = 'ap-prev-css'; document.head.append(s); }
     s.textContent = apReglas(ap.cfg, '.apv ');
+    const dv = document.querySelector('#ap-cocina .ap-der'); if (dv) dv.dataset.estTipo = ap.cfg.estilo_tipo || 'D';
     esquema();
   }
 
@@ -139,6 +144,18 @@
   function montar() {
     cont.replaceChildren();
     const izq = el('div', 'ap-izq'), der = el('div', 'ap-der apv');
+    const ET = [['D', 'Tinte completo', 'Cabecera de color y toda la orden con tinte y marco del tipo (el de fábrica).'], ['B', 'Cabecera sólida', 'Cabecera en el color del tipo, con letras blancas.'], ['A', 'Cabecera suave', 'Cabecera con fondo suave del color del tipo y franja arriba.'], ['C', 'Barra lateral', 'Barra gruesa del color del tipo a la izquierda y cabecera suave.'], ['actual', 'Solo franja', 'Una franja delgada arriba (como se veía antes).']];
+    const es = el('h4', '', 'Cómo se marca el tipo de pedido '); es.append(tip('Elige cómo se distingue Aquí, Llevar, Recoger y A domicilio en cada orden. Los colores de cada tipo se cambian más abajo.')); izq.append(es);
+    const rej = el('div', 'ap-estilos');
+    for (const [k, nombre, ayuda] of ET) {
+      const l = el('label', 'ap-estilo'); l.title = ayuda; const x = el('input'); x.type = 'radio'; x.name = 'ap-estilo'; x.value = k; x.checked = (ap.cfg.estilo_tipo || 'D') === k;
+      x.addEventListener('change', () => { ap.cfg.estilo_tipo = k; vista(); acActualizar(); });
+      const mini = el('div', 'ap-estilo-v apv'); mini.dataset.estTipo = k;
+      const t = el('article', 'comanda llevar'); t.dataset.tipo = 'llevar'; const cb = el('div', 'com-cab'); const iz = el('div', 'com-izq'); iz.append(el('div', 'com-cliente', 'Ana López'));
+      const dd = el('div', 'com-datos'); const id = el('span', 'com-id'); id.append(el('span', 'com-turno', '#042'), el('span', 'com-tipo llevar', 'Llevar')); dd.append(id); iz.append(dd); cb.append(iz, el('div', 'com-espera', '4 min')); t.append(cb); mini.append(t);
+      l.append(x, mini, el('span', 'ap-estilo-n', nombre)); rej.append(l);
+    }
+    izq.append(rej);
     const tt = el('h4', '', 'Tamaño del texto '); tt.append(tip('Muévelo para ver cómo queda en la vista previa. 100 % es el tamaño de fábrica; el botón ↺ regresa uno a 100 %.')); izq.append(tt);
     for (const [k, nombre, ayuda] of TXT) {
       const f = el('div', 'ap-fila ap-desliz'); const n = el('span', 'ap-nom', nombre + ' '); if (ayuda) n.append(tip(ayuda));
@@ -168,7 +185,7 @@
     const an = el('label', 'ap-fila ap-anim'); const ca = el('input'); ca.type = 'checkbox'; ca.checked = ap.cfg.animaciones !== false;
     ca.addEventListener('change', () => { ap.cfg.animaciones = ca.checked; vista(); acActualizar(); });
     const at = el('span', 'ap-nom', 'Parpadeo en órdenes nuevas '); at.append(tip('Resalta unos segundos la orden que acaba de llegar.')); an.append(ca, at); izq.append(an);
-    const re = el('button', 'btn chico', 'Restablecer todo'); re.type = 'button'; re.addEventListener('click', () => { ap.cfg = { colores: {}, medidas: {}, animaciones: true }; montar(); acActualizar(); }); izq.append(re);
+    const re = el('button', 'btn chico', 'Restablecer todo'); re.type = 'button'; re.addEventListener('click', () => { ap.cfg = { colores: {}, medidas: {}, animaciones: true, estilo_tipo: 'D' }; montar(); acActualizar(); }); izq.append(re);
 
     const vt = el('h4', '', 'Vista previa '); vt.append(tip('Una orden de ejemplo con lo que elijas aquí. Cambia los interruptores para ver cada caso.')); der.append(vt);
     const ctl = el('div', 'ap-ver');
@@ -182,7 +199,7 @@
   }
 
   async function cargar() {
-    try { const r = await pedir(API + 'admin/cocina/apariencia.php'); ap.cfg = { colores: r.cfg.colores || {}, medidas: r.cfg.medidas || {}, animaciones: r.cfg.animaciones !== false }; ap.base = snap(); montar(); } catch { /* sin acceso */ }
+    try { const r = await pedir(API + 'admin/cocina/apariencia.php'); ap.cfg = { colores: r.cfg.colores || {}, medidas: r.cfg.medidas || {}, animaciones: r.cfg.animaciones !== false, estilo_tipo: r.cfg.estilo_tipo || 'D' }; ap.base = snap(); montar(); } catch { /* sin acceso */ }
   }
   const sucio = () => ap.base !== '' && snap() !== ap.base;
   async function guardar() { if (!sucio()) return true; await enviarJson(API + 'admin/cocina/apariencia.php', { cfg: ap.cfg }); ap.base = snap(); return true; }
