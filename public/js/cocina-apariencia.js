@@ -2,12 +2,12 @@
    - En la pantalla de Cocina: aplica lo guardado (cada minuto y al volver a la pestaña).
    - En el panel (Cocina → Ajustes): editor con vista previa en vivo. Se carga después de admin.js. */
 (() => {
-  const DEF = { aqui: '#5aa878', llevar: '#3f8fcb', recoger: '#7b4fb8', domicilio: '#34d399', combo: '#e8741a', modificado: '#7a3db8', prioridad: '#ff7a30', prioridad_cinta: '#c8261a', urgente: '#c8261a', espera_ok: '#1e9e6a', espera_media: '#ff7a30', espera_larga: '#c8261a', preparando: '#ff7a30', listo: '#2f8f4e', agenda: '#0f766e', notas: '#fff0b3' };
+  const DEF = { aqui: '#5aa878', llevar: '#3f8fcb', recoger: '#7b4fb8', domicilio: '#34d399', combo: '#e8741a', modificado: '#7a3db8', prioridad: '#ff7a30', prioridad_cinta: '#c8261a', urgente: '#c8261a', espera_ok: '#1e9e6a', espera_media: '#ff7a30', espera_larga: '#c8261a', preparando: '#ff7a30', listo: '#2f8f4e', agenda: '#0f766e', notas: '#fff0b3', carril_aqui: '#5aa878', carril_llevar: '#3f8fcb' };
   const MED = { ancho: 320, franja: 6, aro: 4, radio: 10, separacion: 14, escala: 100, turno: 100, cliente: 100, platillo: 100, tiempo: 100, etiquetas: 100, notas: 100 };
   const mix = (c, p, con = 'white') => `color-mix(in srgb, ${c} ${p}%, ${con})`;
 
   const TIPOS = ['aqui', 'llevar', 'recoger', 'domicilio'];
-  const AUTO_SOLIDO = ['combo', 'modificado', 'prioridad_cinta', 'agenda', 'preparando', 'notas'];   // donde el color es el fondo sólido del texto
+  const AUTO_SOLIDO = ['combo', 'modificado', 'prioridad_cinta', 'agenda', 'preparando', 'notas', 'carril_aqui', 'carril_llevar'];   // donde el color es el fondo sólido del texto
   const SEL_AUTO = { modificado: (p) => `${p}.cinta-agregado.cinta-mod` };   // del pedido modificado, solo la cinta es sólida; la banda es un tinte
   const oscuro = (h, pct) => { const n = parseInt(String(h).slice(1), 16), f = 1 - pct / 100, v = [n >> 16, (n >> 8) & 255, n & 255].map((x) => Math.round(x * f)); return '#' + v.map((x) => x.toString(16).padStart(2, '0')).join(''); };
   const contraste = (h) => { const n = parseInt(String(h).slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 165 ? '#1b1b1b' : '#ffffff'; };
@@ -27,6 +27,8 @@
     espera_larga: (p) => `${p}.comanda.espera-larga .com-espera:not([class*="rest-"])`,
     listo: (p) => `${p}.comanda.todo-listo .com-cab,${p}.comanda.parte-lista .com-cab,${p}.comanda.todo-listo .com-cab :is(.com-cliente,.com-turno),${p}.comanda.parte-lista .com-cab :is(.com-cliente,.com-turno)`,
     notas: (p) => `${p}.com-notas`,
+    carril_aqui: (p) => `${p}.carril.aqui .carril-titulo`,
+    carril_llevar: (p) => `${p}.carril.llevar .carril-titulo`,
   };
 
   /** Reglas CSS de lo que se apartó de fábrica. `p` es el ámbito: '' en Cocina, '.apv ' en la vista previa. */
@@ -38,6 +40,8 @@
     if (c.llevar) r.push(`${p}.comanda.llevar{border-color:${mix(c.llevar, 35)};border-top-color:${c.llevar};background:${mix(c.llevar, 9)}}${p}.carril.llevar .carril-titulo,${p}.chip-mod.llevar{background:${c.llevar}}`);
     if (c.recoger) r.push(`${p}.comanda.recoger{border-color:${mix(c.recoger, 35)};border-top-color:${c.recoger};background:${mix(c.recoger, 9)}}`);
     if (c.domicilio) r.push(`${p}.com-tipo.domicilio{border-color:${c.domicilio};background:${mix(c.domicilio, 12)};color:${mix(c.domicilio, 40, 'black')}}`);
+    if (c.carril_aqui) r.push(`${p}.carril.aqui .carril-titulo{background:${c.carril_aqui}}`);
+    if (c.carril_llevar) r.push(`${p}.carril.llevar .carril-titulo{background:${c.carril_llevar}}`);
     if (c.combo) r.push(`${p}.combo-bloque{border-color:${c.combo}}${p}.combo-bloque-cab{background:${c.combo}}`);
     if (c.modificado) r.push(`${p}.cinta-agregado.cinta-mod{background:${c.modificado}}${p}.com-modificado{background:${mix(c.modificado, 16)};color:${mix(c.modificado, 45, 'black')}}`);
     if (c.prioridad_cinta) r.push(`${p}.cinta-agregado:not(.cinta-mod):not(.cinta-agenda){background:${c.prioridad_cinta}}`);
@@ -110,6 +114,8 @@
     ['listo', 'Parte lista o todo listo', 'Verde de la cabecera y del aro cuando ya está lista.'],
     ['agenda', 'Pedido agendado', 'Cinta «Para las…» de pedidos programados.'],
     ['notas', 'Notas del pedido', 'Fondo del recuadro de notas.'],
+    ['carril_aqui', 'Columna · Comer aquí', 'Título de la columna de las órdenes para comer aquí (interfaz por columnas).'],
+    ['carril_llevar', 'Columna · Para llevar', 'Título de la columna de las órdenes para llevar. Si no lo cambias, usa el color de «Para llevar».'],
   ];
   const TXT = [
     ['escala', 'Todo el texto de Cocina', 'Agranda o achica toda la pantalla de Cocina de una vez (órdenes, botones y títulos).'],
@@ -162,11 +168,11 @@
     const c = ap.cfg.colores, m = ap.cfg.medidas, tipos = { aqui: c.aqui || DEF.aqui, llevar: c.llevar || DEF.llevar, recoger: c.recoger || DEF.recoger };
     const tiempos = { ok: c.espera_ok || DEF.espera_ok, media: c.espera_media || DEF.espera_media, larga: c.espera_larga || DEF.espera_larga };
     const mini = (tipo, t) => { const x = el('i', 'ap-mini'); x.style.cssText = `border:1px solid ${mix(tipos[tipo], 35)};border-top:${Math.min(m.franja ?? MED.franja, 9)}px solid ${tiempos[t]};background:${mix(tipos[tipo], 9)};border-radius:${Math.min(m.radio ?? MED.radio, 12)}px`; return x; };
-    const col = (titulo, color, minis) => { const k = el('div', 'ap-esq-col'); const h = el('b', 'ap-esq-tit', titulo); h.style.background = color; k.append(h, ...minis); return k; };
+    const col = (titulo, color, minis, texto) => { const k = el('div', 'ap-esq-col'); const h = el('b', 'ap-esq-tit', titulo); h.style.background = color; if (texto) h.style.color = texto; k.append(h, ...minis); return k; };
     const v = interfazVista(); caja.replaceChildren(); caja.dataset.v = v;
     if (v === 'tablero') caja.append(col('Nuevos', '#3f8fcb', [mini('aqui', 'ok'), mini('llevar', 'ok')]), col('Preparando', '#e08a1e', [mini('llevar', 'media'), mini('aqui', 'larga'), mini('recoger', 'ok')]), col('Listos', '#4f9a6a', []));
     else if (v === 'tickets') caja.append(mini('llevar', 'larga'), mini('aqui', 'media'), mini('aqui', 'ok'), mini('recoger', 'ok'));
-    else caja.append(col('Comer aquí', tipos.aqui, [mini('aqui', 'media'), mini('aqui', 'ok')]), col('Para llevar', tipos.llevar, [mini('llevar', 'larga'), mini('llevar', 'ok')]));
+    else caja.append(col('Comer aquí', c.carril_aqui || DEF.carril_aqui, [mini('aqui', 'media'), mini('aqui', 'ok')], ap.cfg.texto.carril_aqui || (c.carril_aqui ? contraste(c.carril_aqui) : '#10361d')), col('Para llevar', c.carril_llevar || tipos.llevar, [mini('llevar', 'larga'), mini('llevar', 'ok')], ap.cfg.texto.carril_llevar || (c.carril_llevar ? contraste(c.carril_llevar) : '#ffffff')));
   }
   document.addEventListener('change', (ev) => { if (ev.target && ev.target.name === 'ui-coc') esquema(); });
 
@@ -214,7 +220,7 @@
         const grupo = el('span', 'ap-tx'); grupo.title = 'Color del texto sobre este color (si no lo cambias, se elige solo el que mejor se lee)';
         const ti = el('input'); ti.type = 'color'; ti.setAttribute('aria-label', 'Color del texto de ' + nombre);
         const tr = el('button', 'btn chico ap-r', '↺'); tr.type = 'button'; tr.title = 'Texto automático';
-        const pinta = () => { const bg = ap.cfg.colores[k] || DEF[k]; ti.value = ap.cfg.texto[k] || (AUTO_SOLIDO.includes(k) || (TIPOS.includes(k) && ['B', 'D'].includes(ap.cfg.estilo_tipo || 'D')) ? contraste(bg) : oscuro(bg, 45)); tr.style.visibility = ap.cfg.texto[k] ? 'visible' : 'hidden'; };
+        const pinta = () => { const bg = ap.cfg.colores[k] || DEF[k]; ti.value = ap.cfg.texto[k] || (k === 'carril_aqui' && !ap.cfg.colores[k] ? '#10361d' : k === 'carril_llevar' && !ap.cfg.colores[k] ? '#ffffff' : '') || (AUTO_SOLIDO.includes(k) || (TIPOS.includes(k) && ['B', 'D'].includes(ap.cfg.estilo_tipo || 'D')) ? contraste(bg) : oscuro(bg, 45)); tr.style.visibility = ap.cfg.texto[k] ? 'visible' : 'hidden'; };
         pinta();
         ti.addEventListener('input', () => { ap.cfg.texto[k] = ti.value; tr.style.visibility = 'visible'; vista(); acActualizar(); });
         tr.addEventListener('click', () => { delete ap.cfg.texto[k]; pinta(); vista(); acActualizar(); });

@@ -9,10 +9,10 @@ import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../../au
 import { ejecutar } from '../../db.js';
 import { ajuste } from './inventario.js';
 
-const COLORES = ['aqui', 'llevar', 'recoger', 'domicilio', 'combo', 'modificado', 'prioridad', 'prioridad_cinta', 'urgente', 'espera_ok', 'espera_media', 'espera_larga', 'preparando', 'listo', 'agenda', 'notas'];
+const COLORES = ['aqui', 'llevar', 'recoger', 'domicilio', 'combo', 'modificado', 'prioridad', 'prioridad_cinta', 'urgente', 'espera_ok', 'espera_media', 'espera_larga', 'preparando', 'listo', 'agenda', 'notas', 'carril_aqui', 'carril_llevar'];
 const MEDIDAS: Record<string, [number, number]> = { ancho: [220, 560], franja: [2, 16], aro: [0, 10], radio: [0, 24], separacion: [4, 32], escala: [70, 200], turno: [60, 220], cliente: [60, 220], platillo: [60, 220], tiempo: [60, 220], etiquetas: [60, 220], notas: [60, 220] };
 
-const TEXTOS = ['aqui', 'llevar', 'recoger', 'domicilio', 'combo', 'modificado', 'prioridad_cinta', 'espera_ok', 'espera_media', 'espera_larga', 'preparando', 'listo', 'agenda', 'notas'];   // colores donde se puede fijar el color del texto
+const TEXTOS = ['aqui', 'llevar', 'recoger', 'domicilio', 'combo', 'modificado', 'prioridad_cinta', 'espera_ok', 'espera_media', 'espera_larga', 'preparando', 'listo', 'agenda', 'notas', 'carril_aqui', 'carril_llevar'];   // colores donde se puede fijar el color del texto
 
 const ESTILOS_TIPO = ['actual', 'A', 'B', 'C', 'D'];   // cómo se marca el tipo de pedido en la orden; D es el de fábrica y no se guarda
 
