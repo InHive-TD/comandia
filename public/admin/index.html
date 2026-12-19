@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612181815">
+  <link rel="stylesheet" href="../css/admin.css?v=202612181825">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1137,12 +1137,13 @@
         <div class="desp-cuerpo">
           <div id="pt-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
           <label class="switch"><input id="pt-urgentes" type="checkbox"><span class="slider"></span><span>Sección de prioridad («Por entregar») <span class="tip" tabindex="0" data-tip="Apagada, los pedidos nunca saltan a la sección de arriba: solo se ordenan en sus carriles. Los pedidos reabiertos siguen con su prioridad.">i</span></span></label>
+          <p class="ayuda"><strong>Cuándo cambia un pedido (minutos que faltan para la hora de entrega)</strong></p>
           <div class="pt-rejilla">
-            <label>Pasa a prioridad cuando faltan (min) <span class="tip" tabindex="0" data-tip="Cuando a un pedido le faltan estos minutos o menos (o ya va atrasado) sube a la sección de arriba.">i</span>
+            <label>Prioridad a <span class="tip" tabindex="0" data-tip="Cuando a un pedido le faltan estos minutos o menos (o ya va atrasado) sube a la sección de arriba.">i</span>
               <input id="pt-urgente-min" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
-            <label>Color amarillo («ya casi») cuando faltan (min)
+            <label>Amarillo a <span class="tip" tabindex="0" data-tip="Color amarillo («ya casi») cuando faltan estos minutos o menos.">i</span>
               <input id="pt-amarillo-min" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
-            <label>Color naranja («¡entregar!») cuando faltan (min) <span class="tip" tabindex="0" data-tip="Antes del amarillo el tiempo se ve verde. Cuando ya está atrasado se ve rojo.">i</span>
+            <label>Naranja a <span class="tip" tabindex="0" data-tip="Antes del amarillo el tiempo se ve verde. Cuando ya está atrasado se ve rojo.">i</span>
               <input id="pt-naranja-min" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
           </div>
           <p class="ayuda"><strong>Tiempo estimado por lugar en la fila (min)</strong> <span class="tip" tabindex="0" data-tip="Es lo que tarda un pedido según cuántos hay delante. También es lo que se le promete al cliente, así que cámbialo con cuidado.">i</span></p>
@@ -1176,7 +1177,7 @@
       <details id="lt-desp" class="desplegable pt-desp">
         <summary><span class="desp-titulo">🍳 Preparar en lote</span><span id="lt-resumen" class="desp-resumen ayuda"></span></summary>
         <div class="desp-cuerpo">
-        <p class="ayuda">En cocina, arriba del tablero, se juntan los platillos de estas categorías de todos los pedidos (por ejemplo 5 hamburguesas iguales) para marcarlos de un solo toque. Elige categorías completas o solo platillos concretos (expande una categoría para verlos):</p>
+        <p class="ayuda">En cocina, arriba del tablero, se juntan los platillos de estas categorías de todos los pedidos (por ejemplo 5 hamburguesas iguales) para marcarlos de un solo toque. Elige categorías completas o solo platillos concretos.</p>
         <div id="lote-lista" class="lote-lista"></div>
         </div>
       </details>
@@ -1458,7 +1459,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612181809"></script>
+  <script src="../js/admin.js?v=202612181825"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612181400"></script>
   <script src="../js/inventario.js?v=202612181400"></script>

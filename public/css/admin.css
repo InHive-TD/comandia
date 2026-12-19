@@ -2208,3 +2208,14 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 /* Ajustes de cocina: desplegables más pegados (sin margen propio, solo el espacio del formulario) */
 #dlg-prioridades .formulario { gap: 10px; }
 #dlg-prioridades .pt-desp { margin: 0; }
+/* Ajustes de cocina · Prioridad y tiempos: cajitas numéricas compactas en línea */
+#pt-desp .pt-rejilla { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 6px 0; }
+#pt-desp .pt-rejilla > label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; font-size: .9rem; font-weight: 500; }
+#pt-desp .pt-rejilla input { width: 64px; height: 34px; min-height: 0; padding: 0 6px; text-align: center; }
+#pt-desp .pt-rejilla:not(.pt-tiempos) > label::before { content: ""; width: 10px; height: 10px; border-radius: 50%; flex: none; background: #e0a21a; }
+#pt-desp .pt-rejilla:not(.pt-tiempos) > label:nth-child(2)::before { background: #d9c100; }
+#pt-desp .pt-rejilla:not(.pt-tiempos) > label:nth-child(3)::before { background: #e8742a; }
+#pt-desp .pt-rejilla:not(.pt-tiempos) > label::after { content: "min"; order: 3; font-weight: 400; color: var(--texto-suave, #6b7280); font-size: .82rem; }
+#pt-desp .pt-tiempos > label::after { content: none; }
+#pt-desp .desp-cuerpo > .ayuda { margin: 8px 0 0; }
+#pt-desp .ex-botones .btn { min-height: 34px; padding: 0 14px; font-size: .88rem; }

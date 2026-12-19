@@ -1974,55 +1974,18 @@ function pintarLote() {
   for (const id of datosPrio.lote_productos || []) loteProds.add(id);
   const lista = $('lote-lista');
   lista.replaceChildren();
-  for (const c of datosPrio.lote) {
-    const platillos = datosPrio.productos.filter((p) => p.categoria_id === c.id);
-    const det = el('details', 'lote-cat');
-    det.open = loteAbiertas.has(c.id);
-    det.addEventListener('toggle', () => { if (det.open) loteAbiertas.add(c.id); else loteAbiertas.delete(c.id); });
-    const resumen = el('summary', 'lote-cat-resumen');
-    const marca = document.createElement('input');
-    marca.type = 'checkbox'; marca.className = 'lote-cat-marca';
-    marca.setAttribute('aria-label', `Toda la categoría ${c.nombre}`);
-    marca.addEventListener('click', (ev) => ev.stopPropagation());
-    marca.addEventListener('change', () => { if (marca.checked) loteCats.add(c.id); else loteCats.delete(c.id); refrescarLote(); acActualizar(); });
-    const cuenta = el('span', 'chip');
-    resumen.append(marca, el('span', 'cat-nombre', c.nombre), cuenta);
-    det.append(resumen);
-    const cuerpo = el('div', 'lote-cat-cuerpo');
-    const casillas = [];
-    if (platillos.length === 0) cuerpo.append(el('p', 'ayuda', 'Esta categoría aún no tiene platillos.'));
-    for (const p of platillos) {
-      const f = el('label', 'lote-op');
-      const x = document.createElement('input');
-      x.type = 'checkbox'; x.value = String(p.id);
-      x.addEventListener('change', () => { if (x.checked) loteProds.add(p.id); else loteProds.delete(p.id); refrescarLote(); acActualizar(); });
-      f.append(x, el('span', '', p.nombre));
-      cuerpo.append(f);
-      casillas.push({ p, x });
-    }
-    det.append(cuerpo);
-    lista.append(det);
-    c._ui = { marca, cuenta, casillas };
-  }
-  refrescarLote();
+  const grupos = datosPrio.lote.map((c) => ({ id: String(c.id), nombre: c.nombre, propio: true, marcado: loteCats.has(c.id),
+    hijos: datosPrio.productos.filter((p) => p.categoria_id === c.id).map((p) => ({ id: String(p.id), nombre: p.nombre, marcado: loteProds.has(p.id) })) }));
+  const arbol = arbolSel({ raiz: 'Todo el menú', grupos, porGrupoTxt: 'por categoría', alCambiar: () => {
+    loteCats.clear(); loteProds.clear();
+    for (const g of grupos) { if (g.marcado) loteCats.add(Number(g.id)); else for (const h of g.hijos) if (h.marcado) loteProds.add(Number(h.id)); }
+    acActualizar();
+  } });
+  lista.append(arbol.nodo);
   loteOrig = loteSnap();
 }
 const loteSnap = () => JSON.stringify({ c: [...loteCats].sort(), p: [...loteProds].sort() });
 let loteOrig = '';
-
-/** Pone al día las casillas y los contadores según lo elegido (categoría completa → sus platillos quedan marcados y fijos). */
-function refrescarLote() {
-  for (const c of datosPrio.lote) {
-    const { marca, cuenta, casillas } = c._ui;
-    const completa = loteCats.has(c.id);
-    const sueltos = casillas.filter(({ p }) => loteProds.has(p.id)).length;
-    marca.checked = completa;
-    marca.indeterminate = !completa && sueltos > 0;
-    for (const { p, x } of casillas) { x.checked = completa || loteProds.has(p.id); x.disabled = completa; }
-    cuenta.textContent = completa ? 'Toda la categoría' : sueltos ? `${sueltos} de ${casillas.length} platillos` : 'Ninguno';
-    cuenta.classList.toggle('activo', completa || sueltos > 0);
-  }
-}
 
 /* Pedidos del cliente por QR: interruptor de toda la empresa (dueño) y de cada sucursal (dueño o gerente).
    Los cambios NO se guardan al marcar: se acumulan y se aplican al tocar "Guardar configuración". */
