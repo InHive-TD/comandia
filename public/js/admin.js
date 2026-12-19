@@ -2262,14 +2262,6 @@ $('pt-ambitos').addEventListener('change', (ev) => {
 for (const id of ['pt-urgentes', ...PT_CAMPOS.map(([, i]) => i)]) $(id).addEventListener('input', () => { ptResumen(); acActualizar(); });
 $('pt-urgentes').addEventListener('change', () => { ptResumen(); acActualizar(); });
 $('pt-fabrica').addEventListener('click', () => { ptPonerValores(datosPrio.prioridad_tiempos.defecto); ptResumen(); acActualizar(); });
-$('pt-quitar').addEventListener('click', async () => {
-  $('pr-error').textContent = '';
-  try {
-    await enviarJson(API + 'admin/prioridades.php', { accion: 'prioridad_quitar', destinos: ptSeleccion() });
-    avisar('Listo: se quitaron los valores propios (se usan los de la empresa o los de fábrica)');
-    await cargarAjustes();
-  } catch (err) { $('pr-error').textContent = err.message; }
-});
 
 /** Guarda todo lo pendiente de Ajustes de cocina (minutos de agenda, distribución y preparar en lote). Devuelve true si salió bien. */
 async function guardarCocina() {
