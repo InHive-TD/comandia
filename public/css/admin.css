@@ -2255,3 +2255,8 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ap-estilo input { position: absolute; opacity: 0; pointer-events: none; }
 .ap-estilo-n { font-size: .8rem; font-weight: 600; text-align: center; }
 .ap-estilo-v .comanda { zoom: .62; pointer-events: none; }
+
+.ap-tx { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--borde, #e5e7eb); }
+.ap-tx .ap-aa { font-size: .8rem; font-weight: 700; color: #555; }
+.ap-fila input[type=color] + .ap-r + .ap-tx input[type=color] { width: 34px !important; }
+.ap-fila .ap-r[hidden] { display: inline-block !important; visibility: hidden; }

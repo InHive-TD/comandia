@@ -6,6 +6,29 @@
   const MED = { ancho: 320, franja: 6, aro: 4, radio: 10, separacion: 14, escala: 100, turno: 100, cliente: 100, platillo: 100, tiempo: 100, etiquetas: 100, notas: 100 };
   const mix = (c, p, con = 'white') => `color-mix(in srgb, ${c} ${p}%, ${con})`;
 
+  const TIPOS = ['aqui', 'llevar', 'recoger', 'domicilio'];
+  const AUTO_SOLIDO = ['combo', 'modificado', 'prioridad_cinta', 'agenda', 'preparando', 'notas'];   // donde el color es el fondo sólido del texto
+  const SEL_AUTO = { modificado: (p) => `${p}.cinta-agregado.cinta-mod` };   // del pedido modificado, solo la cinta es sólida; la banda es un tinte
+  const oscuro = (h, pct) => { const n = parseInt(String(h).slice(1), 16), f = 1 - pct / 100, v = [n >> 16, (n >> 8) & 255, n & 255].map((x) => Math.round(x * f)); return '#' + v.map((x) => x.toString(16).padStart(2, '0')).join(''); };
+  const contraste = (h) => { const n = parseInt(String(h).slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 165 ? '#1b1b1b' : '#ffffff'; };
+  /** Dónde se pinta el color del texto de cada fila de «Colores». */
+  const SEL_TXT = {
+    aqui: (p) => `${p}.comanda[data-tipo="aqui"]:not(.todo-listo):not(.parte-lista) :is(.com-cliente,.com-turno,.com-tipo)`,
+    llevar: (p) => `${p}.comanda[data-tipo="llevar"]:not(.todo-listo):not(.parte-lista) :is(.com-cliente,.com-turno,.com-tipo)`,
+    recoger: (p) => `${p}.comanda[data-tipo="recoger"]:not(.todo-listo):not(.parte-lista) :is(.com-cliente,.com-turno,.com-tipo)`,
+    domicilio: (p) => `${p}.comanda[data-tipo="domicilio"]:not(.todo-listo):not(.parte-lista) :is(.com-cliente,.com-turno,.com-tipo)`,
+    combo: (p) => `${p}.combo-bloque-cab`,
+    modificado: (p) => `${p}.cinta-agregado.cinta-mod,${p}.com-modificado`,
+    prioridad_cinta: (p) => `${p}.cinta-agregado:not(.cinta-mod):not(.cinta-agenda)`,
+    agenda: (p) => `${p}.cinta-agregado.cinta-agenda`,
+    preparando: (p) => `${p}.it.estado-preparando .est`,
+    espera_ok: (p) => `${p}.comanda:not(.espera-media):not(.espera-larga) .com-espera:not([class*="rest-"])`,
+    espera_media: (p) => `${p}.comanda.espera-media .com-espera:not([class*="rest-"])`,
+    espera_larga: (p) => `${p}.comanda.espera-larga .com-espera:not([class*="rest-"])`,
+    listo: (p) => `${p}.comanda.todo-listo .com-cab,${p}.comanda.parte-lista .com-cab,${p}.comanda.todo-listo .com-cab :is(.com-cliente,.com-turno),${p}.comanda.parte-lista .com-cab :is(.com-cliente,.com-turno)`,
+    notas: (p) => `${p}.com-notas`,
+  };
+
   /** Reglas CSS de lo que se apartó de fábrica. `p` es el ámbito: '' en Cocina, '.apv ' en la vista previa. */
   function apReglas(cfg, p = '') {
     const c = cfg.colores || {}, m = cfg.medidas || {}, r = [];
@@ -43,6 +66,12 @@
     if (m.tiempo !== undefined) r.push(`${p}.com-espera{zoom:${m.tiempo / 100}}`);
     if (m.etiquetas !== undefined) r.push(`${p}.com-tipo,${p}.chip-mesa{zoom:${m.etiquetas / 100}}`);
     if (m.notas !== undefined) r.push(`${p}.com-notas{zoom:${m.notas / 100}}`);
+    const tx = cfg.texto || {}, solido = ['B', 'D'].includes(cfg.estilo_tipo || 'D');
+    for (const k of Object.keys(SEL_TXT)) {
+      let fijo = tx[k] || '';
+      if (!fijo && c[k] && (AUTO_SOLIDO.includes(k) || (solido && TIPOS.includes(k)))) fijo = contraste(c[k]);
+      if (fijo) r.push(`${(SEL_AUTO[k] || SEL_TXT[k])(p)}{color:${fijo}!important}`);
+    }
     if (cfg.animaciones === false) r.push(`${p}.comanda.recien{animation:none}`);
     return r.join('\n');
   }
@@ -98,7 +127,7 @@
     ['radio', 'Esquinas redondeadas', 'px', '0 para esquinas rectas.'],
     ['separacion', 'Separación entre órdenes', 'px', ''],
   ];
-  const ap = { cfg: { colores: {}, medidas: {}, animaciones: true, estilo_tipo: 'D' }, base: '', ver: { tipo: 'aqui', espera: 'ok', combo: true, modificado: false, prioridad: false, urgente: false, agenda: false, notas: true, prep: true, listo: false } };
+  const ap = { cfg: { colores: {}, texto: {}, medidas: {}, animaciones: true, estilo_tipo: 'D' }, base: '', ver: { tipo: 'aqui', espera: 'ok', combo: true, modificado: false, prioridad: false, urgente: false, agenda: false, notas: true, prep: true, listo: false } };
   const snap = () => JSON.stringify(ap.cfg);
   const tip = (t) => { const s = el('span', 'tip', 'i'); s.tabIndex = 0; s.dataset.tip = t; return s; };
 
@@ -173,19 +202,32 @@
       i.addEventListener('input', () => { if (i.value === '' || Number(i.value) === MED[k]) delete ap.cfg.medidas[k]; else ap.cfg.medidas[k] = Number(i.value); vista(); acActualizar(); });
       f.append(n, i, el('span', 'ayuda', un)); izq.append(f);
     }
-    const th = el('h4', '', 'Colores '); th.append(tip('Escoge el color de cada tipo de orden y de cada aviso. El botón ↺ regresa uno al color de fábrica. Los minutos en que cambia el color del tiempo se ajustan en «Prioridad y tiempos».')); izq.append(th);
+    const th = el('h4', '', 'Colores '); th.append(tip('Escoge el color de cada tipo de orden y de cada aviso. «Aa» es el color del texto que va encima: se elige solo el que mejor se lee, y lo puedes cambiar. El botón ↺ regresa uno al valor de fábrica. Los minutos en que cambia el color del tiempo se ajustan en «Prioridad y tiempos».')); izq.append(th);
     for (const [k, nombre, ayuda] of ETQ) {
       const f = el('div', 'ap-fila'); const n = el('span', 'ap-nom', nombre + ' '); n.append(tip(ayuda));
       const i = el('input'); i.type = 'color'; i.value = ap.cfg.colores[k] || DEF[k]; i.setAttribute('aria-label', nombre);
       const r = el('button', 'btn chico ap-r', '↺'); r.type = 'button'; r.title = 'Color de fábrica'; r.hidden = !ap.cfg.colores[k];
       i.addEventListener('input', () => { if (i.value === DEF[k]) delete ap.cfg.colores[k]; else ap.cfg.colores[k] = i.value; r.hidden = !ap.cfg.colores[k]; vista(); acActualizar(); });
       r.addEventListener('click', () => { delete ap.cfg.colores[k]; i.value = DEF[k]; r.hidden = true; vista(); acActualizar(); });
-      f.append(n, i, r); izq.append(f);
+      f.append(n, i, r);
+      if (SEL_TXT[k]) {
+        const grupo = el('span', 'ap-tx'); grupo.title = 'Color del texto sobre este color (si no lo cambias, se elige solo el que mejor se lee)';
+        const ti = el('input'); ti.type = 'color'; ti.setAttribute('aria-label', 'Color del texto de ' + nombre);
+        const tr = el('button', 'btn chico ap-r', '↺'); tr.type = 'button'; tr.title = 'Texto automático';
+        const pinta = () => { const bg = ap.cfg.colores[k] || DEF[k]; ti.value = ap.cfg.texto[k] || (AUTO_SOLIDO.includes(k) || (TIPOS.includes(k) && ['B', 'D'].includes(ap.cfg.estilo_tipo || 'D')) ? contraste(bg) : oscuro(bg, 45)); tr.style.visibility = ap.cfg.texto[k] ? 'visible' : 'hidden'; };
+        pinta();
+        ti.addEventListener('input', () => { ap.cfg.texto[k] = ti.value; tr.style.visibility = 'visible'; vista(); acActualizar(); });
+        tr.addEventListener('click', () => { delete ap.cfg.texto[k]; pinta(); vista(); acActualizar(); });
+        i.addEventListener('input', () => { if (!ap.cfg.texto[k]) pinta(); });
+        r.addEventListener('click', () => { if (!ap.cfg.texto[k]) pinta(); });
+        grupo.append(el('span', 'ap-aa', 'Aa'), ti, tr); f.append(grupo);
+      } else { const vacio = el('span', 'ap-tx'); vacio.style.visibility = 'hidden'; vacio.setAttribute('aria-hidden', 'true'); vacio.append(el('span', 'ap-aa', 'Aa'), Object.assign(el('input'), { type: 'color' }), el('button', 'btn chico ap-r', '↺')); f.append(vacio); }
+      izq.append(f);
     }
     const an = el('label', 'ap-fila ap-anim'); const ca = el('input'); ca.type = 'checkbox'; ca.checked = ap.cfg.animaciones !== false;
     ca.addEventListener('change', () => { ap.cfg.animaciones = ca.checked; vista(); acActualizar(); });
     const at = el('span', 'ap-nom', 'Parpadeo en órdenes nuevas '); at.append(tip('Resalta unos segundos la orden que acaba de llegar.')); an.append(ca, at); izq.append(an);
-    const re = el('button', 'btn chico', 'Restablecer todo'); re.type = 'button'; re.addEventListener('click', () => { ap.cfg = { colores: {}, medidas: {}, animaciones: true, estilo_tipo: 'D' }; montar(); acActualizar(); }); izq.append(re);
+    const re = el('button', 'btn chico', 'Restablecer todo'); re.type = 'button'; re.addEventListener('click', () => { ap.cfg = { colores: {}, texto: {}, medidas: {}, animaciones: true, estilo_tipo: 'D' }; montar(); acActualizar(); }); izq.append(re);
 
     const vt = el('h4', '', 'Vista previa '); vt.append(tip('Una orden de ejemplo con lo que elijas aquí. Cambia los interruptores para ver cada caso.')); der.append(vt);
     const ctl = el('div', 'ap-ver');
@@ -199,7 +241,7 @@
   }
 
   async function cargar() {
-    try { const r = await pedir(API + 'admin/cocina/apariencia.php'); ap.cfg = { colores: r.cfg.colores || {}, medidas: r.cfg.medidas || {}, animaciones: r.cfg.animaciones !== false, estilo_tipo: r.cfg.estilo_tipo || 'D' }; ap.base = snap(); montar(); } catch { /* sin acceso */ }
+    try { const r = await pedir(API + 'admin/cocina/apariencia.php'); ap.cfg = { colores: r.cfg.colores || {}, texto: r.cfg.texto || {}, medidas: r.cfg.medidas || {}, animaciones: r.cfg.animaciones !== false, estilo_tipo: r.cfg.estilo_tipo || 'D' }; ap.base = snap(); montar(); } catch { /* sin acceso */ }
   }
   const sucio = () => ap.base !== '' && snap() !== ap.base;
   async function guardar() { if (!sucio()) return true; await enviarJson(API + 'admin/cocina/apariencia.php', { cfg: ap.cfg }); ap.base = snap(); return true; }
