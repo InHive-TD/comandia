@@ -27,6 +27,58 @@
         try { await enviarJson(API + 'admin/agotados.php', { accion: 'agotar', tipo, id: x.id, disponible: !agotar }); aviso(x.nombre + (agotar ? ' agotado' : ' habilitado')); agotados(alCerrar); }
         catch (e) { fallo(d, e); boton.disabled = false; }
       };
+      /* Ventanita al agotar un platillo: agotar uno o varios insumos de su receta, o el platillo completo. */
+      const modalAgotar = (x, ins) => {
+        const m = document.createElement('dialog'); m.className = 'dlg-agotar';
+        const cab = h('div', 'ga-cab'); const tt = h('div', ''); tt.append(h('h3', '', 'Agotar'), h('small', '', x.nombre + ' · hoy'));
+        const cierra = h('button', 'ga-x', '×'); cierra.type = 'button'; cierra.setAttribute('aria-label', 'Cerrar'); cab.append(tt, cierra);
+        const tip = (t) => { const i = h('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = t; return i; };
+        let modo = ''; const sel = new Map(ins.map((i) => [i.id, false]));
+        const opI = h('label', 'ga-op'), opP = h('label', 'ga-op');
+        const rI = h('input'); rI.type = 'radio'; rI.name = 'ga-modo'; const rP = h('input'); rP.type = 'radio'; rP.name = 'ga-modo';
+        const tI = h('div', 'ga-txt'), tP = h('div', 'ga-txt'); const bI = h('b', '', 'Agotar un insumo'); bI.append(tip('Se ocultan hoy todos los platillos que llevan ese insumo en su receta. Mañana vuelven solos.'));
+        tI.append(bI, h('small', '', 'Elige qué se acabó de su receta'));
+        const bP = h('b', '', 'Agotar el platillo completo'); bP.append(tip('Solo este platillo sale del menú del cliente y de Tomar pedidos hoy. Mañana vuelve solo.'));
+        tP.append(bP, h('small', '', 'Sale del menú del cliente y de Tomar pedidos'));
+        opI.append(rI, tI); opP.append(rP, tP);
+        const zona = h('div', 'ga-insumos'); zona.hidden = true; const efecto = h('p', 'ga-efecto'); zona.append(efecto);
+        const grupos = ins.map((i) => ({ id: i.id, nombre: i.nombre, propio: true, marcado: false, hijos: [] }));
+        const arbol = arbolSel({ raiz: 'Insumos de la receta', abierto: true, grupos, alCambiar: () => {
+          for (const g of grupos) sel.set(g.id, !!g.marcado);
+          actualiza();
+        } });
+        zona.prepend(arbol.nodo);
+        const err = h('p', 'msg-error ga-err'); err.setAttribute('role', 'alert');
+        const no = h('button', 'btn', 'Cancelar'); no.type = 'button'; const si = h('button', 'btn principal', 'Agotar'); si.type = 'button';
+        const pie = h('div', 'ga-pie'); pie.append(err, no, si);
+        const marcados = () => ins.filter((i) => sel.get(i.id));
+        function actualiza() {
+          opI.classList.toggle('on', modo === 'i'); opP.classList.toggle('on', modo === 'p'); zona.hidden = modo !== 'i';
+          const mk = marcados(), otros = [...new Set(mk.flatMap((i) => i.platillos).filter((n) => n !== x.nombre))];
+          efecto.textContent = !mk.length ? '' : otros.length ? 'También se ocultarán hoy: ' + otros.slice(0, 6).join(', ') + (otros.length > 6 ? ' y ' + (otros.length - 6) + ' más' : '') : 'No afecta a otros platillos.';
+          si.textContent = modo === 'p' ? 'Agotar platillo' : modo === 'i' && mk.length ? (mk.length === 1 ? 'Agotar 1 insumo' : 'Agotar ' + mk.length + ' insumos') : 'Agotar';
+          err.textContent = '';
+        }
+        rI.addEventListener('change', () => { modo = 'i'; actualiza(); }); rP.addEventListener('change', () => { modo = 'p'; actualiza(); });
+        no.addEventListener('click', () => m.close()); cierra.addEventListener('click', () => m.close());
+        m.addEventListener('click', (ev) => { if (ev.target === m) m.close(); });
+        m.addEventListener('close', () => m.remove());
+        si.addEventListener('click', async () => {
+          if (!modo) { err.textContent = 'Elige una opción.'; return; }
+          const mk = marcados(); if (modo === 'i' && !mk.length) { err.textContent = 'Marca al menos un insumo.'; return; }
+          si.disabled = no.disabled = true; err.textContent = '';
+          try {
+            if (modo === 'p') { await enviarJson(API + 'admin/agotados.php', { accion: 'agotar', tipo: 'producto', id: x.id, disponible: false }); aviso(x.nombre + ' agotado'); }
+            else {
+              const ocultos = new Set();
+              for (const i of mk) { const res = await enviarJson(API + 'admin/agotados.php', { accion: 'agotar_insumo', id: i.id, disponible: false }); for (const n of res.platillos || []) ocultos.add(n); }
+              aviso(mk.map((i) => i.nombre).join(', ') + ' agotado' + (mk.length === 1 ? '' : 's') + (ocultos.size ? ' · ' + ocultos.size + ' platillo' + (ocultos.size === 1 ? '' : 's') + ' oculto' + (ocultos.size === 1 ? '' : 's') : ''));
+            }
+            m.close(); agotados(alCerrar);
+          } catch (e) { err.textContent = e.message || 'No se pudo agotar.'; si.disabled = no.disabled = false; }
+        });
+        m.append(cab, opI, zona, opP, pie); document.body.append(m); m.showModal(); actualiza();
+      };
       /* ---- Izquierda: lo disponible (por platillo o por insumo) ---- */
       if (!r.por_insumo) agot.modo = 'platillo';
       if (r.por_insumo) {
@@ -102,7 +154,11 @@
           if (x.agotado || (t && !x.nombre.toLowerCase().includes(t))) continue;
           if (agot.cat !== 'todos' && cat !== agot.cat) continue;
           const f = h('div', 'ag-tarj'); const n = h('div', 'ag-nom'); n.append(h('b', '', x.nombre), h('small', '', tipo === 'combo' ? 'Combo' : x.categoria));
-          const b = h('button', 'btn ag-agotar', 'Agotar'); b.type = 'button'; b.addEventListener('click', () => cambiar(tipo, x, true, b));
+          const b = h('button', 'btn ag-agotar', 'Agotar'); b.type = 'button';
+          b.addEventListener('click', () => {
+            const ins = tipo === 'producto' && r.por_insumo ? (r.insumos_dia || []).filter((i) => !i.agotado && (i.platillos || []).includes(x.nombre)) : [];
+            if (ins.length) modalAgotar(x, ins); else cambiar(tipo, x, true, b);   // sin receta (o sin inventario) se agota directo, como antes
+          });
           f.append(n, b); lista.append(f);
         }
         if (!lista.children.length) lista.append(h('p', 'ayuda', t ? 'Sin resultados.' : 'No queda nada por agotar aquí.'));
