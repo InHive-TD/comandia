@@ -97,7 +97,7 @@ export async function migrarAMultinegocio(slug: string, nombre: string): Promise
   await ddl('ALTER TABLE ordenes ADD COLUMN mesa_id INT UNSIGNED NULL');
   await ddl('ALTER TABLE ordenes ADD COLUMN mesa VARCHAR(30) NULL');
   await ddl('ALTER TABLE usuarios ADD COLUMN sucursal_id INT UNSIGNED NULL');
-  await ddl("ALTER TABLE usuarios MODIFY rol ENUM('taquero','caja','admin','mesero','gerente') NOT NULL DEFAULT 'taquero'");
+  await ddl("ALTER TABLE usuarios MODIFY rol ENUM('taquero','caja','admin','mesero','gerente','repartidor') NOT NULL DEFAULT 'taquero'");
   await bd().execute("UPDATE usuarios SET sucursal_id = ? WHERE rol <> 'admin'", [sid]);
 
   // 4) Ajustes: la clave pasa a ser (negocio, clave)

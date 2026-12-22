@@ -11,6 +11,7 @@ const PANTALLAS: Record<string, string> = {
   pedidos: 'Tomar pedidos',
   cocina: 'Cocina',
   caja: 'Caja',
+  reparto: 'Repartos',
   admin: 'Administración',
 };
 

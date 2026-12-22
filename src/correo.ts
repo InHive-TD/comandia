@@ -21,7 +21,7 @@ function transportador(): Transporter {
 
 const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
-export const PUESTOS: Record<string, string> = { admin: 'Administrador', gerente: 'Gerente de sucursal', caja: 'Caja', taquero: 'Cocina', mesero: 'Mesero' };
+export const PUESTOS: Record<string, string> = { admin: 'Administrador', gerente: 'Gerente de sucursal', caja: 'Caja', taquero: 'Cocina', mesero: 'Mesero', repartidor: 'Repartidor' };
 
 export interface DatosInvitacion {
   para: string;

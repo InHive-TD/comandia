@@ -1203,8 +1203,8 @@ $('form-nueva-categoria').addEventListener('submit', async (ev) => {
 /* ------------------------------------------------------------------ */
 
 const dlgUsuarios = $('dlg-usuarios');
-const ROL_TEXTO = { admin: 'Administrador', gerente: 'Gerente', caja: 'Caja', mesero: 'Mesero', taquero: 'Cocina' };
-const ROLES_ORDEN = ['mesero', 'caja', 'taquero', 'gerente'];
+const ROL_TEXTO = { admin: 'Administrador', gerente: 'Gerente', caja: 'Caja', mesero: 'Mesero', taquero: 'Cocina', repartidor: 'Repartidor' };
+const ROLES_ORDEN = ['mesero', 'caja', 'taquero', 'repartidor', 'gerente'];
 
 /**
  * "También trabaja en": casillas con las demás sucursales (solo las ve el dueño). La principal se elige en el selector
@@ -1297,7 +1297,7 @@ async function cargarUsuarios() {
   const caja = $('lista-usuarios');
   caja.replaceChildren();
   usuariosCtx = { r, ROLES_PERSONAL, hayVarias };
-  const JERARQUIA = ['gerente', 'caja', 'mesero', 'taquero'];       // orden dentro de cada sucursal
+  const JERARQUIA = ['gerente', 'caja', 'mesero', 'taquero', 'repartidor'];       // orden dentro de cada sucursal
   const porRol = (a, b) => (JERARQUIA.indexOf(a.rol) - JERARQUIA.indexOf(b.rol)) || a.nombre.localeCompare(b.nombre, 'es');
 
   const duenos = r.usuarios.filter((u) => u.rol === 'admin');
@@ -2379,11 +2379,31 @@ function tmCambios() {
   for (const s of tmOrig.sucursales) if (tmEstado.get(s.id) !== s.activo) c.push({ ambito: 'sucursal', sucursal_id: s.id, activo: tmEstado.get(s.id) });
   return c;
 }
+/* Reparto a domicilio (solo el dueño): activar, quién asigna y mensaje de aviso. Se guarda con el «Guardar» de la página. */
+let repOrig = null;
+const repLeer = () => ({ activo: $('rep-activo').checked, asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim() });
+const repSucio = () => repOrig !== null && JSON.stringify(repLeer()) !== JSON.stringify(repOrig);
+function repPintar(cfg) {
+  $('rep-activo').checked = cfg.activo; $('rep-asig').value = cfg.asignacion; $('rep-msg').value = cfg.mensaje;
+  $('rep-campos').hidden = !cfg.activo;
+  repOrig = repLeer();
+}
+async function cargarReparto() {
+  $('rep-sec').hidden = true; repOrig = null;
+  try { const r = await pedir(API + 'admin/reparto.php'); repPintar(r.cfg); $('rep-sec').hidden = false; } catch { /* el gerente no la ve: es del dueño */ }
+}
+async function guardarReparto() {
+  const r = await enviarJson(API + 'admin/reparto.php', repLeer());
+  repPintar(r.cfg);
+}
+$('rep-activo').addEventListener('change', () => { $('rep-campos').hidden = !$('rep-activo').checked; acActualizar(); });
+$('rep-asig').addEventListener('change', acActualizar); $('rep-msg').addEventListener('input', acActualizar);
 /** Guarda lo pendiente de Ajustes de Tomar pedidos (pedir por mesa y código rápido). Devuelve true si salió bien. */
 async function guardarTomaPedidos() {
-  $('tp-error').textContent = ''; $('ce-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = '';
+  $('tp-error').textContent = ''; $('ce-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = ''; $('rep-error').textContent = '';
   try {
     if (ctSucio()) await guardarTiposPedido();
+    if (repSucio()) await guardarReparto();
     for (const c of tmCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'pedir_por_mesa', ...c });
     for (const c of tpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'codigo_rapido', ...c });
     for (const c of ceCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'caja_en_pedidos', ...c });
@@ -2402,10 +2422,11 @@ async function guardarTomaPedidos() {
 $('tm-general').addEventListener('change', acActualizar);
 $('tp-general').addEventListener('change', () => { tpPintarLista(); acActualizar(); });
 $('ce-general').addEventListener('change', () => { cePintarLista(); acActualizar(); });
-PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || ceCambios().length > 0 || tmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
+PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || ceCambios().length > 0 || tmCambios().length > 0 || ctSucio() || repSucio(), guardar: guardarTomaPedidos };
 
 $('btn-toma-pedidos').addEventListener('click', async () => {
   $('tp-error').textContent = '';
+  cargarReparto();
   try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }
   abrirPagina(dlgTomaPedidos, 'btn-toma-pedidos');
 });

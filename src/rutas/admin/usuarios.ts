@@ -23,10 +23,11 @@ import { CORREO_VALIDO, exigirCorreoListo, mandarEnlace } from '../../acceso.js'
 import { correoListo } from '../../correo.js';
 import { randomBytes } from 'node:crypto';
 import { PERMISOS } from '../../permisos.js';
+import { repartoCfg } from '../../reparto.js';
 import { entero, largo, noVacio } from '../../util.js';
 
-const ROLES_DUENO = ['taquero', 'caja', 'mesero', 'gerente'];
-const ROLES_GERENTE = ['taquero', 'caja', 'mesero'];
+const ROLES_DUENO = ['taquero', 'caja', 'mesero', 'gerente', 'repartidor'];
+const ROLES_GERENTE = ['taquero', 'caja', 'mesero', 'repartidor'];   // «repartidor» solo se ofrece si el negocio activó el reparto
 
 function validarPassword(p: string): void {
   if (largo(p) < 10) throw fallo('La contraseña debe tener al menos 10 caracteres.');
@@ -41,8 +42,9 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
       const yo = await requerirGestion(req);
       const nid = req.negocio.id;
       const alcance = yo.alcance; // null = dueño (toda la empresa) · id = gerente (solo su sucursal)
-      const roles = alcance === null ? ROLES_DUENO : ROLES_GERENTE;
-      const textoRoles = alcance === null ? 'Cocina, Mesero, Caja o Gerente' : 'Cocina, Mesero o Caja';
+      const conReparto = (await repartoCfg(nid)).activo;
+      const roles = (alcance === null ? ROLES_DUENO : ROLES_GERENTE).filter((r) => r !== 'repartidor' || conReparto);
+      const textoRoles = (alcance === null ? 'Cocina, Mesero, Caja o Gerente' : 'Cocina, Mesero o Caja') + (conReparto ? ' o Repartidor' : '');
       const activas = await sucursalesActivas(nid);
 
       /** Sucursal del personal: el gerente solo da de alta en la suya; el dueño elige entre las activas. */
@@ -86,7 +88,7 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
         const r = await filas(
           `SELECT u.id, u.nombre, u.usuario, u.correo, u.clave_pendiente, u.bloqueado, (u.bloqueo_hasta IS NOT NULL AND u.bloqueo_hasta > NOW()) AS bloqueo_temporal, u.rol, u.activo, u.creado_en, u.sucursal_id, s.nombre AS sucursal
              FROM usuarios u LEFT JOIN sucursales s ON s.id = u.sucursal_id
-            WHERE u.negocio_id = ?${alcance !== null ? " AND u.sucursal_id = ? AND u.rol IN ('taquero','caja','mesero') AND NOT EXISTS (SELECT 1 FROM usuario_sucursales x WHERE x.usuario_id = u.id)" : ''}
+            WHERE u.negocio_id = ?${alcance !== null ? " AND u.sucursal_id = ? AND u.rol IN ('taquero','caja','mesero','repartidor') AND NOT EXISTS (SELECT 1 FROM usuario_sucursales x WHERE x.usuario_id = u.id)" : ''}
             ORDER BY u.activo DESC, u.rol = 'admin' DESC, u.nombre`,
           alcance !== null ? [nid, alcance] : [nid],
         );

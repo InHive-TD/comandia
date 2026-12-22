@@ -1,7 +1,7 @@
 /* Entrada general del personal (comandia.mx/login): correo + contraseña. El servidor dice en qué restaurante(s) coincide;
    el inicio de sesión real se hace en la dirección de ese restaurante y de ahí cada quien va a su pantalla según su rol. */
 const $ = (id) => document.getElementById(id);
-const PANTALLA_POR_ROL = { admin: 'admin/', gerente: 'admin/', caja: 'caja/', mesero: 'pedidos/', taquero: 'cocina/' };
+const PANTALLA_POR_ROL = { admin: 'admin/', gerente: 'admin/', caja: 'caja/', mesero: 'pedidos/', taquero: 'cocina/', repartidor: 'reparto/' };
 let credenciales = null;   // solo en memoria, mientras la página está abierta
 
 function vista(id) { for (const v of ['vista-login', 'vista-empresas']) $(v).hidden = v !== id; }

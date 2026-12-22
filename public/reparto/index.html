@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Repartos · Comandia</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="manifest" href="../api/manifest?p=reparto">
+  <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+  <meta name="theme-color" content="#0a6b4e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <script src="../js/pwa.js" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/estilos.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/acceso.css">
+  <link rel="stylesheet" href="../css/reparto.css?v=202612212236">
+  <link rel="stylesheet" href="../api/tema.php">
+</head>
+<body>
+
+  <header class="rp-barra">
+    <img class="logo" src="../api/logo.php" alt="Comandia" width="36" height="36">
+    <div class="rp-titulo">
+      <h1>Repartos</h1>
+      <p id="quien"></p>
+    </div>
+    <button id="btn-salir" class="btn chico" type="button" hidden>Salir</button>
+  </header>
+
+  <main class="rp-main">
+    <section id="vista-login" class="tarjeta angosta" hidden>
+      <h2>Iniciar sesión</h2>
+      <form id="form-login" class="formulario">
+        <label>Usuario
+          <input id="login-usuario" type="text" autocomplete="username" autocapitalize="none" required>
+        </label>
+        <label>Contraseña
+          <input id="login-password" type="password" autocomplete="current-password" required>
+        </label>
+        <p id="login-msg" class="msg-error" role="alert"></p>
+        <button class="btn principal" type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <section id="vista-aviso" class="tarjeta angosta" hidden>
+      <h2 id="aviso-titulo"></h2>
+      <p id="aviso-texto"></p>
+    </section>
+
+    <section id="vista-reparto" hidden>
+      <div class="rp-tabs" role="tablist">
+        <button class="rp-tab" type="button" data-tab="listos" aria-pressed="true">Listos <b id="n-listos">0</b></button>
+        <button class="rp-tab" type="button" data-tab="camino" aria-pressed="false">En camino <b id="n-camino">0</b></button>
+        <button class="rp-tab" type="button" data-tab="entregados" aria-pressed="false">Entregados <b id="n-entregados">0</b></button>
+      </div>
+      <div id="lista" class="rp-lista"></div>
+    </section>
+  </main>
+
+  <footer id="pie" class="rp-pie" hidden>
+    <span>Efectivo por entregar <span class="tip" tabindex="0" data-tip="Lo que cobraste hoy en efectivo a los clientes. Entrégalo en Caja al terminar.">i</span> <b id="pie-efectivo">$0</b></span>
+    <span>Entregados hoy <b id="pie-entregados">0</b></span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-texto"></span>
+  </div>
+
+  <script src="../js/comun.js"></script>
+  <script src="../js/login.js"></script>
+  <script src="../js/eventos.js"></script>
+  <script src="../js/reparto.js?v=202612212236"></script>
+</body>
+</html>

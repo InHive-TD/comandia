@@ -19,7 +19,7 @@ export interface SucursalResumen {
 
 /** Nombres que no pueden usarse como empresa porque son carpetas o rutas de la app. */
 export const SLUGS_RESERVADOS = new Set([
-  'api', 'admin', 'caja', 'cocina', 'pedidos', 'cliente', 'css', 'js', 'img', 'uploads', 'database',
+  'api', 'admin', 'caja', 'cocina', 'reparto', 'pedidos', 'cliente', 'css', 'js', 'img', 'uploads', 'database',
   'plataforma', 'www', 'app', 'static', 'assets', 'login', 'registro', 'soporte', 'ayuda', 'precios',
 ]);
 
@@ -47,7 +47,7 @@ export async function cargarNegocio(slugCrudo: string): Promise<Negocio> {
 }
 
 /** Nombres que NO pueden ser el nombre corto de una sucursal: ya son carpetas o pantallas de la empresa (/lavale/admin/, /lavale/css/...). */
-export const SLUGS_SUCURSAL_RESERVADOS = new Set(['admin', 'pedidos', 'cocina', 'caja', 'login', 'api', 'css', 'js', 'img', 'uploads', 'plataforma', 'cliente', 'favicon.ico', 'index.html']);
+export const SLUGS_SUCURSAL_RESERVADOS = new Set(['admin', 'pedidos', 'cocina', 'caja', 'reparto', 'login', 'api', 'css', 'js', 'img', 'uploads', 'plataforma', 'cliente', 'favicon.ico', 'index.html']);
 
 /**
  * Da su "slug" (nombre para el enlace del QR) a las sucursales que aún no lo tienen: sucursales nuevas o de bases anteriores.

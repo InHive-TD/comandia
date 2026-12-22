@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612212225">
+  <link rel="stylesheet" href="../css/admin.css?v=202612212236">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1230,6 +1230,25 @@
         </label>
         <p id="ct-nota" class="ayuda" hidden></p>
         <p id="ct-error" class="msg-error" role="alert"></p>
+        <div id="rep-sec" class="sec" hidden>
+          <div class="sec-cab">
+            <div class="sec-tit"><h3>🛵 Reparto a domicilio</h3><p class="sec-sub">Portal para tus repartidores, con sus pedidos, llamada, mapa y aviso al cliente.</p></div>
+            <label class="switch sec-switch" title="Activar el reparto a domicilio"><input id="rep-activo" type="checkbox" aria-label="Activar el reparto a domicilio"><span class="slider"></span></label>
+          </div>
+          <div id="rep-campos" class="sec-cuerpo" hidden>
+            <label class="ct-fila">¿Quién asigna los pedidos? <span class="tip" tabindex="0" data-tip="Con «El repartidor toma su pedido», cualquiera de ellos elige de la lista de listos. Con «Caja asigna», cada repartidor solo ve lo que Caja le dio. Con la tercera opción, pasa lo que ocurra primero. Los repartidores se dan de alta en Usuarios con el rol Repartidor.">i</span>
+              <select id="rep-asig">
+                <option value="toma">El repartidor toma su pedido</option>
+                <option value="caja">Caja lo asigna</option>
+                <option value="ambos">Las dos: Caja asigna o el repartidor toma</option>
+              </select>
+            </label>
+            <label class="ct-fila">Mensaje de aviso al cliente <span class="tip" tabindex="0" data-tip="Se abre en WhatsApp ya escrito cuando el repartidor toca «Avisarle que voy en camino». Puedes usar {cliente}, {repartidor}, {negocio} y {pedido}.">i</span>
+              <input id="rep-msg" type="text" maxlength="240">
+            </label>
+          </div>
+        </div>
+        <p id="rep-error" class="msg-error" role="alert"></p>
       <h3 class="cp-sub">🍽 Pedir por mesa o por nombre</h3>
       <p class="ayuda">Si marcas “por mesa”, al levantar un pedido “Aquí” la mesa es obligatoria y el nombre del cliente es opcional (si no lo escriben, el pedido se llama “Mesa N”). Para llevar y recoger siempre se pide el nombre. Las mesas se crean en “Sucursales y mesas”.</p>
       <label id="tm-general-fila" class="lote-op" hidden>
@@ -1449,7 +1468,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612181952"></script>
+  <script src="../js/comun.js?v=202612212236"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1457,13 +1476,13 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612212225"></script>
+  <script src="../js/admin.js?v=202612212236"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
-  <script src="../js/mermas.js?v=202612181400"></script>
-  <script src="../js/inventario.js?v=202612181400"></script>
-  <script src="../js/jornada.js?v=202612181405"></script>
-  <script src="../js/recetas.js?v=202612181844"></script>
-  <script src="../js/cocina-apariencia.js?v=202612182001"></script>
+  <script src="../js/mermas.js?v=202612212236"></script>
+  <script src="../js/inventario.js?v=202612212236"></script>
+  <script src="../js/jornada.js?v=202612212236"></script>
+  <script src="../js/recetas.js?v=202612212236"></script>
+  <script src="../js/cocina-apariencia.js?v=202612212236"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>

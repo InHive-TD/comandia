@@ -1,0 +1,35 @@
+/* Portal del repartidor: pensado para el celular, una mano y con prisa (botones de 44 px o más). */
+body { background: var(--color-fondo, #f3f7f4); }
+.rp-barra { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: #fff; border-bottom: .5px solid #d9e3dc; }
+.rp-barra .logo { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; flex: none; }
+.rp-titulo { flex: 1; min-width: 0; }
+.rp-titulo h1 { font-size: 1rem; margin: 0; line-height: 1.2; }
+.rp-titulo p { margin: 0; font-size: .78rem; color: #5b6b62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-main { max-width: 520px; margin: 0 auto; padding: 12px 12px 84px; }
+.rp-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.rp-tab { min-height: 44px; border: .5px solid #b9c9bf; border-radius: 12px; background: #fff; font: inherit; font-size: .85rem; color: #1d2b24; cursor: pointer; }
+.rp-tab b { margin-left: 4px; font-weight: 600; }
+.rp-tab[aria-pressed="true"] { background: #0a6b4e; border-color: #0a6b4e; color: #fff; }
+.rp-lista { display: grid; gap: 10px; }
+.rp-vacio { text-align: center; color: #5b6b62; padding: 32px 12px; margin: 0; }
+.rp-tarjeta { background: #fff; border: .5px solid #d9e3dc; border-radius: 16px; padding: 13px 14px; color: #1d2b24; }
+.rp-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rp-cab b { font-size: .95rem; font-weight: 600; }
+.rp-cab span { font-size: .75rem; color: #5b6b62; white-space: nowrap; }
+.rp-dir, .rp-tel { display: flex; gap: 10px; align-items: center; margin-top: 8px; padding: 9px 10px; border: .5px solid #d9e3dc; border-radius: 12px; }
+.rp-dir { background: #f3f7f4; }
+.rp-dir-txt, .rp-tel > div { flex: 1; font-size: .88rem; }
+.rp-dir-txt small, .rp-tel small { display: block; font-size: .75rem; color: #5b6b62; margin-top: 2px; }
+.rp-ico { width: 44px; height: 44px; border-radius: 12px; border: .5px solid #b9c9bf; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; text-decoration: none; flex: none; }
+.rp-ico.principal { background: #0a6b4e; border-color: #0a6b4e; }
+.rp-notas { margin: 8px 0 0; font-size: .8rem; color: #5b6b62; }
+.rp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.rp-chips .chip { font-size: .72rem; border-radius: 99px; padding: 2px 9px; background: #eef2ef; color: #3d4c44; }
+.rp-chips .chip.ok { background: #e6efe9; color: #20703a; }
+.rp-chips .chip.efe { background: #fff3d6; color: #8a5a00; }
+.rp-btn { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.rp-aviso { margin-bottom: 8px; min-height: 44px; }
+.rp-aviso.hecho { background: #e6efe9; color: #20703a; border-color: #bcd6c6; }
+.rp-fila-btn { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.rp-pie { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; background: #fff; border-top: .5px solid #d9e3dc; font-size: .8rem; color: #5b6b62; }
+.rp-pie b { color: #1d2b24; font-weight: 600; margin-left: 4px; }

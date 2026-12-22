@@ -10,6 +10,7 @@ const PANTALLA_POR_ROL = {
   caja: 'caja/',
   mesero: 'pedidos/',
   taquero: 'cocina/',
+  repartidor: 'reparto/',
 };
 
 function mostrarVista(id) {

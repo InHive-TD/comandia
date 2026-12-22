@@ -76,7 +76,7 @@ function slugActual() {
   const partes = location.pathname.split('/').filter(Boolean).filter((p) => !/\.html?$/i.test(p));
   if (sucursalDeLaDireccion()) partes.pop();   // /lavale/centro/ → la empresa es "lavale"; "centro" es la sucursal
   // /lavale/admin/usuarios → la empresa es lo que va antes de la pantalla (admin|pedidos|cocina|caja)
-  const i = partes.findIndex((p) => ['admin', 'pedidos', 'cocina', 'caja'].includes(p));
+  const i = partes.findIndex((p) => ['admin', 'pedidos', 'cocina', 'caja', 'reparto'].includes(p));
   if (i > 0) return partes[i - 1];
   return partes[partes.length - 1] || 'comandia';
 }
@@ -1119,7 +1119,7 @@ function cmbPintarEspacios(caja, k, estado, prod, repintar) {
 
 /** Quien entra a una pantalla que no es la de su rol va solo a la suya (igual que desde /login/). Devuelve true si redirigió. */
 function irAMiPantalla(rol) {
-  const destino = { admin: 'admin/', gerente: 'admin/', caja: 'caja/', mesero: 'pedidos/', taquero: 'cocina/' }[rol];
+  const destino = { admin: 'admin/', gerente: 'admin/', caja: 'caja/', mesero: 'pedidos/', taquero: 'cocina/', repartidor: 'reparto/' }[rol];
   if (!destino) return false;
   location.replace('../' + destino);
   return true;

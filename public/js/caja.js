@@ -104,6 +104,7 @@ async function cargar() {
   cargando = true;
   try {
     datos = await pedir(API + 'caja.php?fecha=' + encodeURIComponent(fecha));
+    if (datos.ordenes.some((x) => x.modalidad === 'domicilio')) await cargarRepartidores();
     pintar();
     await cargarTurno();
     if (abrirOrden) {
@@ -164,8 +165,36 @@ function chipsPedido(o) {
   if (o.modalidad === 'domicilio') {
     if (o.direccion) c.append(el('span', 'estado-chip', '📍 ' + o.direccion + (o.referencias ? ' · ' + o.referencias : '')));
     if (o.costo_envio > 0) c.append(el('span', 'estado-chip', '🛵 Envío ' + dinero.format(o.costo_envio)));
+    const rep = repartidoresDe.get(o.repartidor_id);
+    if (o.repartidor_id) c.append(el('span', 'estado-chip', (o.en_camino ? '🛵 En camino · ' : '🛵 Asignado a ') + (rep || 'repartidor')));
+    else if (repartoCfg && repartoCfg.activo && o.estado !== 'entregada' && o.estado !== 'cancelada') c.append(el('span', 'estado-chip', '🛵 Sin repartidor'));
   }
   return c;
+}
+
+/* Reparto a domicilio: Caja asigna el pedido a un repartidor (solo si el negocio lo permite en Ajustes de pedidos → Reparto) */
+let repartoCfg = null;
+const repartidoresDe = new Map();
+async function cargarRepartidores() {
+  try {
+    repartoCfg = await pedir(API + 'reparto/repartidores.php');
+    repartidoresDe.clear();
+    for (const r of repartoCfg.repartidores) repartidoresDe.set(r.id, r.nombre);
+  } catch { repartoCfg = null; }
+}
+function selectorRepartidor(o) {
+  if (!repartoCfg || !repartoCfg.activo || repartoCfg.asignacion === 'toma' || o.modalidad !== 'domicilio' || o.en_camino) return null;
+  if (o.estado === 'entregada' || o.estado === 'cancelada') return null;
+  const sel = el('select', 'cobro-repartidor');
+  sel.setAttribute('aria-label', 'Repartidor');
+  const o0 = el('option', '', 'Sin repartidor'); o0.value = '0'; sel.append(o0);
+  for (const r of repartoCfg.repartidores) { const op = el('option', '', r.nombre); op.value = String(r.id); sel.append(op); }
+  sel.value = String(o.repartidor_id || 0);
+  sel.addEventListener('change', async () => {
+    try { await enviarJson(API + 'reparto/asignar.php', { orden_id: o.id, repartidor_id: Number(sel.value) }); avisar('Repartidor asignado'); await cargar(); }
+    catch (err) { avisar(err.message, true); sel.value = String(o.repartidor_id || 0); }
+  });
+  return sel;
 }
 
 function cabeza(o) {
@@ -327,6 +356,7 @@ function pintarPorCobrar() {
     const urgente = o.estado === 'entregada';
     const t = el('article', 'cobro-tarjeta' + (urgente ? ' urgente' : ''));
     t.append(cabeza(o), chipsPedido(o));
+    const asig = selectorRepartidor(o); if (asig) t.append(asig);
     if (urgente) t.append(el('p', 'cobro-aviso', 'Ya se entregó y NO ha pagado'));
     t.append(lista(o));
     const m = el('div', 'cobro-monto');
@@ -395,7 +425,9 @@ function pintarCobrados() {
   for (const o of pagados) {
     const completo = o.saldo <= 0.004 && o.estado !== 'cancelada';
     const t = el('article', 'cobro-tarjeta' + (completo ? ' pagada' : ''));
-    t.append(cabeza(o), chipsPedido(o), lista(o));
+    t.append(cabeza(o), chipsPedido(o));
+    const asig = selectorRepartidor(o); if (asig) t.append(asig);
+    t.append(lista(o));
     const m = el('div', 'cobro-monto');
     m.append(el('span', '', completo ? 'Pagado ✓' : `Pagado ${dinero.format(o.pagado)} de ${dinero.format(o.total)}`), el('strong', '', dinero.format(o.pagado)));
     t.append(m);

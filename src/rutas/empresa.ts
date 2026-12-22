@@ -45,6 +45,7 @@ import { rutasClienteReservas } from './clienteReservas.js';
 import { rutasTiempos } from './admin/tiempos.js';
 import { rutasCaja } from './caja.js';
 import { rutasCajaTurno } from './cajaTurno.js';
+import { rutasReparto } from './reparto.js';
 import { rutasCajaMp } from './cajaMp.js';
 import { rutasCocina, rutasCocinaIngredientes } from './cocina.js';
 import { rutasClientePedidos } from './admin/clientePedidos.js';
@@ -75,7 +76,7 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
   await app.register(rutasEventos);
   await app.register(rutasManifiesto);
   // Menú y administración del catálogo (cada archivo documenta sus reglas y permisos)
-  for (const grupo of [rutasPerfil, rutasCocinaIngredientes, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminHorarios, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminJornada, rutasAdminProduccion, rutasAdminResurtido, rutasAdminMermas, rutasAdminAgotados, rutasCocinaExtra, rutasAdminAparienciaCocina, rutasAdminBitacora, rutasAdminInsumosExcel, rutasAdminRecetas, rutasAcceso]) {
+  for (const grupo of [rutasPerfil, rutasCocinaIngredientes, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasReparto, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminHorarios, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminJornada, rutasAdminProduccion, rutasAdminResurtido, rutasAdminMermas, rutasAdminAgotados, rutasCocinaExtra, rutasAdminAparienciaCocina, rutasAdminBitacora, rutasAdminInsumosExcel, rutasAdminRecetas, rutasAcceso]) {
     await app.register(grupo);
   }
 
@@ -188,7 +189,7 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
     method: ['GET', 'POST'],
     url: '/sucursal',
     handler: async (req) => {
-      const u = await requerirRol(req, 'taquero', 'caja', 'admin', 'mesero', 'gerente');
+      const u = await requerirRol(req, 'taquero', 'caja', 'admin', 'mesero', 'gerente', 'repartidor');
       let actual = u.sucursalActiva;
       if (req.method === 'POST') {
         const id = Number(cuerpoJson(req)['sucursal_id'] ?? 0);

@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     nombre         VARCHAR(80)  NOT NULL,
     usuario        VARCHAR(40)  NOT NULL,
     password_hash  VARCHAR(255) NOT NULL,
-    rol            ENUM('taquero','caja','admin','mesero','gerente') NOT NULL DEFAULT 'taquero',   -- admin = dueño · gerente = jefe de UNA sucursal · taquero = Cocina · mesero = Órdenes (mesas)
+    rol            ENUM('taquero','caja','admin','mesero','gerente','repartidor') NOT NULL DEFAULT 'taquero',   -- admin = dueño · gerente = jefe de UNA sucursal · taquero = Cocina · mesero = Órdenes (mesas)
     sucursal_id    INT UNSIGNED NULL,             -- NULL = ve todas las sucursales (administrador); si no, solo la suya
     activo         TINYINT(1)   NOT NULL DEFAULT 1,
     foto           VARCHAR(80)  NULL,             -- foto de perfil (archivo en uploads)

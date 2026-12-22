@@ -141,3 +141,6 @@
 .cobro-desc { display: flex; align-items: center; gap: 8px; font-size: .92rem; }
 .cobro-desc span { flex: 1; }
 .cobro-descuentos > .btn.chico { align-self: flex-start; }
+
+/* Reparto a domicilio: asignar repartidor desde Caja */
+.cobro-repartidor { width: 100%; min-height: 40px; margin: 6px 0 2px; padding: 4px 10px; border: 1px solid var(--color-borde, #d9e3dc); border-radius: 10px; background: #fff; font: inherit; font-size: .85rem; }

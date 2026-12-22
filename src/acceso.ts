@@ -16,7 +16,7 @@ export const HORAS_ENLACE = 48;
 export const CORREO_VALIDO = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const hash = (t: string): string => createHash('sha256').update(t).digest('hex');
 
-export const rutaInicioDeRol = (rol: string): string => (rol === 'admin' || rol === 'gerente' ? 'admin/' : rol === 'caja' ? 'caja/' : rol === 'taquero' ? 'cocina/' : 'pedidos/');
+export const rutaInicioDeRol = (rol: string): string => (rol === 'admin' || rol === 'gerente' ? 'admin/' : rol === 'caja' ? 'caja/' : rol === 'taquero' ? 'cocina/' : rol === 'repartidor' ? 'reparto/' : 'pedidos/');
 
 export function exigirCorreoListo(): void {
   if (!correoListo()) throw new ErrorHttp(503, 'correo', 'El envío de correos aún no está configurado en el servidor. Avisa a quien administra Comandia.');

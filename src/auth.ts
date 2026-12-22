@@ -5,7 +5,7 @@ import { ErrorHttp } from './errores.js';
 import { sucursalesActivas } from './negocio.js';
 import { type ContextoSesion, type Sesion, sesionDe } from './sesion.js';
 
-export type Rol = 'admin' | 'gerente' | 'caja' | 'mesero' | 'taquero';
+export type Rol = 'admin' | 'gerente' | 'caja' | 'mesero' | 'taquero' | 'repartidor';
 
 export interface Usuario {
   id: number;

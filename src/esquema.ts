@@ -165,6 +165,11 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('ordenes', 'direccion', 'VARCHAR(255) NULL');
   await asegurarColumna('ordenes', 'referencias', 'VARCHAR(255) NULL');
   await asegurarColumna('ordenes', 'costo_envio', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
+  // Reparto a domicilio: quién lo lleva, cuándo salió, cuándo se avisó al cliente y cuándo se entregó
+  await asegurarColumna('ordenes', 'repartidor_id', 'INT UNSIGNED NULL');
+  await asegurarColumna('ordenes', 'reparto_salida_en', 'DATETIME NULL');
+  await asegurarColumna('ordenes', 'reparto_aviso_en', 'DATETIME NULL');
+  await asegurarColumna('ordenes', 'reparto_entrega_en', 'DATETIME NULL');
   await asegurarColumna('mesas', 'ancho_cm', 'SMALLINT UNSIGNED NULL');   // medidas reales de la mesa (cm); NULL = las de su forma
   await asegurarColumna('mesas', 'alto_cm', 'SMALLINT UNSIGNED NULL');
   await asegurarColumna('zonas', 'ancho_m', 'DECIMAL(5,1) NOT NULL DEFAULT 10.0');   // ancho real del espacio que muestra el plano (m)
@@ -206,6 +211,10 @@ async function actualizarV2(): Promise<void> {
   const rol = await tipoColumna('usuarios', 'rol');
   if (rol !== null && !rol.includes("'gerente'")) {
     await ejecutar("ALTER TABLE usuarios MODIFY rol ENUM('taquero','caja','admin','mesero','gerente') NOT NULL DEFAULT 'taquero'");
+  }
+  // Repartidor: rol del portal de reparto a domicilio (se ofrece en Usuarios solo si el negocio activa el reparto)
+  if (rol !== null && !rol.includes("'repartidor'")) {
+    await ejecutar("ALTER TABLE usuarios MODIFY rol ENUM('taquero','caja','admin','mesero','gerente','repartidor') NOT NULL DEFAULT 'taquero'");
   }
   if ((await tipoColumna('productos', 'sucursal_id')) === null) {
     await ejecutar('ALTER TABLE productos ADD COLUMN sucursal_id INT UNSIGNED NULL, ADD INDEX idx_producto_sucursal (sucursal_id)');
