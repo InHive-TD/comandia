@@ -41,13 +41,6 @@ async function iniciar() {
 
 async function entrar(usuario) {
   $('quien').textContent = usuario.nombre;
-  if (!['repartidor', 'admin', 'gerente'].includes(usuario.rol)) {
-    if (irAMiPantalla(usuario.rol)) return;
-    $('aviso-titulo').textContent = 'Esta pantalla es para repartidores';
-    $('aviso-texto').textContent = 'Entra con un usuario de repartidor.';
-    mostrar('vista-aviso');
-    return;
-  }
   mostrar('vista-reparto');
   await cargar();
   if (!suscripcion) suscripcion = suscribirCambios(() => cargar(), { respaldoMs: 8000, url: API + 'eventos' });
@@ -84,7 +77,7 @@ async function cargar() {
     pintar();
   } catch (err) {
     if (err.estado === 401) { await iniciar(); return; }
-    if (err.estado === 403) { $('aviso-titulo').textContent = 'Sin acceso'; $('aviso-texto').textContent = err.message; mostrar('vista-aviso'); return; }
+    if (err.estado === 403) { $('aviso-titulo').textContent = 'Sin acceso a Repartos'; $('aviso-texto').textContent = err.message; mostrar('vista-aviso'); return; }
     avisar(err.message, true);
   } finally {
     cargando = false;

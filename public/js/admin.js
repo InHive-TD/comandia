@@ -2413,35 +2413,77 @@ $('btn-toma-pedidos').addEventListener('click', async () => {
 $('tp-cerrar').addEventListener('click', () => dlgTomaPedidos.close());
 
 
-/* ---- Ajustes de Repartidor (solo el dueño): activar el reparto, quién asigna y mensaje de aviso ---- */
+/* ---- Ajustes de Repartidor (solo el dueño): en qué sucursales hay reparto, quiénes reparten, quién asigna y mensaje ---- */
 const dlgReparto = $('dlg-reparto-ajustes');
-let repOrig = null;
-const repLeer = () => ({ activo: $('rep-activo').checked, asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim() });
+let repOrig = null, repDatos = null, repSuc = new Set(), repGente = new Set();
+const REP_ROL = { gerente: 'Gerente', caja: 'Caja', mesero: 'Mesero', taquero: 'Cocina', repartidor: 'Repartidor' };
+const repLeer = () => ({ sucursales: [...repSuc].sort((a, b) => a - b), repartidores: [...repGente].sort((a, b) => a - b), asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim() });
 const repSucio = () => repOrig !== null && JSON.stringify(repLeer()) !== JSON.stringify(repOrig);
-function repPintar(cfg) {
-  $('rep-activo').checked = cfg.activo; $('rep-asig').value = cfg.asignacion; $('rep-msg').value = cfg.mensaje;
-  $('rep-campos').hidden = !cfg.activo;
+function repPintarArboles() {
+  const d = repDatos;
+  // Dónde: «Toda la empresa» → sucursales
+  const a1 = arbolSel({
+    raiz: 'Toda la empresa', abierto: true,
+    grupos: d.sucursales.map((x) => ({ id: x.id, nombre: x.nombre, propio: true, marcado: repSuc.has(x.id), hijos: [] })),
+    alCambiar: () => {},
+  });
+  const gr1 = a1.nodo.querySelectorAll('.as-grupo');
+  d.sucursales.forEach((x, i) => {
+    const cb = gr1[i].querySelector('input[data-grupo]');
+    cb.addEventListener('change', () => { if (cb.checked) repSuc.add(x.id); else repSuc.delete(x.id); repAlCambiarSuc(); });
+  });
+  a1.nodo.querySelector('.as-raiz input').addEventListener('change', (ev) => {
+    for (const x of d.sucursales) if (ev.target.checked) repSuc.add(x.id); else repSuc.delete(x.id);
+    repAlCambiarSuc();
+  });
+  $('rep-suc').replaceChildren(d.sucursales.length ? a1.nodo : el('p', 'ayuda', 'Aún no hay sucursales.'));
+  repPintarGente();
+}
+function repAlCambiarSuc() { $('rep-campos-sec').hidden = repSuc.size === 0; repPintarGente(); acActualizar(); }
+function repPintarGente() {
+  const d = repDatos, nomSuc = new Map(d.sucursales.map((x) => [x.id, x.nombre]));
+  const porRol = new Map();
+  for (const u of d.personal) { if (!porRol.has(u.rol)) porRol.set(u.rol, []); porRol.get(u.rol).push(u); }
+  const orden = ['gerente', 'caja', 'mesero', 'taquero', 'repartidor'].filter((r) => porRol.has(r));
+  const grupos = orden.map((r) => ({
+    id: r, nombre: REP_ROL[r] || r, hijos: porRol.get(r).map((u) => {
+      const sin = !u.sucursales.some((s) => repSuc.has(s));
+      return { id: u.id, nombre: u.nombre, nota: u.sucursales.map((s) => nomSuc.get(s)).filter(Boolean).join(', '), marcado: u.por_rol || repGente.has(u.id), disabled: u.por_rol,
+        razon: u.por_rol ? 'Su puesto es Repartidor: ya reparte.' : sin ? '' : '' };
+    }),
+  }));
+  const a = arbolSel({
+    raiz: 'Todo el personal', abierto: false, grupos,
+    alCambiar: () => { repGente = new Set(grupos.flatMap((g) => g.hijos).filter((h) => h.marcado && !repDatos.personal.find((u) => u.id === h.id).por_rol).map((h) => h.id)); acActualizar(); },
+  });
+  $('rep-gente').replaceChildren(d.personal.length ? a.nodo : el('p', 'ayuda', 'Aún no hay personal. Da de alta personas en Usuarios.'));
+}
+function repPintar(r) {
+  repDatos = r;
+  repSuc = new Set(r.cfg.sucursales);
+  repGente = new Set(r.personal.filter((u) => u.reparte && !u.por_rol).map((u) => u.id));
+  $('rep-asig').value = r.cfg.asignacion; $('rep-msg').value = r.cfg.mensaje;
+  $('rep-campos-sec').hidden = repSuc.size === 0;
+  repPintarArboles();
   repOrig = repLeer();
 }
 async function guardarReparto() {
   $('rep-error').textContent = '';
   try {
-    const r = await enviarJson(API + 'admin/reparto.php', repLeer());
-    repPintar(r.cfg);
+    await enviarJson(API + 'admin/reparto.php', repLeer());
+    repPintar(await pedir(API + 'admin/reparto.php'));
     avisar('Ajustes de Repartidor guardados');
     acActualizar();
     return true;
   } catch (err) { $('rep-error').textContent = err.message; return false; }
 }
 PAG['dlg-reparto-ajustes'] = { sucio: repSucio, guardar: guardarReparto };
-$('rep-activo').addEventListener('change', () => { $('rep-campos').hidden = !$('rep-activo').checked; acActualizar(); });
 $('rep-asig').addEventListener('change', acActualizar); $('rep-msg').addEventListener('input', acActualizar);
 $('btn-reparto-cfg').addEventListener('click', async () => {
   $('rep-error').textContent = '';
-  try { repPintar((await pedir(API + 'admin/reparto.php')).cfg); } catch (err) { avisar(err.message, true); return; }
+  try { repPintar(await pedir(API + 'admin/reparto.php')); } catch (err) { avisar(err.message, true); return; }
   abrirPagina(dlgReparto, 'btn-reparto-cfg');
 });
-
 
 /* ---- Carriles de cocina (solo el dueño): nombre, color y regla de cada carril, para toda la empresa o por sucursal ---- */
 const dlgCarriles = $('dlg-carriles');

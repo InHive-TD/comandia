@@ -16,7 +16,10 @@ import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
 import { ejecutar } from '../db.js';
 import { fallo } from '../errores.js';
 import { actualizarPagado, cerrarOrden, contexto, enTransaccion, montoPagado, redondear, textoTurno } from '../ordenes.js';
-import { armarMensaje, limpiarCfg, repartoCfg, type RepartoCfg } from '../reparto.js';
+import { armarMensaje, limpiarCfg, repartoCfg, repartoEn, SQL_ES_REPARTIDOR } from '../reparto.js';
+import { permisosDe } from '../permisos.js';
+import { sucursalesActivas } from '../negocio.js';
+import { filas } from '../db.js';
 import { entero } from '../util.js';
 
 const SELECT_ORDEN = `SELECT o.id, o.fecha_turno, o.turno, o.nombre_cliente, o.telefono, o.direccion, o.referencias, o.total, o.pagado, o.notas, o.repartidor_id,
@@ -38,10 +41,11 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
     method: ['GET', 'POST'],
     url: '/reparto',
     handler: async (req) => {
-      const yo = await requerirRol(req, 'repartidor', 'admin', 'gerente');
+      const yo = await requerirRol(req, 'repartidor', 'admin', 'gerente', 'caja', 'mesero', 'taquero');
+      if (!['repartidor', 'admin', 'gerente'].includes(yo.rol) && !(await permisosDe(yo.id)).includes('reparto')) throw fallo('No tienes asignado el reparto. Pídelo al administrador.', 403);
       const c = contexto(req);
       const cfg = await repartoCfg(c.nid);
-      if (!cfg.activo) throw fallo('El reparto a domicilio no está activado. Actívalo en Ajustes de pedidos → A domicilio.', 403);
+      if (!repartoEn(cfg, c.sid)) throw fallo('El reparto a domicilio no está activado en esta sucursal. Actívalo en Pantallas → Repartidor → Ajustes.', 403);
 
       if (req.method === 'POST') {
         const d = cuerpoJson(req);
@@ -131,11 +135,11 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
     await requerirRol(req, 'caja', 'admin', 'gerente');
     const c = contexto(req);
     const cfg = await repartoCfg(c.nid);
-    if (!cfg.activo) return { ok: true, activo: false, asignacion: cfg.asignacion, repartidores: [] };
+    if (!repartoEn(cfg, c.sid)) return { ok: true, activo: false, asignacion: cfg.asignacion, repartidores: [] };
     const lista = await c.filas(
       `SELECT u.id, u.nombre, (SELECT COUNT(*) FROM ordenes o WHERE o.negocio_id = u.negocio_id AND o.repartidor_id = u.id AND o.estado = 'lista') AS pedidos
          FROM usuarios u
-        WHERE u.negocio_id = ? AND u.rol = 'repartidor' AND u.activo = 1
+        WHERE u.negocio_id = ? AND ${SQL_ES_REPARTIDOR} AND u.activo = 1
           AND (u.sucursal_id = ? OR EXISTS (SELECT 1 FROM usuario_sucursales x WHERE x.usuario_id = u.id AND x.sucursal_id = ?))
         ORDER BY u.nombre`,
       [c.nid, c.sid, c.sid],
@@ -147,7 +151,7 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
     await requerirRol(req, 'caja', 'admin', 'gerente');
     const c = contexto(req);
     const cfg = await repartoCfg(c.nid);
-    if (!cfg.activo) throw fallo('El reparto a domicilio no está activado.', 403);
+    if (!repartoEn(cfg, c.sid)) throw fallo('El reparto a domicilio no está activado en esta sucursal.', 403);
     if (cfg.asignacion === 'toma') throw fallo('En este negocio el repartidor toma sus pedidos. Cámbialo en Ajustes de pedidos → A domicilio para asignarlos desde Caja.', 403);
     const d = cuerpoJson(req);
     const ordenId = entero(d['orden_id']);
@@ -157,7 +161,7 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
     if (!['nueva', 'preparando', 'lista'].includes(String(o['estado']))) throw fallo('Ese pedido ya no está activo.', 409);
     if (o['reparto_salida_en'] !== null) throw fallo('Ese pedido ya salió con el repartidor. Pídele que lo devuelva para reasignarlo.', 409);
     if (repId > 0) {
-      const r = (await c.filas("SELECT id FROM usuarios WHERE id = ? AND negocio_id = ? AND rol = 'repartidor' AND activo = 1", [repId, c.nid]))[0];
+      const r = (await c.filas(`SELECT u.id FROM usuarios u WHERE u.id = ? AND u.negocio_id = ? AND ${SQL_ES_REPARTIDOR} AND u.activo = 1`, [repId, c.nid]))[0];
       if (!r) throw fallo('Ese repartidor no existe o está desactivado.');
     }
     await ejecutar('UPDATE ordenes SET repartidor_id = ? WHERE id = ? AND negocio_id = ?', [repId > 0 ? repId : null, ordenId, c.nid]);
@@ -165,18 +169,45 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
+  /**
+   * Ajustes de Repartidor (solo el dueño): dónde está activo (sucursales) y quién reparte (personas con el permiso «reparto»).
+   * GET → { cfg, sucursales, personal } · POST { sucursales, asignacion, mensaje, repartidores: [id…] }
+   */
   app.route({
     method: ['GET', 'POST'],
     url: '/admin/reparto',
     handler: async (req) => {
       await requerirRol(req, 'admin');
+      const nid = req.negocio.id;
+      const activas = await sucursalesActivas(nid);
       if (req.method === 'POST') {
         exigirMetodo(req, 'POST');
-        const cfg: RepartoCfg = limpiarCfg(cuerpoJson(req));
-        await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'reparto_cfg', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [req.negocio.id, JSON.stringify(cfg)]);
+        const d = cuerpoJson(req);
+        const cfg = limpiarCfg({ ...d, sucursales: (Array.isArray(d['sucursales']) ? d['sucursales'] : []).filter((x) => activas.some((a) => a.id === Number(x))) });
+        await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'reparto_cfg', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, JSON.stringify(cfg)]);
+        if (Array.isArray(d['repartidores'])) {
+          const quieren = new Set((d['repartidores'] as unknown[]).map((x) => Math.trunc(Number(x))));
+          const gente = await filas("SELECT id FROM usuarios WHERE negocio_id = ? AND rol NOT IN ('admin','repartidor')", [nid]);
+          for (const u of gente) {
+            const id = Number(u['id']);
+            await ejecutar("DELETE FROM usuario_permisos WHERE usuario_id = ? AND permiso = 'reparto'", [id]);
+            if (quieren.has(id)) await ejecutar("INSERT INTO usuario_permisos (usuario_id, permiso) VALUES (?, 'reparto')", [id]);
+          }
+        }
+        req.resumenBitacora = 'Ajustes de Repartidor';
         return { ok: true, cfg };
       }
-      return { ok: true, cfg: await repartoCfg(req.negocio.id) };
+      const gente = await filas(
+        `SELECT u.id, u.nombre, u.rol, u.sucursal_id, (SELECT COUNT(*) FROM usuario_permisos pr WHERE pr.usuario_id = u.id AND pr.permiso = 'reparto') AS reparte
+           FROM usuarios u WHERE u.negocio_id = ? AND u.activo = 1 AND u.rol <> 'admin' ORDER BY u.nombre`, [nid]);
+      const extras = await filas('SELECT usuario_id, sucursal_id FROM usuario_sucursales WHERE negocio_id = ?', [nid]);
+      const sucDe = (id: number, base: unknown): number[] => [...new Set([...(base === null ? [] : [Number(base)]), ...extras.filter((x) => Number(x['usuario_id']) === id).map((x) => Number(x['sucursal_id']))])];
+      return {
+        ok: true,
+        cfg: await repartoCfg(nid),
+        sucursales: activas.map((s) => ({ id: s.id, nombre: s.nombre })),
+        personal: gente.map((u) => ({ id: Number(u['id']), nombre: u['nombre'], rol: u['rol'], sucursales: sucDe(Number(u['id']), u['sucursal_id']), reparte: Number(u['reparte']) > 0 || u['rol'] === 'repartidor', por_rol: u['rol'] === 'repartidor' })),
+      };
     },
   });
 }

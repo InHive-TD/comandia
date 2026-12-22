@@ -10,17 +10,20 @@
 import { fila } from './db.js';
 
 export type Asignacion = 'toma' | 'caja' | 'ambos';
-export interface RepartoCfg { activo: boolean; asignacion: Asignacion; mensaje: string }
+/** `sucursales`: dónde está activo el reparto. `activo` = hay al menos una (se deduce, no se guarda). */
+export interface RepartoCfg { activo: boolean; sucursales: number[]; asignacion: Asignacion; mensaje: string }
 
 export const MENSAJE_DEFECTO = 'Hola {cliente}, soy {repartidor} de {negocio}. Ya voy en camino con tu pedido {pedido}.';
-export const REPARTO_DEFECTO: RepartoCfg = { activo: false, asignacion: 'toma', mensaje: MENSAJE_DEFECTO };
+export const REPARTO_DEFECTO: RepartoCfg = { activo: false, sucursales: [], asignacion: 'toma', mensaje: MENSAJE_DEFECTO };
 
 export function limpiarCfg(v: unknown): RepartoCfg {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
   const asig = o['asignacion'];
   const msg = typeof o['mensaje'] === 'string' ? o['mensaje'].replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+  const suc = Array.isArray(o['sucursales']) ? [...new Set((o['sucursales'] as unknown[]).map((x) => Math.trunc(Number(x))).filter((x) => Number.isInteger(x) && x > 0))] : [];
   return {
-    activo: o['activo'] === true,
+    activo: suc.length > 0,
+    sucursales: suc,
     asignacion: asig === 'caja' || asig === 'ambos' ? asig : 'toma',
     mensaje: msg !== '' ? msg : MENSAJE_DEFECTO,
   };
@@ -40,3 +43,9 @@ export function armarMensaje(plantilla: string, d: { cliente: string; repartidor
     .replaceAll('{negocio}', d.negocio)
     .replaceAll('{pedido}', d.pedido);
 }
+
+/** ¿El reparto está encendido en esta sucursal? */
+export const repartoEn = (cfg: RepartoCfg, sucursalId: number): boolean => cfg.sucursales.includes(sucursalId);
+
+/** Condición SQL (sobre la tabla `usuarios` con alias `u`): quien reparte = rol Repartidor o permiso adicional «reparto». */
+export const SQL_ES_REPARTIDOR = "(u.rol = 'repartidor' OR EXISTS (SELECT 1 FROM usuario_permisos pr WHERE pr.usuario_id = u.id AND pr.permiso = 'reparto'))";
