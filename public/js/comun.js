@@ -1297,3 +1297,45 @@ function enlaceMapa(o) {
   const q = o.lat !== null && o.lat !== undefined && o.lng !== null && o.lng !== undefined ? `${o.lat},${o.lng}` : o.direccion || '';
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 }
+
+/**
+ * Globo de ayuda (ⓘ) flotante: un solo elemento en <body>, por encima de todo (no lo recortan tarjetas ni diálogos),
+ * que se coloca arriba o abajo del icono según el espacio y no se sale de la pantalla. Funciona con cualquier `.tip[data-tip]`.
+ */
+(() => {
+  document.documentElement.classList.add('tip-js');
+  let globo = null, actual = null;
+  const crear = () => {
+    globo = document.createElement('div');
+    globo.className = 'tip-globo';
+    globo.setAttribute('role', 'tooltip');
+    globo.innerHTML = '<span class="tip-globo-txt"></span><i class="tip-globo-flecha"></i>';
+    document.body.append(globo);
+  };
+  function mostrar(t) {
+    if (!t.dataset.tip) return;
+    if (!globo) crear();
+    actual = t;
+    globo.firstChild.textContent = t.dataset.tip;
+    globo.style.visibility = 'hidden';
+    globo.classList.add('visible');
+    const r = t.getBoundingClientRect(), g = globo.getBoundingClientRect(), m = 8;
+    const arriba = r.top - g.height - 10 >= m;
+    const y = arriba ? r.top - g.height - 10 : r.bottom + 10;
+    const x = Math.max(m, Math.min(r.left + r.width / 2 - g.width / 2, window.innerWidth - g.width - m));
+    globo.style.left = Math.round(x) + 'px';
+    globo.style.top = Math.round(y) + 'px';
+    globo.classList.toggle('abajo', !arriba);
+    globo.style.setProperty('--flecha', Math.round(Math.max(12, Math.min(r.left + r.width / 2 - x, g.width - 12))) + 'px');
+    globo.style.visibility = '';
+  }
+  function ocultar() { if (globo) globo.classList.remove('visible'); actual = null; }
+  const buscar = (ev) => (ev.target instanceof Element ? ev.target.closest('.tip[data-tip]') : null);
+  document.addEventListener('mouseover', (ev) => { const t = buscar(ev); if (t && t !== actual) mostrar(t); });
+  document.addEventListener('mouseout', (ev) => { const t = buscar(ev); if (t && !t.contains(ev.relatedTarget)) ocultar(); });
+  document.addEventListener('focusin', (ev) => { const t = buscar(ev); if (t) mostrar(t); });
+  document.addEventListener('focusout', (ev) => { if (buscar(ev)) ocultar(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') ocultar(); });
+  window.addEventListener('scroll', ocultar, true);
+  window.addEventListener('resize', ocultar);
+})();
