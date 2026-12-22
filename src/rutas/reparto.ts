@@ -45,7 +45,12 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
       if (!['repartidor', 'admin', 'gerente'].includes(yo.rol) && !(await permisosDe(yo.id)).includes('reparto')) throw fallo('No tienes asignado el reparto. Pídelo al administrador.', 403);
       const c = contexto(req);
       const cfg = await repartoCfg(c.nid);
-      if (!repartoEn(cfg, c.sid)) throw fallo('El reparto a domicilio no está activado en esta sucursal. Actívalo en Pantallas → Repartidor → Ajustes.', 403);
+      if (!repartoEn(cfg, c.sid)) {
+        const nom = String((await c.filas('SELECT nombre FROM sucursales WHERE id = ? AND negocio_id = ?', [c.sid, c.nid]))[0]?.['nombre'] ?? c.sid);
+        throw fallo(!cfg.activo
+          ? 'El reparto a domicilio está apagado. Enciéndelo en Pantallas → Repartidor → Ajustes y presiona Guardar.'
+          : `La sucursal «${nom}» no tiene reparto activo. Márcala en Pantallas → Repartidor → Ajustes (y presiona Guardar), o cambia de sucursal arriba.`, 403);
+      }
 
       if (req.method === 'POST') {
         const d = cuerpoJson(req);

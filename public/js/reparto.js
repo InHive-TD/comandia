@@ -41,7 +41,9 @@ async function iniciar() {
 
 async function entrar(usuario) {
   $('quien').textContent = usuario.nombre;
+  $('quien').classList.remove('quien-linea');
   mostrar('vista-reparto');
+  montarSucursal();   // quien tiene varias sucursales elige aquí la que quiere ver
   await cargar();
   if (!suscripcion) suscripcion = suscribirCambios(() => cargar(), { respaldoMs: 8000, url: API + 'eventos' });
 }
