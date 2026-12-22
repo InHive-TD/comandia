@@ -1236,7 +1236,7 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false, da
  * que pide el GPS del propio celular (sin servicios externos) y guarda las coordenadas para que el mapa lleve al punto exacto.
  *   const dir = campoDireccion(contenedor);  dir.leer() → { calle, numero, colonia, municipio, lat, lng }  ·  dir.poner(obj)  ·  dir.validar() → texto del error o ''  ·  dir.limpiar()
  */
-function campoDireccion(cont) {
+function campoDireccion(cont, opciones = {}) {
   cont.classList.add('dir-bloque');
   cont.replaceChildren();
   let lat = null, lng = null;
@@ -1247,7 +1247,7 @@ function campoDireccion(cont) {
     l.append(s, i); return l;
   };
   const btn = el('button', 'btn dir-ubic', '📍 Usar mi ubicación actual');
-  btn.type = 'button';
+  btn.type = 'button'; btn.hidden = !opciones.ubicacion;
   const estado = el('p', 'ayuda dir-estado'); estado.hidden = true;
   const fila = el('div', 'dir-grid');
   fila.append(campo('calle', 'Calle', 'Av. Constitución', 'address-line1', 'dir-calle'), campo('numero', 'Número', '1450', 'off', 'dir-num'),
@@ -1271,6 +1271,7 @@ function campoDireccion(cont) {
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   });
   const api = {
+    mostrarUbicacion(si) { btn.hidden = !si; if (!si) { lat = null; lng = null; pintarEstado(''); } },
     leer: () => ({ calle: campos.calle.value.trim(), numero: campos.numero.value.trim(), colonia: campos.colonia.value.trim(), municipio: campos.municipio.value.trim(), lat, lng }),
     poner(o) {
       o = o || {};

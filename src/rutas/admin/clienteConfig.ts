@@ -77,6 +77,7 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
             if (!Number.isFinite(g) || g < 0 || g > 99999) throw fallo('El monto de envío gratis debe ir de 0 a 99,999 (0 = sin envío gratis).');
             await guardar(`cliente_envio_gratis${suf}`, String(Math.round(g * 100) / 100));
           }
+          if (d['ubicacion'] !== undefined) await guardar(`cliente_ubicacion${suf}`, noVacio(d['ubicacion']) ? '1' : '0');
           return estado();
         }
         case 'cuentas': {

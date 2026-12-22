@@ -77,10 +77,12 @@ function aplicarMesas(suc) {
   actualizarMesaCliente();
   iniciarReservas();
 }
+const dirEntrega = campoDireccion($('dom-dir'));
 function aplicarTipos(suc) {
   modalidadesOk = Array.isArray(suc.modalidades) && suc.modalidades.length ? suc.modalidades : ['aqui', 'llevar', 'recoger'];
   mixtoOk = suc.mixto === true;
   envioDom = Number(suc.envio) || 0; envioGratisDesde = Number(suc.envio_gratis) || 0;
+  dirEntrega.mostrarUbicacion(suc.ubicacion === true);
   fijarModalidad(modalidadesOk.includes(modalidad) ? modalidad : modalidadesOk[0]);
   aplicarMesas(suc);
 }
@@ -1179,4 +1181,3 @@ $('rv-cancelar').addEventListener('click', async () => {
   } catch (err) { $('rv-error').textContent = err.message; }
 });
 
-const dirEntrega = campoDireccion($('dom-dir'));

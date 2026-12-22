@@ -40,6 +40,8 @@ export interface ConfigCliente {
   envio: number;
   /** Compras desde este monto llevan el envío gratis (0 = sin envío gratis). */
   envioGratis: number;
+  /** El cliente puede mandar la ubicación GPS de su celular al pedir a domicilio (por defecto NO). */
+  ubicacion: boolean;
 }
 
 /** Valores guardados, tal cual, de un solo nivel (empresa o una sucursal); null = sin valor propio. */
@@ -50,12 +52,13 @@ export interface NivelCliente {
   mesa: ModoMesa | null;
   envio: number | null;
   envioGratis: number | null;
+  ubicacion: boolean | null;
 }
 
 export type AjustesCliente = Map<string, string>;
 
 export async function cargarAjustesCliente(negocioId: number): Promise<AjustesCliente> {
-  const r = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND (clave LIKE 'cliente\\_modalidades%' OR clave LIKE 'cliente\\_mixto%' OR clave LIKE 'cliente\\_pago%' OR clave = 'cliente_cuentas' OR clave LIKE 'cliente\\_transferencia%' OR clave LIKE 'cliente\\_mesa%' OR clave LIKE 'cliente\\_envio%')", [negocioId]);
+  const r = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND (clave LIKE 'cliente\\_modalidades%' OR clave LIKE 'cliente\\_mixto%' OR clave LIKE 'cliente\\_pago%' OR clave = 'cliente_cuentas' OR clave LIKE 'cliente\\_transferencia%' OR clave LIKE 'cliente\\_mesa%' OR clave LIKE 'cliente\\_envio%' OR clave LIKE 'cliente\\_ubicacion%')", [negocioId]);
   return new Map(r.map((f) => [String(f['clave']), String(f['valor'] ?? '')]));
 }
 
@@ -129,6 +132,7 @@ export function nivelCliente(a: AjustesCliente, sucursalId: number | null): Nive
     transferencia: a.get(`cliente_transferencia${sufijo}`) === undefined ? null : a.get(`cliente_transferencia${sufijo}`) !== '0',
     envio: leerEnvio(a.get(`cliente_envio${sufijo}`)),
     envioGratis: leerEnvio(a.get(`cliente_envio_gratis${sufijo}`)),
+    ubicacion: a.get(`cliente_ubicacion${sufijo}`) === undefined ? null : a.get(`cliente_ubicacion${sufijo}`) === '1',
   };
 }
 
@@ -140,7 +144,7 @@ export function configEfectiva(a: AjustesCliente, sucursalId: number): ConfigCli
   // "Uno aquí y otro para llevar" necesita que existan los dos tipos
   const mixto = (s.mixto ?? g.mixto ?? false) && modalidades.includes('aqui') && modalidades.includes('llevar');
   // Transferencia: deben permitirla la empresa Y la sucursal (por defecto NO: la empresa debe activarla; los negocios anteriores a la versión nueva ya quedan con ella activada)
-  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0 };
+  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0, ubicacion: s.ubicacion ?? g.ubicacion ?? false };
 }
 
 export async function configClienteDe(negocioId: number, sucursalId: number): Promise<ConfigCliente> {

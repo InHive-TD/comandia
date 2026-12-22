@@ -2035,7 +2035,7 @@ function cpActualizarPendiente() {
 /* Ajustes de cliente: un solo botón «Guardar» en la barra superior para tipos de pedido y pestañas. */
 let ctBase = null;       // foto de los tipos de pedido tal como se pintaron (para saber si hay cambios)
 let ctAmbitoPrevio = null;
-const ctSnap = () => JSON.stringify({ a: ctSeleccion().join(','), m: [...document.querySelectorAll('#ct-mods input[data-mod]')].filter((x) => x.checked).map((x) => x.dataset.mod), x: $('ct-mixto').checked, s: $('ct-mesa').value, e: $('ct-envio').value, g: $('ct-envio-gratis').value });
+const ctSnap = () => JSON.stringify({ a: ctSeleccion().join(','), m: [...document.querySelectorAll('#ct-mods input[data-mod]')].filter((x) => x.checked).map((x) => x.dataset.mod), x: $('ct-mixto').checked, s: $('ct-mesa').value, e: $('ct-envio').value, g: $('ct-envio-gratis').value, u: $('ct-ubicacion').checked });
 /** «¿Para quién?» de Tipos de pedido: árbol en cascada (toda la empresa y/o varias sucursales). */
 const ctSeleccion = () => [...document.querySelectorAll('#ct-ambitos input[data-v]')].filter((x) => x.checked).map((x) => x.dataset.v);
 function ctSincronizarPrincipal() {
@@ -2842,6 +2842,7 @@ function ctPintar() {
   $('ct-envio').value = env ? String(env) : '';
   const gr = v === 'general' ? (cfgCliente.general.envioGratis ?? 0) : suc.efectivo.envioGratis;
   $('ct-envio-gratis').value = gr ? String(gr) : '';
+  $('ct-ubicacion').checked = v === 'general' ? !!cfgCliente.general.ubicacion : !!suc.efectivo.ubicacion;
   ctSincronizarGrupo();
   $('ct-mixto').checked = mixto && mods.includes('aqui') && mods.includes('llevar');
   $('ct-mixto').disabled = !(mods.includes('aqui') && mods.includes('llevar'));
@@ -2861,7 +2862,7 @@ $('ct-ambitos').addEventListener('change', (ev) => {
   $('ct-ambito').dispatchEvent(new Event('change'));
 });
 for (const id of ['ct-mods', 'ct-mixto', 'ct-mesa']) $(id).addEventListener('change', acActualizar);
-$('ct-envio').addEventListener('input', acActualizar); $('ct-envio-gratis').addEventListener('input', acActualizar);
+$('ct-envio').addEventListener('input', acActualizar); $('ct-envio-gratis').addEventListener('input', acActualizar); $('ct-ubicacion').addEventListener('change', acActualizar);
 /* Tipos de pedido jerárquico: «Seleccionar todo» arriba y «Para llevar» como grupo de Llevar / Recoger / A domicilio */
 {
   const cont = $('ct-mods');
@@ -2889,7 +2890,7 @@ $('ct-mods').addEventListener('change', (ev) => {
 /** Guarda los tipos de pedido de lo que está seleccionado en «¿Para quién?». Lanza el error si falla. */
 async function guardarTiposPedido() {
   const modalidades = [...document.querySelectorAll('#ct-mods input[data-mod]')].filter((x) => x.checked).map((x) => x.dataset.mod);
-  for (const v of ctSeleccion()) await enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ...cfgAmbitoV(v), modalidades, mixto: $('ct-mixto').checked, mesa: $('ct-mesa').value, envio: Number($('ct-envio').value) || 0, envio_gratis: Number($('ct-envio-gratis').value) || 0 });
+  for (const v of ctSeleccion()) await enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ...cfgAmbitoV(v), modalidades, mixto: $('ct-mixto').checked, mesa: $('ct-mesa').value, envio: Number($('ct-envio').value) || 0, envio_gratis: Number($('ct-envio-gratis').value) || 0, ubicacion: $('ct-ubicacion').checked });
 }
 
 const dlgPago = $('dlg-pago');
