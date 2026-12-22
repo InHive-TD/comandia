@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612212236">
+  <link rel="stylesheet" href="../css/admin.css?v=202612212243">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -142,6 +142,12 @@
             <button id="btn-carriles" data-titulo="Carriles de cocina" class="btn nav-ico i-carriles" type="button">Carriles<span class="info-i" title="Las columnas de la pantalla de cocina por las que avanza un pedido (por ejemplo Nuevo, En preparación, Listo).">ⓘ</span></button>
             <button id="btn-parrillas" data-titulo="Parrillas de cocina" class="btn nav-ico i-cocina" type="button">Parrillas<span class="info-i" title="Áreas de la cocina (plancha, freidora, barra) y qué platillos ve cada una, para que cada quien vea solo lo suyo.">ⓘ</span></button>
             <button id="btn-prioridades" data-titulo="Ajustes de cocina" class="btn nav-ico i-cocina" type="button">Ajustes<span class="info-i" title="Reglas de la cocina: tiempos, sección de prioridad, orden de los pedidos y uso de parrillas.">ⓘ</span></button>
+          </div>
+        </div>
+        <div class="menu-desp" data-grupo="reparto">
+          <button class="nav-sum" type="button" aria-expanded="false"><span>Repartidor<span class="info-i" title="La pantalla de los repartidores: sus pedidos a domicilio, llamada, mapa y aviso al cliente.">ⓘ</span></span></button>
+          <div class="menu-desp-items">
+            <button id="btn-reparto-cfg" data-titulo="Ajustes de Repartidor" class="btn nav-ico i-pedidos" type="button">Ajustes<span class="info-i" title="Enciende o apaga el reparto a domicilio, elige quién asigna los pedidos y el mensaje de aviso al cliente. Los repartidores se dan de alta en Usuarios.">ⓘ</span></button>
           </div>
         </div>
         <p class="menu-sub">Dónde</p>
@@ -1230,25 +1236,6 @@
         </label>
         <p id="ct-nota" class="ayuda" hidden></p>
         <p id="ct-error" class="msg-error" role="alert"></p>
-        <div id="rep-sec" class="sec" hidden>
-          <div class="sec-cab">
-            <div class="sec-tit"><h3>🛵 Reparto a domicilio</h3><p class="sec-sub">Portal para tus repartidores, con sus pedidos, llamada, mapa y aviso al cliente.</p></div>
-            <label class="switch sec-switch" title="Activar el reparto a domicilio"><input id="rep-activo" type="checkbox" aria-label="Activar el reparto a domicilio"><span class="slider"></span></label>
-          </div>
-          <div id="rep-campos" class="sec-cuerpo" hidden>
-            <label class="ct-fila">¿Quién asigna los pedidos? <span class="tip" tabindex="0" data-tip="Con «El repartidor toma su pedido», cualquiera de ellos elige de la lista de listos. Con «Caja asigna», cada repartidor solo ve lo que Caja le dio. Con la tercera opción, pasa lo que ocurra primero. Los repartidores se dan de alta en Usuarios con el rol Repartidor.">i</span>
-              <select id="rep-asig">
-                <option value="toma">El repartidor toma su pedido</option>
-                <option value="caja">Caja lo asigna</option>
-                <option value="ambos">Las dos: Caja asigna o el repartidor toma</option>
-              </select>
-            </label>
-            <label class="ct-fila">Mensaje de aviso al cliente <span class="tip" tabindex="0" data-tip="Se abre en WhatsApp ya escrito cuando el repartidor toca «Avisarle que voy en camino». Puedes usar {cliente}, {repartidor}, {negocio} y {pedido}.">i</span>
-              <input id="rep-msg" type="text" maxlength="240">
-            </label>
-          </div>
-        </div>
-        <p id="rep-error" class="msg-error" role="alert"></p>
       <h3 class="cp-sub">🍽 Pedir por mesa o por nombre</h3>
       <p class="ayuda">Si marcas “por mesa”, al levantar un pedido “Aquí” la mesa es obligatoria y el nombre del cliente es opcional (si no lo escriben, el pedido se llama “Mesa N”). Para llevar y recoger siempre se pide el nombre. Las mesas se crean en “Sucursales y mesas”.</p>
       <label id="tm-general-fila" class="lote-op" hidden>
@@ -1311,6 +1298,30 @@
       <label class="switch"><input id="sa-reserv" type="checkbox"><span class="slider"></span><span>Reservaciones activadas <span class="info-i" title="Interruptor general. Cada sucursal decide después si recibe reservaciones.">ⓘ</span></span></label>
       <label class="switch"><input id="sa-plano" type="checkbox"><span class="slider"></span><span>Plano de mesas activado <span class="info-i" title="Apagado, se elige la mesa con la lista de siempre y desaparece la pantalla del plano.">ⓘ</span></span></label>
       <p id="sa-error" class="error"></p>
+    </div>
+  </dialog>
+  <dialog id="dlg-reparto-ajustes" class="pagina">
+    <div class="formulario dialogo">
+      <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece y no se borra nada. Es el reparto de los pedidos «A domicilio» (se ofrecen en Ajustes de Tomar pedidos).</p>
+      <div class="sec">
+        <div class="sec-cab">
+          <div class="sec-tit"><h3>Reparto a domicilio</h3><p class="sec-sub">Pantalla para tus repartidores, con sus pedidos, llamada, mapa y aviso al cliente.</p></div>
+          <label class="switch sec-switch" title="Activar el reparto a domicilio"><input id="rep-activo" type="checkbox" aria-label="Activar el reparto a domicilio"><span class="slider"></span></label>
+        </div>
+        <div id="rep-campos" class="sec-cuerpo" hidden>
+          <label class="ct-fila">¿Quién asigna los pedidos? <span class="tip" tabindex="0" data-tip="Con «El repartidor toma su pedido», cualquiera de ellos elige de la lista de listos. Con «Caja lo asigna», cada repartidor solo ve lo que Caja le dio. Con la tercera opción, pasa lo que ocurra primero. Los repartidores se dan de alta en Usuarios con el rol Repartidor.">i</span>
+            <select id="rep-asig">
+              <option value="toma">El repartidor toma su pedido</option>
+              <option value="caja">Caja lo asigna</option>
+              <option value="ambos">Las dos: Caja asigna o el repartidor toma</option>
+            </select>
+          </label>
+          <label class="ct-fila">Mensaje de aviso al cliente <span class="tip" tabindex="0" data-tip="Se abre en WhatsApp ya escrito cuando el repartidor toca «Avisarle que voy en camino». Puedes usar {cliente}, {repartidor}, {negocio} y {pedido}.">i</span>
+            <input id="rep-msg" type="text" maxlength="240">
+          </label>
+        </div>
+      </div>
+      <p id="rep-error" class="msg-error" role="alert"></p>
     </div>
   </dialog>
   <dialog id="dlg-menu-ajustes" class="pagina">
@@ -1476,7 +1487,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612212236"></script>
+  <script src="../js/admin.js?v=202612212243"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612212236"></script>
   <script src="../js/inventario.js?v=202612212236"></script>

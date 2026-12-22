@@ -83,6 +83,7 @@ async function entrar(usuario) {
   esGerente = usuario.rol === 'gerente';
   pintarUsuario(usuario);
   for (const id of ['btn-categorias', 'btn-apariencia', 'btn-parrillas', 'btn-carga-completa']) { const b = $(id); if (b) b.hidden = esGerente; }
+  document.querySelector('.menu-desp[data-grupo="reparto"]').hidden = esGerente;   // el reparto se activa para toda la empresa: es del dueño
   $('btn-sucursales').firstChild.textContent = esGerente ? 'Mi sucursal' : 'Sucursales';
   document.querySelector('.menu-desp[data-grupo="sucursales"] .nav-sum').textContent = esGerente ? 'Mi sucursal y mesas' : 'Sucursales y mesas';
   $('btn-sucursales').dataset.titulo = esGerente ? 'Mi sucursal y mesas' : 'Sucursales y mesas';
@@ -717,7 +718,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'menu-ajustes': 'btn-menu-ajustes', 'ofertas-ajustes': 'btn-ofertas-ajustes', 'sucursales-ajustes': 'btn-suc-ajustes', 'inventario-ajustes': 'btn-inv-ajustes', 'carga-masiva': 'btn-carga', 'importacion-inicial': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', horarios: 'btn-horarios', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'menu-ajustes': 'btn-menu-ajustes', 'ofertas-ajustes': 'btn-ofertas-ajustes', 'sucursales-ajustes': 'btn-suc-ajustes', 'inventario-ajustes': 'btn-inv-ajustes', 'carga-masiva': 'btn-carga', 'importacion-inicial': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', horarios: 'btn-horarios', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-reparto': 'btn-reparto-cfg', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -2379,31 +2380,11 @@ function tmCambios() {
   for (const s of tmOrig.sucursales) if (tmEstado.get(s.id) !== s.activo) c.push({ ambito: 'sucursal', sucursal_id: s.id, activo: tmEstado.get(s.id) });
   return c;
 }
-/* Reparto a domicilio (solo el dueño): activar, quién asigna y mensaje de aviso. Se guarda con el «Guardar» de la página. */
-let repOrig = null;
-const repLeer = () => ({ activo: $('rep-activo').checked, asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim() });
-const repSucio = () => repOrig !== null && JSON.stringify(repLeer()) !== JSON.stringify(repOrig);
-function repPintar(cfg) {
-  $('rep-activo').checked = cfg.activo; $('rep-asig').value = cfg.asignacion; $('rep-msg').value = cfg.mensaje;
-  $('rep-campos').hidden = !cfg.activo;
-  repOrig = repLeer();
-}
-async function cargarReparto() {
-  $('rep-sec').hidden = true; repOrig = null;
-  try { const r = await pedir(API + 'admin/reparto.php'); repPintar(r.cfg); $('rep-sec').hidden = false; } catch { /* el gerente no la ve: es del dueño */ }
-}
-async function guardarReparto() {
-  const r = await enviarJson(API + 'admin/reparto.php', repLeer());
-  repPintar(r.cfg);
-}
-$('rep-activo').addEventListener('change', () => { $('rep-campos').hidden = !$('rep-activo').checked; acActualizar(); });
-$('rep-asig').addEventListener('change', acActualizar); $('rep-msg').addEventListener('input', acActualizar);
 /** Guarda lo pendiente de Ajustes de Tomar pedidos (pedir por mesa y código rápido). Devuelve true si salió bien. */
 async function guardarTomaPedidos() {
-  $('tp-error').textContent = ''; $('ce-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = ''; $('rep-error').textContent = '';
+  $('tp-error').textContent = ''; $('ce-error').textContent = ''; $('tm-error').textContent = ''; $('ct-error').textContent = '';
   try {
     if (ctSucio()) await guardarTiposPedido();
-    if (repSucio()) await guardarReparto();
     for (const c of tmCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'pedir_por_mesa', ...c });
     for (const c of tpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'codigo_rapido', ...c });
     for (const c of ceCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'caja_en_pedidos', ...c });
@@ -2422,15 +2403,44 @@ async function guardarTomaPedidos() {
 $('tm-general').addEventListener('change', acActualizar);
 $('tp-general').addEventListener('change', () => { tpPintarLista(); acActualizar(); });
 $('ce-general').addEventListener('change', () => { cePintarLista(); acActualizar(); });
-PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || ceCambios().length > 0 || tmCambios().length > 0 || ctSucio() || repSucio(), guardar: guardarTomaPedidos };
+PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || ceCambios().length > 0 || tmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
 
 $('btn-toma-pedidos').addEventListener('click', async () => {
   $('tp-error').textContent = '';
-  cargarReparto();
   try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }
   abrirPagina(dlgTomaPedidos, 'btn-toma-pedidos');
 });
 $('tp-cerrar').addEventListener('click', () => dlgTomaPedidos.close());
+
+
+/* ---- Ajustes de Repartidor (solo el dueño): activar el reparto, quién asigna y mensaje de aviso ---- */
+const dlgReparto = $('dlg-reparto-ajustes');
+let repOrig = null;
+const repLeer = () => ({ activo: $('rep-activo').checked, asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim() });
+const repSucio = () => repOrig !== null && JSON.stringify(repLeer()) !== JSON.stringify(repOrig);
+function repPintar(cfg) {
+  $('rep-activo').checked = cfg.activo; $('rep-asig').value = cfg.asignacion; $('rep-msg').value = cfg.mensaje;
+  $('rep-campos').hidden = !cfg.activo;
+  repOrig = repLeer();
+}
+async function guardarReparto() {
+  $('rep-error').textContent = '';
+  try {
+    const r = await enviarJson(API + 'admin/reparto.php', repLeer());
+    repPintar(r.cfg);
+    avisar('Ajustes de Repartidor guardados');
+    acActualizar();
+    return true;
+  } catch (err) { $('rep-error').textContent = err.message; return false; }
+}
+PAG['dlg-reparto-ajustes'] = { sucio: repSucio, guardar: guardarReparto };
+$('rep-activo').addEventListener('change', () => { $('rep-campos').hidden = !$('rep-activo').checked; acActualizar(); });
+$('rep-asig').addEventListener('change', acActualizar); $('rep-msg').addEventListener('input', acActualizar);
+$('btn-reparto-cfg').addEventListener('click', async () => {
+  $('rep-error').textContent = '';
+  try { repPintar((await pedir(API + 'admin/reparto.php')).cfg); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgReparto, 'btn-reparto-cfg');
+});
 
 
 /* ---- Carriles de cocina (solo el dueño): nombre, color y regla de cada carril, para toda la empresa o por sucursal ---- */
