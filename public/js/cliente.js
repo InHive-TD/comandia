@@ -765,7 +765,8 @@ $('btn-levantar').addEventListener('click', async () => {
   if (!destino && modalidad === 'recoger' && !telefono) { error.textContent = 'Para recoger tu pedido escribe tu teléfono de 10 dígitos (te avisamos cuando esté listo).'; $('telefono').focus(); return; }
   if (!destino && modalidad === 'domicilio') {
     if (!telefono) { error.textContent = 'Para el envío a domicilio escribe tu teléfono de 10 dígitos (el repartidor puede llamarte).'; $('telefono').focus(); return; }
-    if ($('dom-direccion').value.trim().length < 5) { error.textContent = 'Escribe tu dirección de entrega (calle, número y colonia).'; $('dom-direccion').focus(); return; }
+    const errDir = dirEntrega.validar();
+    if (errDir) { error.textContent = errDir; return; }
   }
   if (!destino && telefono && !/^(\+?52)?\D*(\d\D*){10}$/.test(telefono)) { error.textContent = 'El teléfono debe tener 10 dígitos' + (esTodo(modalidad) ? '.' : ' (o déjalo vacío).'); $('telefono').focus(); return; }
   if (!destino && mesaObligatoria() && !$('mesa').value) { error.textContent = 'Elige tu mesa.'; $('mesa').focus(); return; }
@@ -783,7 +784,7 @@ $('btn-levantar').addEventListener('click', async () => {
       // La clave se crea una sola vez: si el envío se repite por mala señal, el servidor devuelve el mismo pedido.
       if (!claveNueva) claveNueva = nuevaClave();
       const creado = await enviarJson(API + 'cliente/pedido.php', {
-        accion: 'crear', clave: claveNueva, nombre_cliente: nombre, modalidad, direccion: modalidad === 'domicilio' ? $('dom-direccion').value.trim() : undefined, referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined, mesa_id: mesaVisible() && $('mesa').value ? Number($('mesa').value) : undefined, ...cuando.datos(), telefono, acepta_promos: !!telefono && $('acepta-promos').checked, notas: $('notas-orden').value.trim(), web: $('web').value, items: itemsParaEnviar(), cupon: cuponInfo ? cuponCodigo : undefined, promo: promoElegida !== null ? promoElegida : undefined,
+        accion: 'crear', clave: claveNueva, nombre_cliente: nombre, modalidad, ...(modalidad === 'domicilio' ? dirEntrega.leer() : {}), referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined, mesa_id: mesaVisible() && $('mesa').value ? Number($('mesa').value) : undefined, ...cuando.datos(), telefono, acepta_promos: !!telefono && $('acepta-promos').checked, notas: $('notas-orden').value.trim(), web: $('web').value, items: itemsParaEnviar(), cupon: cuponInfo ? cuponCodigo : undefined, promo: promoElegida !== null ? promoElegida : undefined,
       });
       if (creado.cupon_aviso) avisar('Pedido enviado, pero el cupón no se aplicó: ' + creado.cupon_aviso);
       cuponCodigo = ''; cuponInfo = null; cuponError = ''; $('cupon-codigo').value = '';
@@ -1177,3 +1178,5 @@ $('rv-cancelar').addEventListener('click', async () => {
     $('rv-captura').hidden = true; $('rv-listo').hidden = false; $('rv-listo-texto').textContent = 'Tu reservación se canceló.';
   } catch (err) { $('rv-error').textContent = err.message; }
 });
+
+const dirEntrega = campoDireccion($('dom-dir'));

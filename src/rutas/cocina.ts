@@ -15,6 +15,7 @@ import { configClienteDe } from '../clienteConfig.js';
 import { prioridadDe } from '../prioridadCfg.js';
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
+import { leerDomicilio, type Domicilio } from '../domicilio.js';
 import { fallo } from '../errores.js';
 import { cajaDe } from '../cajaCfg.js';
 import { MOTIVOS, anotarCancelacion, puede, revisarCancelacion } from '../control.js';
@@ -389,17 +390,18 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           // Seguir en el mismo tipo solo se permite para corregir los datos de un pedido a domicilio
           if (!(await configClienteDe(c.nid, c.sid)).modalidades.includes(mod) && ya['modalidad'] !== mod) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');
           let direccion: string | null = null, referencias: string | null = null, telefono: unknown = ya['telefono'];
+          let dom: Domicilio | null = null;
           if (mod === 'domicilio') {
-            direccion = String(datos['direccion'] ?? '').trim();
+            dom = leerDomicilio(datos);
+            direccion = dom.direccion;
             referencias = String(datos['referencias'] ?? '').trim() || null;
-            if (direccion.length < 5) throw fallo('Escribe la dirección de entrega (calle, número y colonia).');
-            if (direccion.length > 255 || (referencias !== null && referencias.length > 255)) throw fallo('La dirección y las referencias no pueden pasar de 255 caracteres.');
+            if (referencias !== null && referencias.length > 255) throw fallo('Las referencias no pueden pasar de 255 caracteres.');
             let dig = String(datos['telefono'] ?? telefono ?? '').replace(/\D+/g, '');
             if (dig.length === 12 && dig.startsWith('52')) dig = dig.slice(2);
             if (!/^\d{10}$/.test(dig)) throw fallo('Para un pedido a domicilio escribe el teléfono del cliente (10 dígitos).');
             telefono = dig;
           }
-          await c.ejecutar("UPDATE ordenes SET modalidad = ?, direccion = ?, referencias = ?, telefono = ? WHERE id = ? AND negocio_id = ? AND estado IN ('nueva','preparando','lista')", [mod, direccion, referencias, telefono, oid, c.nid]);
+          await c.ejecutar("UPDATE ordenes SET modalidad = ?, direccion = ?, referencias = ?, telefono = ?, dom_calle = ?, dom_numero = ?, dom_colonia = ?, dom_municipio = ?, dom_lat = ?, dom_lng = ? WHERE id = ? AND negocio_id = ? AND estado IN ('nueva','preparando','lista')", [mod, direccion, referencias, telefono, dom?.calle ?? null, dom?.numero ?? null, dom?.colonia ?? null, dom?.municipio ?? null, dom?.lat ?? null, dom?.lng ?? null, oid, c.nid]);
           await recalcularTotal(c, oid);   // suma o quita el envío (y respeta el envío gratis)
           return { ok: true, modalidad: mod };
         }

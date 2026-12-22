@@ -105,7 +105,7 @@ async function accion(a, o, extra = {}) {
   }
 }
 
-const mapaUrl = (o) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.direccion);
+const mapaUrl = (o) => enlaceMapa(o);
 
 function enlaceIcono(href, texto, clase, icono) {
   const a = el('a', 'rp-ico ' + clase, icono);

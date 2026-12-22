@@ -1230,3 +1230,69 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false, da
   refrescar();
   return { nodo, refrescar };
 }
+
+/**
+ * Dirección de entrega por campos (calle, número, colonia y municipio, todos obligatorios) y el botón «Usar mi ubicación»,
+ * que pide el GPS del propio celular (sin servicios externos) y guarda las coordenadas para que el mapa lleve al punto exacto.
+ *   const dir = campoDireccion(contenedor);  dir.leer() → { calle, numero, colonia, municipio, lat, lng }  ·  dir.poner(obj)  ·  dir.validar() → texto del error o ''  ·  dir.limpiar()
+ */
+function campoDireccion(cont) {
+  cont.classList.add('dir-bloque');
+  cont.replaceChildren();
+  let lat = null, lng = null;
+  const campos = {};
+  const campo = (id, etq, ph, ac, clase) => {
+    const l = el('label', 'dir-f ' + clase), s = el('span', '', etq), i = document.createElement('input');
+    i.type = 'text'; i.maxLength = id === 'numero' ? 20 : 80; i.placeholder = ph; i.autocomplete = ac; campos[id] = i;
+    l.append(s, i); return l;
+  };
+  const btn = el('button', 'btn dir-ubic', '📍 Usar mi ubicación actual');
+  btn.type = 'button';
+  const estado = el('p', 'ayuda dir-estado'); estado.hidden = true;
+  const fila = el('div', 'dir-grid');
+  fila.append(campo('calle', 'Calle', 'Av. Constitución', 'address-line1', 'dir-calle'), campo('numero', 'Número', '1450', 'off', 'dir-num'),
+    campo('colonia', 'Colonia', 'Centro', 'address-level3', 'dir-ancho'), campo('municipio', 'Municipio', 'Monterrey', 'address-level2', 'dir-ancho'));
+  cont.append(btn, estado, fila);
+
+  function pintarEstado(texto, ok = true) {
+    estado.hidden = !texto; estado.textContent = texto || ''; estado.classList.toggle('dir-ok', ok && !!texto);
+    btn.classList.toggle('hecho', lat !== null);
+    btn.textContent = lat !== null ? '✔ Ubicación guardada · volver a tomarla' : '📍 Usar mi ubicación actual';
+  }
+  btn.addEventListener('click', () => {
+    if (!navigator.geolocation) { pintarEstado('Este navegador no permite usar la ubicación. Escribe la dirección.', false); return; }
+    btn.disabled = true; btn.textContent = 'Buscando tu ubicación…';
+    navigator.geolocation.getCurrentPosition((p) => {
+      lat = Math.round(p.coords.latitude * 1e6) / 1e6; lng = Math.round(p.coords.longitude * 1e6) / 1e6; btn.disabled = false;
+      pintarEstado(`Ubicación guardada (precisión ±${Math.max(1, Math.round(p.coords.accuracy))} m). Escribe la calle, el número, la colonia y el municipio.`);
+    }, (err) => {
+      btn.disabled = false; lat = null; lng = null;
+      pintarEstado(err.code === 1 ? 'No diste permiso para usar la ubicación. Actívalo en tu navegador o escribe la dirección.' : 'No se pudo obtener la ubicación. Escribe la dirección.', false);
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+  const api = {
+    leer: () => ({ calle: campos.calle.value.trim(), numero: campos.numero.value.trim(), colonia: campos.colonia.value.trim(), municipio: campos.municipio.value.trim(), lat, lng }),
+    poner(o) {
+      o = o || {};
+      campos.calle.value = o.calle || ''; campos.numero.value = o.numero || ''; campos.colonia.value = o.colonia || ''; campos.municipio.value = o.municipio || '';
+      lat = o.lat === undefined || o.lat === null ? null : Number(o.lat); lng = o.lng === undefined || o.lng === null ? null : Number(o.lng);
+      pintarEstado(lat !== null ? 'Ubicación guardada.' : '');
+    },
+    limpiar() { api.poner(null); },
+    validar() {
+      const d = api.leer();
+      if (d.calle.length < 2) { campos.calle.focus(); return 'Escribe la calle de entrega.'; }
+      if (!d.numero) { campos.numero.focus(); return 'Escribe el número (si no tiene, pon S/N).'; }
+      if (d.colonia.length < 2) { campos.colonia.focus(); return 'Escribe la colonia de entrega.'; }
+      if (d.municipio.length < 2) { campos.municipio.focus(); return 'Escribe el municipio de entrega.'; }
+      return '';
+    },
+  };
+  return api;
+}
+
+/** Enlace de Google Maps a un domicilio: con coordenadas lleva al punto exacto; si no, busca la dirección escrita. */
+function enlaceMapa(o) {
+  const q = o.lat !== null && o.lat !== undefined && o.lng !== null && o.lng !== undefined ? `${o.lat},${o.lng}` : o.direccion || '';
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+}

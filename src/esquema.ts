@@ -166,6 +166,10 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('ordenes', 'referencias', 'VARCHAR(255) NULL');
   await asegurarColumna('ordenes', 'costo_envio', 'DECIMAL(10,2) NOT NULL DEFAULT 0');
   // Reparto a domicilio: quién lo lleva, cuándo salió, cuándo se avisó al cliente y cuándo se entregó
+  // Dirección por campos y ubicación del celular (para que el repartidor llegue al punto exacto)
+  for (const [col, tipo] of [['dom_calle', 'VARCHAR(80)'], ['dom_numero', 'VARCHAR(20)'], ['dom_colonia', 'VARCHAR(80)'], ['dom_municipio', 'VARCHAR(80)'], ['dom_lat', 'DECIMAL(9,6)'], ['dom_lng', 'DECIMAL(9,6)']] as const) {
+    await asegurarColumna('ordenes', col, `${tipo} NULL`);
+  }
   await asegurarColumna('ordenes', 'repartidor_id', 'INT UNSIGNED NULL');
   await asegurarColumna('ordenes', 'reparto_salida_en', 'DATETIME NULL');
   await asegurarColumna('ordenes', 'reparto_aviso_en', 'DATETIME NULL');

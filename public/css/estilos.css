@@ -121,3 +121,14 @@ button, input, select, textarea { font-family: inherit; }
 .marca-inicio { text-decoration: none; color: inherit; cursor: pointer; }
 .marca-inicio, .marca-inicio:hover, .marca-inicio:focus, .marca-inicio:visited, .marca-inicio * { text-decoration: none !important; color: inherit; }
 .marca-inicio:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: 4px; border-radius: 10px; }
+
+/* Dirección de entrega por campos (pedidos a domicilio) */
+.dir-bloque { display: grid; gap: 8px; }
+.dir-ubic { width: 100%; min-height: 44px; border-color: var(--color-primario, #0a6b4e); color: var(--color-primario, #0a6b4e); }
+.dir-ubic.hecho { background: #e6efe9; border-color: #bcd6c6; color: #20703a; }
+.dir-estado { margin: 0; font-size: .8rem; color: #8a1f3d; }
+.dir-estado.dir-ok { color: #20703a; }
+.dir-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.dir-f { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: #5b6b62; min-width: 0; }
+.dir-f input { min-height: 42px; width: 100%; box-sizing: border-box; }
+.dir-ancho { grid-column: 1 / -1; }

@@ -416,7 +416,7 @@ function vozPintar(r, continuando = false) {
     vozMod = pd.modalidad || vozMod;
     if (pd.mesa_id && mesas.some((m) => m.id === pd.mesa_id)) $('voz-mesa').value = String(pd.mesa_id);
     if (pd.nombre) $('voz-nombre').value = pd.nombre;
-    if (pd.direccion) $('voz-direccion').value = pd.direccion;
+    if (pd.direccion) dirVoz.poner({ ...dirVoz.leer(), calle: pd.direccion });
     if (pd.referencias) $('voz-referencias').value = pd.referencias;
     if (pd.telefono) $('voz-telefono').value = pd.telefono;
     if (pd.notas) $('voz-notas-pedido').value = pd.notas;
@@ -439,7 +439,7 @@ function vozPintar(r, continuando = false) {
   campoVozMesa.refrescar();
   cuandoVoz.fijar(pd.para_hora || null);
   $('voz-nombre').value = pd.nombre || $('cliente').value || '';
-  $('voz-direccion').value = pd.direccion || $('dom-direccion').value || '';
+  if (pd.direccion) dirVoz.poner({ calle: pd.direccion }); else dirVoz.poner(dirMostrador.leer());
   $('voz-referencias').value = pd.referencias || $('dom-referencias').value || '';
   $('voz-telefono').value = pd.telefono || $('telefono').value || '';
   $('voz-notas-pedido').value = pd.notas || '';
@@ -462,7 +462,8 @@ function vozFalta() {
   const opcional = vozMod === 'aqui' && mesas.length > 0 && (mesaVal !== '' || pedirPorMesa);
   if (!$('voz-nombre').value.trim() && !opcional) return { campo: 'voz-nombre', texto: vozMod === 'aqui' && mesas.length ? 'Elige la mesa o escribe el nombre del cliente.' : 'Escribe el nombre del cliente.' };
   if (vozMod === 'domicilio') {
-    if ($('voz-direccion').value.trim().length < 5) return { campo: 'voz-direccion', texto: 'Escribe la dirección de entrega (calle, número y colonia).' };
+    const errDirVoz = dirVoz.validar();
+    if (errDirVoz) return { campo: 'voz-dir', texto: errDirVoz };
     if (!$('voz-telefono').value.trim()) return { campo: 'voz-telefono', texto: 'Escribe el teléfono del cliente (10 dígitos).' };
   }
   return null;
@@ -652,7 +653,7 @@ function vozAgregar() {
     else if (vozMod === 'llevar' || (llevarPlatos.size > 0 && llevarPlatos.size === todosPlatos.size && !carrito.length)) fijarModalidad('llevar');
     else fijarModalidad('aqui');   // los platos «para llevar» se marcan al final, cuando ya existen en el pedido
     $('cliente').value = $('voz-nombre').value.trim();
-    if (vozMod === 'domicilio') { $('dom-direccion').value = $('voz-direccion').value.trim(); $('dom-referencias').value = $('voz-referencias').value.trim(); }
+    if (vozMod === 'domicilio') { dirMostrador.poner(dirVoz.leer()); $('dom-referencias').value = $('voz-referencias').value.trim(); }
     if (esTodo(vozMod) && $('voz-telefono').value.trim()) $('telefono').value = $('voz-telefono').value.trim();
     const hora = cuandoVoz.datos().para_hora;
     if (hora) cuando.fijar(hora);
@@ -1350,7 +1351,7 @@ $('destino-quitar').addEventListener('click', () => { fijarDestino(null); avisar
 function vaciarTodo() {
   fijarDestino(null);
   fijarModalidad(tipoInicial());
-  $('telefono').value = ''; $('dom-direccion').value = ''; $('dom-referencias').value = '';
+  $('telefono').value = ''; dirMostrador.limpiar(); $('dom-referencias').value = '';
   $('mesa').value = '';
   cuando.fijar(null);
   cuando.fijar(null);
@@ -1410,7 +1411,8 @@ async function levantar(pagarAhora = false) {
   } else if (!cliente && !ordenDestino && !nombreOpcional()) { error.textContent = modalidad === 'aqui' && mesas.length ? 'Elige la mesa o escribe el nombre del cliente.' : 'Escribe el nombre del cliente.'; $('cliente').focus(); return; }
 
   if (!ordenDestino && modalidad === 'domicilio') {
-    if ($('dom-direccion').value.trim().length < 5) { error.textContent = 'Escribe la dirección de entrega (calle, número y colonia).'; $('dom-direccion').focus(); return; }
+    const errDir = dirMostrador.validar();
+    if (errDir) { error.textContent = errDir; return; }
     if (!$('telefono').value.trim()) { error.textContent = 'Para un pedido a domicilio escribe el teléfono del cliente (10 dígitos).'; $('telefono').focus(); return; }
   }
   enviando = true;
@@ -1427,7 +1429,7 @@ async function levantar(pagarAhora = false) {
       confirmar_reserva: modalidad === 'aqui' && campoMesa.reservaConfirmada() ? true : undefined,
       pago_previsto: pagoPrevisto || undefined,
       telefono: esTodo(modalidad) ? $('telefono').value.trim() : undefined,
-      direccion: modalidad === 'domicilio' ? $('dom-direccion').value.trim() : undefined,
+      ...(modalidad === 'domicilio' ? dirMostrador.leer() : {}),
       referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined,
       ...cuando.datos(),
       notas: $('notas-orden').value.trim(),
@@ -1485,7 +1487,7 @@ const ESTADO_ITEM = { pendiente: 'Pendiente', preparando: 'Preparando', listo: '
 async function abrirEditar(id) {
   editandoId = id;
   edQuiereDomicilio = false;
-  $('ed-dom-direccion').value = ''; $('ed-dom-referencias').value = ''; $('ed-dom-telefono').value = '';
+  dirEdicion.limpiar(); $('ed-dom-referencias').value = ''; $('ed-dom-telefono').value = '';
   edCuando.fijar(null);
   $('ed-error').textContent = '';
   if (await refrescarEditar()) { if (!$('dlg-editar').open) $('dlg-editar').showModal(); }
@@ -1599,7 +1601,7 @@ $('ed-mesa').addEventListener('change', () => { if (editandoOrden) accionEditar(
 let edQuiereDomicilio = false;   // eligió «A domicilio» y todavía falta la dirección
 document.querySelectorAll('#ed-modalidad .mod-btn').forEach((b) => b.addEventListener('click', () => {
   if (!editandoOrden) return;
-  if (b.dataset.mod === 'domicilio') { edQuiereDomicilio = true; pintarEditarDomicilio(); $('ed-dom-direccion').focus(); return; }
+  if (b.dataset.mod === 'domicilio') { edQuiereDomicilio = true; pintarEditarDomicilio(); return; }
   edQuiereDomicilio = false;
   if (editandoOrden.modalidad !== b.dataset.mod) accionEditar({ accion: 'modalidad', orden_id: editandoOrden.id, modalidad: b.dataset.mod });
   else pintarEditarDomicilio();
@@ -1613,8 +1615,8 @@ function pintarEditarDomicilio() {
   document.querySelectorAll('#ed-modalidad .mod-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mod === (edQuiereDomicilio ? 'domicilio' : o.modalidad))));
   if ($('ed-dom').hidden) return;
   if (es && !edQuiereDomicilio) {
-    if (document.activeElement !== $('ed-dom-direccion') && document.activeElement !== $('ed-dom-referencias') && document.activeElement !== $('ed-dom-telefono')) {
-      $('ed-dom-direccion').value = o.direccion || ''; $('ed-dom-referencias').value = o.referencias || ''; $('ed-dom-telefono').value = o.telefono || '';
+    if (!$('ed-dom-dir').contains(document.activeElement) && document.activeElement !== $('ed-dom-referencias') && document.activeElement !== $('ed-dom-telefono')) {
+      dirEdicion.poner(o.dom || { calle: o.direccion || '' }); $('ed-dom-referencias').value = o.referencias || ''; $('ed-dom-telefono').value = o.telefono || '';
     }
   } else if (!$('ed-dom-telefono').value && o.telefono) $('ed-dom-telefono').value = o.telefono;
   $('ed-dom-envio').hidden = !(envioDom > 0);
@@ -1623,10 +1625,11 @@ function pintarEditarDomicilio() {
 }
 $('ed-dom-guardar').addEventListener('click', async () => {
   if (!editandoOrden) return;
-  if ($('ed-dom-direccion').value.trim().length < 5) { $('ed-error').textContent = 'Escribe la dirección de entrega (calle, número y colonia).'; $('ed-dom-direccion').focus(); return; }
+  const errDirEd = dirEdicion.validar();
+  if (errDirEd) { $('ed-error').textContent = errDirEd; return; }
   if (!$('ed-dom-telefono').value.trim()) { $('ed-error').textContent = 'Escribe el teléfono del cliente (10 dígitos).'; $('ed-dom-telefono').focus(); return; }
   edQuiereDomicilio = false;
-  await accionEditar({ accion: 'modalidad', orden_id: editandoOrden.id, modalidad: 'domicilio', direccion: $('ed-dom-direccion').value.trim(), referencias: $('ed-dom-referencias').value.trim(), telefono: $('ed-dom-telefono').value.trim() });
+  await accionEditar({ accion: 'modalidad', orden_id: editandoOrden.id, modalidad: 'domicilio', ...dirEdicion.leer(), referencias: $('ed-dom-referencias').value.trim(), telefono: $('ed-dom-telefono').value.trim() });
 });
 
 $('ed-cuando-guardar').addEventListener('click', () => {
@@ -1887,3 +1890,7 @@ $('rs-crear').addEventListener('click', async () => {
   } catch (err) { $('rs-error').textContent = err.message; }
 });
 rsRevisar();
+
+const dirMostrador = campoDireccion($('dom-dir'));
+const dirVoz = campoDireccion($('voz-dir'));
+const dirEdicion = campoDireccion($('ed-dom-dir'));

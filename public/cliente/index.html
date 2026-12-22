@@ -15,10 +15,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=1795842000">
-  <link rel="stylesheet" href="css/admin.css?v=202612212236">
-  <link rel="stylesheet" href="css/pedidos.css?v=202612212236">
-  <link rel="stylesheet" href="css/cliente.css?v=202612212236">
+  <link rel="stylesheet" href="css/estilos.css?v=202612221528">
+  <link rel="stylesheet" href="css/admin.css?v=202612221528">
+  <link rel="stylesheet" href="css/pedidos.css?v=202612221528">
+  <link rel="stylesheet" href="css/cliente.css?v=202612221528">
   <link rel="stylesheet" href="css/plano.css?v=202612131100">
   <link rel="stylesheet" href="api/tema.php">
 </head>
@@ -90,9 +90,7 @@
             <input id="telefono" type="tel" inputmode="tel" maxlength="16" autocomplete="tel-national" placeholder="10 dígitos, ej. 322 123 4567">
           </label>
           <div id="dom-fila" class="dom-fila" hidden>
-            <label>Dirección de entrega
-              <input id="dom-direccion" type="text" maxlength="255" autocomplete="street-address" placeholder="Calle, número y colonia">
-            </label>
+            <div id="dom-dir"></div>
             <label>Referencias (opcional)
               <input id="dom-referencias" type="text" maxlength="255" autocomplete="off" placeholder="Ej. portón negro, entre calle X y Y">
             </label>
@@ -342,9 +340,9 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="js/comun.js?v=202612212236"></script>
+  <script src="js/comun.js?v=202612221528"></script>
   <script src="js/eventos.js?v=1795557467"></script>
   <script src="js/selectorMesa.js?v=202612131100"></script>
-  <script src="js/cliente.js?v=202612212236"></script>
+  <script src="js/cliente.js?v=202612221528"></script>
 </body>
 </html>

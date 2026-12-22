@@ -19,6 +19,7 @@ import { verificarExistencias } from '../recetario.js';
 import { aplicarCupon, buscarCupon, cotizarCupon, cuponDeOrden, cuponesEncendidos, revisarCupon } from '../cupones.js';
 import { cotizarPromos, leerEleccionPromo } from '../promos.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
+import { leerDomicilio } from '../domicilio.js';
 import { prioridadDe } from '../prioridadCfg.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -242,10 +243,10 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         const modalidad = leerModalidad(datos['modalidad']);
         if (telefono === null && modalidad === 'recoger') throw fallo('Para recoger tu pedido escribe tu teléfono de 10 dígitos (te avisamos cuando esté listo).');
         if (telefono === null && modalidad === 'domicilio') throw fallo('Para el envío a domicilio escribe tu teléfono de 10 dígitos (el repartidor puede llamarte).');
-        const direccion = modalidad === 'domicilio' ? String(datos['direccion'] ?? '').trim() : null;
+        const dom = modalidad === 'domicilio' ? leerDomicilio(datos) : null;
+        const direccion = dom === null ? null : dom.direccion;
         const referencias = modalidad === 'domicilio' ? (String(datos['referencias'] ?? '').trim() || null) : null;
-        if (direccion !== null && largo(direccion) < 5) throw fallo('Escribe tu dirección de entrega (calle, número y colonia).');
-        if ((direccion !== null && largo(direccion) > 255) || (referencias !== null && largo(referencias) > 255)) throw fallo('La dirección y las referencias no pueden pasar de 255 caracteres.');
+        if (referencias !== null && largo(referencias) > 255) throw fallo('Las referencias no pueden pasar de 255 caracteres.');
         const aceptaPromos = telefono !== null && datos['acepta_promos'] === true;
 
         // Límites por dirección IP (por empresa)
@@ -281,7 +282,7 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         const [lineas, total] = await validarLineas(c, soloSiMixto(datos['items'], cfg.mixto), modalidad);
         await verificarExistencias(c, lineas.map((l) => ({ producto: l.p.id, cantidad: l.cantidad, extras: l.extras.map((x) => x.id) })));
         const costoEnvio = modalidad === 'domicilio' ? costoEnvioDe(cfg, total) : 0;
-        const creada = await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio, promoElegida: leerEleccionPromo(datos['promo']) });
+        const creada = await crearOrden(c, { cliente: nombre, notas, lineas, total: total + costoEnvio, origen: 'qr', creadoPor: null, clave, telefono, modalidad, horaPrometida, mesa, direccion, dom, referencias, costoEnvio, promoElegida: leerEleccionPromo(datos['promo']) });
         await ejecutar('INSERT INTO intentos_pedido (negocio_id, sucursal_id, ip_hash) VALUES (?, ?, ?)', [nid, c.sid, ip]);
         if (telefono !== null) {
           // Un contacto por teléfono. El consentimiento solo se activa (nunca se quita) desde aquí.

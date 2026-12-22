@@ -22,7 +22,7 @@ import { sucursalesActivas } from '../negocio.js';
 import { filas } from '../db.js';
 import { entero } from '../util.js';
 
-const SELECT_ORDEN = `SELECT o.id, o.fecha_turno, o.turno, o.nombre_cliente, o.telefono, o.direccion, o.referencias, o.total, o.pagado, o.notas, o.repartidor_id,
+const SELECT_ORDEN = `SELECT o.id, o.fecha_turno, o.turno, o.nombre_cliente, o.telefono, o.direccion, o.dom_lat, o.dom_lng, o.referencias, o.total, o.pagado, o.notas, o.repartidor_id,
        DATE_FORMAT(o.creado_en, '%H:%i') AS hora,
        TIMESTAMPDIFF(MINUTE, o.reparto_salida_en, NOW()) AS salio_hace,
        DATE_FORMAT(o.reparto_aviso_en, '%H:%i') AS aviso,
@@ -115,7 +115,7 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
         const wa = telefonoWa(tel);
         const mensaje = armarMensaje(cfg.mensaje, { cliente: String(f['nombre_cliente']), repartidor: yo.nombre, negocio: nombreNegocio, pedido: `#${String(pedido).slice(-3)}` });
         return {
-          id: Number(f['id']), pedido: `#${String(pedido).slice(-3)}`, cliente: f['nombre_cliente'], telefono: tel, direccion: f['direccion'] ?? '', referencias: f['referencias'] ?? '',
+          id: Number(f['id']), pedido: `#${String(pedido).slice(-3)}`, cliente: f['nombre_cliente'], telefono: tel, direccion: f['direccion'] ?? '', lat: f['dom_lat'] === null ? null : Number(f['dom_lat']), lng: f['dom_lng'] === null ? null : Number(f['dom_lng']), referencias: f['referencias'] ?? '',
           total: Number(f['total']), saldo: saldo > 0.004 ? saldo : 0, pagado: saldo <= 0.004, piezas: Number(f['piezas']), notas: f['notas'] ?? '', hora: f['hora'],
           salio_hace: f['salio_hace'] === null ? null : Number(f['salio_hace']), aviso: f['aviso'] ?? null, entregado_a: f['entregado_a'] ?? null,
           asignado: f['repartidor_id'] !== null && Number(f['repartidor_id']) === yo.id,

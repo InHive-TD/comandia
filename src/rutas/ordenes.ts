@@ -19,6 +19,7 @@ import { cuerpoJson, exigirMetodo, requerirRol, sesionDeNegocio } from '../auth.
 import { ejecutar, fila, filas } from '../db.js';
 import { configClienteDe, costoEnvioDe } from '../clienteConfig.js';
 import { ErrorHttp, fallo } from '../errores.js';
+import { leerDomicilio, type Domicilio } from '../domicilio.js';
 import {
   type AutoCombo, type OrdenCreada, agregarAOrden, calcularHoraPrometida, contexto, crearOrden, estimarNuevo, leerMesa, leerModalidad, recalcularTotal, sumarCombosAuto, textoTurno, validarLineas,
 } from '../ordenes.js';
@@ -89,7 +90,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
 
       if (req.method === 'GET') {
         const ordenes = await filas(
-          `SELECT id, fecha_turno, turno, nombre_cliente, estado, pagado, total, notas, creado_en, modalidad, pago_previsto, mesa, mesa_zona, direccion, referencias, telefono, costo_envio,
+          `SELECT id, fecha_turno, turno, nombre_cliente, estado, pagado, total, notas, creado_en, modalidad, pago_previsto, mesa, mesa_zona, direccion, referencias, telefono, costo_envio, dom_calle, dom_numero, dom_colonia, dom_municipio, dom_lat, dom_lng,
                   DATE_FORMAT(hora_prometida, '%H:%i') AS para
              FROM ordenes
             WHERE negocio_id = ? AND sucursal_id = ? AND (fecha_turno = CURDATE() OR estado IN ('nueva','preparando','lista'))
@@ -132,7 +133,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
             id: Number(o['id']),
             turno: textoTurno(String(o['fecha_turno']), o['turno'] === null ? null : Number(o['turno'])),
             nombre_cliente: o['nombre_cliente'], estado: o['estado'], pagado: Boolean(Number(o['pagado'])), total: Number(o['total']),
-            notas: o['notas'], modalidad: o['modalidad'], direccion: o['direccion'], referencias: o['referencias'], telefono: o['telefono'], costo_envio: Number(o['costo_envio'] ?? 0), mesa: o['mesa'], mesa_zona: o['mesa_zona'], pago_previsto: o['pago_previsto'], para: o['para'], creado_en: o['creado_en'],
+            notas: o['notas'], modalidad: o['modalidad'], direccion: o['direccion'], dom: o['dom_calle'] === null ? null : { calle: o['dom_calle'], numero: o['dom_numero'], colonia: o['dom_colonia'], municipio: o['dom_municipio'], lat: o['dom_lat'] === null ? null : Number(o['dom_lat']), lng: o['dom_lng'] === null ? null : Number(o['dom_lng']) }, referencias: o['referencias'], telefono: o['telefono'], costo_envio: Number(o['costo_envio'] ?? 0), mesa: o['mesa'], mesa_zona: o['mesa_zona'], pago_previsto: o['pago_previsto'], para: o['para'], creado_en: o['creado_en'],
             items: porOrden.get(Number(o['id'])) ?? [],
           })),
         };
@@ -180,13 +181,14 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       if (agregarA === 0 && !cfgTipos.modalidades.includes(modalidad)) throw fallo('Ese tipo de pedido no está disponible en esta sucursal.');
       // A domicilio: dirección y teléfono obligatorios; el costo de envío fijo de la sucursal se suma al total
       let direccion: string | null = null;
+      let dom: Domicilio | null = null;
       let referencias: string | null = null;
       let costoEnvio = 0;
       if (agregarA === 0 && modalidad === 'domicilio') {
-        direccion = String(datos['direccion'] ?? '').trim();
+        dom = leerDomicilio(datos);
+        direccion = dom.direccion;
         referencias = String(datos['referencias'] ?? '').trim() || null;
-        if (largo(direccion) < 5) throw fallo('Escribe la dirección de entrega (calle, número y colonia).');
-        if (largo(direccion) > 255 || (referencias !== null && largo(referencias) > 255)) throw fallo('La dirección y las referencias no pueden pasar de 255 caracteres.');
+        if (referencias !== null && largo(referencias) > 255) throw fallo('Las referencias no pueden pasar de 255 caracteres.');
         if (telefono === null) throw fallo('Para un pedido a domicilio escribe el teléfono del cliente (10 dígitos).');
         costoEnvio = costoEnvioDe(cfgTipos, total);
       }
@@ -201,7 +203,7 @@ export async function rutasOrdenes(app: FastifyInstance): Promise<void> {
       const orden =
         agregarA > 0
           ? await agregarAOrden(c, agregarA, lineas, total)
-          : await crearOrden(c, { cliente: nombreCliente, notas: notasOrden, lineas, total: total + costoEnvio, origen: 'mostrador', creadoPor: usuario.id, telefono, modalidad, horaPrometida, mesa, direccion, referencias, costoEnvio, promoElegida: leerEleccionPromo(datos['promo']) });
+          : await crearOrden(c, { cliente: nombreCliente, notas: notasOrden, lineas, total: total + costoEnvio, origen: 'mostrador', creadoPor: usuario.id, telefono, modalidad, horaPrometida, mesa, direccion, dom, referencias, costoEnvio, promoElegida: leerEleccionPromo(datos['promo']) });
 
       // ¿Con qué piensa pagar? (opcional; solo informativo, el cobro real se hace en Caja)
       const pagoPrevisto = String(datos['pago_previsto'] ?? '');

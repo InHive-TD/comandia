@@ -12,6 +12,7 @@
  * Así cada función sirve igual dentro y fuera de una transacción.
  */
 import { montoCuponDeOrden } from './cupones.js';
+import type { Domicilio } from './domicilio.js';
 import { mesasBloqueadas } from './reservas.js';
 import type { FastifyRequest } from 'fastify';
 import { aplicarPromos, cotizarPromos, promosEncendidas } from './promos.js';
@@ -775,6 +776,7 @@ export interface DatosOrden {
   telefono?: string | null;
   modalidad?: Modalidad;
   direccion?: string | null;      // solo a domicilio
+  dom?: Domicilio | null;         // solo a domicilio: la dirección por campos y su ubicación
   referencias?: string | null;
   costoEnvio?: number;            // ya incluido en `total`
   horaPrometida?: string | null;
@@ -806,11 +808,13 @@ export async function crearOrden(c: Cx, d: DatosOrden): Promise<OrdenCreada> {
         }
         const r = await t.ejecutar(
           `INSERT INTO ordenes (negocio_id, sucursal_id, nombre_cliente, origen, estado, total, notas, fecha_turno, turno, creado_por, clave_cliente, telefono,
-                                modalidad, hora_prometida, estimado_min, posicion_cola, retrasados_delante, mesa_id, mesa, mesa_zona, direccion, referencias, costo_envio)
-           VALUES (?, ?, ?, ?, 'nueva', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                modalidad, hora_prometida, estimado_min, posicion_cola, retrasados_delante, mesa_id, mesa, mesa_zona, direccion, referencias, costo_envio,
+                                dom_calle, dom_numero, dom_colonia, dom_municipio, dom_lat, dom_lng)
+           VALUES (?, ?, ?, ?, 'nueva', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [t.nid, t.sid, d.cliente, d.origen, d.total.toFixed(2), d.notas === '' ? null : d.notas, fecha, turno, d.creadoPor, d.clave ?? null, d.telefono ?? null,
            modalidad, d.horaPrometida ?? null, estimado, posicion, retrasados, d.mesa?.id ?? null, d.mesa?.nombre ?? null, d.mesa?.zona ?? null,
-           modalidad === 'domicilio' ? d.direccion ?? null : null, modalidad === 'domicilio' ? d.referencias ?? null : null, modalidad === 'domicilio' ? (d.costoEnvio ?? 0).toFixed(2) : '0.00'],
+           modalidad === 'domicilio' ? d.direccion ?? null : null, modalidad === 'domicilio' ? d.referencias ?? null : null, modalidad === 'domicilio' ? (d.costoEnvio ?? 0).toFixed(2) : '0.00',
+           ...(modalidad === 'domicilio' && d.dom ? [d.dom.calle, d.dom.numero, d.dom.colonia, d.dom.municipio, d.dom.lat, d.dom.lng] : [null, null, null, null, null, null])],
         );
         await insertarLineas(t, r.insertId, d.lineas);
         if (d.promoElegida !== undefined && d.promoElegida !== null) await t.ejecutar('UPDATE ordenes SET promo_elegida = ? WHERE id = ?', [d.promoElegida, r.insertId]);
