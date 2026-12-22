@@ -10,7 +10,7 @@
 import { fila } from './db.js';
 
 export type Asignacion = 'toma' | 'caja' | 'ambos';
-/** `sucursales`: dónde está activo el reparto. `activo` = hay al menos una (se deduce, no se guarda). */
+/** `activo`: interruptor general (apagado por defecto). `sucursales`: en cuáles está encendido. */
 export interface RepartoCfg { activo: boolean; sucursales: number[]; asignacion: Asignacion; mensaje: string }
 
 export const MENSAJE_DEFECTO = 'Hola {cliente}, soy {repartidor} de {negocio}. Ya voy en camino con tu pedido {pedido}.';
@@ -22,7 +22,7 @@ export function limpiarCfg(v: unknown): RepartoCfg {
   const msg = typeof o['mensaje'] === 'string' ? o['mensaje'].replace(/\s+/g, ' ').trim().slice(0, 240) : '';
   const suc = Array.isArray(o['sucursales']) ? [...new Set((o['sucursales'] as unknown[]).map((x) => Math.trunc(Number(x))).filter((x) => Number.isInteger(x) && x > 0))] : [];
   return {
-    activo: suc.length > 0,
+    activo: o['activo'] === true,
     sucursales: suc,
     asignacion: asig === 'caja' || asig === 'ambos' ? asig : 'toma',
     mensaje: msg !== '' ? msg : MENSAJE_DEFECTO,
@@ -45,7 +45,7 @@ export function armarMensaje(plantilla: string, d: { cliente: string; repartidor
 }
 
 /** ¿El reparto está encendido en esta sucursal? */
-export const repartoEn = (cfg: RepartoCfg, sucursalId: number): boolean => cfg.sucursales.includes(sucursalId);
+export const repartoEn = (cfg: RepartoCfg, sucursalId: number): boolean => cfg.activo && cfg.sucursales.includes(sucursalId);
 
 /** Condición SQL (sobre la tabla `usuarios` con alias `u`): quien reparte = rol Repartidor o permiso adicional «reparto». */
 export const SQL_ES_REPARTIDOR = "(u.rol = 'repartidor' OR EXISTS (SELECT 1 FROM usuario_permisos pr WHERE pr.usuario_id = u.id AND pr.permiso = 'reparto'))";

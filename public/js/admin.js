@@ -2417,7 +2417,7 @@ $('tp-cerrar').addEventListener('click', () => dlgTomaPedidos.close());
 const dlgReparto = $('dlg-reparto-ajustes');
 let repOrig = null, repDatos = null, repSuc = new Set(), repGente = new Set();
 const REP_ROL = { gerente: 'Gerente', caja: 'Caja', mesero: 'Mesero', taquero: 'Cocina', repartidor: 'Repartidor' };
-const repLeer = () => ({ sucursales: [...repSuc].sort((a, b) => a - b), repartidores: [...repGente].sort((a, b) => a - b), asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim() });
+const repLeer = () => ({ activo: $('rep-activo').checked, sucursales: [...repSuc].sort((a, b) => a - b), repartidores: [...repGente].sort((a, b) => a - b), asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim() });
 const repSucio = () => repOrig !== null && JSON.stringify(repLeer()) !== JSON.stringify(repOrig);
 function repPintarArboles() {
   const d = repDatos;
@@ -2440,6 +2440,7 @@ function repPintarArboles() {
   repPintarGente();
 }
 function repAlCambiarSuc() { $('rep-campos-sec').hidden = repSuc.size === 0; repPintarGente(); acActualizar(); }
+function repVisibles() { const on = $('rep-activo').checked; $('rep-suc').hidden = !on; $('rep-resto').hidden = !on; }
 function repPintarGente() {
   const d = repDatos, nomSuc = new Map(d.sucursales.map((x) => [x.id, x.nombre]));
   const porRol = new Map();
@@ -2462,6 +2463,7 @@ function repPintar(r) {
   repDatos = r;
   repSuc = new Set(r.cfg.sucursales);
   repGente = new Set(r.personal.filter((u) => u.reparte && !u.por_rol).map((u) => u.id));
+  $('rep-activo').checked = r.cfg.activo; repVisibles();
   $('rep-asig').value = r.cfg.asignacion; $('rep-msg').value = r.cfg.mensaje;
   $('rep-campos-sec').hidden = repSuc.size === 0;
   repPintarArboles();
@@ -2478,6 +2480,10 @@ async function guardarReparto() {
   } catch (err) { $('rep-error').textContent = err.message; return false; }
 }
 PAG['dlg-reparto-ajustes'] = { sucio: repSucio, guardar: guardarReparto };
+$('rep-activo').addEventListener('change', () => {
+  if ($('rep-activo').checked && repSuc.size === 0 && repDatos) { for (const x of repDatos.sucursales) repSuc.add(x.id); repPintarArboles(); $('rep-campos-sec').hidden = false; }   // al encenderlo, arranca en todas las sucursales
+  repVisibles(); acActualizar();
+});
 $('rep-asig').addEventListener('change', acActualizar); $('rep-msg').addEventListener('input', acActualizar);
 $('btn-reparto-cfg').addEventListener('click', async () => {
   $('rep-error').textContent = '';

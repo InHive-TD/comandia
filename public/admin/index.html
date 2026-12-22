@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=1795557467">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612212257">
+  <link rel="stylesheet" href="../css/admin.css?v=202612221430">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1305,9 +1305,13 @@
       <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="reparto" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de repartidor ↗</a></div>
       <p class="ayuda">Enciende solo lo que uses: lo apagado no se borra. Es el reparto de los pedidos «A domicilio» (el tipo de pedido se ofrece en Ajustes de Tomar pedidos).</p>
       <div class="sec">
-        <div class="sec-cab"><div class="sec-tit"><h3>Dónde se reparte</h3><p class="sec-sub">Las sucursales con reparto a domicilio. Solo ahí funciona la pantalla de Repartidor.</p></div></div>
-        <div class="sec-cuerpo" id="rep-suc"></div>
+        <div class="sec-cab">
+          <div class="sec-tit"><h3>Reparto a domicilio</h3><p class="sec-sub">Enciéndelo y elige en qué sucursales. Solo ahí funciona la pantalla de Repartidor.</p></div>
+          <label class="switch sec-switch" title="Activar el reparto a domicilio"><input id="rep-activo" type="checkbox" aria-label="Activar el reparto a domicilio"><span class="slider"></span></label>
+        </div>
+        <div class="sec-cuerpo" id="rep-suc" hidden></div>
       </div>
+      <div id="rep-resto" hidden>
       <div class="sec">
         <div class="sec-cab"><div class="sec-tit"><h3>Quiénes reparten <span class="tip" tabindex="0" data-tip="Elige personas, o todo un puesto. Cada quien reparte en la sucursal donde trabaja (la defines en Usuarios); si trabaja en varias, en todas las que tengan reparto. También lo puedes dar a una persona desde Usuarios → Permisos adicionales.">i</span></h3><p class="sub sec-sub">Personal que usa la pantalla de Repartidor además de lo suyo.</p></div></div>
         <div class="sec-cuerpo" id="rep-gente"></div>
@@ -1326,6 +1330,7 @@
             <input id="rep-msg" type="text" maxlength="240">
           </label>
         </div>
+      </div>
       </div>
       <p id="rep-error" class="msg-error" role="alert"></p>
     </div>
@@ -1493,7 +1498,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612212257"></script>
+  <script src="../js/admin.js?v=202612221430"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612212236"></script>
   <script src="../js/inventario.js?v=202612212236"></script>
