@@ -115,7 +115,7 @@ export async function registrarCobro(c: Cx, usuario: Usuario, cfgCaja: CajaCfg, 
       let miTurno: Record<string, unknown> | null = null;
       if (cfgCaja.turnos) {
         let tr = await turnoAbierto(t, cfgCaja, usuario);
-        if (!tr && !cfgCaja.pedir_fondo && cfgCaja.modo !== 'cajas') {
+        if (!tr && !cfgCaja.pedir_fondo && (cfgCaja.modo !== 'cajas' || usuario.rol === 'repartidor')) {
           await abrirTurno(t, cfgCaja, usuario, 0, null);   // caja compartida / personal sin fondo: se abre sola con el primer cobro
           tr = await turnoAbierto(t, cfgCaja, usuario);
         }

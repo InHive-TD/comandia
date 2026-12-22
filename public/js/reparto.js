@@ -76,6 +76,7 @@ async function cargar() {
   cargando = true;
   try {
     datos = await pedir(API + 'reparto.php');
+    await cargarTurno();
     pintar();
   } catch (err) {
     if (err.estado === 401) { await iniciar(); return; }
@@ -99,6 +100,7 @@ async function accion(a, o, extra = {}) {
     await cargar();
     return r;
   } catch (err) {
+    if (err.codigo === 'turno_requerido') { await cargar(); abrirTurnoUI(() => accion(a, o, extra)); return null; }   // el efectivo exige caja abierta: se abre y sigue
     avisar(err.message, true);
     await cargar();
     return null;
@@ -116,7 +118,7 @@ function enlaceIcono(href, texto, clase, icono) {
 function chipsPago(o) {
   const f = el('div', 'rp-chips');
   if (o.pagado) f.append(el('span', 'chip ok', 'Ya pagado'));
-  else f.append(el('span', 'chip efe', 'Cobrar ' + money(o.saldo) + ' en efectivo'));
+  else f.append(el('span', 'chip efe', 'Cobrar ' + money(o.saldo) + ({ efectivo: ' · en efectivo', tarjeta: ' · con tarjeta', transferencia: ' · por transferencia' }[o.pago_previsto] || '')));
   f.append(el('span', 'chip', 'Total ' + money(o.total)), el('span', 'chip', o.piezas + (o.piezas === 1 ? ' pieza' : ' piezas')));
   return f;
 }
@@ -185,8 +187,19 @@ function tarjeta(o, modo) {
       const r = await accion('entregar', o, { cobrado });
       if (r) avisar(r.cobrado ? `Entregado · cobraste ${money(r.cobrado)}` : 'Entregado');
     });
-    fila.append(dev, ent);
-    t.append(fila);
+    if (!o.pagado) {
+      const cob = el('button', 'btn rp-btn', '💵 Cobrar');
+      cob.type = 'button';
+      cob.addEventListener('click', () => abrirCobro(o));
+      fila.classList.add('mitad');
+      fila.append(dev, cob);
+      t.append(fila);
+      ent.classList.add('rp-entregar');
+      t.append(ent);
+    } else {
+      fila.append(dev, ent);
+      t.append(fila);
+    }
   }
   return t;
 }
@@ -205,8 +218,268 @@ function pintar() {
     lista.append(el('p', 'rp-vacio', vacio + (pestana === 'listos' && datos.ayuda_vacio ? ' ' + datos.ayuda_vacio : '')));
   }
   for (const o of grupo) lista.append(tarjeta(o, pestana));
+  pintarCaja();
   $('pie-efectivo').textContent = money(datos.efectivo);
   $('pie-entregados').textContent = datos.entregados.length;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Caja del repartidor y cobro (mismas reglas que Caja)               */
+/* ------------------------------------------------------------------ */
+const METODOS = [['efectivo', '💵 Efectivo'], ['tarjeta', '💳 Tarjeta'], ['transferencia', '📲 Transferencia']];
+const redondear = (n) => Math.round(n * 100) / 100;
+let turnoInfo = null;
+
+async function cargarTurno() {
+  try { turnoInfo = await pedir(API + 'caja-turno.php'); } catch { turnoInfo = null; }
+}
+
+function pintarCaja() {
+  const b = $('rp-caja');
+  if (!turnoInfo || !turnoInfo.cfg || !turnoInfo.cfg.turnos) { b.hidden = true; return; }
+  const m = turnoInfo.mio;
+  b.hidden = false;
+  b.classList.toggle('abierta', !!m);
+  b.replaceChildren();
+  const botones = el('div', 'rp-caja-botones');
+  const boton = (txt, clic, principal) => { const x = el('button', 'btn' + (principal ? ' principal' : ''), txt); x.type = 'button'; x.addEventListener('click', clic); botones.append(x); };
+  if (m) {
+    b.append(el('span', '', `🟢 Caja abierta desde ${m.abierto_en.slice(11)} · fondo ${money(m.fondo)}`));
+    boton('Movimiento', () => movimientoUI(m));
+    boton('Cerrar caja', () => cerrarTurnoUI(m), true);
+  } else {
+    b.append(el('span', '', '⚪ Tu caja está cerrada'));
+    boton('Abrir caja', () => abrirTurnoUI(), true);
+  }
+  b.append(botones);
+}
+
+function campoTurno(texto, tipo, attrs = {}) {
+  const f = el('label', '', texto);
+  const i = el('input'); i.type = tipo;
+  for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v);
+  f.append(i);
+  return { fila: f, input: i };
+}
+let accionTurno = null;
+function dialogoTurno(titulo, nodos, textoOk, enviar) {
+  $('tn-titulo').textContent = titulo;
+  $('tn-cuerpo').replaceChildren(...nodos);
+  $('tn-error').textContent = '';
+  $('tn-ok').textContent = textoOk;
+  $('tn-ok').disabled = false;
+  $('tn-cancelar').hidden = false;
+  accionTurno = enviar;
+  if (!$('dlg-turno').open) $('dlg-turno').showModal();
+}
+$('tn-cancelar').addEventListener('click', () => $('dlg-turno').close());
+$('form-turno').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (!accionTurno) return;
+  $('tn-ok').disabled = true;
+  $('tn-error').textContent = '';
+  try {
+    const cerrar = await accionTurno();
+    if (cerrar !== false) $('dlg-turno').close();
+  } catch (err) { $('tn-error').textContent = err.message; }
+  $('tn-ok').disabled = false;
+});
+
+function abrirTurnoUI(despues) {
+  const fondo = campoTurno('Fondo inicial: efectivo con el que sales (déjalo en 0 si no llevas)', 'number', { min: 0, step: 1, inputmode: 'decimal', placeholder: '0' });
+  dialogoTurno('Abrir caja', [el('p', 'ayuda', 'Aquí se anota el efectivo que cobras en la calle. Al cerrar lo entregas a la caja principal.'), fondo.fila], 'Abrir caja', async () => {
+    await enviarJson(API + 'caja-turno.php', { accion: 'abrir', fondo: fondo.input.value === '' ? 0 : Number(fondo.input.value) });
+    avisar('Caja abierta ✓');
+    await cargar();
+    if (despues) despues();
+  });
+}
+
+function movimientoUI(turno) {
+  const tipo = el('select');
+  for (const [v, t] of [['salida', 'Salida: pagué algo con este efectivo (gasolina…)'], ['entrada', 'Entrada: agregué efectivo']]) { const o = el('option', '', t); o.value = v; tipo.append(o); }
+  const f = el('label', '', 'Tipo de movimiento'); f.append(tipo);
+  const monto = campoTurno('Monto', 'number', { min: 0.01, step: 0.01, inputmode: 'decimal' });
+  const motivo = campoTurno('Motivo (ej. gasolina)', 'text', { maxlength: 120 });
+  dialogoTurno('Movimiento de efectivo', [f, monto.fila, motivo.fila], 'Registrar', async () => {
+    await enviarJson(API + 'caja-turno.php', { accion: 'movimiento', tipo: tipo.value, monto: Number(monto.input.value), motivo: motivo.input.value.trim(), turno_id: turno.id });
+    avisar('Movimiento registrado ✓');
+    await cargar();
+  });
+}
+
+function cerrarTurnoUI(turno) {
+  const cf = turnoInfo.cfg;
+  const contado = campoTurno(cf.ciego ? 'Efectivo que traes (cuéntalo y escribe el total)' : 'Efectivo contado', 'number', { min: 0, step: 0.5, inputmode: 'decimal', placeholder: '0' });
+  const nota = campoTurno('Nota (opcional)', 'text', { maxlength: 200 });
+  const nodos = [el('p', 'ayuda', 'Lo que cuentes se entrega a la caja principal.'), contado.fila, nota.fila];
+  if (!cf.ciego && turno.esperado !== null) nodos.unshift(el('p', 'ayuda', `Debería haber ${money(turno.esperado)}.`));
+  dialogoTurno('Cerrar caja', nodos, 'Cerrar caja', async () => {
+    if (contado.input.value === '') throw new Error('Escribe cuánto efectivo traes (0 si no traes).');
+    const r = await enviarJson(API + 'caja-turno.php', { accion: 'cerrar', contado: Number(contado.input.value), nota: nota.input.value.trim(), turno_id: turno.id });
+    const x = r.resultado;
+    const cls = Math.abs(x.diferencia) < 0.005 ? 'ok' : 'alerta';
+    const tile = (t, v, c = '') => { const d = el('div', 'tile ' + c); d.append(el('small', '', t), el('strong', '', v)); return d; };
+    const res = el('div', 'tiles');
+    res.append(tile('Esperado', money(x.esperado)), tile('Contado', money(x.contado)), tile(x.diferencia < -0.004 ? 'Faltante' : x.diferencia > 0.004 ? 'Sobrante' : 'Diferencia', money(Math.abs(x.diferencia)), cls));
+    const nodosRes = [res];
+    if (x.entrega_a_caja_principal) nodosRes.push(el('p', 'ayuda', '✓ Entregado a la caja principal.'));
+    if (x.entrega_pendiente) nodosRes.push(el('p', 'ayuda', 'No hay caja principal abierta: entrega el efectivo en Caja cuando la abran.'));
+    $('tn-titulo').textContent = 'Caja cerrada ✓';
+    $('tn-cuerpo').replaceChildren(...nodosRes);
+    $('tn-ok').textContent = 'Listo';
+    $('tn-cancelar').hidden = true;
+    accionTurno = async () => true;
+    await cargar();
+    return false;
+  });
+}
+
+/* ---- Cobro ---- */
+let cobro = null;
+const cfgCaja = () => (turnoInfo && turnoInfo.cfg) || {};
+const todasTerminales = () => (turnoInfo && turnoInfo.terminales) || [];
+const terminalesManuales = () => todasTerminales().filter((t) => t.tipo !== 'conectada');
+const terminalElegida = () => (cobro.metodo === 'tarjeta' ? terminalesManuales().find((t) => t.id === cobro.terminal) || null : null);
+const comisionVigente = () => { const t = terminalElegida(); return (t && t.comision) || { activa: false, fija: 0, pct: 0 }; };
+const propinaOn = () => !!turnoInfo && cfgCaja().propina !== false;
+const propinaPcts = () => { const l = cfgCaja().propina_pct; return Array.isArray(l) && l.length ? l : [5, 10, 15]; };
+const dividiendo = () => $('cb-parte').open;
+function montoActual() {
+  const saldo = cobro.orden.saldo;
+  const v = parseFloat($('cb-monto').value);
+  return dividiendo() && Number.isFinite(v) && v > 0 ? Math.min(redondear(v), saldo) : saldo;
+}
+function propinaActual() {
+  if (!propinaOn()) return 0;
+  const p = cobro.prop;
+  if (typeof p.sel === 'number') return redondear(montoActual() * p.sel / 100);
+  if (p.sel !== 'otra') return 0;
+  const v = parseFloat($('cb-propina').value);
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  return p.tipo === 'pct' ? redondear(montoActual() * v / 100) : redondear(v);
+}
+function refPedida() {
+  const modo = cfgCaja().ref_tarjeta || 'no';
+  return cobro.metodo === 'tarjeta' && modo !== 'no' ? modo : 'no';
+}
+
+function abrirCobro(o) {
+  cobro = { orden: o, metodo: ['efectivo', 'tarjeta', 'transferencia'].includes(o.pago_previsto) ? o.pago_previsto : 'efectivo', enviando: false, prop: { sel: 'no', tipo: 'pesos' }, terminal: null };
+  $('cb-titulo').textContent = `${o.cliente} · ${o.pedido}`;
+  $('cb-saldo').textContent = money(o.saldo);
+  $('cb-monto').value = ''; $('cb-monto').max = String(o.saldo);
+  $('cb-parte').open = false;
+  $('cb-propina').value = ''; $('cb-recibido').value = ''; $('cb-ref').value = '';
+  $('cb-error').textContent = '';
+  $('cb-confirmar').disabled = false;
+  pintarOpciones();
+  recalcular();
+  $('dlg-cobro').showModal();
+}
+
+function pintarTerminales() {
+  const lista = terminalesManuales();
+  if (cobro.terminal === null) { const s = lista.find((x) => x.sugerida) || (lista.length === 1 ? lista[0] : null); cobro.terminal = s ? s.id : null; }
+  const ver = cobro.metodo === 'tarjeta' && lista.length > 0;
+  $('cb-terminal-grupo').hidden = !ver;
+  const c = $('cb-terminales'); c.replaceChildren();
+  if (!ver) return;
+  const sel = el('select', 'cb-sel-terminal'); sel.setAttribute('aria-label', 'Terminal');
+  for (const t of lista) { const op = el('option', '', t.nombre + (t.sugerida ? ' · por defecto' : '')); op.value = String(t.id); sel.append(op); }
+  if (cobro.terminal === null) { const op = el('option', '', 'Elige la terminal'); op.value = ''; sel.prepend(op); sel.value = ''; } else sel.value = String(cobro.terminal);
+  sel.addEventListener('change', () => { cobro.terminal = sel.value === '' ? null : Number(sel.value); recalcular(); });
+  c.append(sel);
+}
+
+function pintarOpciones() {
+  const m = $('cb-metodos'); m.replaceChildren();
+  for (const [v, txt] of METODOS) {
+    const b = el('button', 'btn', txt); b.type = 'button';
+    b.setAttribute('aria-pressed', String(cobro.metodo === v));
+    b.addEventListener('click', () => { cobro.metodo = v; pintarOpciones(); recalcular(); });
+    m.append(b);
+  }
+  $('cb-efectivo').hidden = cobro.metodo !== 'efectivo';
+  pintarTerminales();
+  $('cb-ref-grupo').hidden = refPedida() === 'no';
+}
+
+function pintarPropina() {
+  $('cb-propina-grupo').hidden = !propinaOn();
+  if (!propinaOn()) return;
+  const p = cobro.prop, base = montoActual();
+  const chips = $('cb-prop-chips'); chips.replaceChildren();
+  const boton = (txt, activo, alClic) => { const b = el('button', 'btn', txt); b.type = 'button'; b.setAttribute('aria-pressed', activo ? 'true' : 'false'); b.addEventListener('click', alClic); chips.append(b); };
+  const elegir = (sel) => { p.sel = sel; if (sel !== 'otra') $('cb-propina').value = ''; recalcular(); if (sel === 'otra') $('cb-propina').focus(); };
+  boton('Sin propina', p.sel === 'no', () => elegir('no'));
+  for (const n of propinaPcts()) boton(`${n}% · ${money(redondear(base * n / 100))}`, p.sel === n, () => elegir(n));
+  boton('Otra', p.sel === 'otra', () => elegir('otra'));
+  $('cb-prop-otra').hidden = p.sel !== 'otra';
+  const tipo = $('cb-prop-tipo'); tipo.replaceChildren();
+  for (const [v, tx] of [['pesos', '$ Pesos'], ['pct', '% Porcentaje']]) {
+    const b = el('button', 'btn', tx); b.type = 'button'; b.setAttribute('aria-pressed', p.tipo === v ? 'true' : 'false');
+    b.addEventListener('click', () => { p.tipo = v; recalcular(); });
+    tipo.append(b);
+  }
+  $('cb-propina').placeholder = p.tipo === 'pct' ? 'Ej. 12' : 'Ej. 20';
+}
+
+function recalcular() {
+  pintarPropina();
+  const cv = comisionVigente();
+  const comision = cobro.metodo === 'tarjeta' ? comisionTarjeta(montoActual(), cv) : 0;
+  $('cb-comision').hidden = cobro.metodo !== 'tarjeta' || !cv.activa;
+  $('cb-comision-detalle').textContent = `(${cv.fija > 0 ? '$' + cv.fija + (cv.pct > 0 ? ' + ' : '') : ''}${cv.pct > 0 ? cv.pct + '%' : ''})`;
+  $('cb-comision-monto').textContent = '+' + money(comision);
+  const total = montoActual() + propinaActual() + comision;
+  $('cb-total').textContent = money(total);
+  $('cb-confirmar').textContent = `Cobrar ${money(total)}`;
+  const rec = parseFloat($('cb-recibido').value);
+  const cambio = $('cb-cambio');
+  if (cobro.metodo === 'efectivo' && Number.isFinite(rec) && rec > 0) {
+    const dif = redondear(rec - total);
+    cambio.className = 'cb-cambio' + (dif < 0 ? ' falta' : '');
+    cambio.textContent = dif < 0 ? `Faltan ${money(-dif)}` : `Cambio: ${money(dif)}`;
+  } else cambio.textContent = '';
+}
+$('cb-monto').addEventListener('input', recalcular);
+$('cb-parte').addEventListener('toggle', recalcular);
+$('cb-propina').addEventListener('input', recalcular);
+$('cb-recibido').addEventListener('input', recalcular);
+$('cb-cancelar').addEventListener('click', () => $('dlg-cobro').close());
+
+$('form-cobro').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (!cobro || cobro.enviando) return;
+  const fallar = (txt) => { $('cb-error').textContent = txt; $('cb-confirmar').disabled = false; cobro.enviando = false; };
+  cobro.enviando = true;
+  $('cb-confirmar').disabled = true;
+  $('cb-error').textContent = '';
+  try {
+    const carga = { accion: 'cobrar', orden_id: cobro.orden.id, metodo: cobro.metodo, propina: propinaActual() };
+    if (cobro.metodo === 'tarjeta') {
+      const man = terminalesManuales();
+      if (todasTerminales().length > 0 && man.length === 0) return fallar('Las terminales conectadas se usan desde Caja. Elige otro método o cobra en Caja.');
+      if (man.length > 0) { if (!cobro.terminal) return fallar('Elige la terminal con la que se cobró.'); carga.terminal_id = cobro.terminal; }
+    }
+    const modoRef = refPedida();
+    if (modoRef !== 'no') {
+      const r = $('cb-ref').value.trim();
+      if (r === '' && modoRef === 'obligatorio') return fallar('Captura los últimos dígitos de la transacción (los que muestra la terminal).');
+      if (r !== '' && !/^\d{4,6}$/.test(r)) return fallar('Los últimos dígitos son de 4 a 6 números.');
+      if (r !== '') carga.ref_tarjeta = r;
+    }
+    if (dividiendo() && $('cb-monto').value !== '') carga.monto = montoActual();
+    const r = await enviarJson(API + 'reparto.php', carga);
+    $('dlg-cobro').close();
+    avisar(r.pagado ? 'Pedido pagado ✓' : `Pago registrado. Faltan ${money(r.saldo)}.`);
+    await cargar();
+  } catch (err) {
+    fallar(err.message);
+    if (err.codigo === 'turno_requerido') { const ord = cobro.orden; await cargar(); $('dlg-cobro').close(); abrirTurnoUI(() => abrirCobro(ord)); return; }
+    if (err.estado === 409) cargar();
+  }
+});
 
 iniciar();

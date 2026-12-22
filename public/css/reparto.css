@@ -33,3 +33,15 @@ body { background: var(--color-fondo, #f3f7f4); }
 .rp-fila-btn { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 .rp-pie { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; background: #fff; border-top: .5px solid #d9e3dc; font-size: .8rem; color: #5b6b62; }
 .rp-pie b { color: #1d2b24; font-weight: 600; margin-left: 4px; }
+
+/* Caja del repartidor y cobro */
+.rp-caja { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 10px; padding: 8px 12px; background: #fff; border: .5px solid #d9e3dc; border-radius: 12px; font-size: .85rem; color: #1d2b24; }
+.rp-caja.abierta { background: #e6efe9; border-color: #bcd6c6; }
+.rp-caja-botones { display: flex; gap: 6px; }
+.rp-caja .btn { min-height: 38px; padding: 4px 12px; }
+.rp-dlg { width: min(460px, 96vw); }
+.rp-dlg .cb-opciones .btn[aria-pressed="true"] { background: #0a6b4e; border-color: #0a6b4e; color: #fff; }
+.rp-dlg .cb-total strong { color: #0a6b4e; }
+.rp-dlg .cb-opciones .btn { min-height: 48px; }
+.rp-entregar { margin-top: 8px; }
+.rp-fila-btn.mitad { grid-template-columns: 1fr 1fr; }

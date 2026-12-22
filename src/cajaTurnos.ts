@@ -20,7 +20,8 @@ type Fila = Record<string, unknown>;
 /** El turno de esta persona en esta sucursal (null si no tiene abierto). */
 export async function turnoAbierto(c: Cx, cfg: CajaCfg, u: Quien): Promise<Fila | null> {
   const base = "SELECT * FROM caja_turnos WHERE negocio_id = ? AND sucursal_id = ? AND estado = 'abierto'";
-  const propio = cfg.modo === 'cajas' || (cfg.modo === 'personal' && u.rol === 'mesero');
+  // El repartidor siempre lleva su propia caja (personal): el efectivo que cobra en la calle se entrega a la caja principal al cerrar
+  const propio = cfg.modo === 'cajas' || (cfg.modo === 'personal' && u.rol === 'mesero') || u.rol === 'repartidor';
   const r = propio
     ? await c.filas(`${base} AND usuario_id = ? AND tipo IN ('caja','personal') ORDER BY id LIMIT 1`, [c.nid, c.sid, u.id])
     : await c.filas(`${base} AND tipo = 'general' ORDER BY id LIMIT 1`, [c.nid, c.sid]);
@@ -42,7 +43,7 @@ export async function abrirTurno(c: Cx, cfg: CajaCfg, u: Quien, fondo: number, c
   if (await turnoAbierto(c, cfg, u)) throw fallo('Ya hay un turno abierto.', 409);
   let tipo: 'general' | 'personal' | 'caja' = 'general';
   let caja: number | null = null;
-  if (cfg.modo === 'cajas') {
+  if (cfg.modo === 'cajas' && u.rol !== 'repartidor') {
     const f = (await c.filas('SELECT id, nombre FROM caja_cajas WHERE id = ? AND negocio_id = ? AND sucursal_id = ? AND activa = 1', [cajaId ?? 0, c.nid, c.sid]))[0];
     if (!f) {
       const hay = (await c.filas('SELECT id FROM caja_cajas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 LIMIT 1', [c.nid, c.sid])).length > 0;
@@ -51,7 +52,7 @@ export async function abrirTurno(c: Cx, cfg: CajaCfg, u: Quien, fondo: number, c
     if ((await c.filas("SELECT id FROM caja_turnos WHERE caja_id = ? AND estado = 'abierto'", [f['id']])).length > 0) throw fallo(`${String(f['nombre'])} ya tiene un turno abierto.`, 409);
     tipo = 'caja';
     caja = Number(f['id']);
-  } else if (cfg.modo === 'personal' && u.rol === 'mesero') tipo = 'personal';
+  } else if (u.rol === 'repartidor' || (cfg.modo === 'personal' && u.rol === 'mesero')) tipo = 'personal';
   const ins = await c.ejecutar('INSERT INTO caja_turnos (negocio_id, sucursal_id, tipo, caja_id, usuario_id, fondo_inicial) VALUES (?, ?, ?, ?, ?, ?)', [c.nid, c.sid, tipo, caja, u.id, fondo.toFixed(2)]);
   return ins.insertId;
 }

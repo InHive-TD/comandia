@@ -44,7 +44,7 @@ export async function rutasCajaTurno(app: FastifyInstance): Promise<void> {
     method: ['GET', 'POST'],
     url: '/caja-turno',
     handler: async (req) => {
-      const u = await requerirRol(req, 'caja', 'admin', 'gerente', 'mesero');
+      const u = await requerirRol(req, 'caja', 'admin', 'gerente', 'mesero', 'repartidor');
       const c = contexto(req);
       const cfg = await cajaDe(c.nid, c.sid);
       const puedeCobrar = u.rol !== 'mesero' || cfg.mesero_cobra;

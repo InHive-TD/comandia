@@ -17,8 +17,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css">
   <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/caja.css">
   <link rel="stylesheet" href="../css/acceso.css">
-  <link rel="stylesheet" href="../css/reparto.css?v=202612221539">
+  <link rel="stylesheet" href="../css/reparto.css?v=202612221552">
   <link rel="stylesheet" href="../api/tema.php">
 </head>
 <body>
@@ -53,6 +54,7 @@
     </section>
 
     <section id="vista-reparto" hidden>
+      <div id="rp-caja" class="rp-caja" hidden></div>
       <div class="rp-tabs" role="tablist">
         <button class="rp-tab" type="button" data-tab="listos" aria-pressed="true">Listos <b id="n-listos">0</b></button>
         <button class="rp-tab" type="button" data-tab="camino" aria-pressed="false">En camino <b id="n-camino">0</b></button>
@@ -67,6 +69,66 @@
     <span>Entregados hoy <b id="pie-entregados">0</b></span>
   </footer>
 
+  <dialog id="dlg-cobro" class="rp-dlg">
+    <form id="form-cobro" class="formulario dialogo" novalidate>
+      <h2 id="cb-titulo"></h2>
+      <div class="cb-saldo"><span>Cuenta por pagar</span><strong id="cb-saldo"></strong></div>
+      <fieldset class="cb-grupo">
+        <legend>¿Cómo paga?</legend>
+        <div id="cb-metodos" class="cb-opciones"></div>
+      </fieldset>
+      <fieldset id="cb-terminal-grupo" class="cb-grupo" hidden>
+        <legend>Terminal</legend>
+        <div id="cb-terminales"></div>
+      </fieldset>
+      <fieldset id="cb-ref-grupo" class="cb-grupo" hidden>
+        <legend>Transacción con tarjeta</legend>
+        <label><span class="cb-et">Últimos dígitos de la transacción <span class="tip" tabindex="0" data-tip="Los últimos números del folio o autorización que muestra la terminal al aprobar el cobro.">i</span></span>
+          <input id="cb-ref" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Ej. 4821">
+        </label>
+      </fieldset>
+      <fieldset id="cb-propina-grupo" class="cb-grupo">
+        <legend>Propina</legend>
+        <div id="cb-prop-chips" class="cb-opciones"></div>
+        <div id="cb-prop-otra" class="cb-prop-otra" hidden>
+          <div id="cb-prop-tipo" class="cb-opciones cb-mini" role="group" aria-label="Tipo de propina"></div>
+          <input id="cb-propina" type="number" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="Propina">
+        </div>
+      </fieldset>
+      <details id="cb-parte" class="cb-parte">
+        <summary>Pagar solo una parte</summary>
+        <label id="cb-monto-fila">Monto que se paga ahora
+          <input id="cb-monto" type="number" inputmode="decimal" min="0.01" step="0.01">
+        </label>
+      </details>
+      <div id="cb-efectivo" class="cb-efectivo" hidden>
+        <label>Recibido en efectivo
+          <input id="cb-recibido" type="number" inputmode="decimal" min="0" step="1" placeholder="0">
+        </label>
+        <div id="cb-cambio" class="cb-cambio"></div>
+      </div>
+      <div id="cb-comision" class="cb-comision" hidden><span>Comisión por pagar con tarjeta <small id="cb-comision-detalle"></small></span><strong id="cb-comision-monto"></strong></div>
+      <div class="cb-total"><span>Total a cobrar</span><strong id="cb-total"></strong></div>
+      <p id="cb-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo">
+        <button id="cb-cancelar" class="btn" type="button">Cancelar</button>
+        <button id="cb-confirmar" class="btn principal grande" type="submit">Cobrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-turno" class="rp-dlg">
+    <form id="form-turno" class="formulario dialogo" novalidate>
+      <h2 id="tn-titulo"></h2>
+      <div id="tn-cuerpo" class="formulario"></div>
+      <p id="tn-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo">
+        <button id="tn-cancelar" class="btn" type="button">Cancelar</button>
+        <button id="tn-ok" class="btn principal" type="submit">Aceptar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden>
     <span id="toast-texto"></span>
   </div>
@@ -74,6 +136,6 @@
   <script src="../js/comun.js"></script>
   <script src="../js/login.js"></script>
   <script src="../js/eventos.js"></script>
-  <script src="../js/reparto.js?v=202612221539"></script>
+  <script src="../js/reparto.js?v=202612221552"></script>
 </body>
 </html>

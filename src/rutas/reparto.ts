@@ -15,7 +15,9 @@ import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol } from '../auth.js';
 import { ejecutar } from '../db.js';
 import { fallo } from '../errores.js';
-import { actualizarPagado, cerrarOrden, contexto, enTransaccion, montoPagado, redondear, textoTurno } from '../ordenes.js';
+import { cerrarOrden, contexto, enTransaccion, montoPagado, redondear, textoTurno } from '../ordenes.js';
+import { cajaDe } from '../cajaCfg.js';
+import { registrarCobro } from './caja.js';
 import { armarMensaje, limpiarCfg, repartoCfg, repartoEn, SQL_ES_REPARTIDOR } from '../reparto.js';
 import { permisosDe } from '../permisos.js';
 import { sucursalesActivas } from '../negocio.js';
@@ -27,6 +29,7 @@ const SELECT_ORDEN = `SELECT o.id, o.fecha_turno, o.turno, o.nombre_cliente, o.t
        TIMESTAMPDIFF(MINUTE, o.reparto_salida_en, NOW()) AS salio_hace,
        DATE_FORMAT(o.reparto_aviso_en, '%H:%i') AS aviso,
        DATE_FORMAT(o.reparto_entrega_en, '%H:%i') AS entregado_a,
+       o.pago_previsto,
        COALESCE((SELECT SUM(i.cantidad) FROM orden_items i WHERE i.orden_id = o.id), 0) AS piezas,
        COALESCE((SELECT SUM(p.monto) FROM pagos p WHERE p.orden_id = o.id AND p.anulado = 0), 0) AS abonado
   FROM ordenes o`;
@@ -84,23 +87,22 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
           await ejecutar('UPDATE ordenes SET repartidor_id = NULL, reparto_salida_en = NULL, reparto_aviso_en = NULL WHERE id = ? AND negocio_id = ?', [ordenId, c.nid]);
           return { ok: true };
         }
+        if (accion === 'cobrar') {
+          if (!salio) throw fallo('Primero toma el pedido.', 409);
+          if (o['estado'] !== 'lista') throw fallo('Ese pedido ya no está en reparto.', 409);
+          const r = await registrarCobro(c, yo, await cajaDe(c.nid, c.sid), { ...d, orden_id: ordenId });
+          return { ok: true, pagado: r.pagado, saldo: r.saldo };
+        }
         if (accion === 'entregar') {
           if (!salio) throw fallo('Primero toma el pedido.', 409);
           if (o['estado'] !== 'lista') throw fallo('Ese pedido ya no está en reparto.', 409);
-          await cerrarOrden(c, ordenId);   // marca entregado y guarda el tiempo de entrega (igual que Cocina)
           let cobrado = 0;
-          await enTransaccion(c, async (t) => {
-            await t.ejecutar('UPDATE ordenes SET reparto_entrega_en = NOW() WHERE id = ? AND negocio_id = ?', [ordenId, t.nid]);
-            if (d['cobrado'] === true) {
-              const tot = (await t.filas('SELECT total FROM ordenes WHERE id = ? AND negocio_id = ? FOR UPDATE', [ordenId, t.nid]))[0];
-              const saldo = redondear(Number(tot?.['total'] ?? 0) - (await montoPagado(t, ordenId)));
-              if (saldo > 0.004) {
-                await t.ejecutar("INSERT INTO pagos (negocio_id, sucursal_id, orden_id, monto, propina, comision, metodo, creado_por) VALUES (?, ?, ?, ?, 0, 0, 'efectivo', ?)", [t.nid, c.sid, ordenId, saldo.toFixed(2), yo.id]);
-                cobrado = saldo;
-                await actualizarPagado(t, ordenId);
-              }
-            }
-          });
+          if (d['cobrado'] === true) {   // cobra el saldo en efectivo con las mismas reglas de Caja (turno del repartidor); si falla, no se entrega
+            const saldo = redondear(Number(o['total']) - (await montoPagado(c, ordenId)));
+            if (saldo > 0.004) { await registrarCobro(c, yo, await cajaDe(c.nid, c.sid), { orden_id: ordenId, metodo: 'efectivo' }); cobrado = saldo; }
+          }
+          await cerrarOrden(c, ordenId);   // marca entregado y guarda el tiempo de entrega (igual que Cocina)
+          await ejecutar('UPDATE ordenes SET reparto_entrega_en = NOW() WHERE id = ? AND negocio_id = ?', [ordenId, c.nid]);
           return { ok: true, cobrado };
         }
         throw fallo('Acción no válida.');
@@ -116,7 +118,7 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
         const mensaje = armarMensaje(cfg.mensaje, { cliente: String(f['nombre_cliente']), repartidor: yo.nombre, negocio: nombreNegocio, pedido: `#${String(pedido).slice(-3)}` });
         return {
           id: Number(f['id']), pedido: `#${String(pedido).slice(-3)}`, cliente: f['nombre_cliente'], telefono: tel, direccion: f['direccion'] ?? '', lat: f['dom_lat'] === null ? null : Number(f['dom_lat']), lng: f['dom_lng'] === null ? null : Number(f['dom_lng']), referencias: f['referencias'] ?? '',
-          total: Number(f['total']), saldo: saldo > 0.004 ? saldo : 0, pagado: saldo <= 0.004, piezas: Number(f['piezas']), notas: f['notas'] ?? '', hora: f['hora'],
+          pago_previsto: f['pago_previsto'] ?? null, total: Number(f['total']), saldo: saldo > 0.004 ? saldo : 0, pagado: saldo <= 0.004, piezas: Number(f['piezas']), notas: f['notas'] ?? '', hora: f['hora'],
           salio_hace: f['salio_hace'] === null ? null : Number(f['salio_hace']), aviso: f['aviso'] ?? null, entregado_a: f['entregado_a'] ?? null,
           asignado: f['repartidor_id'] !== null && Number(f['repartidor_id']) === yo.id,
           wa: wa ? `https://wa.me/${wa}?text=${encodeURIComponent(mensaje)}` : null,
