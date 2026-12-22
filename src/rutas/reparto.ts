@@ -187,7 +187,7 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
         await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'reparto_cfg', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", [nid, JSON.stringify(cfg)]);
         if (Array.isArray(d['repartidores'])) {
           const quieren = new Set((d['repartidores'] as unknown[]).map((x) => Math.trunc(Number(x))));
-          const gente = await filas("SELECT id FROM usuarios WHERE negocio_id = ? AND rol NOT IN ('admin','repartidor')", [nid]);
+          const gente = await filas("SELECT id FROM usuarios WHERE negocio_id = ? AND rol NOT IN ('admin','gerente','repartidor')", [nid]);
           for (const u of gente) {
             const id = Number(u['id']);
             await ejecutar("DELETE FROM usuario_permisos WHERE usuario_id = ? AND permiso = 'reparto'", [id]);
@@ -199,14 +199,14 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
       }
       const gente = await filas(
         `SELECT u.id, u.nombre, u.rol, u.sucursal_id, (SELECT COUNT(*) FROM usuario_permisos pr WHERE pr.usuario_id = u.id AND pr.permiso = 'reparto') AS reparte
-           FROM usuarios u WHERE u.negocio_id = ? AND u.activo = 1 AND u.rol <> 'admin' ORDER BY u.nombre`, [nid]);
+           FROM usuarios u WHERE u.negocio_id = ? AND u.activo = 1 ORDER BY u.nombre`, [nid]);
       const extras = await filas('SELECT usuario_id, sucursal_id FROM usuario_sucursales WHERE negocio_id = ?', [nid]);
       const sucDe = (id: number, base: unknown): number[] => [...new Set([...(base === null ? [] : [Number(base)]), ...extras.filter((x) => Number(x['usuario_id']) === id).map((x) => Number(x['sucursal_id']))])];
       return {
         ok: true,
         cfg: await repartoCfg(nid),
         sucursales: activas.map((s) => ({ id: s.id, nombre: s.nombre })),
-        personal: gente.map((u) => ({ id: Number(u['id']), nombre: u['nombre'], rol: u['rol'], sucursales: sucDe(Number(u['id']), u['sucursal_id']), reparte: Number(u['reparte']) > 0 || u['rol'] === 'repartidor', por_rol: u['rol'] === 'repartidor' })),
+        personal: gente.map((u) => ({ id: Number(u['id']), nombre: u['nombre'], rol: u['rol'], sucursales: sucDe(Number(u['id']), u['sucursal_id']), reparte: Number(u['reparte']) > 0 || ['admin', 'gerente', 'repartidor'].includes(String(u['rol'])), por_rol: ['admin', 'gerente', 'repartidor'].includes(String(u['rol'])) })),
       };
     },
   });

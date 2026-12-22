@@ -2416,7 +2416,7 @@ $('tp-cerrar').addEventListener('click', () => dlgTomaPedidos.close());
 /* ---- Ajustes de Repartidor (solo el dueño): en qué sucursales hay reparto, quiénes reparten, quién asigna y mensaje ---- */
 const dlgReparto = $('dlg-reparto-ajustes');
 let repOrig = null, repDatos = null, repSuc = new Set(), repGente = new Set();
-const REP_ROL = { gerente: 'Gerente', caja: 'Caja', mesero: 'Mesero', taquero: 'Cocina', repartidor: 'Repartidor' };
+const REP_ROL = { admin: 'Administrador', gerente: 'Gerente', caja: 'Caja', mesero: 'Mesero', taquero: 'Cocina', repartidor: 'Repartidor' };
 const repLeer = () => ({ activo: $('rep-activo').checked, sucursales: [...repSuc].sort((a, b) => a - b), repartidores: [...repGente].sort((a, b) => a - b), asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim() });
 const repSucio = () => repOrig !== null && JSON.stringify(repLeer()) !== JSON.stringify(repOrig);
 function repPintarArboles() {
@@ -2445,12 +2445,11 @@ function repPintarGente() {
   const d = repDatos, nomSuc = new Map(d.sucursales.map((x) => [x.id, x.nombre]));
   const porRol = new Map();
   for (const u of d.personal) { if (!porRol.has(u.rol)) porRol.set(u.rol, []); porRol.get(u.rol).push(u); }
-  const orden = ['gerente', 'caja', 'mesero', 'taquero', 'repartidor'].filter((r) => porRol.has(r));
+  const orden = ['admin', 'gerente', 'caja', 'mesero', 'taquero', 'repartidor'].filter((r) => porRol.has(r));
   const grupos = orden.map((r) => ({
     id: r, nombre: REP_ROL[r] || r, hijos: porRol.get(r).map((u) => {
-      const sin = !u.sucursales.some((s) => repSuc.has(s));
       return { id: u.id, nombre: u.nombre, nota: u.sucursales.map((s) => nomSuc.get(s)).filter(Boolean).join(', '), marcado: u.por_rol || repGente.has(u.id), disabled: u.por_rol,
-        razon: u.por_rol ? 'Su puesto es Repartidor: ya reparte.' : sin ? '' : '' };
+        razon: u.por_rol ? (u.rol === 'repartidor' ? 'Su puesto es Repartidor: ya reparte.' : 'Ya tiene acceso a todas las pantallas por su puesto.') : '' };
     }),
   }));
   const a = arbolSel({
