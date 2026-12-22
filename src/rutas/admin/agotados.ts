@@ -39,7 +39,7 @@ export async function rutasAdminAgotados(app: FastifyInstance): Promise<void> {
     )).map((f) => ({ id: Number(f['id']), nombre: String(f['nombre']), categoria: String(f['categoria']), agotado: Number(f['agotado']) === 1 }));
     const ahora = String((await filas("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS f"))[0]?.['f']);
     const combos = (await combosVigentes(c, sid, '', ahora)).map((k) => ({
-      id: k.id, nombre: k.nombre, agotado: Boolean(k.agotado), directo: Boolean(k.sucursales.find((x) => x.sucursal_id === sid)?.agotado), motivo: k.motivo ?? null,
+      id: k.id, nombre: k.nombre, espacios: k.espacios.map((e) => ({ nombre: e.nombre, productos: e.opciones.map((o) => o.producto_id) })), agotado: Boolean(k.agotado), directo: Boolean(k.sucursales.find((x) => x.sucursal_id === sid)?.agotado), motivo: k.motivo ?? null,
     }));
     const hoy = await filas(
       `SELECT g.id, g.tipo, g.item_id, g.nombre, g.estado, g.causa, g.insumos, g.reactivado_en,

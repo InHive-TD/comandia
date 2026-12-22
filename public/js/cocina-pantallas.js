@@ -79,6 +79,83 @@
         });
         m.append(cab, opI, zona, opP, pie); document.body.append(m); m.showModal(); actualiza();
       };
+      /* Ventanita al agotar un combo: un platillo suyo (completo) o insumos de sus platillos, o el combo completo. */
+      const modalCombo = (k) => {
+        const m = document.createElement('dialog'); m.className = 'dlg-agotar';
+        const cab = h('div', 'ga-cab'); const tt = h('div', ''); tt.append(h('h3', '', 'Agotar'), h('small', '', k.nombre + ' · hoy'));
+        const cierra = h('button', 'ga-x', '×'); cierra.type = 'button'; cierra.setAttribute('aria-label', 'Cerrar'); cab.append(tt, cierra);
+        const tip = (t) => { const i = h('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = t; return i; };
+        // Platillos distintos del combo (de todos sus espacios), con los insumos de su receta que aún no están agotados
+        const porId = new Map(r.productos.map((p) => [p.id, p]));
+        const vistos = new Set(), platillos = [];
+        for (const e of k.espacios || []) for (const pid of e.productos) {
+          const p = porId.get(pid); if (!p || vistos.has(pid)) continue; vistos.add(pid);
+          platillos.push({ p, esp: e.nombre, insumos: r.por_insumo ? (r.insumos_dia || []).filter((i) => !i.agotado && (i.platillos || []).includes(p.nombre)) : [] });
+        }
+        let modo = ''; const insSel = new Set();
+        const grupos = platillos.map((q) => ({ id: q.p.id, nombre: q.p.nombre, propio: true, marcado: false, disabled: q.p.agotado, razon: 'Ya está agotado hoy', nota: q.p.agotado ? 'ya agotado' : '',
+          hijos: q.insumos.map((i) => ({ id: i.id, nombre: i.nombre, marcado: false })) }));
+        const opI = h('label', 'ga-op'), opC = h('label', 'ga-op');
+        const rI = h('input'); rI.type = 'radio'; rI.name = 'ga-modo'; const rC = h('input'); rC.type = 'radio'; rC.name = 'ga-modo';
+        const tI = h('div', 'ga-txt'), tC = h('div', 'ga-txt');
+        const bI = h('b', '', 'Agotar algo del combo'); bI.append(tip('Elige un platillo del combo o los insumos que se acabaron. El combo se oculta hoy solo si a un espacio se le acaban todas sus opciones.'));
+        tI.append(bI, h('small', '', r.por_insumo ? 'Elige el platillo y lo que se acabó' : 'Elige el platillo que se acabó'));
+        const bC = h('b', '', 'Agotar el combo completo'); bC.append(tip('Solo este combo sale del menú hoy. Sus platillos siguen disponibles por separado.'));
+        tC.append(bC, h('small', '', 'Sale del menú del cliente y de Tomar pedidos'));
+        opI.append(rI, tI); opC.append(rC, tC);
+        const zona = h('div', 'ga-insumos'); zona.hidden = true; const efecto = h('p', 'ga-efecto');
+        let arbol = null;
+        const alCambiar = () => {
+          // Un mismo insumo en varios platillos se marca (o desmarca) en todos a la vez
+          const ids = new Set(grupos.flatMap((g) => g.hijos.map((x) => x.id)));
+          for (const id of ids) {
+            const hs = grupos.filter((g) => !g.marcado).flatMap((g) => g.hijos.filter((x) => x.id === id));
+            const antes = insSel.has(id), ahora = antes ? hs.every((x) => x.marcado) : hs.some((x) => x.marcado);
+            for (const g of grupos) for (const x of g.hijos) if (x.id === id) x.marcado = ahora;
+            ahora ? insSel.add(id) : insSel.delete(id);
+          }
+          arbol.refrescar(); actualiza();
+        };
+        arbol = arbolSel({ raiz: 'Platillos del combo', abierto: true, grupos, alCambiar });
+        zona.append(arbol.nodo, efecto);
+        const err = h('p', 'msg-error ga-err'); err.setAttribute('role', 'alert');
+        const no = h('button', 'btn', 'Cancelar'); no.type = 'button'; const si = h('button', 'btn principal', 'Agotar'); si.type = 'button';
+        const pie = h('div', 'ga-pie'); pie.append(err, no, si);
+        const enteros = () => grupos.filter((g) => g.marcado && !g.disabled);
+        function actualiza() {
+          opI.classList.toggle('on', modo === 'i'); opC.classList.toggle('on', modo === 'c'); zona.hidden = modo !== 'i';
+          const pl = enteros(), nI = insSel.size;
+          // ¿Se ocultará el combo? Sí si algún espacio se queda sin opciones disponibles
+          const fuera = new Set(r.productos.filter((p) => p.agotado).map((p) => p.id));
+          for (const g of pl) fuera.add(g.id);
+          for (const q of platillos) if (q.insumos.some((i) => insSel.has(i.id))) fuera.add(q.p.id);
+          const oculta = (k.espacios || []).some((e) => e.productos.length && e.productos.every((id) => fuera.has(id)));
+          const otros = [...new Set([...insSel].flatMap((id) => ((r.insumos_dia || []).find((i) => i.id === id) || {}).platillos || []).filter((n) => !platillos.some((q) => q.p.nombre === n)))];
+          efecto.textContent = !pl.length && !nI ? '' : (oculta ? 'Hoy se ocultará el combo' : 'El combo sigue a la venta: a cada espacio le quedan otras opciones') + (otros.length ? ' · También se ocultarán: ' + otros.slice(0, 5).join(', ') + (otros.length > 5 ? ' y ' + (otros.length - 5) + ' más' : '') : '');
+          const pt = pl.length ? pl.length + (pl.length === 1 ? ' platillo' : ' platillos') : '', it = nI ? nI + (nI === 1 ? ' insumo' : ' insumos') : '';
+          si.textContent = modo === 'c' ? 'Agotar combo' : modo === 'i' && (pt || it) ? 'Agotar ' + [pt, it].filter(Boolean).join(' y ') : 'Agotar';
+          err.textContent = '';
+        }
+        rI.addEventListener('change', () => { modo = 'i'; actualiza(); }); rC.addEventListener('change', () => { modo = 'c'; actualiza(); });
+        no.addEventListener('click', () => m.close()); cierra.addEventListener('click', () => m.close());
+        m.addEventListener('click', (ev) => { if (ev.target === m) m.close(); });
+        m.addEventListener('close', () => m.remove());
+        si.addEventListener('click', async () => {
+          if (!modo) { err.textContent = 'Elige una opción.'; return; }
+          const pl = enteros(); if (modo === 'i' && !pl.length && !insSel.size) { err.textContent = 'Marca un platillo o al menos un insumo.'; return; }
+          si.disabled = no.disabled = true; err.textContent = '';
+          try {
+            if (modo === 'c') { await enviarJson(API + 'admin/agotados.php', { accion: 'agotar', tipo: 'combo', id: k.id, disponible: false }); aviso(k.nombre + ' agotado'); }
+            else {
+              for (const g of pl) await enviarJson(API + 'admin/agotados.php', { accion: 'agotar', tipo: 'producto', id: g.id, disponible: false });
+              for (const id of insSel) await enviarJson(API + 'admin/agotados.php', { accion: 'agotar_insumo', id, disponible: false });
+              aviso('Agotado: ' + [...pl.map((g) => g.nombre), ...[...insSel].map((id) => (r.insumos_dia.find((i) => i.id === id) || {}).nombre)].filter(Boolean).join(', '));
+            }
+            m.close(); agotados(alCerrar);
+          } catch (e) { err.textContent = e.message || 'No se pudo agotar.'; si.disabled = no.disabled = false; }
+        });
+        m.append(cab, opI, zona, opC, pie); document.body.append(m); m.showModal(); actualiza();
+      };
       /* ---- Izquierda: lo disponible (por platillo o por insumo) ---- */
       if (!r.por_insumo) agot.modo = 'platillo';
       if (r.por_insumo) {
@@ -156,6 +233,7 @@
           const f = h('div', 'ag-tarj'); const n = h('div', 'ag-nom'); n.append(h('b', '', x.nombre), h('small', '', tipo === 'combo' ? 'Combo' : x.categoria));
           const b = h('button', 'btn ag-agotar', 'Agotar'); b.type = 'button';
           b.addEventListener('click', () => {
+            if (tipo === 'combo') { const ps = new Set((x.espacios || []).flatMap((e) => e.productos)); if (r.productos.some((p) => ps.has(p.id))) { modalCombo(x); return; } cambiar(tipo, x, true, b); return; }
             const ins = tipo === 'producto' && r.por_insumo ? (r.insumos_dia || []).filter((i) => !i.agotado && (i.platillos || []).includes(x.nombre)) : [];
             if (ins.length) modalAgotar(x, ins); else cambiar(tipo, x, true, b);   // sin receta (o sin inventario) se agota directo, como antes
           });
