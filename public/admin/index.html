@@ -15,9 +15,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/estilos.css?v=202612221724">
+  <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612221724">
+  <link rel="stylesheet" href="../css/admin.css?v=202612222012">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1320,6 +1320,17 @@
         <div class="sec-cab"><div class="sec-tit"><h3>Quiénes reparten <span class="tip" tabindex="0" data-tip="Elige personas, o todo un puesto. Cada quien reparte en la sucursal donde trabaja (la defines en Usuarios); si trabaja en varias, en todas las que tengan reparto. También lo puedes dar a una persona desde Usuarios → Permisos adicionales.">i</span></h3><p class="sub sec-sub">El administrador y los gerentes ya tienen acceso a todas las pantallas. Aquí eliges a quien más reparte.</p></div></div>
         <div class="sec-cuerpo" id="rep-gente"></div>
       </div>
+      <div class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Interfaz del repartidor <span class="tip" tabindex="0" data-tip="Cómo ve sus pedidos quien reparte. Todas hacen lo mismo (mapa, llamar, avisar, cobrar, entregar); cambia solo la forma. Puedes cambiarla cuando quieras.">i</span></h3><p class="sec-sub">Elige cómo se ve la pantalla de Repartos.</p></div></div>
+        <div class="sec-cuerpo">
+          <div id="rep-ui" class="ui-opciones">
+            <label class="ui-op"><input type="radio" name="rep-ui" value="compacta"><span class="ui-vista ui-rep"><span class="ur-lista"><i></i><i></i><i></i></span></span><span class="ui-nom"><strong>Ruta compacta</strong> <span class="tip" tabindex="0" data-tip="Por defecto. Una lista corta, una fila por pedido, con mapa, llamada y WhatsApp siempre a la mano. Ideal si llevas varios pedidos.">i</span></span></label>
+            <label class="ui-op"><input type="radio" name="rep-ui" value="clasica"><span class="ui-vista ui-rep"><span class="ur-tarjetas"><i></i><i></i></span></span><span class="ui-nom"><strong>Clásica</strong> <span class="tip" tabindex="0" data-tip="Una tarjeta grande por pedido con todos los datos a la vista.">i</span></span></label>
+            <label class="ui-op"><input type="radio" name="rep-ui" value="parada"><span class="ui-vista ui-rep"><span class="ur-parada"><b></b><i></i><i></i></span></span><span class="ui-nom"><strong>Una parada a la vez</strong> <span class="tip" tabindex="0" data-tip="Solo se ve el siguiente pedido con botones grandes; los demás esperan abajo. Cómoda con una mano.">i</span></span></label>
+            <label class="ui-op"><input type="radio" name="rep-ui" value="pasos"><span class="ui-vista ui-rep"><span class="ur-pasos"><u></u><u></u><u></u><u></u><b></b></span></span><span class="ui-nom"><strong>Un botón, siguiente paso</strong> <span class="tip" tabindex="0" data-tip="Cada pedido muestra en qué paso va (salió, avisado, cobrado, entregado) y un solo botón que lo avanza.">i</span></span></label>
+          </div>
+        </div>
+      </div>
       <div class="sec" id="rep-campos-sec" hidden>
         <div class="sec-cab"><div class="sec-tit"><h3>Cómo funciona</h3><p class="sec-sub">Asignación de pedidos y aviso al cliente.</p></div></div>
         <div class="sec-cuerpo">
@@ -1494,7 +1505,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612221724"></script>
+  <script src="../js/comun.js?v=202612222012"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1502,7 +1513,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612221724"></script>
+  <script src="../js/admin.js?v=202612222012"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

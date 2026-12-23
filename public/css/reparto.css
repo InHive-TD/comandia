@@ -45,3 +45,37 @@ body { background: var(--color-fondo, #f3f7f4); }
 .rp-dlg .cb-opciones .btn { min-height: 48px; }
 .rp-entregar { margin-top: 8px; }
 .rp-fila-btn.mitad { grid-template-columns: 1fr 1fr; }
+
+/* Interfaces: ruta compacta (A), una parada (B), siguiente paso (C) */
+.rp-fila, .rp-parada { background: #fff; border: .5px solid #d9e3dc; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: grid; gap: 8px; }
+.rp-fila-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.rp-fila-dato { min-width: 0; flex: 1; }
+.rp-fila-dir { font-size: .88rem; color: #3d4a43; }
+.rp-fila-dir small { display: block; color: #6b7a72; font-size: .78rem; }
+.rp-fila-hora { font-size: .78rem; color: #6b7a72; white-space: nowrap; }
+.rp-fila-pie { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rp-fila-acc { display: flex; gap: 6px; margin-left: auto; }
+.rp-mini { min-height: 38px; padding: 4px 12px; font-size: .9rem; }
+.rp-icos { display: flex; gap: 6px; flex: none; }
+.rp-icos .rp-ico { width: 38px; height: 38px; }
+.rp-ico.hecho { background: #e6efe9; border-color: #bcd6c6; }
+.rp-grande { min-height: 52px; font-size: 1.02rem; width: 100%; }
+.rp-parada-nom { font-size: 1.1rem; font-weight: 700; }
+.rp-parada-dir { font-size: 1rem; }
+.rp-parada-dir small { display: block; color: #6b7a72; font-size: .82rem; }
+.rp-barra { height: 6px; border-radius: 99px; background: #e6efe9; overflow: hidden; }
+.rp-barra i { display: block; height: 100%; background: #0a6b4e; }
+.rp-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rp-dos > .btn { min-height: 48px; display: flex; align-items: center; justify-content: center; }
+.rp-dos > .btn:only-child { grid-column: 1 / -1; }
+.rp-enlace { background: none; border: 0; color: #6b7a72; text-decoration: underline; font-size: .85rem; padding: 6px; justify-self: center; cursor: pointer; }
+.rp-siguientes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .82rem; color: #6b7a72; margin-bottom: 8px; }
+.rp-chipbtn { border: .5px solid #bcd6c6; background: #fff; border-radius: 99px; padding: 6px 12px; font-size: .85rem; cursor: pointer; }
+.rp-pasos { display: grid; gap: 10px; }
+.rp-cinta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rp-cinta-sep { color: #9aa8a0; }
+.rp-paso { border-radius: 99px; padding: 5px 11px; font-size: .8rem; background: #eef2ef; color: #5b6b62; border: 0; }
+.rp-paso.hecho { background: #e1f0e6; color: #20703a; }
+button.rp-paso { cursor: pointer; }
+.rp-paso.actual { background: #fff3d1; color: #8a5a00; font-weight: 700; }
+.rp-cinta .btn.rp-paso { min-height: 0; padding: 5px 11px; }

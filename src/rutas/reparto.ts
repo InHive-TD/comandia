@@ -133,7 +133,7 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
       const entregados = (await c.filas(`${SELECT_ORDEN} ${base} AND o.estado = 'entregada' AND o.repartidor_id = ? AND DATE(o.reparto_entrega_en) = CURDATE() ORDER BY o.reparto_entrega_en DESC LIMIT 100`, [c.nid, c.sid, yo.id])).map(tarjeta);
       const ef = (await c.filas("SELECT COALESCE(SUM(monto), 0) AS m FROM pagos WHERE negocio_id = ? AND sucursal_id = ? AND creado_por = ? AND metodo = 'efectivo' AND anulado = 0 AND DATE(creado_en) = CURDATE()", [c.nid, c.sid, yo.id]))[0];
       const sinListos = cfg.asignacion === 'caja' ? 'Caja te asignará los pedidos.' : '';
-      return { ok: true, cfg: { asignacion: cfg.asignacion }, yo: { id: yo.id, nombre: yo.nombre }, listos, en_camino: enCamino, entregados, efectivo: Number(ef?.['m'] ?? 0), ayuda_vacio: sinListos };
+      return { ok: true, cfg: { asignacion: cfg.asignacion, interfaz: cfg.interfaz }, yo: { id: yo.id, nombre: yo.nombre }, listos, en_camino: enCamino, entregados, efectivo: Number(ef?.['m'] ?? 0), ayuda_vacio: sinListos };
     },
   });
 

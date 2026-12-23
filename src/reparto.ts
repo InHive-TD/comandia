@@ -11,10 +11,13 @@ import { fila } from './db.js';
 
 export type Asignacion = 'toma' | 'caja' | 'ambos';
 /** `activo`: interruptor general (apagado por defecto). `sucursales`: en cuáles está encendido. */
-export interface RepartoCfg { activo: boolean; sucursales: number[]; asignacion: Asignacion; mensaje: string }
+/** Cómo se ve el portal del repartidor. */
+export type InterfazReparto = 'compacta' | 'clasica' | 'parada' | 'pasos';
+export const INTERFACES_REPARTO: InterfazReparto[] = ['compacta', 'clasica', 'parada', 'pasos'];
+export interface RepartoCfg { activo: boolean; sucursales: number[]; asignacion: Asignacion; mensaje: string; interfaz: InterfazReparto }
 
 export const MENSAJE_DEFECTO = 'Hola {cliente}, soy {repartidor} de {negocio}. Ya voy en camino con tu pedido {pedido}.';
-export const REPARTO_DEFECTO: RepartoCfg = { activo: false, sucursales: [], asignacion: 'toma', mensaje: MENSAJE_DEFECTO };
+export const REPARTO_DEFECTO: RepartoCfg = { activo: false, sucursales: [], asignacion: 'toma', mensaje: MENSAJE_DEFECTO, interfaz: 'compacta' };
 
 export function limpiarCfg(v: unknown): RepartoCfg {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
@@ -26,6 +29,7 @@ export function limpiarCfg(v: unknown): RepartoCfg {
     sucursales: suc,
     asignacion: asig === 'caja' || asig === 'ambos' ? asig : 'toma',
     mensaje: msg !== '' ? msg : MENSAJE_DEFECTO,
+    interfaz: INTERFACES_REPARTO.includes(o['interfaz'] as InterfazReparto) ? (o['interfaz'] as InterfazReparto) : 'compacta',
   };
 }
 

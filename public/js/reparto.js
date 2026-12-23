@@ -115,6 +115,131 @@ function enlaceIcono(href, texto, clase, icono) {
   return a;
 }
 
+/* Acciones compartidas por todas las interfaces */
+const hacerTomar = (o) => accion('tomar', o);
+async function hacerDevolver(o) {
+  if (await confirmar('¿Devolver este pedido a «Listos»? Otro repartidor (o tú) podrá tomarlo.', { si: 'Devolver' })) accion('devolver', o);
+}
+async function hacerEntregar(o) {
+  let cobrado = false;
+  if (!o.pagado) {
+    cobrado = await confirmar(`¿Cobraste ${money(o.saldo)} en efectivo a ${o.cliente}?`, { si: 'Sí, cobrado', no: 'Aún no' });
+    if (!cobrado && !(await confirmar('El pedido queda entregado SIN cobrar. Caja lo verá como pendiente de pago. ¿Continuar?', { si: 'Entregar sin cobrar', peligro: true }))) return;
+  }
+  const r = await accion('entregar', o, { cobrado });
+  if (r) avisar(r.cobrado ? `Entregado · cobraste ${money(r.cobrado)}` : 'Entregado');
+}
+const hacerAvisar = (o) => { accion('avisar', o); };
+const interfaz = () => (datos && datos.cfg && datos.cfg.interfaz) || 'compacta';
+const textoPago = (o) => (o.pagado ? 'Pagado' : 'Cobrar ' + money(o.saldo) + ({ efectivo: ' · efectivo', tarjeta: ' · tarjeta', transferencia: ' · transferencia' }[o.pago_previsto] || ''));
+function btn(txt, clase, clic) { const b = el('button', 'btn ' + clase, txt); b.type = 'button'; b.addEventListener('click', clic); return b; }
+function enlaceBtn(href, txt, clase, blanco) { const a = el('a', 'btn ' + clase, txt); a.href = href; if (blanco) { a.target = '_blank'; a.rel = 'noopener'; } return a; }
+const telLimpio = (o) => (o.telefono || '').replace(/\D/g, '');
+function iconosContacto(o) {
+  const f = el('div', 'rp-icos');
+  if (o.direccion) { const m = enlaceIcono(mapaUrl(o), 'Abrir en Google Maps', 'principal', '📍'); m.target = '_blank'; m.rel = 'noopener'; f.append(m); }
+  if (telLimpio(o)) f.append(enlaceIcono('tel:' + telLimpio(o), 'Llamar', '', '📞'));
+  if (o.wa) { const w = enlaceIcono(o.wa, o.aviso ? 'Aviso enviado · ' + o.aviso : 'Avisarle que voy en camino', o.aviso ? 'hecho' : '', '💬'); w.target = '_blank'; w.rel = 'noopener'; w.addEventListener('click', () => hacerAvisar(o)); f.append(w); }
+  return f;
+}
+
+/* ---- A · Ruta compacta: una fila por pedido ---- */
+function filaCompacta(o, modo) {
+  const t = el('article', 'rp-fila');
+  const cab = el('div', 'rp-fila-cab');
+  const dato = el('div', 'rp-fila-dato');
+  dato.append(el('b', '', `${o.pedido} ${o.cliente} · ${money(o.total)}`));
+  const dir = el('div', 'rp-fila-dir', o.direccion || 'Sin dirección');
+  if (o.referencias) dir.append(el('small', '', o.referencias));
+  dato.append(dir);
+  cab.append(dato);
+  if (modo !== 'entregados') cab.append(iconosContacto(o));
+  t.append(cab);
+  const pie = el('div', 'rp-fila-pie');
+  if (modo === 'entregados') { pie.append(el('span', 'chip ok', 'Entregado ' + (o.entregado_a || ''))); t.append(pie); return t; }
+  if (modo === 'camino') {
+    pie.append(el('span', 'chip ' + (o.pagado ? 'ok' : 'efe'), textoPago(o)), el('span', 'rp-fila-hora', o.salio_hace === null ? '' : o.salio_hace < 1 ? 'Salió ahora' : `Hace ${o.salio_hace} min`));
+    const acc = el('div', 'rp-fila-acc');
+    const dev = btn('↩', 'rp-mini', () => hacerDevolver(o)); dev.title = 'Devolver a «Listos»'; dev.setAttribute('aria-label', 'Devolver a Listos');
+    acc.append(dev);
+    if (!o.pagado) acc.append(btn('Cobrar', 'rp-mini', () => abrirCobro(o)));
+    acc.append(btn('Entregado', 'principal rp-mini', () => hacerEntregar(o)));
+    pie.append(acc);
+  } else {
+    pie.append(el('span', 'chip ' + (o.pagado ? 'ok' : 'efe'), textoPago(o)), el('span', 'rp-fila-hora', 'Pedido ' + o.hora));
+    pie.append(btn(o.asignado ? 'Salir con este pedido' : 'Tomar pedido', 'principal rp-mini', () => hacerTomar(o)));
+  }
+  t.append(pie);
+  return t;
+}
+
+/* ---- B · Una parada a la vez ---- */
+let paradaSel = null;
+function vistaParada(grupo) {
+  const caja = el('div', 'rp-parada-caja');
+  if (!grupo.some((x) => x.id === paradaSel)) paradaSel = grupo[0].id;
+  const idx = grupo.findIndex((x) => x.id === paradaSel), o = grupo[idx];
+  const t = el('article', 'rp-parada');
+  const cab = el('div', 'rp-fila-cab');
+  cab.append(el('b', '', `Parada ${idx + 1} de ${grupo.length}`), el('span', 'rp-fila-hora', o.salio_hace === null ? '' : o.salio_hace < 1 ? 'Salió ahora' : `Salió hace ${o.salio_hace} min`));
+  const barra = el('div', 'rp-barra'); const lleno = el('i'); lleno.style.width = Math.round((idx + 1) / grupo.length * 100) + '%'; barra.append(lleno);
+  t.append(cab, barra, el('div', 'rp-parada-nom', `${o.cliente} · ${o.pedido}`));
+  const dir = el('div', 'rp-parada-dir', o.direccion || 'Sin dirección');
+  if (o.referencias) dir.append(el('small', '', o.referencias));
+  t.append(dir);
+  if (o.notas) t.append(el('p', 'rp-notas', 'Nota: ' + o.notas));
+  t.append(el('div', 'rp-chips', '')); t.lastChild.append(el('span', 'chip ' + (o.pagado ? 'ok' : 'efe'), textoPago(o)), el('span', 'chip', o.piezas + (o.piezas === 1 ? ' pieza' : ' piezas')));
+  if (o.direccion) t.append(enlaceBtn(mapaUrl(o), '🧭 Navegar con Google Maps', 'principal rp-grande', true));
+  const dos = el('div', 'rp-dos');
+  if (telLimpio(o)) dos.append(enlaceBtn('tel:' + telLimpio(o), '📞 Llamar', 'rp-btn'));
+  if (o.wa) { const a = enlaceBtn(o.wa, o.aviso ? '✔ Avisado' : '💬 Avisar', 'rp-btn' + (o.aviso ? ' hecho' : ''), true); a.addEventListener('click', () => hacerAvisar(o)); dos.append(a); }
+  if (dos.children.length) t.append(dos);
+  const dos2 = el('div', 'rp-dos');
+  if (!o.pagado) dos2.append(btn('💵 Cobrar ' + money(o.saldo), 'rp-btn', () => abrirCobro(o)));
+  dos2.append(btn('Entregado', 'principal rp-btn', () => hacerEntregar(o)));
+  t.append(dos2, btn('Devolver a «Listos»', 'rp-enlace', () => hacerDevolver(o)));
+  caja.append(t);
+  if (grupo.length > 1) {
+    const sig = el('div', 'rp-siguientes');
+    sig.append(el('span', '', 'Otros pedidos:'));
+    for (const x of grupo) if (x.id !== o.id) sig.append(btn(`${x.pedido} ${x.cliente}`, 'rp-chipbtn', () => { paradaSel = x.id; pintar(); }));
+    caja.append(sig);
+  }
+  return caja;
+}
+
+/* ---- C · Un botón, siguiente paso ---- */
+function vistaPasos(o, modo) {
+  const t = el('article', 'rp-tarjeta rp-pasos');
+  const cab = el('div', 'rp-fila-cab');
+  cab.append(el('b', '', `${o.pedido} · ${o.cliente}`), el('span', 'rp-fila-hora', money(o.total)));
+  t.append(cab);
+  if (modo === 'listos') {
+    t.append(el('div', 'rp-fila-dir', o.direccion || 'Sin dirección'));
+    t.append(btn(o.asignado ? 'Salir con este pedido' : 'Tomar pedido', 'principal rp-grande', () => hacerTomar(o)));
+    return t;
+  }
+  const pasos = [['Salió', true, null]];
+  if (o.wa) pasos.push([o.aviso ? 'Avisado' : 'Avisar', !!o.aviso, () => { window.open(o.wa, '_blank', 'noopener'); hacerAvisar(o); }]);
+  pasos.push([o.pagado ? 'Pagado' : 'Cobrar', o.pagado, () => abrirCobro(o)]);
+  pasos.push(['Entregar', false, () => hacerEntregar(o)]);
+  const sig = pasos.findIndex((p) => !p[1]);
+  const cinta = el('div', 'rp-cinta');
+  pasos.forEach((p, i) => {
+    if (i) cinta.append(el('span', 'rp-cinta-sep', '›'));
+    const c = p[2] && !p[1] ? btn(p[0], 'rp-paso' + (i === sig ? ' actual' : ''), p[2]) : el('span', 'rp-paso' + (p[1] ? ' hecho' : ''), (p[1] ? '✔ ' : '') + p[0]);
+    cinta.append(c);
+  });
+  t.append(cinta);
+  const [txt, , fn] = pasos[sig];
+  const etiqueta = { Avisar: '💬 Avisar que voy en camino', Cobrar: '💵 Cobrar ' + money(o.saldo), Entregar: 'Marcar entregado' }[txt] || txt;
+  t.append(btn(etiqueta, 'principal rp-grande', fn));
+  const pie = el('div', 'rp-fila-pie');
+  pie.append(el('span', 'rp-fila-dir', o.direccion || 'Sin dirección'), iconosContacto(o));
+  t.append(pie, btn('Devolver a «Listos»', 'rp-enlace', () => hacerDevolver(o)));
+  return t;
+}
+
 function chipsPago(o) {
   const f = el('div', 'rp-chips');
   if (o.pagado) f.append(el('span', 'chip ok', 'Ya pagado'));
@@ -217,7 +342,14 @@ function pintar() {
     const vacio = { listos: 'No hay pedidos listos para reparto.', camino: 'No llevas ningún pedido en camino.', entregados: 'Aún no has entregado pedidos hoy.' }[pestana];
     lista.append(el('p', 'rp-vacio', vacio + (pestana === 'listos' && datos.ayuda_vacio ? ' ' + datos.ayuda_vacio : '')));
   }
-  for (const o of grupo) lista.append(tarjeta(o, pestana));
+  const ui = interfaz();
+  lista.className = 'rp-lista rp-ui-' + ui;
+  if (ui === 'parada' && pestana === 'camino' && grupo.length) lista.append(vistaParada(grupo));
+  else for (const o of grupo) {
+    if (ui === 'clasica') lista.append(tarjeta(o, pestana));
+    else if (ui === 'pasos' && pestana !== 'entregados') lista.append(vistaPasos(o, pestana));
+    else lista.append(filaCompacta(o, pestana));
+  }
   pintarCaja();
   $('pie-efectivo').textContent = money(datos.efectivo);
   $('pie-entregados').textContent = datos.entregados.length;

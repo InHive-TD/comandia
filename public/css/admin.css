@@ -2281,3 +2281,19 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ga-pie .btn { min-height: 48px; }
 .ga-pie .ga-err { margin: 0 auto 0 0; flex: 1 1 100%; }
 .ga-pie .ga-err:empty { display: none; }
+
+/* Vistas previas de la interfaz del repartidor */
+.ui-rep { display: block; }
+.ui-rep i, .ui-rep b, .ui-rep u { display: block; border-radius: 4px; background: #dcd6cf; }
+.ur-lista { display: grid; gap: 4px; height: 100%; align-content: start; }
+.ur-lista i { height: 14px; background: #fff; border: 1px solid #dcd6cf; border-left: 4px solid #0a6b4e; }
+.ur-tarjetas { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; height: 100%; }
+.ur-tarjetas i { background: #fff; border: 1px solid #dcd6cf; }
+.ur-parada { display: grid; gap: 4px; height: 100%; align-content: start; }
+.ur-parada b { height: 38px; background: #fff; border: 1px solid #dcd6cf; }
+.ur-parada i { height: 12px; background: #0a6b4e; }
+.ur-parada i + i { background: #fff; border: 1px solid #dcd6cf; }
+.ur-pasos { display: flex; flex-wrap: wrap; gap: 4px; align-content: start; height: 100%; }
+.ur-pasos u { width: 22%; height: 8px; border-radius: 8px; background: #bcd6c6; text-decoration: none; }
+.ur-pasos u:nth-child(3), .ur-pasos u:nth-child(4) { background: #dcd6cf; }
+.ur-pasos b { width: 100%; height: 22px; background: #0a6b4e; margin-top: 4px; }
