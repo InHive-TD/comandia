@@ -42,6 +42,7 @@ export async function rutasSucursales(app: FastifyInstance): Promise<void> {
         const r = await filas(
           `SELECT s.id, s.slug, s.nombre, s.direccion, s.activa, s.orden, s.carta_propia, s.principal,
                   (SELECT COUNT(*) FROM mesas m WHERE m.sucursal_id = s.id AND m.activa = 1) AS mesas,
+                  (SELECT COUNT(*) FROM zonas z WHERE z.sucursal_id = s.id) AS zonas,
                   (SELECT COUNT(*) FROM usuarios u WHERE u.activo = 1 AND (u.sucursal_id = s.id OR EXISTS (SELECT 1 FROM usuario_sucursales x WHERE x.usuario_id = u.id AND x.sucursal_id = s.id))) AS usuarios
              FROM sucursales s WHERE s.negocio_id = ?${alcance !== null ? ' AND s.id = ?' : ''} ORDER BY s.activa DESC, s.orden, s.id`,
           alcance !== null ? [nid, alcance] : [nid],
@@ -50,7 +51,7 @@ export async function rutasSucursales(app: FastifyInstance): Promise<void> {
           ok: true,
           sucursales: r.map((s) => ({
             id: Number(s['id']), slug: s['slug'], nombre: s['nombre'], direccion: s['direccion'], activa: Boolean(Number(s['activa'])),
-            orden: Number(s['orden']), principal: Number(s['principal']) === 1, carta_propia: Boolean(Number(s['carta_propia'])), mesas: Number(s['mesas']), usuarios: Number(s['usuarios']),
+            orden: Number(s['orden']), principal: Number(s['principal']) === 1, carta_propia: Boolean(Number(s['carta_propia'])), mesas: Number(s['mesas']), zonas: Number(s['zonas']), usuarios: Number(s['usuarios']),
           })),
         };
       }

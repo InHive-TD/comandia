@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612222220">
+  <link rel="stylesheet" href="../css/admin.css?v=202612222236">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -974,15 +974,36 @@
     </div>
   </dialog>
 
-  <!-- Mesas de una sucursal (ventana) -->
-  <dialog id="dlg-mesas" class="dlg-ancho">
+  <!-- Agregar / editar sucursal (ventana con pestañas) -->
+  <dialog id="dlg-suc-form" class="dlg-ancho">
     <div class="formulario dialogo">
-      <h2 id="mesas-titulo">Mesas</h2>
-      <p class="ayuda">Son las que el mesero elige al levantar un pedido para comer aquí.</p>
-      <div id="mesas-contenido" class="mesas-caja"></div>
-      <p id="mesas-error" class="msg-error" role="alert"></p>
-      <div class="acciones-dialogo">
-        <button id="mesas-cerrar" class="btn" type="button">Cerrar</button>
+      <h2 id="sf-titulo">Sucursal</h2>
+      <div id="sf-tabs" class="su-tabs" role="tablist">
+        <button type="button" class="su-tab on" data-tab="datos" role="tab">Datos</button>
+        <button type="button" class="su-tab" data-tab="mesas" role="tab">Mesas y zonas</button>
+        <button type="button" class="su-tab" data-tab="enlace" role="tab">Enlace y QR</button>
+      </div>
+      <div id="sf-datos" class="su-panel">
+        <label>Nombre <input id="sf-nombre" type="text" maxlength="80" placeholder="Ej. Centro"></label>
+        <label>Dirección (opcional) <input id="sf-direccion" type="text" maxlength="160" placeholder="Calle y colonia"></label>
+        <label id="sf-principal-fila" class="casilla-int"><input id="sf-principal" type="checkbox"> <span>Será la sucursal principal <span class="tip" tabindex="0" data-tip="La sucursal principal viene marcada por defecto cuando asignas sucursales (combos, promociones, turnos…). Si es la primera, lo es siempre.">i</span></span></label>
+        <fieldset id="sf-carta" class="su-carta">
+          <legend>Carta (platillos) de esta sucursal</legend>
+          <label class="casilla-int"><input type="radio" name="su-carta" value="general" checked> <span><b>Usar la carta general</b> de la empresa. Si cambias un platillo en la carta general, cambia aquí también. La sucursal puede ocultar platillos, cambiar precios y agregar los suyos.</span></label>
+          <label class="casilla-int"><input type="radio" name="su-carta" value="copiar"> <span><b>Copiar la carta general</b> y editarla aparte. Empieza igual, pero después puede cambiar, quitar o agregar platillos sin afectar a las demás sucursales. Los códigos rápidos no se copian.</span></label>
+          <label class="casilla-int"><input type="radio" name="su-carta" value="vacia"> <span><b>Empezar de cero</b>, sin platillos. Los agrega uno por uno o con la carga masiva.</span></label>
+        </fieldset>
+        <p id="sf-carta-info" class="ayuda" hidden></p>
+      </div>
+      <div id="sf-mesas" class="su-panel" hidden></div>
+      <div id="sf-enlace" class="su-panel" hidden></div>
+      <p id="sf-error" class="msg-error" role="alert"></p>
+      <div class="acciones-dialogo su-pie">
+        <button id="sf-pausa" class="btn peligro" type="button" hidden>Desactivar sucursal</button>
+        <span class="su-pie-der">
+          <button id="sf-cerrar" class="btn" type="button">Cerrar</button>
+          <button id="sf-guardar" class="btn principal" type="button">Guardar</button>
+        </span>
       </div>
     </div>
   </dialog>
@@ -1087,30 +1108,9 @@
         Cada sucursal lleva sus propios pedidos, caja y personal; en reportes las ves juntas o por separado.
         Las mesas son las que el mesero elige al levantar un pedido para comer aquí.
       </p>
-      <details id="su-nueva-det" class="us-nuevo-det">
-      <summary class="btn chico">＋ Agregar sucursal</summary>
-      <form id="form-nueva-sucursal" class="formulario nuevo-usuario" autocomplete="off">
-        <label>Nombre
-          <input id="su-nombre" type="text" maxlength="80" placeholder="Ej. Centro" required>
-        </label>
-        <label>Dirección (opcional)
-          <input id="su-direccion" type="text" maxlength="160" placeholder="Calle y colonia">
-        </label>
-        <label class="casilla-int"><input id="su-principal" type="checkbox"> <span>Será la sucursal principal <span class="info-i" title="La sucursal principal viene marcada por defecto cuando asignas sucursales (combos, promociones, turnos…). Si es la primera, lo es siempre.">ⓘ</span></span></label>
-        <fieldset class="su-carta">
-          <legend>Carta (platillos) de esta sucursal</legend>
-          <label class="casilla-int"><input type="radio" name="su-carta" value="general" checked> <span><b>Usar la carta general</b> de la empresa. Si cambias un platillo en la carta general, cambia aquí también. La sucursal puede ocultar platillos, cambiar precios y agregar los suyos.</span></label>
-          <label class="casilla-int"><input type="radio" name="su-carta" value="copiar"> <span><b>Copiar la carta general</b> y editarla aparte. Empieza igual, pero después puede cambiar, quitar o agregar platillos sin afectar a las demás sucursales. Los códigos rápidos no se copian.</span></label>
-          <label class="casilla-int"><input type="radio" name="su-carta" value="vacia"> <span><b>Empezar de cero</b>, sin platillos. Los agrega uno por uno o con la carga masiva.</span></label>
-        </fieldset>
-        <button class="btn principal" type="submit">Crear sucursal</button>
-      </form>
-      </details>
+      <div class="su-cab"><button id="su-nueva" class="btn principal" type="button">＋ Agregar sucursal</button></div>
       <p id="su-error" class="msg-error" role="alert"></p>
       <div id="lista-sucursales" class="lista-sucursales"></div>
-
-
-      <p id="su-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo">
         <button id="su-cerrar" class="btn" type="button">Cerrar</button>
       </div>
@@ -1505,7 +1505,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612222220"></script>
+  <script src="../js/comun.js?v=202612222236"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1513,7 +1513,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612222220"></script>
+  <script src="../js/admin.js?v=202612222236"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

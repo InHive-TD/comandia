@@ -1479,44 +1479,137 @@ sincronizarCorreoUsuario();
 /* ------------------------------------------------------------------ */
 
 const dlgSucursales = $('dlg-sucursales');
-const sucAbierta = new Set();   // sucursales expandidas en la lista (por defecto todas colapsadas)
-let sucMesas = null;            // sucursal cuya ventana de mesas está abierta
+const dlgSucForm = $('dlg-suc-form');
+let sucDatos = [];              // sucursales tal como las devolvió el servidor
+let sucEdit = null;             // sucursal que se edita en la ventana (null = una nueva)
+let sucTab = 'datos';
+let sucZona = null;             // zona elegida en «Mesas y zonas» (null = todas)
+let sucPedidosQr = null;        // respuesta de cliente-pedidos.php
 
 async function accionSucursal(url, cuerpo, mensaje) {
   $('su-error').textContent = '';
-  $('mesas-error').textContent = '';
+  $('sf-error').textContent = '';
   try {
     await enviarJson(API + url, cuerpo);
     if (mensaje) avisar(mensaje);
     await cargarSucursales();
-    if (sucMesas && $('dlg-mesas').open) await pintarMesas($('mesas-contenido'), sucMesas);   // refresca la ventana de mesas
+    if (sucEdit && dlgSucForm.open) { sucEdit = sucDatos.find((x) => x.id === sucEdit.id) || sucEdit; await sfPintarTab(); }
     return true;
   } catch (err) {
-    (sucMesas && $('dlg-mesas').open ? $('mesas-error') : $('su-error')).textContent = err.message;
+    (dlgSucForm.open ? $('sf-error') : $('su-error')).textContent = err.message;
     return false;
   }
 }
 
-/** Ventana (modal) con las mesas de una sucursal. */
-function abrirMesas(s) {
-  sucMesas = s;
-  $('mesas-titulo').textContent = `Mesas · ${s.nombre}`;
-  $('mesas-error').textContent = '';
-  $('dlg-mesas').showModal();
-  pintarMesas($('mesas-contenido'), s).catch((err) => { $('mesas-error').textContent = err.message; });
+/* ---- Pestañas de la ventana ---- */
+function sfIr(tab) {
+  sucTab = tab;
+  for (const b of $('sf-tabs').querySelectorAll('.su-tab')) b.classList.toggle('on', b.dataset.tab === tab);
+  for (const t of ['datos', 'mesas', 'enlace']) $('sf-' + t).hidden = t !== tab;
+  $('sf-guardar').hidden = tab !== 'datos' || esGerente;
+  $('sf-error').textContent = '';
+  sfPintarTab().catch((err) => { $('sf-error').textContent = err.message; });
 }
-$('mesas-cerrar').addEventListener('click', () => $('dlg-mesas').close());
+$('sf-tabs').addEventListener('click', (ev) => { const b = ev.target.closest('.su-tab'); if (b && !b.disabled) sfIr(b.dataset.tab); });
+async function sfPintarTab() {
+  if (!sucEdit) return;
+  if (sucTab === 'mesas') await pintarMesas($('sf-mesas'), sucEdit);
+  else if (sucTab === 'enlace') pintarEnlace($('sf-enlace'), sucEdit);
+}
+
+/** Abre la ventana para crear (s = null) o editar una sucursal. */
+function abrirSucForm(s, tab = 'datos') {
+  sucEdit = s; sucZona = null;
+  $('sf-error').textContent = '';
+  $('sf-titulo').textContent = s ? `Editar sucursal · ${s.nombre}` : 'Agregar sucursal';
+  $('sf-nombre').value = s ? s.nombre : ''; $('sf-direccion').value = s ? (s.direccion || '') : '';
+  $('sf-nombre').disabled = $('sf-direccion').disabled = !!s && esGerente;
+  $('sf-principal').checked = false;
+  $('sf-principal-fila').hidden = !!s;        // en una sucursal existente se usa el botón «Hacer principal»
+  $('sf-carta').hidden = !!s;
+  document.querySelector('input[name="su-carta"][value="general"]').checked = true;
+  const info = $('sf-carta-info');
+  info.hidden = !s; if (s) info.textContent = s.carta_propia ? 'Esta sucursal usa su propia carta (se edita en Platillos).' : 'Esta sucursal usa la carta general de la empresa.';
+  for (const b of $('sf-tabs').querySelectorAll('.su-tab')) b.disabled = !s && b.dataset.tab !== 'datos';
+  $('sf-tabs').hidden = !s;
+  $('sf-pausa').hidden = !s || esGerente;
+  if (s) { $('sf-pausa').textContent = s.activa ? 'Desactivar sucursal' : 'Reactivar sucursal'; $('sf-pausa').classList.toggle('peligro', s.activa); }
+  $('sf-guardar').textContent = s ? 'Guardar' : 'Crear sucursal';
+  if (!dlgSucForm.open) dlgSucForm.showModal();
+  sfIr(tab);
+}
+$('sf-cerrar').addEventListener('click', () => dlgSucForm.close());
+
+$('sf-guardar').addEventListener('click', async () => {
+  const nombre = $('sf-nombre').value.trim(), direccion = $('sf-direccion').value.trim();
+  if (!nombre) { $('sf-error').textContent = 'Escribe el nombre de la sucursal.'; return; }
+  if (!sucEdit) {
+    const carta = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
+    $('sf-error').textContent = '';
+    try {
+      await enviarJson(API + 'admin/sucursales.php', { accion: 'crear', nombre, direccion, carta, principal: $('sf-principal').checked });
+      avisar('Sucursal creada');
+      await cargarSucursales();
+      const nueva = sucDatos.filter((x) => x.nombre === nombre).sort((x, y) => y.id - x.id)[0];
+      if (nueva) abrirSucForm(nueva, 'mesas');   // directo a asignar sus mesas
+      else dlgSucForm.close();
+    } catch (err) { $('sf-error').textContent = err.message; }
+    return;
+  }
+  const ok = await accionSucursal('admin/sucursales.php', { accion: 'editar', id: sucEdit.id, nombre, direccion, activa: sucEdit.activa }, 'Sucursal actualizada');
+  if (ok) $('sf-titulo').textContent = `Editar sucursal · ${sucEdit.nombre}`;
+});
+$('sf-pausa').addEventListener('click', async () => {
+  const s = sucEdit; if (!s) return;
+  if (s.activa && !(await confirmar(`¿Desactivar la sucursal “${s.nombre}”? Dejará de recibir pedidos hasta que la reactives.`, { si: 'Desactivar', peligro: true }))) return;
+  if (await accionSucursal('admin/sucursales.php', { accion: 'editar', id: s.id, nombre: s.nombre, direccion: s.direccion || '', activa: !s.activa }, s.activa ? 'Sucursal desactivada' : 'Sucursal reactivada')) abrirSucForm(sucEdit, sucTab);
+});
+$('su-nueva').addEventListener('click', () => abrirSucForm(null));
+
+/* ---- Pestaña «Mesas y zonas» ---- */
+const planoDisponible = () => { const b = $('btn-plano'); return !!b && !b.hidden && !b.closest('[hidden]'); };
 
 async function pintarMesas(caja, s) {
+  const [r, pl2] = await Promise.all([
+    pedir(API + 'admin/mesas.php?sucursal=' + s.id),
+    planoDisponible() ? pedir(API + 'admin/plano.php?sucursal=' + s.id).catch(() => null) : Promise.resolve(null),
+  ]);
+  if (!sucEdit || sucEdit.id !== s.id) return;
   caja.replaceChildren();
-  const r = await pedir(API + 'admin/mesas.php?sucursal=' + s.id);
+  const conZonas = !!pl2 && (pl2.activo || (pl2.zonas || []).length > 0);
+
+  // Zonas (solo con el plano disponible): filtran las mesas y se pueden agregar desde aquí
+  if (pl2) {
+    const fila = el('div', 'su-zonas');
+    const chips = el('div', 'su-zonas-chips');
+    const mk = (txt, id) => { const b = el('button', 'su-zona' + (sucZona === id ? ' on' : ''), txt); b.type = 'button'; b.addEventListener('click', () => { sucZona = id; pintarMesas(caja, s).catch((e) => { $('sf-error').textContent = e.message; }); }); return b; };
+    if (conZonas) {
+      chips.append(mk('Todas', null));
+      for (const z of pl2.zonas) chips.append(mk(z.nombre, z.id));
+      chips.append(mk('Sin zona', 0));
+    }
+    const nz = el('button', 'btn chico', '＋ Zona'); nz.type = 'button';
+    nz.addEventListener('click', async () => {
+      const nombre = await pedirTexto('Nombre de la zona (ej. Terraza, Salón, Piso 1)');
+      if (!nombre || !nombre.trim()) return;
+      await accionSucursal('admin/plano.php', { accion: 'zona_crear', sucursal_id: s.id, nombre: nombre.trim() }, 'Zona creada');
+    });
+    fila.append(chips, nz);
+    caja.append(fila);
+  }
+
+  const visibles = r.mesas.filter((m) => {
+    if (!conZonas || sucZona === null) return true;
+    const zid = (pl2.zonas.find((z) => z.nombre === m.zona) || {}).id || 0;
+    return zid === sucZona;
+  });
   const rejilla = el('div', 'mesas-rejilla');
-  for (const m of r.mesas) {
+  for (const m of visibles) {
     const chip = el('span', 'mesa-chip' + (m.activa ? '' : ' inactiva'));
     const nombre = document.createElement('input');
     nombre.type = 'text'; nombre.value = m.nombre; nombre.maxLength = 30; nombre.setAttribute('aria-label', 'Nombre de la mesa');
     nombre.addEventListener('change', () => accionSucursal('admin/mesas.php', { accion: 'renombrar', id: m.id, nombre: nombre.value.trim() }));
-    chip.title = m.zona ? 'Zona: ' + m.zona : 'Sin ubicar en el plano';
+    if (conZonas) chip.title = m.zona ? 'Zona: ' + m.zona : 'Sin ubicar en el plano';
     const act = el('button', 'btn chico', m.activa ? 'Ocultar' : 'Mostrar');
     act.type = 'button';
     act.addEventListener('click', () => accionSucursal('admin/mesas.php', { accion: 'activar', id: m.id, activa: !m.activa }));
@@ -1527,16 +1620,16 @@ async function pintarMesas(caja, s) {
         accionSucursal('admin/mesas.php', { accion: 'eliminar', id: m.id });
       }
     });
-    chip.append(nombre, act, del);
+    chip.append(nombre, ...(conZonas && m.zona ? [el('span', 'chip', m.zona)] : []), act, del);
     rejilla.append(chip);
   }
-  if (!r.mesas.length) rejilla.append(el('p', 'ayuda', 'Esta sucursal aún no tiene mesas.'));
+  if (!visibles.length) rejilla.append(el('p', 'ayuda', r.mesas.length ? 'No hay mesas en esta zona.' : 'Esta sucursal aún no tiene mesas. Agrega una o crea varias de golpe.'));
   caja.append(rejilla);
 
   const uno = el('form', 'fila-mesas');
   const nuevo = document.createElement('input');
   nuevo.type = 'text'; nuevo.maxLength = 30; nuevo.placeholder = 'Nombre de la mesa (ej. Mesa 7, Terraza)'; nuevo.required = true;
-  const b1 = el('button', 'btn', 'Agregar mesa'); b1.type = 'submit';
+  const b1 = el('button', 'btn', '＋ Mesa'); b1.type = 'submit';
   uno.append(nuevo, b1);
   uno.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'crear', sucursal_id: s.id, nombre: nuevo.value.trim() }, 'Mesa agregada'); });
 
@@ -1548,6 +1641,65 @@ async function pintarMesas(caja, s) {
   lote.append(el('span', 'ayuda', 'Varias de golpe:'), pref, d, el('span', '', 'a'), h, b2);
   lote.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'lote', sucursal_id: s.id, prefijo: pref.value, desde: Number(d.value), hasta: Number(h.value) }, 'Mesas creadas'); });
   caja.append(uno, lote);
+
+  if (pl2) {
+    const plano = el('button', 'btn', '🗺 Abrir plano completo'); plano.type = 'button';
+    plano.title = 'Arrastra las mesas a su lugar dentro de cada zona';
+    plano.addEventListener('click', async () => {
+      dlgSucForm.close();
+      plMarcarSucio(false); plMesas = []; pl = null; plZona = null; plSel = null; plForma = false; plPunto = null; plPoli = new Map(); plAncho = new Map();
+      try { await plCargar(s.id); } catch (err) { avisar(err.message, true); return; }
+      abrirPagina(dlgPlano, 'btn-plano');
+      actualizarEnlacesPagina();
+    });
+    caja.append(el('div', 'su-plano-fila'));
+    caja.lastChild.append(plano);
+  }
+}
+
+/* ---- Pestaña «Enlace y QR» (el enlace solo se puede copiar, no editar) ---- */
+function pintarEnlace(caja, s) {
+  caja.replaceChildren();
+  const enlace = location.origin + location.pathname.replace(/admin(\/.*)?$/, '') + (s.slug || '') + '/';
+  const campo = document.createElement('input');
+  campo.type = 'text'; campo.readOnly = true; campo.value = enlace; campo.setAttribute('aria-label', 'Enlace QR para menú de sucursal');
+  campo.addEventListener('focus', () => campo.select());
+  const copiar = el('button', 'btn chico', 'Copiar enlace'); copiar.type = 'button';
+  copiar.addEventListener('click', async () => { try { await navigator.clipboard.writeText(enlace); avisar('Enlace copiado'); } catch { campo.select(); } });
+  const fila = el('div', 'su-qr'); fila.append(campo, copiar);
+  const lq = el('div', 'su-campo');
+  lq.append(el('span', 'su-etq', 'Enlace para el menú de esta sucursal'), el('span', 'ayuda', 'El cliente lo escanea con su celular y ve el menú o levanta pedidos en esta sucursal. No cambia aunque cambies el nombre, así los QR ya impresos siguen sirviendo.'), fila);
+  const qr = qrcode(0, 'M'); qr.addData(enlace); qr.make();
+  const cajaQr = el('div', 'su-qr-img');
+  cajaQr.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+  cajaQr.setAttribute('role', 'img'); cajaQr.setAttribute('aria-label', 'Código QR de ' + s.nombre);
+  const bajar = el('button', 'btn chico', 'Descargar QR (PNG)'); bajar.type = 'button';
+  bajar.addEventListener('click', () => descargarQr(qr, `qr-${s.slug || 'sucursal'}.png`));
+  lq.append(cajaQr, bajar);
+  caja.append(lq);
+
+  const pq = sucPedidosQr;
+  const mapa = pq ? new Map(pq.sucursales.map((x) => [x.id, x.activo])) : new Map();
+  if (pq && mapa.has(s.id)) {
+    const bloqueado = !pq.general && !pq.puede_general;
+    const sw = el('label', 'switch');
+    const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = mapa.get(s.id); chk.disabled = bloqueado;
+    const texto = el('span', '', chk.checked ? 'El cliente puede levantar pedidos' : 'Solo ver el menú');
+    sw.append(chk, el('span', 'slider'), texto);
+    chk.addEventListener('change', async () => {
+      chk.disabled = true; $('sf-error').textContent = '';
+      try {
+        await enviarJson(API + 'admin/cliente-pedidos.php', { accion: 'sucursal', sucursal_id: s.id, activo: chk.checked });
+        const f = pq.sucursales.find((x) => x.id === s.id); if (f) f.activo = chk.checked;
+        texto.textContent = chk.checked ? 'El cliente puede levantar pedidos' : 'Solo ver el menú';
+        avisar(chk.checked ? 'Ahora el cliente puede levantar pedidos desde el QR' : 'Ahora el cliente solo verá el menú');
+      } catch (err) { chk.checked = !chk.checked; $('sf-error').textContent = err.message; }
+      chk.disabled = false;
+    });
+    const lp = el('div', 'su-campo');
+    lp.append(el('span', 'su-etq', 'Pedidos desde el QR'), sw, el('span', 'ayuda', bloqueado ? 'El dueño desactivó los pedidos de clientes en toda la empresa; aquí no se pueden activar.' : 'Activado: el cliente que escanea el QR puede levantar su pedido. Desactivado: solo ve el menú.'));
+    caja.append(lp);
+  }
 }
 
 /** Dibuja el QR en un canvas grande (con margen blanco) y lo baja como PNG. */
@@ -1566,98 +1718,24 @@ function descargarQr(qr, nombreArchivo) {
 
 async function cargarSucursales() {
   const [r, pq] = await Promise.all([pedir(API + 'admin/sucursales.php'), pedir(API + 'admin/cliente-pedidos.php')]);
-  const pedidosQr = new Map(pq.sucursales.map((x) => [x.id, x.activo]));   // ¿el cliente puede levantar pedidos desde el QR de cada sucursal?
+  sucDatos = r.sucursales; sucPedidosQr = pq;
   const lista = $('lista-sucursales');
   lista.replaceChildren();
-  $('su-nueva-det').hidden = esGerente;
+  $('su-nueva').hidden = esGerente;
   for (const s of r.sucursales) {
-    // Cada sucursal es un bloque colapsado; al expandirlo aparecen sus datos y acciones
-    const det = el('details', 'su-grupo' + (s.activa ? '' : ' inactivo'));
-    det.open = esGerente || sucAbierta.has(s.id);
-    det.addEventListener('toggle', () => { if (det.open) sucAbierta.add(s.id); else sucAbierta.delete(s.id); });
-    const resumen = el('summary', 'su-resumen');
-    resumen.append(el('span', 'cat-nombre', s.nombre), ...(s.principal ? [el('span', 'chip', 'Principal')] : []), el('span', 'chip', `${s.mesas} mesas`), el('span', 'chip', `${s.usuarios} personas`), el('span', 'chip', s.carta_propia ? 'Carta propia' : 'Carta general'), el('span', 'chip ' + (s.activa ? 'activo' : 'sin'), s.activa ? '● Activa' : 'Desactivada'));
-    det.append(resumen);
-
-    const cuerpo = el('div', 'su-cuerpo');
-    const nombre = document.createElement('input'); nombre.type = 'text'; nombre.value = s.nombre; nombre.maxLength = 80; nombre.setAttribute('aria-label', 'Nombre');
-    const dir = document.createElement('input'); dir.type = 'text'; dir.value = s.direccion || ''; dir.maxLength = 160; dir.placeholder = 'Calle y colonia'; dir.setAttribute('aria-label', 'Dirección');
-
-    // Botones arriba a la derecha del bloque: Guardar cambios y Desactivar/Reactivar sucursal
-    if (!esGerente) {
-      const barra = el('div', 'su-barra');
-      const pausa = el('button', 'btn chico' + (s.activa ? ' peligro' : ''), s.activa ? 'Desactivar sucursal' : 'Reactivar sucursal'); pausa.type = 'button';
-      pausa.addEventListener('click', async () => {
-        if (s.activa && !(await confirmar(`¿Desactivar la sucursal “${s.nombre}”? Dejará de recibir pedidos hasta que la reactives.`, { si: 'Desactivar', peligro: true }))) return;
-        accionSucursal('admin/sucursales.php', { accion: 'editar', id: s.id, nombre: nombre.value.trim(), direccion: dir.value.trim(), activa: !s.activa }, s.activa ? 'Sucursal desactivada' : 'Sucursal reactivada');
-      });
-      const guardar = el('button', 'btn chico principal', 'Guardar cambios'); guardar.type = 'button';
-      guardar.addEventListener('click', () => accionSucursal('admin/sucursales.php', { accion: 'editar', id: s.id, nombre: nombre.value.trim(), direccion: dir.value.trim(), activa: s.activa }, 'Sucursal actualizada'));
-      barra.append(...(s.activa && !s.principal ? [(() => { const b = el('button', 'btn chico', 'Hacer principal'); b.type = 'button'; b.title = 'La sucursal principal viene marcada por defecto al asignar sucursales'; b.addEventListener('click', () => accionSucursal('admin/sucursales.php', { accion: 'principal', id: s.id }, 'Sucursal principal actualizada')); return b; })()] : []), pausa, guardar);
-      cuerpo.append(barra);
-      const l1 = el('label', '', 'Nombre'); l1.append(nombre);
-      const l2 = el('label', '', 'Dirección (opcional)'); l2.append(dir);
-      cuerpo.append(l1, l2);
-    } else if (s.direccion) {
-      cuerpo.append(el('p', 'ayuda', s.direccion));
-    }
-
-    // Enlace para el QR de esta sucursal (el cliente abre el menú y sus pedidos van a esta sucursal)
-    const enlace = location.origin + location.pathname.replace(/admin(\/.*)?$/, '') + (s.slug || '') + '/';
-    const campoEnlace = document.createElement('input');
-    campoEnlace.type = 'text'; campoEnlace.readOnly = true; campoEnlace.value = enlace; campoEnlace.setAttribute('aria-label', 'Enlace QR para menú de sucursal');
-    campoEnlace.addEventListener('focus', () => campoEnlace.select());
-    const copiar = el('button', 'btn chico', 'Copiar enlace'); copiar.type = 'button';
-    copiar.addEventListener('click', async () => { try { await navigator.clipboard.writeText(enlace); avisar('Enlace copiado'); } catch { campoEnlace.select(); } });
-    const filaQr = el('div', 'su-qr');
-    filaQr.append(campoEnlace, copiar);
-    const lq = el('div', 'su-campo'); lq.append(el('span', 'su-etq', 'Enlace QR para menú de sucursal'), el('span', 'ayuda', 'Este enlace es para que el cliente lo escanee con su celular y vea el menú y/o levante pedidos en esta sucursal.'), filaQr);
-    // Código QR del enlace, debajo, con botón para descargarlo como imagen (para imprimirlo)
-    const qr = qrcode(0, 'M');
-    qr.addData(enlace);
-    qr.make();
-    const cajaQr = el('div', 'su-qr-img');
-    cajaQr.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });   // SVG que genera la librería (solo cuadros, sin texto del usuario)
-    cajaQr.setAttribute('role', 'img'); cajaQr.setAttribute('aria-label', 'Código QR de ' + s.nombre);
-    const bajar = el('button', 'btn chico', 'Descargar QR (PNG)'); bajar.type = 'button';
-    bajar.addEventListener('click', () => descargarQr(qr, `qr-${s.slug || 'sucursal'}.png`));
-    lq.append(cajaQr, bajar);
-    cuerpo.append(lq);
-
-    // Interruptor: ¿el cliente puede levantar pedidos desde el QR o solo ver el menú? (mismo ajuste que Ajustes → pedidos de clientes por QR)
-    if (pedidosQr.has(s.id)) {
-      const bloqueado = !pq.general && !pq.puede_general;   // el dueño lo apagó para toda la empresa y el gerente no puede encenderlo
-      const sw = el('label', 'switch');
-      const caja = document.createElement('input');
-      caja.type = 'checkbox'; caja.checked = pedidosQr.get(s.id); caja.disabled = bloqueado;
-      const texto = el('span', '', caja.checked ? 'El cliente puede levantar pedidos' : 'Solo ver el menú');
-      sw.append(caja, el('span', 'slider'), texto);
-      caja.addEventListener('change', async () => {
-        caja.disabled = true;
-        $('su-error').textContent = '';
-        try {
-          await enviarJson(API + 'admin/cliente-pedidos.php', { accion: 'sucursal', sucursal_id: s.id, activo: caja.checked });
-          texto.textContent = caja.checked ? 'El cliente puede levantar pedidos' : 'Solo ver el menú';
-          avisar(caja.checked ? 'Ahora el cliente puede levantar pedidos desde el QR' : 'Ahora el cliente solo verá el menú');
-        } catch (err) { caja.checked = !caja.checked; $('su-error').textContent = err.message; }
-        caja.disabled = false;
-      });
-      const lp = el('div', 'su-campo');
-      lp.append(el('span', 'su-etq', 'Pedidos desde el QR'), sw,
-        el('span', 'ayuda', bloqueado
-          ? 'El dueño desactivó los pedidos de clientes en toda la empresa; aquí no se pueden activar.'
-          : 'Activado: el cliente que escanea el QR puede levantar su pedido. Desactivado: solo ve el menú.'));
-      cuerpo.append(lp);
-    }
-
-    // Las mesas se administran en su propia ventana
-    const mesasBtn = el('button', 'btn', `Mesas (${s.mesas})`); mesasBtn.type = 'button';
-    mesasBtn.addEventListener('click', () => abrirMesas(s));
-    const lm = el('div', 'su-campo'); lm.append(el('span', 'su-etq', 'Mesas para comer aquí'), mesasBtn);
-    cuerpo.append(lm);
-
-    det.append(cuerpo);
-    lista.append(det);
+    const t = el('div', 'su-tarjeta' + (s.activa ? '' : ' inactivo'));
+    const info = el('div', 'su-info');
+    const tit = el('div', 'su-tit');
+    tit.append(el('span', 'cat-nombre', s.nombre), ...(s.principal ? [el('span', 'chip', 'Principal')] : []), el('span', 'chip ' + (s.activa ? 'activo' : 'sin'), s.activa ? '● Activa' : 'Desactivada'));
+    info.append(tit);
+    if (s.direccion) info.append(el('div', 'ayuda', s.direccion));
+    const datos = el('div', 'su-datos');
+    datos.append(el('span', 'chip', `${s.mesas} mesas${s.zonas ? ' · ' + s.zonas + (s.zonas === 1 ? ' zona' : ' zonas') : ''}`), el('span', 'chip', `${s.usuarios} personas`), el('span', 'chip', s.carta_propia ? 'Carta propia' : 'Carta general'));
+    info.append(datos);
+    const ed = el('button', 'btn', '✎ Editar'); ed.type = 'button';
+    ed.addEventListener('click', () => abrirSucForm(s));
+    t.append(info, ed);
+    lista.append(t);
   }
 }
 
@@ -1667,12 +1745,6 @@ $('btn-sucursales').addEventListener('click', async () => {
   abrirPagina(dlgSucursales, 'btn-sucursales');
 });
 $('su-cerrar').addEventListener('click', () => dlgSucursales.close());
-$('form-nueva-sucursal').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  const carta = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
-  const ok = await accionSucursal('admin/sucursales.php', { accion: 'crear', nombre: $('su-nombre').value.trim(), direccion: $('su-direccion').value.trim(), carta, principal: $('su-principal').checked }, 'Sucursal creada');
-  if (ok) { $('su-nombre').value = ''; $('su-direccion').value = ''; document.querySelector('input[name="su-carta"][value="general"]').checked = true; $('su-principal').checked = false; }
-});
 
 /* ------------------------------------------------------------------ */
 /*  Reportes                                                           */

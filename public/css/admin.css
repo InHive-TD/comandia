@@ -2297,3 +2297,29 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ur-pasos u { width: 22%; height: 8px; border-radius: 8px; background: #bcd6c6; text-decoration: none; }
 .ur-pasos u:nth-child(3), .ur-pasos u:nth-child(4) { background: #dcd6cf; }
 .ur-pasos b { width: 100%; height: 22px; background: #0a6b4e; margin-top: 4px; }
+
+/* Sucursales: tarjetas en modo vista + ventana con pestañas */
+.su-cab { display: flex; justify-content: flex-end; margin: 4px 0 6px; }
+.su-tarjeta { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--color-borde); border-radius: 12px; padding: 12px 16px; }
+.su-tarjeta.inactivo { opacity: .75; }
+.su-info { display: grid; gap: 4px; min-width: 0; }
+.su-tit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; font-size: 1.05rem; }
+.su-datos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.su-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--color-borde); margin: 6px 0 12px; overflow-x: auto; }
+.su-tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; font: inherit; font-weight: 600; color: #6b5a4a; cursor: pointer; white-space: nowrap; }
+.su-tab.on { color: var(--color-vino); border-bottom-color: var(--color-vino); }
+.su-tab:disabled { opacity: .4; cursor: default; }
+.su-panel { display: grid; gap: 12px; }
+.su-panel[hidden] { display: none; }
+.su-panel > label { display: grid; gap: 6px; font-weight: 600; }
+.su-pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.su-pie-der { display: flex; gap: 8px; margin-left: auto; }
+.su-zonas { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.su-zonas-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.su-zona { border: 1px solid var(--color-borde); background: #fff; border-radius: 20px; padding: 4px 12px; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.su-zona.on { background: var(--color-vino); border-color: var(--color-vino); color: #fff; }
+.su-plano-fila { display: flex; justify-content: flex-start; margin-top: 2px; }
+.su-tit .cat-nombre { flex: 0 0 auto; }
+.su-pie .btn { width: auto; }
+.su-pie { flex-wrap: wrap; }
+.su-pie .btn { flex: 0 0 auto; }
