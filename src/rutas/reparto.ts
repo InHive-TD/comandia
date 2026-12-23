@@ -18,7 +18,7 @@ import { fallo } from '../errores.js';
 import { cerrarOrden, contexto, enTransaccion, montoPagado, redondear, textoTurno } from '../ordenes.js';
 import { cajaDe } from '../cajaCfg.js';
 import { registrarCobro } from './caja.js';
-import { armarMensaje, limpiarCfg, repartoCfg, repartoEn, SQL_ES_REPARTIDOR } from '../reparto.js';
+import { armarMensaje, limpiarCfg, repartoCfg, repartoEn, sqlEsRepartidor } from '../reparto.js';
 import { permisosDe } from '../permisos.js';
 import { sucursalesActivas } from '../negocio.js';
 import { filas } from '../db.js';
@@ -45,9 +45,9 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
     url: '/reparto',
     handler: async (req) => {
       const yo = await requerirRol(req, 'repartidor', 'admin', 'gerente', 'caja', 'mesero', 'taquero');
-      if (!['repartidor', 'admin', 'gerente'].includes(yo.rol) && !(await permisosDe(yo.id)).includes('reparto')) throw fallo('No tienes asignado el reparto. Pídelo al administrador.', 403);
       const c = contexto(req);
       const cfg = await repartoCfg(c.nid);
+      if (!['repartidor', 'admin', 'gerente'].includes(yo.rol) && !cfg.roles.includes(yo.rol) && !(await permisosDe(yo.id)).includes('reparto')) throw fallo('No tienes asignado el reparto. Pídelo al administrador.', 403);
       if (!repartoEn(cfg, c.sid)) {
         const nom = String((await c.filas('SELECT nombre FROM sucursales WHERE id = ? AND negocio_id = ?', [c.sid, c.nid]))[0]?.['nombre'] ?? c.sid);
         throw fallo(!cfg.activo
@@ -146,7 +146,7 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
     const lista = await c.filas(
       `SELECT u.id, u.nombre, (SELECT COUNT(*) FROM ordenes o WHERE o.negocio_id = u.negocio_id AND o.repartidor_id = u.id AND o.estado = 'lista') AS pedidos
          FROM usuarios u
-        WHERE u.negocio_id = ? AND ${SQL_ES_REPARTIDOR} AND u.activo = 1
+        WHERE u.negocio_id = ? AND ${sqlEsRepartidor(cfg)} AND u.activo = 1
           AND (u.sucursal_id = ? OR EXISTS (SELECT 1 FROM usuario_sucursales x WHERE x.usuario_id = u.id AND x.sucursal_id = ?))
         ORDER BY u.nombre`,
       [c.nid, c.sid, c.sid],
@@ -168,7 +168,7 @@ export async function rutasReparto(app: FastifyInstance): Promise<void> {
     if (!['nueva', 'preparando', 'lista'].includes(String(o['estado']))) throw fallo('Ese pedido ya no está activo.', 409);
     if (o['reparto_salida_en'] !== null) throw fallo('Ese pedido ya salió con el repartidor. Pídele que lo devuelva para reasignarlo.', 409);
     if (repId > 0) {
-      const r = (await c.filas(`SELECT u.id FROM usuarios u WHERE u.id = ? AND u.negocio_id = ? AND ${SQL_ES_REPARTIDOR} AND u.activo = 1`, [repId, c.nid]))[0];
+      const r = (await c.filas(`SELECT u.id FROM usuarios u WHERE u.id = ? AND u.negocio_id = ? AND ${sqlEsRepartidor(cfg)} AND u.activo = 1`, [repId, c.nid]))[0];
       if (!r) throw fallo('Ese repartidor no existe o está desactivado.');
     }
     await ejecutar('UPDATE ordenes SET repartidor_id = ? WHERE id = ? AND negocio_id = ?', [repId > 0 ? repId : null, ordenId, c.nid]);

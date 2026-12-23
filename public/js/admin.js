@@ -2417,7 +2417,8 @@ $('tp-cerrar').addEventListener('click', () => dlgTomaPedidos.close());
 const dlgReparto = $('dlg-reparto-ajustes');
 let repOrig = null, repDatos = null, repSuc = new Set(), repGente = new Set();
 const REP_ROL = { admin: 'Administrador', gerente: 'Gerente', caja: 'Caja', mesero: 'Mesero', taquero: 'Cocina', repartidor: 'Repartidor' };
-const repLeer = () => ({ activo: $('rep-activo').checked, sucursales: [...repSuc].sort((a, b) => a - b), repartidores: [...repGente].sort((a, b) => a - b), asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim(), interfaz: (document.querySelector('input[name="rep-ui"]:checked') || {}).value || 'compacta' });
+let repRoles = new Set();
+const repLeer = () => ({ activo: $('rep-activo').checked, sucursales: [...repSuc].sort((a, b) => a - b), repartidores: [...repGente].sort((a, b) => a - b), roles: [...repRoles].sort(), asignacion: $('rep-asig').value, mensaje: $('rep-msg').value.trim(), interfaz: (document.querySelector('input[name="rep-ui"]:checked') || {}).value || 'compacta' });
 const repSucio = () => repOrig !== null && JSON.stringify(repLeer()) !== JSON.stringify(repOrig);
 function repPintarArboles() {
   const d = repDatos;
@@ -2445,23 +2446,32 @@ function repPintarGente() {
   const d = repDatos, nomSuc = new Map(d.sucursales.map((x) => [x.id, x.nombre]));
   const porRol = new Map();
   for (const u of d.personal) { if (!porRol.has(u.rol)) porRol.set(u.rol, []); porRol.get(u.rol).push(u); }
-  const orden = ['admin', 'gerente', 'caja', 'mesero', 'taquero', 'repartidor'].filter((r) => porRol.has(r));
+  const fijos = ['admin', 'gerente', 'caja', 'mesero', 'taquero', 'repartidor'];
+  const orden = [...fijos.filter((r) => porRol.has(r)), ...[...porRol.keys()].filter((r) => !fijos.includes(r))];
   const grupos = orden.map((r) => ({
-    id: r, nombre: REP_ROL[r] || r, hijos: porRol.get(r).map((u) => {
+    id: r, nombre: REP_ROL[r] || r,
+    // Un puesto completo se puede marcar (queda el puesto, no solo las personas de hoy); admin, gerente y repartidor ya tienen acceso por su puesto
+    propio: !['admin', 'gerente', 'repartidor'].includes(r), marcado: repRoles.has(r),
+    hijos: porRol.get(r).map((u) => {
       return { id: u.id, nombre: u.nombre, nota: u.sucursales.map((s) => nomSuc.get(s)).filter(Boolean).join(', '), marcado: u.por_rol || repGente.has(u.id), disabled: u.por_rol,
         razon: u.por_rol ? (u.rol === 'repartidor' ? 'Su puesto es Repartidor: ya reparte.' : 'Ya tiene acceso a todas las pantallas por su puesto.') : '' };
     }),
   }));
   const a = arbolSel({
     raiz: 'Todo el personal', abierto: false, grupos,
-    alCambiar: () => { repGente = new Set(grupos.flatMap((g) => g.hijos).filter((h) => h.marcado && !repDatos.personal.find((u) => u.id === h.id).por_rol).map((h) => h.id)); acActualizar(); },
+    alCambiar: () => {
+      repRoles = new Set(grupos.filter((g) => g.propio && g.marcado).map((g) => g.id));
+      repGente = new Set(grupos.filter((g) => !(g.propio && g.marcado)).flatMap((g) => g.hijos).filter((h) => h.marcado && !repDatos.personal.find((u) => u.id === h.id).por_rol).map((h) => h.id));
+      acActualizar();
+    },
   });
   $('rep-gente').replaceChildren(d.personal.length ? a.nodo : el('p', 'ayuda', 'Aún no hay personal. Da de alta personas en Usuarios.'));
 }
 function repPintar(r) {
   repDatos = r;
   repSuc = new Set(r.cfg.sucursales);
-  repGente = new Set(r.personal.filter((u) => u.reparte && !u.por_rol).map((u) => u.id));
+  repRoles = new Set(r.cfg.roles || []);
+  repGente = new Set(r.personal.filter((u) => u.reparte && !u.por_rol && !repRoles.has(u.rol)).map((u) => u.id));
   $('rep-activo').checked = r.cfg.activo; repVisibles();
   $('rep-asig').value = r.cfg.asignacion; $('rep-msg').value = r.cfg.mensaje;
   for (const x of document.querySelectorAll('input[name="rep-ui"]')) x.checked = x.value === (r.cfg.interfaz || 'compacta');
