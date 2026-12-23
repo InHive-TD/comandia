@@ -2445,13 +2445,15 @@ function repVisibles() { const on = $('rep-activo').checked; $('rep-suc').hidden
 function repPintarGente() {
   const d = repDatos, nomSuc = new Map(d.sucursales.map((x) => [x.id, x.nombre]));
   const porRol = new Map();
-  for (const u of d.personal) { if (!porRol.has(u.rol)) porRol.set(u.rol, []); porRol.get(u.rol).push(u); }
-  const fijos = ['admin', 'gerente', 'caja', 'mesero', 'taquero', 'repartidor'];
+  // Solo quien puede repartir de verdad: administrador, gerentes y repartidores ya tienen acceso por su puesto, y solo cuenta el personal de las sucursales con reparto
+  const disponibles = d.personal.filter((u) => !['admin', 'gerente', 'repartidor'].includes(u.rol) && u.sucursales.some((s) => repSuc.has(s)));
+  for (const u of disponibles) { if (!porRol.has(u.rol)) porRol.set(u.rol, []); porRol.get(u.rol).push(u); }
+  const fijos = ['caja', 'mesero', 'taquero'];
   const orden = [...fijos.filter((r) => porRol.has(r)), ...[...porRol.keys()].filter((r) => !fijos.includes(r))];
   const grupos = orden.map((r) => ({
     id: r, nombre: REP_ROL[r] || r,
     // Un puesto completo se puede marcar (queda el puesto, no solo las personas de hoy); admin, gerente y repartidor ya tienen acceso por su puesto
-    propio: !['admin', 'gerente', 'repartidor'].includes(r), marcado: repRoles.has(r),
+    propio: true, marcado: repRoles.has(r),
     hijos: porRol.get(r).map((u) => {
       return { id: u.id, nombre: u.nombre, nota: u.sucursales.map((s) => nomSuc.get(s)).filter(Boolean).join(', '), marcado: u.por_rol || repGente.has(u.id), disabled: u.por_rol,
         razon: u.por_rol ? (u.rol === 'repartidor' ? 'Su puesto es Repartidor: ya reparte.' : 'Ya tiene acceso a todas las pantallas por su puesto.') : '' };
@@ -2460,12 +2462,14 @@ function repPintarGente() {
   const a = arbolSel({
     raiz: 'Todo el personal', abierto: false, grupos,
     alCambiar: () => {
-      repRoles = new Set(grupos.filter((g) => g.propio && g.marcado).map((g) => g.id));
-      repGente = new Set(grupos.filter((g) => !(g.propio && g.marcado)).flatMap((g) => g.hijos).filter((h) => h.marcado && !repDatos.personal.find((u) => u.id === h.id).por_rol).map((h) => h.id));
+      const vistos = new Set(grupos.flatMap((g) => g.hijos).map((h) => h.id));
+      const marcados = grupos.filter((g) => !(g.propio && g.marcado)).flatMap((g) => g.hijos).filter((h) => h.marcado).map((h) => h.id);
+      repGente = new Set([...repGente].filter((id) => !vistos.has(id)).concat(marcados));   // quien no se ve (otra sucursal) conserva lo que tenía
+      repRoles = new Set([...repRoles].filter((r) => !grupos.some((g) => g.id === r)).concat(grupos.filter((g) => g.marcado).map((g) => g.id)));
       acActualizar();
     },
   });
-  $('rep-gente').replaceChildren(d.personal.length ? a.nodo : el('p', 'ayuda', 'Aún no hay personal. Da de alta personas en Usuarios.'));
+  $('rep-gente').replaceChildren(disponibles.length ? a.nodo : el('p', 'ayuda', repSuc.size ? 'Aún no hay personal asignado a estas sucursales. Dalo de alta o asígnalo en Usuarios.' : 'Primero elige en qué sucursales hay reparto.'));
 }
 function repPintar(r) {
   repDatos = r;
