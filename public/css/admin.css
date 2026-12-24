@@ -2377,3 +2377,29 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #sf-principal-fila small { display: block; font-weight: 400; margin-top: 2px; }
 #sf-principal-fila > span { display: grid; gap: 2px; }
 .su-lin[hidden] { display: none !important; }
+
+/* Sucursales y mesas: lista lateral + detalle */
+.sm-cols { display: grid; grid-template-columns: minmax(220px, 290px) minmax(0, 1fr); gap: .8rem; align-items: start; margin-top: .4rem; }
+.sm-izq { display: grid; gap: 8px; min-width: 0; }
+.sm-izq .lista-sucursales { margin-top: 0; gap: 6px; }
+.sm-item { display: grid; gap: 2px; text-align: left; width: 100%; padding: 9px 12px; border: 1px solid var(--color-borde); border-radius: 10px; background: #f6f1ea; font: inherit; cursor: pointer; }
+.sm-item.sel { background: #fff; border-color: var(--color-vino); box-shadow: inset 0 0 0 1px var(--color-vino); }
+.sm-item.inactivo { opacity: .65; }
+.sm-tit { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sm-nom { font-weight: 700; }
+.sm-sub { color: #6b5a4a; font-size: .8rem; }
+.sm-der { min-width: 0; border: 1px solid var(--color-borde); border-radius: 12px; background: #fff; padding: .7rem .9rem .9rem; }
+.sm-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sm-cab h3 { margin: 0; font-size: 1.15rem; }
+.sm-chips { display: inline-flex; gap: 6px; }
+.sm-acc { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.sm-acc .btn { flex: none; width: auto; }
+.sm-volver { display: none; }
+.sm-der .su-tabs { margin-top: 8px; }
+@media (max-width: 700px) {
+  .sm-cols { grid-template-columns: minmax(0, 1fr); }
+  .sm-cols:not(.detalle) .sm-der { display: none; }
+  .sm-cols.detalle .sm-izq { display: none; }
+  .sm-volver { display: inline-flex; }
+}
+.sm-der .su-panel { margin-top: 10px; }
