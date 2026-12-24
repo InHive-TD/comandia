@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241311">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241311">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241318">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -534,13 +534,13 @@
           </div>
           <div id="pl-p-zonas" class="su-panel">
             <div id="pl-zonas" class="plano-pestanas"></div>
-            <div id="pl-zona-acc" class="ex-botones" hidden>
-              <button id="pl-zona-renombrar" class="btn chico" type="button">✎ Renombrar</button>
-              <button id="pl-forma-btn" class="btn chico" type="button">✏️ Dar forma</button>
-              <label class="pl-med pl-zona-ancho"><span>Ancho (m) <span class="tip" tabindex="0" data-tip="Medidas reales de la zona. Con ellas el plano se dibuja a escala: las mesas se ven de su tamaño proporcional y puedes ver cuánto mide la zona a lo largo y a lo ancho.">i</span></span><input id="pl-zona-ancho" type="number" min="2" max="100" step="0.5" inputmode="decimal"></label>
-              <label class="pl-med pl-zona-ancho"><span>Alto (m)</span><input id="pl-zona-alto" type="number" min="2" max="100" step="0.5" inputmode="decimal"></label>
-              <label id="pl-zona-n-fila" class="pl-med" hidden><span>Mesas en la zona <span class="tip" tabindex="0" data-tip="Cuántas mesas hay en esta zona. Se crean como Mesa 1, Mesa 2… y aparecen acomodadas; arrástralas a su lugar.">i</span></span><span class="pl-paso"><button id="pl-n-menos" class="btn chico" type="button" aria-label="Una mesa menos">−</button><b id="pl-n">0</b><button id="pl-n-mas" class="btn chico" type="button" aria-label="Una mesa más">＋</button></span></label>
-              <button id="pl-zona-eliminar" class="btn chico peligro" type="button">🗑 Quitar zona</button>
+            <div id="pl-zona-acc" class="pl-barra" hidden>
+              <div class="pl-g"><button id="pl-zona-renombrar" class="btn chico" type="button">✎ Renombrar</button><button id="pl-forma-btn" class="btn chico" type="button">✏️ Dar forma</button></div>
+              <span class="pl-sep"></span>
+              <div class="pl-g"><label for="pl-zona-ancho">Ancho</label><input id="pl-zona-ancho" type="number" min="2" max="100" step="0.5" inputmode="decimal"><span>m</span><label for="pl-zona-alto">Alto</label><input id="pl-zona-alto" type="number" min="2" max="100" step="0.5" inputmode="decimal"><span>m</span><span class="tip" tabindex="0" data-tip="Medidas reales de la zona. Con ellas el plano se dibuja a escala: las mesas se ven de su tamaño proporcional y ves cuánto mide la zona a lo largo y a lo ancho.">i</span></div>
+              <span id="pl-zona-n-sep" class="pl-sep" hidden></span>
+              <div id="pl-zona-n-fila" class="pl-g" hidden><span>Mesas</span><span class="pl-paso"><button id="pl-n-menos" class="btn chico" type="button" aria-label="Una mesa menos">−</button><b id="pl-n">0</b><button id="pl-n-mas" class="btn chico" type="button" aria-label="Una mesa más">＋</button></span><span class="tip" tabindex="0" data-tip="Cuántas mesas hay en esta zona. Se crean como Mesa 1, Mesa 2… y aparecen acomodadas; arrástralas a su lugar.">i</span></div>
+              <button id="pl-zona-eliminar" class="btn chico peligro pl-derecha" type="button">🗑 Quitar zona</button>
             </div>
             <div id="pl-forma-barra" class="plano-forma-barra" hidden>
               <span class="ayuda"><strong>Dando forma:</strong> arrastra los puntos verdes; toca un <b>＋</b> entre dos puntos para agregar otro.</span>
@@ -548,18 +548,23 @@
               <button id="pl-forma-rect" class="btn chico" type="button">▭ Volver a rectángulo</button>
               <button id="pl-forma-ok" class="btn chico principal" type="button">Listo</button>
             </div>
-            <div id="pl-lienzo" class="plano-lienzo" aria-label="Plano de la zona"></div>
-            <div id="pl-edicion" class="plano-edicion" hidden>
-              <strong id="pl-sel-nombre"></strong>
-              <span class="ayuda">Forma:</span>
-              <button class="btn chico" type="button" data-forma="cuadrada" aria-pressed="false">▢ Cuadrada</button>
-              <button class="btn chico" type="button" data-forma="redonda" aria-pressed="false">◯ Redonda</button>
-              <button class="btn chico" type="button" data-forma="rectangular" aria-pressed="false">▭ Rectangular</button>
-              <label class="pl-med"><span id="pl-ancho-et">Lado (cm)</span><input id="pl-ancho" type="number" min="30" max="800" step="5" inputmode="numeric"></label>
-              <label id="pl-alto-fila" class="pl-med" hidden><span>Alto (cm)</span><input id="pl-alto" type="number" min="30" max="800" step="5" inputmode="numeric"></label>
-              <button id="pl-menos" class="btn chico" type="button" title="Más chica">− Más chica</button>
-              <button id="pl-mas" class="btn chico" type="button" title="Más grande">＋ Más grande</button>
-              <button id="pl-quitar" class="btn chico peligro" type="button">Quitar del plano</button>
+            <div class="pl-cols2">
+              <div id="pl-lienzo" class="plano-lienzo" aria-label="Plano de la zona"></div>
+              <aside id="pl-edicion" class="pl-panel-mesa">
+                <p id="pl-edicion-vacio" class="ayuda">Toca una mesa del plano para cambiar su forma y tamaño.</p>
+                <div id="pl-edicion-campos" hidden>
+                  <h4 id="pl-sel-nombre"></h4>
+                  <div class="pl-formas">
+                    <button class="btn chico" type="button" data-forma="cuadrada" aria-pressed="false" title="Cuadrada">▢</button>
+                    <button class="btn chico" type="button" data-forma="redonda" aria-pressed="false" title="Redonda">◯</button>
+                    <button class="btn chico" type="button" data-forma="rectangular" aria-pressed="false" title="Rectangular">▭</button>
+                  </div>
+                  <div class="pl-g"><label for="pl-ancho" id="pl-ancho-et">Lado</label><input id="pl-ancho" type="number" min="30" max="800" step="5" inputmode="numeric"><span>cm</span></div>
+                  <div id="pl-alto-fila" class="pl-g" hidden><label for="pl-alto">Alto</label><input id="pl-alto" type="number" min="30" max="800" step="5" inputmode="numeric"><span>cm</span></div>
+                  <div class="pl-g2"><button id="pl-menos" class="btn chico" type="button">− Chica</button><button id="pl-mas" class="btn chico" type="button">＋ Grande</button></div>
+                  <button id="pl-quitar" class="btn chico peligro" type="button">Quitar del plano</button>
+                </div>
+              </aside>
             </div>
             <h4 id="pl-sin-t" class="cp-sub">Mesas sin ubicar <span class="tip" tabindex="0" data-tip="Toca una para ponerla en la zona de arriba; después arrástrala a su lugar. Toca una mesa del plano para cambiar su forma o quitarla.">i</span></h4>
             <div id="pl-sin" class="plano-sin"></div>
@@ -1561,7 +1566,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241311"></script>
+  <script src="../js/comun.js?v=202612241318"></script>
   <script src="../js/selectorMesa.js?v=202612241311"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1569,7 +1574,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241311"></script>
+  <script src="../js/admin.js?v=202612241318"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

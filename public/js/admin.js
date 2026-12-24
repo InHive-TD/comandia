@@ -4999,14 +4999,16 @@ function plPintarEditor() {
   }
   $('pl-zona-acc').hidden = plZona === null;
   $('pl-lienzo').hidden = vacioBorr; $('pl-sin-t').hidden = $('pl-sin').hidden = plBorrador; $('pl-quitar').hidden = plBorrador;
-  $('pl-zona-n-fila').hidden = !plBorrador || plZona === null;
+  $('pl-zona-n-fila').hidden = $('pl-zona-n-sep').hidden = !plBorrador || plZona === null;
   if (plBorrador && plZona !== null) $('pl-n').textContent = String(plMesas.filter((m) => m.zona_id === plZona).length);
 
   // Lienzo
   const lienzo = $('pl-lienzo');
   pintarLienzoZona(lienzo, { poligono: plZona === null ? null : plPoli.get(plZona), ancho_m: plZona === null ? null : plAncho.get(plZona), alto_m: plZona === null ? null : plAlto.get(plZona) });
+  lienzo.style.width = '';
   if (plZona !== null) {
     const ax = plAncho.get(plZona) || 10, al = plAlto.get(plZona) || Math.round(ax * 6.25) / 10;
+    lienzo.style.width = `min(100%, ${Math.round(330 * ax / al)}px)`;
     lienzo.append(el('span', 'plano-medida mx', `← ${ax} m →`), el('span', 'plano-medida my', `← ${al} m →`));
   }
   $('pl-forma-barra').hidden = !(plForma && plZona !== null);
@@ -5022,12 +5024,12 @@ function plPintarEditor() {
 
   // Edición de la mesa seleccionada
   const m = plMesas.find((x) => x.id === plSel);
-  $('pl-edicion').hidden = !m;
+  $('pl-edicion').hidden = plZona === null; $('pl-edicion-campos').hidden = !m; $('pl-edicion-vacio').hidden = !!m;
   if (m) {
     $('pl-sel-nombre').textContent = 'Mesa ' + m.nombre;
     document.querySelectorAll('#pl-edicion [data-forma]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.forma === m.forma)));
     const [w, h] = medidasMesa(m);
-    $('pl-ancho-et').textContent = m.forma === 'redonda' ? 'Diámetro (cm)' : m.forma === 'cuadrada' ? 'Lado (cm)' : 'Ancho (cm)';
+    $('pl-ancho-et').textContent = m.forma === 'redonda' ? 'Diám.' : m.forma === 'cuadrada' ? 'Lado' : 'Ancho';
     $('pl-ancho').value = String(w);
     $('pl-alto-fila').hidden = m.forma !== 'rectangular';
     $('pl-alto').value = String(h);
