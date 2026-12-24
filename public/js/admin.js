@@ -1232,36 +1232,66 @@ function casillasSucursalesExtra(sucursales, selPrincipal, marcadas) {
   return { caja, valor: () => casillas.filter((x) => x.checked && !x.disabled).map((x) => Number(x.value)) };
 }
 
-/** «Permisos adicionales»: funciones que el administrador delega a una persona sin cambiarle el rol. Cada permiso nuevo del catálogo aparece aquí solo. */
+/** Grupos de las funciones extra (lo que no esté aquí cae en «Otras funciones», así un permiso nuevo aparece solo). */
+const PERM_GRUPOS = [
+  ['Pedidos', ['entregadas_ver', 'entregadas_reabrir']],
+  ['Cocina y producción', ['produccion_registrar', 'resurtido_pedir', 'agotados_indicar', 'mermas_registrar']],
+  ['Inventario y sucursal', ['inventario_conteo', 'inventario_entradas', 'jornada']],
+  ['Reparto y administración', ['reparto', 'bitacora_ver']],
+];
+/** Lo que ya trae cada puesto (solo para mostrar: lo extra se marca aparte). */
+const PUESTO_INCLUYE = {
+  mesero: ['Tomar pedidos', 'Elegir la mesa', 'Editar sus pedidos'],
+  caja: ['Levantar pedidos', 'Entregar pedidos', 'Cobrar'],
+  taquero: ['Usar el tablero de cocina', 'Marcar pedidos como listos'],
+  repartidor: ['Usar la pantalla de Repartidor'],
+  gerente: ['Administrar su sucursal'],
+};
+const PUESTO_YA_TIENE = { repartidor: ['reparto'] };
+
+/** «Qué puede hacer»: lo que incluye el puesto (solo lectura) y las funciones extra en cascada. Devuelve { caja, refrescar, valor }. */
 function casillasPermisos(catalogo, marcadas, rolActual) {
-  const caja = el('div', 'us-extra');
-  const fila = el('div', 'lote-lista');
-  fila.dataset.desplegable = 'Permisos adicionales'; fila.dataset.vacio = 'Solo los de su rol'; fila.dataset.sinSeltodo = '1';
-  const casillas = [];
-  for (const p of catalogo) {
-    const f = el('label', 'lote-op');
-    const x = document.createElement('input');
-    x.type = 'checkbox'; x.value = p.id; x.checked = marcadas.includes(p.id); x.dataset.nombre = p.nombre;
-    if (p.roles) x.dataset.roles = p.roles.join(',');
-    casillas.push(x);
-    const t = el('span', '', p.nombre + ' '); const i = el('span', 'info-i', 'ⓘ'); i.title = p.ayuda; t.append(i);
-    f.append(x, t); fila.append(f);
+  const caja = el('div', 'us-extra us-perm');
+  const incluye = el('div', 'us-incluye');
+  const extra = el('div', 'us-extra-cab');
+  const sel = new Set(marcadas);
+  const usados = new Set(PERM_GRUPOS.flatMap((g) => g[1]));
+  const defs = PERM_GRUPOS.map(([n, ids]) => [n, catalogo.filter((x) => ids.includes(x.id))]);
+  const otros = catalogo.filter((x) => !usados.has(x.id));
+  if (otros.length) defs.push(['Otras funciones', otros]);
+  const grupos = defs.filter((d) => d[1].length).map(([n, ps]) => ({ id: n, nombre: n, hijos: ps.map((x) => ({ id: x.id, nombre: x.nombre, marcado: sel.has(x.id), disabled: false })) }));
+  const info = new Map(catalogo.map((x) => [x.id, x]));
+  const a = arbolSel({ raiz: 'Todas las funciones', grupos, dato: 'perm', alCambiar: () => resumen() });
+  const resumen = () => {
+    const n = grupos.reduce((t, g) => t + g.hijos.filter((h) => h.marcado && !h.disabled).length, 0);
+    extra.replaceChildren(el('strong', '', 'Funciones extra'), el('span', 'chip' + (n ? ' activo' : ''), n ? `${n} activa${n === 1 ? '' : 's'}` : 'Solo las de su puesto'));
+  };
+  caja.append(incluye, extra, a.nodo);
+  // ⓘ con la explicación de cada función
+  for (const cb of a.nodo.querySelectorAll('input[data-perm]')) {
+    const x = info.get(cb.dataset.perm); if (!x) continue;
+    const fila = cb.closest('.as-fila');
+    const t = el('span', 'tip', 'i'); t.tabIndex = 0; t.dataset.tip = x.ayuda; fila.querySelector('.as-nom').after(t);
   }
-  if (casillas.length > 1) fila.insertBefore(selTodoJerarquico(fila, casillas), fila.firstChild);
-  caja.append(fila);
-  // Un permiso con «roles» solo lo puede tener ese rol: para los demás se ve, pero deshabilitado y con aviso
   const refrescar = () => {
     const rol = rolActual();
-    for (const x of casillas) {
-      if (!x.dataset.roles) continue;
-      const ok = x.dataset.roles.split(',').includes(rol);
-      x.disabled = !ok; if (!ok) x.checked = false;
-      x.parentElement.title = ok ? '' : 'Solo para gerentes.';
-      x.parentElement.style.opacity = ok ? '' : '.5';
+    incluye.replaceChildren(el('strong', '', `Con su puesto de ${ROL_TEXTO[rol] || rol} ya puede`));
+    const fila = el('div', 'us-incluye-chips');
+    for (const t of (PUESTO_INCLUYE[rol] || [])) fila.append(el('span', 'chip activo', t));
+    incluye.append(fila, el('small', 'ayuda', 'Viene incluido y cambia si cambias el puesto.'));
+    for (const g of grupos) for (const h of g.hijos) {
+      const x = info.get(h.id);
+      const noAplica = !!(x && x.roles && !x.roles.includes(rol));
+      const yaTiene = (PUESTO_YA_TIENE[rol] || []).includes(h.id);
+      h.disabled = noAplica || yaTiene;
+      h.razon = noAplica ? 'Solo para gerentes.' : yaTiene ? 'Ya viene incluida en su puesto.' : '';
+      if (h.disabled) h.marcado = false;
     }
+    a.refrescar(); resumen();
+    for (const cb of a.nodo.querySelectorAll('input[data-perm]')) { const fila = cb.closest('.as-fila'); fila.title = cb.disabled ? (grupos.flatMap((g) => g.hijos).find((h) => h.id === cb.dataset.perm) || {}).razon || '' : ''; fila.style.opacity = cb.disabled ? '.5' : ''; }
   };
   refrescar();
-  return { caja, refrescar, valor: () => casillas.filter((x) => x.checked && !x.disabled).map((x) => x.value) };
+  return { caja, refrescar, valor: () => grupos.flatMap((g) => g.hijos).filter((h) => h.marcado && !h.disabled).map((h) => h.id) };
 }
 let permisosNuevo = null;
 let extraNuevo = null;   // casillas del formulario "Nuevo usuario"
@@ -1324,7 +1354,7 @@ function pintarUsuarios() {
     lado.append(b);
   }
   const fil = $('us-filtros'); fil.replaceChildren();
-  const roles = [['', 'Todos'], ...ROLES_ORDEN.concat(['admin']).filter((v) => r.usuarios.some((u) => u.rol === v)).map((v) => [v, ROL_TEXTO[v]])];
+  const roles = [['', 'Todos'], ...JERARQUIA.filter((v) => r.roles.includes(v)).map((v) => [v, ROL_TEXTO[v]]), ...(r.usuarios.some((u) => u.rol === 'admin') ? [['admin', ROL_TEXTO.admin]] : [])];
   if (!roles.some((x) => x[0] === usRol)) usRol = '';
   for (const [v, t] of roles) {
     const b = el('button', 'us-f' + (v === usRol ? ' on' : ''), t); b.type = 'button';
@@ -1334,7 +1364,7 @@ function pintarUsuarios() {
   fil.hidden = roles.length < 3;
   const q = $('us-buscar').value.trim().toLowerCase();
   const gente = r.usuarios
-    .filter((u) => (usSel === 'todos' || usGrupoDe(u, r) === usSel || (u.rol === 'admin' && usSel !== 'sin')) && (!usRol || u.rol === usRol)
+    .filter((u) => (usSel === 'todos' || usGrupoDe(u, r) === usSel || (u.rol === 'admin' && usSel !== 'sin')) && (!usRol || u.rol === usRol || (usRol === 'repartidor' && (u.permisos || []).includes('reparto')))
       && (!q || u.nombre.toLowerCase().includes(q) || (u.usuario || '').toLowerCase().includes(q) || (u.correo || '').toLowerCase().includes(q)))
     .sort((a, b) => (a.rol === 'admin' ? -1 : 0) - (b.rol === 'admin' ? -1 : 0) || porRol(a, b));
   const caja = $('lista-usuarios'); caja.replaceChildren();
@@ -1366,6 +1396,8 @@ function renglonUsuario(u, r) {
   const chips = el('div', 'us-chips');
   chips.append(el('span', 'chip rol-' + u.rol, ROL_TEXTO[u.rol]));
   if (u.rol === 'admin') chips.append(el('span', 'chip', 'Toda la empresa'));
+  const nPerm = (u.permisos || []).length;
+  if (nPerm && u.rol !== 'admin') { const c = el('span', 'chip activo', `+${nPerm} función${nPerm === 1 ? '' : 'es'}`); c.title = (u.permisos || []).map((id) => ((r.permisos_catalogo || []).find((x) => x.id === id) || {}).nombre || id).join(' · '); chips.append(c); }
   if (usSel === 'todos' && u.rol !== 'admin') { const sn = (r.sucursales.find((x) => x.id === u.sucursal_id) || {}).nombre; if (sn) chips.append(el('span', 'chip', sn)); }
   const extra = (u.sucursales_extra || []).map((id) => (r.sucursales.find((x) => x.id === id) || {}).nombre).filter(Boolean);
   if (extra.length) chips.append(el('span', 'chip', '+ ' + extra.join(' + ')));

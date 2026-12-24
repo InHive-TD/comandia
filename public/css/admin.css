@@ -2517,3 +2517,9 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .mv-agregar > summary { display: inline-flex; width: auto; cursor: pointer; list-style: none; }
 .mv-agregar > summary::-webkit-details-marker { display: none; }
 .mv-agregar[open] > summary { margin-bottom: 8px; }
+
+.us-perm { display: grid; gap: 8px; }
+.us-incluye { border: 1px solid var(--color-borde); border-radius: 10px; padding: 10px; background: #f6f1ea; display: grid; gap: 4px; }
+.us-incluye-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.us-extra-cab { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.us-perm .as-fila .tip { margin-left: 4px; }
