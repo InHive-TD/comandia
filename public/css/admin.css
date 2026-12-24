@@ -2326,3 +2326,23 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .dlg-barra #sf-titulo { flex: 1 1 auto; margin: 0; font-size: 1.4rem; line-height: 1.2; min-width: 0; }
 .su-panel > label.casilla-int { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-suave, #f6f1ea); font-weight: 600; cursor: pointer; }
 .su-panel > label.casilla-int input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--color-vino); }
+.su-fila2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.su-fila2 > label { display: grid; gap: 6px; font-weight: 600; }
+@media (max-width: 520px) { .su-fila2 { grid-template-columns: 1fr; } }
+.su-det { border: 1px solid var(--color-borde); border-radius: 12px; background: #fff; }
+.su-det > summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none; font-weight: 600; }
+.su-det > summary::-webkit-details-marker { display: none; }
+.su-det > summary::after { content: '▸'; margin-left: auto; color: var(--color-vino); transition: transform .15s; }
+.su-det[open] > summary::after { transform: rotate(90deg); }
+.su-det-s { font-weight: 400; font-size: .85rem; color: #6b5a4a; }
+.su-det-c { display: grid; gap: 10px; padding: 4px 14px 14px; border-top: 1px solid var(--color-borde); padding-top: 12px; }
+.su-det .su-carta { border: 0; margin: 0; }
+.su-tipo { display: flex; align-items: center; gap: 10px; font-weight: 400; cursor: pointer; }
+.su-tipo input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--color-vino); }
+.su-nuevos { display: flex; flex-wrap: wrap; gap: 6px; }
+.su-nuevo-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border: 1px dashed var(--color-borde); border-radius: 10px; }
+.su-nuevo-form .ancho { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+@media (max-width: 520px) { .su-nuevo-form { grid-template-columns: 1fr; } }
+.su-det-c label.su-tipo { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 500; }
+.su-nuevos .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; }
+.su-nuevos .chip .btn { min-height: 22px; padding: 0 7px; line-height: 1; flex: none; }

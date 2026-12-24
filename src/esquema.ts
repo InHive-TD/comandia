@@ -90,6 +90,7 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('productos', 'grupo_obligatorio', 'VARCHAR(40) NULL');
   // Combos: modificadores que se pueden elegir en cada platillo del combo (ids separados por coma; vacío = todos los del platillo)
   await asegurarColumna('sucursales', 'principal', 'TINYINT(1) NOT NULL DEFAULT 0');
+  await asegurarColumna('sucursales', 'telefono', 'VARCHAR(30) NULL');
   // Cada empresa tiene una sucursal principal (viene marcada por defecto al asignar sucursales): si no hay, la primera activa
   await ejecutar(`UPDATE sucursales s JOIN (SELECT negocio_id, SUBSTRING_INDEX(GROUP_CONCAT(id ORDER BY activa DESC, orden, id), ',', 1) AS pid FROM sucursales GROUP BY negocio_id) x ON x.negocio_id = s.negocio_id AND s.id = x.pid
                     SET s.principal = 1 WHERE NOT EXISTS (SELECT 1 FROM (SELECT negocio_id FROM sucursales WHERE principal = 1) y WHERE y.negocio_id = s.negocio_id)`);

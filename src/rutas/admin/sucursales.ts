@@ -28,6 +28,13 @@ function leerDireccion(d: Record<string, unknown>): string | null {
   return v === '' ? null : v;
 }
 
+function leerTelefono(d: Record<string, unknown>): string | null {
+  const v = String(d['telefono'] ?? '').trim();
+  if (v === '') return null;
+  if (!/^[0-9 +()-]{7,30}$/.test(v) || v.replace(/\D/g, '').length < 7) throw fallo('El teléfono solo puede llevar números, espacios, +, guion y paréntesis (mínimo 7 dígitos).');
+  return v;
+}
+
 export async function rutasSucursales(app: FastifyInstance): Promise<void> {
   app.route({
     method: ['GET', 'POST'],
@@ -40,7 +47,7 @@ export async function rutasSucursales(app: FastifyInstance): Promise<void> {
       if (req.method === 'GET') {
         await completarSlugsSucursales(nid);   // sucursales viejas o recién creadas reciben su nombre corto para el QR
         const r = await filas(
-          `SELECT s.id, s.slug, s.nombre, s.direccion, s.activa, s.orden, s.carta_propia, s.principal,
+          `SELECT s.id, s.slug, s.nombre, s.direccion, s.telefono, s.activa, s.orden, s.carta_propia, s.principal,
                   (SELECT COUNT(*) FROM mesas m WHERE m.sucursal_id = s.id AND m.activa = 1) AS mesas,
                   (SELECT COUNT(*) FROM zonas z WHERE z.sucursal_id = s.id) AS zonas,
                   (SELECT COUNT(*) FROM usuarios u WHERE u.activo = 1 AND (u.sucursal_id = s.id OR EXISTS (SELECT 1 FROM usuario_sucursales x WHERE x.usuario_id = u.id AND x.sucursal_id = s.id))) AS usuarios
@@ -50,7 +57,7 @@ export async function rutasSucursales(app: FastifyInstance): Promise<void> {
         return {
           ok: true,
           sucursales: r.map((s) => ({
-            id: Number(s['id']), slug: s['slug'], nombre: s['nombre'], direccion: s['direccion'], activa: Boolean(Number(s['activa'])),
+            id: Number(s['id']), slug: s['slug'], nombre: s['nombre'], direccion: s['direccion'], telefono: s['telefono'] ?? null, activa: Boolean(Number(s['activa'])),
             orden: Number(s['orden']), principal: Number(s['principal']) === 1, carta_propia: Boolean(Number(s['carta_propia'])), mesas: Number(s['mesas']), zonas: Number(s['zonas']), usuarios: Number(s['usuarios']),
           })),
         };
@@ -73,8 +80,8 @@ export async function rutasSucursales(app: FastifyInstance): Promise<void> {
               const hay = await tx.filas('SELECT id FROM sucursales WHERE negocio_id = ? AND principal = 1 LIMIT 1', [nid]);
               const principal = !hay.length || noVacio(d['principal']) ? 1 : 0;   // la primera sucursal siempre es la principal
               if (principal && hay.length) await tx.ejecutar('UPDATE sucursales SET principal = 0 WHERE negocio_id = ?', [nid]);
-              const r = await tx.ejecutar('INSERT INTO sucursales (negocio_id, nombre, direccion, orden, carta_propia, principal) VALUES (?, ?, ?, ?, ?, ?)',
-                [nid, leerNombre(d), leerDireccion(d), Number(sig?.['n']), carta === 'general' ? 0 : 1, principal]);
+              const r = await tx.ejecutar('INSERT INTO sucursales (negocio_id, nombre, direccion, telefono, orden, carta_propia, principal) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [nid, leerNombre(d), leerDireccion(d), leerTelefono(d), Number(sig?.['n']), carta === 'general' ? 0 : 1, principal]);
               if (carta === 'copiar') copiados = await copiarCartaGeneral(tx, nid, r.insertId, fotosNuevas);
               return r.insertId;
             });
@@ -95,7 +102,7 @@ export async function rutasSucursales(app: FastifyInstance): Promise<void> {
             const otras = await fila('SELECT COUNT(*) AS n FROM sucursales WHERE negocio_id = ? AND activa = 1 AND id <> ?', [nid, id]);
             if (Number(otras?.['n']) === 0) throw new ErrorHttp(409, 'validacion', 'La empresa necesita al menos una sucursal activa.');
           }
-          await ejecutar('UPDATE sucursales SET nombre = ?, direccion = ?, activa = ? WHERE id = ? AND negocio_id = ?', [leerNombre(d), leerDireccion(d), activa, id, nid]);
+          await ejecutar('UPDATE sucursales SET nombre = ?, direccion = ?, telefono = ?, activa = ? WHERE id = ? AND negocio_id = ?', [leerNombre(d), leerDireccion(d), leerTelefono(d), activa, id, nid]);
           if (!activa) {   // si se desactiva la principal, la principal pasa a otra activa
             await ejecutar('UPDATE sucursales SET principal = 0 WHERE id = ? AND negocio_id = ?', [id, nid]);
             const hay = await fila('SELECT id FROM sucursales WHERE negocio_id = ? AND principal = 1', [nid]);

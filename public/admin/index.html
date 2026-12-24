@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241224">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241229">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -985,15 +985,30 @@
       </div>
       <div id="sf-datos" class="su-panel">
         <label>Nombre <input id="sf-nombre" type="text" maxlength="80" placeholder="Ej. Centro"></label>
-        <label>Dirección (opcional) <input id="sf-direccion" type="text" maxlength="160" placeholder="Calle y colonia"></label>
-        <label id="sf-principal-fila" class="casilla-int"><input id="sf-principal" type="checkbox"> <span>Será la sucursal principal <span class="tip" tabindex="0" data-tip="La sucursal principal viene marcada por defecto cuando asignas sucursales (combos, promociones, turnos…). Si es la primera, lo es siempre.">i</span></span></label>
-        <fieldset id="sf-carta" class="su-carta">
-          <legend>Carta (platillos) de esta sucursal</legend>
-          <label class="casilla-int"><input type="radio" name="su-carta" value="general" checked> <span><b>Usar la carta general</b> de la empresa. Si cambias un platillo en la carta general, cambia aquí también. La sucursal puede ocultar platillos, cambiar precios y agregar los suyos.</span></label>
-          <label class="casilla-int"><input type="radio" name="su-carta" value="copiar"> <span><b>Copiar la carta general</b> y editarla aparte. Empieza igual, pero después puede cambiar, quitar o agregar platillos sin afectar a las demás sucursales. Los códigos rápidos no se copian.</span></label>
-          <label class="casilla-int"><input type="radio" name="su-carta" value="vacia"> <span><b>Empezar de cero</b>, sin platillos. Los agrega uno por uno o con la carga masiva.</span></label>
-        </fieldset>
+        <label>Dirección (opcional) <input id="sf-direccion" type="text" maxlength="200" placeholder="Calle, número y colonia"></label>
+        <div class="su-fila2">
+          <label>Teléfono / WhatsApp <input id="sf-telefono" type="tel" maxlength="30" placeholder="10 dígitos" inputmode="tel"></label>
+          <label id="sf-mesas-ini-fila">Mesas iniciales <span class="tip" tabindex="0" data-tip="Si pones 8 se crean «Mesa 1» a «Mesa 8». Después las acomodas en zonas, las renombras o agregas más. Déjalo en 0 si no tiene mesas.">i</span> <input id="sf-mesas-ini" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0 = sin mesas"></label>
+        </div>
+        <details id="sf-tipos-det" class="su-det">
+          <summary><span class="su-det-t">Tipos de pedido que acepta</span><span id="sf-tipos-sum" class="su-det-s"></span></summary>
+          <div id="sf-tipos" class="su-det-c"></div>
+        </details>
+        <details id="sf-gente-det" class="su-det">
+          <summary><span class="su-det-t">Quién la atiende</span><span id="sf-gente-sum" class="su-det-s"></span></summary>
+          <div id="sf-gente" class="su-det-c"></div>
+        </details>
+        <details id="sf-carta" class="su-det">
+          <summary><span class="su-det-t">Carta (platillos)</span><span id="sf-carta-sum" class="su-det-s"></span></summary>
+          <div class="su-det-c su-carta">
+            <label class="casilla-int"><input type="radio" name="su-carta" value="general" checked> <span><b>Usar la carta general</b> de la empresa. Si cambias un platillo en la carta general, cambia aquí también. La sucursal puede ocultar platillos, cambiar precios y agregar los suyos.</span></label>
+            <label class="casilla-int"><input type="radio" name="su-carta" value="copiar"> <span><b>Copiar la carta general</b> y editarla aparte. Empieza igual, pero después puede cambiar, quitar o agregar platillos sin afectar a las demás sucursales. Los códigos rápidos no se copian.</span></label>
+            <label class="casilla-int"><input type="radio" name="su-carta" value="vacia"> <span><b>Empezar de cero</b>, sin platillos. Los agrega uno por uno o con la carga masiva.</span></label>
+          </div>
+        </details>
         <p id="sf-carta-info" class="ayuda" hidden></p>
+        <label id="sf-principal-fila" class="casilla-int"><input id="sf-principal" type="checkbox"> <span>Será la sucursal principal <span class="tip" tabindex="0" data-tip="La sucursal principal viene marcada por defecto cuando asignas sucursales (combos, promociones, turnos…). Si es la primera, lo es siempre.">i</span></span></label>
+        <p id="sf-enlace-nota" class="ayuda">El enlace del menú se genera solo con el nombre y después no cambia, así los QR impresos siguen sirviendo.</p>
       </div>
       <div id="sf-mesas" class="su-panel" hidden></div>
       <div id="sf-enlace" class="su-panel" hidden></div>
@@ -1505,7 +1520,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241224"></script>
+  <script src="../js/comun.js?v=202612241229"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1513,7 +1528,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241224"></script>
+  <script src="../js/admin.js?v=202612241229"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

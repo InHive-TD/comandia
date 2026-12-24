@@ -1523,11 +1523,14 @@ function abrirSucForm(s, tab = 'datos') {
   $('sf-error').textContent = '';
   $('sf-titulo').textContent = s ? `Editar sucursal · ${s.nombre}` : 'Agregar sucursal';
   $('sf-nombre').value = s ? s.nombre : ''; $('sf-direccion').value = s ? (s.direccion || '') : '';
-  $('sf-nombre').disabled = $('sf-direccion').disabled = !!s && esGerente;
+  $('sf-telefono').value = s ? (s.telefono || '') : '';
+  $('sf-nombre').disabled = $('sf-direccion').disabled = $('sf-telefono').disabled = !!s && esGerente;
+  for (const id of ['sf-mesas-ini-fila', 'sf-tipos-det', 'sf-gente-det', 'sf-enlace-nota']) $(id).hidden = !!s;   // solo al crear
+  if (!s) { $('sf-mesas-ini').value = ''; sfPrepararAlta(); }
   $('sf-principal').checked = false;
   $('sf-principal-fila').hidden = !!s;        // en una sucursal existente se usa el botón «Hacer principal»
   $('sf-carta').hidden = !!s;
-  document.querySelector('input[name="su-carta"][value="general"]').checked = true;
+  document.querySelector('input[name="su-carta"][value="general"]').checked = true; sfCartaResumen();
   const info = $('sf-carta-info');
   info.hidden = !s; if (s) info.textContent = s.carta_propia ? 'Esta sucursal usa su propia carta (se edita en Platillos).' : 'Esta sucursal usa la carta general de la empresa.';
   for (const b of $('sf-tabs').querySelectorAll('.su-tab')) b.disabled = !s && b.dataset.tab !== 'datos';
@@ -1544,27 +1547,140 @@ $('sf-cerrar').addEventListener('click', () => dlgSucForm.close());
 $('sf-guardar').addEventListener('click', async () => {
   const nombre = $('sf-nombre').value.trim(), direccion = $('sf-direccion').value.trim();
   if (!nombre) { $('sf-error').textContent = 'Escribe el nombre de la sucursal.'; return; }
-  if (!sucEdit) {
-    const carta = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
-    $('sf-error').textContent = '';
-    try {
-      await enviarJson(API + 'admin/sucursales.php', { accion: 'crear', nombre, direccion, carta, principal: $('sf-principal').checked });
-      avisar('Sucursal creada');
-      await cargarSucursales();
-      const nueva = sucDatos.filter((x) => x.nombre === nombre).sort((x, y) => y.id - x.id)[0];
-      if (nueva) abrirSucForm(nueva, 'mesas');   // directo a asignar sus mesas
-      else dlgSucForm.close();
-    } catch (err) { $('sf-error').textContent = err.message; }
-    return;
-  }
-  const ok = await accionSucursal('admin/sucursales.php', { accion: 'editar', id: sucEdit.id, nombre, direccion, activa: sucEdit.activa }, 'Sucursal actualizada');
+  if (!sucEdit) { await sfCrear(nombre, direccion); return; }
+  const ok = await accionSucursal('admin/sucursales.php', { accion: 'editar', id: sucEdit.id, nombre, direccion, telefono: $('sf-telefono').value.trim(), activa: sucEdit.activa }, 'Sucursal actualizada');
   if (ok) $('sf-titulo').textContent = `Editar sucursal · ${sucEdit.nombre}`;
 });
 $('sf-pausa').addEventListener('click', async () => {
   const s = sucEdit; if (!s) return;
   if (s.activa && !(await confirmar(`¿Desactivar la sucursal “${s.nombre}”? Dejará de recibir pedidos hasta que la reactives.`, { si: 'Desactivar', peligro: true }))) return;
-  if (await accionSucursal('admin/sucursales.php', { accion: 'editar', id: s.id, nombre: s.nombre, direccion: s.direccion || '', activa: !s.activa }, s.activa ? 'Sucursal desactivada' : 'Sucursal reactivada')) abrirSucForm(sucEdit, sucTab);
+  if (await accionSucursal('admin/sucursales.php', { accion: 'editar', id: s.id, nombre: s.nombre, direccion: s.direccion || '', telefono: s.telefono || '', activa: !s.activa }, s.activa ? 'Sucursal desactivada' : 'Sucursal reactivada')) abrirSucForm(sucEdit, sucTab);
 });
+
+/* ---- Alta: tipos de pedido, quién la atiende, carta y creación en cadena ---- */
+const TIPOS_TXT = { aqui: 'Comer aquí', llevar: 'Para llevar', recoger: 'Recoger', domicilio: 'A domicilio' };
+let sfTipos = new Set(), sfTiposBase = [], sfMixtoBase = false;
+let sfPersonal = [], sfGrupos = [], sfNuevos = [], sfRoles = [];
+
+function sfCartaResumen() {
+  const v = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
+  $('sf-carta-sum').textContent = { general: 'Usar la carta general', copiar: 'Copiar la carta general', vacia: 'Empezar de cero' }[v];
+}
+for (const r of document.querySelectorAll('input[name="su-carta"]')) r.addEventListener('change', sfCartaResumen);
+
+function sfTiposResumen() { $('sf-tipos-sum').textContent = Object.keys(TIPOS_TXT).filter((t) => sfTipos.has(t)).map((t) => TIPOS_TXT[t]).join(', '); }
+function sfPintarTipos() {
+  const caja = $('sf-tipos'); caja.replaceChildren();
+  for (const [t, txt] of Object.entries(TIPOS_TXT)) {
+    const l = el('label', 'su-tipo'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = sfTipos.has(t);
+    c.addEventListener('change', () => {
+      if (c.checked) sfTipos.add(t); else if (sfTipos.size > 1) sfTipos.delete(t); else { c.checked = true; avisar('Deja al menos un tipo de pedido activo.', true); }
+      sfTiposResumen();
+    });
+    l.append(c, el('span', '', txt)); caja.append(l);
+  }
+  sfTiposResumen();
+}
+
+function sfGenteResumen() {
+  const n = sfGrupos.reduce((a, g) => a + g.hijos.filter((h) => h.marcado).length, 0) + sfNuevos.length;
+  $('sf-gente-sum').textContent = n === 0 ? 'Asignar después' : `${n} ${n === 1 ? 'persona' : 'personas'}`;
+}
+function sfPintarGente() {
+  const caja = $('sf-gente'); caja.replaceChildren();
+  const ROL_ORDEN = ['gerente', 'caja', 'mesero', 'taquero', 'repartidor'];
+  const roles = ROL_ORDEN.filter((r) => sfRoles.includes(r));
+  sfGrupos = roles.map((rol) => ({
+    id: rol, nombre: ROL_TEXTO[rol] || rol,
+    hijos: sfPersonal.filter((u) => u.rol === rol && u.activo).map((u) => ({ id: String(u.id), nombre: u.nombre, nota: u.sucursal ? u.sucursal : '', marcado: !!u.__marcado, u })),
+  })).filter((g) => g.hijos.length);
+  if (sfGrupos.length) {
+    const arbol = arbolSel({ raiz: 'Todo el personal', grupos: sfGrupos, dato: 'sfg', porGrupoTxt: 'por puesto', alCambiar: () => { for (const g of sfGrupos) for (const h of g.hijos) h.u.__marcado = !!h.marcado; sfGenteResumen(); } });
+    caja.append(arbol.nodo);
+  } else caja.append(el('p', 'ayuda', 'Aún no hay personal para asignar. Crea a la primera persona aquí abajo.'));
+  // Personas nuevas (se crean junto con la sucursal)
+  const lista = el('div', 'su-nuevos');
+  for (const [i, n] of sfNuevos.entries()) {
+    const c = el('span', 'chip', `${n.nombre} · ${ROL_TEXTO[n.rol] || n.rol} `); const x = el('button', 'btn chico peligro', '✕'); x.type = 'button'; x.title = 'Quitar';
+    x.addEventListener('click', () => { sfNuevos.splice(i, 1); sfPintarGente(); });
+    c.append(x); lista.append(c);
+  }
+  if (sfNuevos.length) caja.append(lista);
+  const form = el('div', 'su-nuevo-form'); form.hidden = true;
+  const campo = (et, tipo, ph, extra = {}) => { const l = el('label', '', et); const i = document.createElement('input'); i.type = tipo; i.placeholder = ph; Object.assign(i, extra); l.append(i); form.append(l); return i; };
+  const nom = campo('Nombre', 'text', 'Ej. Ana Pérez', { maxLength: 80 });
+  const usr = campo('Usuario para entrar', 'text', 'ana.perez', { maxLength: 40, autocomplete: 'off' });
+  const pw = campo('Contraseña', 'password', 'Mínimo 8 caracteres', { autocomplete: 'new-password' });
+  const lr = el('label', '', 'Puesto'); const rolSel = document.createElement('select');
+  for (const r of roles) { const o = document.createElement('option'); o.value = r; o.textContent = r === 'gerente' ? 'Gerente (administra su sucursal)' : ROL_TEXTO[r]; rolSel.append(o); }
+  if (roles.includes('mesero')) rolSel.value = 'mesero';
+  lr.append(rolSel); form.append(lr);
+  const acc = el('div', 'ancho'); const err = el('span', 'msg-error', ''); err.setAttribute('role', 'alert');
+  const cancelar = el('button', 'btn chico', 'Cancelar'); cancelar.type = 'button';
+  const ok = el('button', 'btn chico principal', 'Agregar persona'); ok.type = 'button';
+  acc.append(err, cancelar, ok); form.append(acc);
+  const abrir = el('button', 'btn chico', '＋ Crear usuario'); abrir.type = 'button';
+  abrir.addEventListener('click', () => { form.hidden = false; abrir.hidden = true; nom.focus(); });
+  cancelar.addEventListener('click', () => { form.hidden = true; abrir.hidden = false; err.textContent = ''; });
+  ok.addEventListener('click', () => {
+    const n = nom.value.trim(), u = usr.value.trim().toLowerCase();
+    if (!n) { err.textContent = 'Escribe el nombre.'; return; }
+    if (!/^[a-z0-9._-]{3,40}$/.test(u)) { err.textContent = 'Usuario: 3 a 40 caracteres, letras sin acento, números, punto, guion o guion bajo.'; return; }
+    if (pw.value.length < 8) { err.textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; }
+    if (sfNuevos.some((x) => x.usuario === u) || sfPersonal.some((x) => x.usuario === u)) { err.textContent = 'Ese usuario ya existe. Elige otro.'; return; }
+    sfNuevos.push({ nombre: n, usuario: u, password: pw.value, rol: rolSel.value });
+    sfPintarGente();
+  });
+  caja.append(abrir, form);
+  sfGenteResumen();
+}
+
+/** Prepara el formulario de alta: tipos de pedido heredados de la empresa y personal disponible. */
+async function sfPrepararAlta() {
+  sfNuevos = []; sfPersonal = []; sfRoles = [];
+  sfTiposBase = ['aqui', 'llevar', 'recoger']; sfMixtoBase = false;
+  sfTipos = new Set(sfTiposBase); sfPintarTipos();
+  $('sf-gente-sum').textContent = 'Asignar después'; $('sf-gente').replaceChildren();
+  $('sf-tipos-det').open = false; $('sf-gente-det').open = false; $('sf-carta').open = false;
+  try {
+    const [cc, us] = await Promise.all([pedir(API + 'admin/cliente-config.php'), pedir(API + 'admin/usuarios.php')]);
+    if (sucEdit) return;   // mientras tanto abrieron otra cosa
+    sfTiposBase = (cc.general && cc.general.modalidades) || sfTiposBase; sfMixtoBase = !!(cc.general && cc.general.mixto);
+    sfTipos = new Set(sfTiposBase); sfPintarTipos();
+    sfPersonal = us.usuarios.filter((u) => u.rol !== 'admin'); sfRoles = us.roles;
+    sfPintarGente();
+  } catch (err) { $('sf-error').textContent = err.message; }
+}
+
+/** Crea la sucursal y, en cadena, sus mesas, tipos de pedido y personal. */
+async function sfCrear(nombre, direccion) {
+  $('sf-error').textContent = '';
+  const mesasN = Math.max(0, Math.min(100, Math.trunc(Number($('sf-mesas-ini').value) || 0)));
+  const carta = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
+  let id;
+  try {
+    const r = await enviarJson(API + 'admin/sucursales.php', { accion: 'crear', nombre, direccion, telefono: $('sf-telefono').value.trim(), carta, principal: $('sf-principal').checked });
+    id = r && r.id;
+  } catch (err) { $('sf-error').textContent = err.message; return; }
+  const fallos = [];
+  const paso = async (txt, fn) => { try { await fn(); } catch (err) { fallos.push(`${txt}: ${err.message}`); } };
+  if (id && mesasN > 0) await paso('Mesas', () => enviarJson(API + 'admin/mesas.php', { accion: 'lote', sucursal_id: id, prefijo: 'Mesa', desde: 1, hasta: mesasN }));
+  const igual = sfTipos.size === sfTiposBase.length && sfTiposBase.every((t) => sfTipos.has(t));
+  if (id && !igual) await paso('Tipos de pedido', () => enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ambito: 'sucursal', sucursal_id: id, modalidades: [...sfTipos], mixto: sfMixtoBase && sfTipos.has('aqui') && sfTipos.has('llevar') }));
+  if (id) {
+    for (const n of sfNuevos) await paso(`Usuario ${n.nombre}`, () => enviarJson(API + 'admin/usuarios.php', { accion: 'crear', nombre: n.nombre, usuario: n.usuario, password: n.password, rol: n.rol, sucursal_id: id }));
+    for (const g of sfGrupos) for (const h of g.hijos) if (h.marcado) {
+      const u = h.u, principal = u.sucursal_id || id;
+      await paso(`Asignar a ${u.nombre}`, () => enviarJson(API + 'admin/usuarios.php', { accion: 'editar', id: u.id, nombre: u.nombre, rol: u.rol, activo: u.activo, sucursal_id: principal, sucursales_extra: [...new Set([...(u.sucursales_extra || []), ...(u.sucursal_id ? [id] : [])])] }));
+    }
+  }
+  avisar(fallos.length ? 'Sucursal creada, pero algo no se pudo completar' : 'Sucursal creada');
+  await cargarSucursales();
+  const nueva = sucDatos.find((x) => x.id === id);
+  if (nueva) abrirSucForm(nueva, mesasN > 0 || !fallos.length ? 'mesas' : 'datos'); else dlgSucForm.close();
+  if (fallos.length) $('sf-error').textContent = fallos.join(' · ');
+}
+
 $('su-nueva').addEventListener('click', () => abrirSucForm(null));
 
 /* ---- Pestaña «Mesas y zonas» ---- */
