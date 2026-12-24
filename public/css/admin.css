@@ -2323,3 +2323,6 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .su-pie .btn { width: auto; }
 .su-pie { flex-wrap: wrap; }
 .su-pie .btn { flex: 0 0 auto; }
+.dlg-barra #sf-titulo { flex: 1 1 auto; margin: 0; font-size: 1.4rem; line-height: 1.2; min-width: 0; }
+.su-panel > label.casilla-int { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-suave, #f6f1ea); font-weight: 600; cursor: pointer; }
+.su-panel > label.casilla-int input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--color-vino); }

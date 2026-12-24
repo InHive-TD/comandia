@@ -1535,6 +1535,7 @@ function abrirSucForm(s, tab = 'datos') {
   $('sf-pausa').hidden = !s || esGerente;
   if (s) { $('sf-pausa').textContent = s.activa ? 'Desactivar sucursal' : 'Reactivar sucursal'; $('sf-pausa').classList.toggle('peligro', s.activa); }
   $('sf-guardar').textContent = s ? 'Guardar' : 'Crear sucursal';
+  { const barra = dlgSucForm.querySelector('.dlg-barra'); if (barra && !barra.contains($('sf-titulo'))) barra.prepend($('sf-titulo')); }   // el título va en la barra de arriba, a la izquierda
   if (!dlgSucForm.open) dlgSucForm.showModal();
   sfIr(tab);
 }
