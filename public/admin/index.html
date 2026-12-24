@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
-  <link rel="stylesheet" href="../css/plano.css?v=202612241311">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241332">
+  <link rel="stylesheet" href="../css/plano.css?v=202612241335">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241335">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -155,7 +155,7 @@
           <button class="nav-sum" type="button" aria-expanded="false"><span>Sucursales y mesas<span class="info-i" title="Tus sucursales, el plano de mesas y las reservaciones.">ⓘ</span></span></button>
           <div class="menu-desp-items">
             <button id="btn-sucursales" data-titulo="Sucursales y mesas" class="btn nav-ico i-sucursales" type="button">Sucursales<span class="info-i" title="Tus sucursales, sus mesas, horarios y datos. Con varias sucursales el cliente elige a cuál pide.">ⓘ</span></button>
-            <button id="btn-plano" data-titulo="Plano de mesas" class="btn nav-ico i-plano" type="button">Plano de mesas<span class="info-i" title="Dibujo de tu salón con las mesas ubicadas, para elegirlas con un toque al tomar pedidos.">ⓘ</span></button>
+            <button id="btn-plano" data-titulo="Plano de mesas" class="btn nav-ico i-plano plano-fuera" type="button">Plano de mesas<span class="info-i" title="Dibujo de tu salón con las mesas ubicadas, para elegirlas con un toque al tomar pedidos.">ⓘ</span></button>
             <button id="btn-reservas" data-titulo="Reservaciones de mesa" class="btn nav-ico i-reserva" type="button">Reservaciones<span class="info-i" title="Reservaciones de mesa: horarios, capacidad y las reservas del día.">ⓘ</span></button>
             <button id="btn-suc-ajustes" data-titulo="Sucursales y mesas · Ajustes" class="btn nav-ico i-sucursales" type="button">Ajustes<span class="info-i" title="Enciende o apaga Reservaciones y Plano de mesas. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
@@ -513,26 +513,9 @@
   </dialog>
 
   <!-- Carriles de cocina: cómo se acomodan los pedidos en la pantalla de Cocina (solo el dueño) -->
-  <dialog id="dlg-plano" class="pagina">
-    <div class="formulario dialogo pl-dialogo">
-      <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="pedidos" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de pedidos ↗</a></div>
-      <h2>Plano de mesas <span class="tip" tabindex="0" data-tip="Arma el plano de cada sucursal: crea zonas (Piso 1, Patio, Comedor…) y arrastra las mesas a su lugar. Al levantar un pedido, el mesero elige la zona y toca la mesa en el plano. Si prefieres que siga eligiendo de una lista sencilla, apaga «Usar el plano al elegir la mesa» en Ajustes de Tomar pedidos.">i</span></h2>
-      <p id="pl-error" class="msg-error" role="alert"></p>
-      <div id="pl-cols" class="sm-cols">
-        <aside class="sm-izq">
-          <div id="pl-lista" class="lista-sucursales"></div>
-        </aside>
-        <section id="pl-der" class="sm-der">
-          <div class="sm-cab">
-            <button id="pl-volver" class="btn chico sm-volver" type="button">← Sucursales</button>
-            <h3 id="pl-titulo">Sucursal</h3>
-            <span id="pl-chips" class="sm-chips"></span>
-          </div>
-          <div id="pl-tabs" class="su-tabs" role="tablist">
-            <button type="button" class="su-tab on" data-tab="zonas" role="tab">Zonas y plano</button>
-            <button type="button" class="su-tab" data-tab="mesas" role="tab">Mesas</button>
-          </div>
+  <div id="pl-parking" hidden>
           <div id="pl-p-zonas" class="su-panel">
+            <p id="pl-error" class="msg-error" role="alert"></p>
             <div id="pl-zonas" class="plano-pestanas"></div>
             <div id="pl-zona-acc" class="pl-barra" hidden>
               <div class="pl-g"><button id="pl-zona-renombrar" class="btn chico" type="button">✎ Renombrar</button><button id="pl-forma-btn" class="btn chico" type="button">✏️ Dar forma</button></div>
@@ -553,7 +536,7 @@
               <aside id="pl-edicion" class="pl-panel-mesa">
                 <p id="pl-edicion-vacio" class="ayuda">Toca una mesa del plano para cambiar su forma y tamaño.</p>
                 <div id="pl-edicion-campos" hidden>
-                  <h4 id="pl-sel-nombre"></h4>
+                  <input id="pl-sel-nombre" class="pl-sel-nombre" type="text" maxlength="30" aria-label="Nombre de la mesa">
                   <div class="pl-formas">
                     <button class="btn chico" type="button" data-forma="cuadrada" aria-pressed="false" title="Cuadrada">▢</button>
                     <button class="btn chico" type="button" data-forma="redonda" aria-pressed="false" title="Redonda">◯</button>
@@ -561,36 +544,17 @@
                   </div>
                   <div class="pl-g"><label for="pl-ancho" id="pl-ancho-et">Lado</label><input id="pl-ancho" type="number" min="30" max="800" step="5" inputmode="numeric"><span>cm</span></div>
                   <div id="pl-alto-fila" class="pl-g" hidden><label for="pl-alto">Alto</label><input id="pl-alto" type="number" min="30" max="800" step="5" inputmode="numeric"><span>cm</span></div>
+                  <button id="pl-girar" class="btn chico" type="button" hidden>↻ Girar <span id="pl-giro">0°</span></button>
                   <div class="pl-g2"><button id="pl-menos" class="btn chico" type="button">− Chica</button><button id="pl-mas" class="btn chico" type="button">＋ Grande</button></div>
-                  <button id="pl-quitar" class="btn chico peligro" type="button">Quitar del plano</button>
+                  <button id="pl-quitar" class="btn chico" type="button">Quitar del plano</button>
+                  <div class="pl-g2"><button id="pl-ocultar" class="btn chico" type="button">Ocultar</button><button id="pl-eliminar" class="btn chico peligro" type="button">Eliminar</button></div>
                 </div>
               </aside>
             </div>
             <h4 id="pl-sin-t" class="cp-sub">Mesas sin ubicar <span class="tip" tabindex="0" data-tip="Toca una para ponerla en la zona de arriba; después arrástrala a su lugar. Toca una mesa del plano para cambiar su forma o quitarla.">i</span></h4>
             <div id="pl-sin" class="plano-sin"></div>
           </div>
-          <div id="pl-p-mesas" class="su-panel" hidden>
-            <form id="pl-nueva" class="fila-mesas" autocomplete="off">
-              <input id="pl-nueva-nombre" type="text" maxlength="30" placeholder="Nueva mesa (ej. 7, Terraza 2)" aria-label="Nombre de la nueva mesa" required>
-              <button class="btn" type="submit">＋ Mesa</button>
-            </form>
-            <form id="pl-lote" class="fila-mesas" autocomplete="off">
-              <span class="ayuda">Varias de golpe:</span>
-              <input id="pl-lote-pref" type="text" maxlength="20" value="Mesa " aria-label="Prefijo">
-              <input id="pl-lote-desde" type="number" min="1" max="500" value="1" aria-label="Desde">
-              <span>a</span>
-              <input id="pl-lote-hasta" type="number" min="1" max="500" placeholder="hasta" required aria-label="Hasta">
-              <button class="btn" type="submit">Crear varias</button>
-            </form>
-            <div id="pl-mesas" class="pl-mesas"></div>
-          </div>
-        </section>
-      </div>
-      <div class="acciones-dialogo">
-        <button id="pl-cerrar" class="btn" type="button">Cerrar</button>
-      </div>
-    </div>
-  </dialog>
+  </div>
 
   <dialog id="dlg-caja" class="pagina">
     <div class="formulario dialogo">
@@ -1573,15 +1537,15 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241332"></script>
-  <script src="../js/selectorMesa.js?v=202612241311"></script>
+  <script src="../js/comun.js?v=202612241335"></script>
+  <script src="../js/selectorMesa.js?v=202612241335"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241332"></script>
+  <script src="../js/admin.js?v=202612241335"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

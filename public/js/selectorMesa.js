@@ -17,6 +17,7 @@ function aplicarTamanoMesa(b, m, anchoM, altoM) {
   const alto = altoM ? altoM * 100 : (ancho * 10) / 16;
   b.style.width = (w / ancho) * 100 + '%';
   b.style.height = (h / alto) * 100 + '%';
+  b.style.transform = m.forma !== 'redonda' && m.forma !== 'cuadrada' && m.rotacion ? `translate(-50%, -50%) rotate(${m.rotacion}deg)` : '';
   b.style.setProperty('--fs', String(Math.min(w, h) / ancho * 100 * 0.38));
 }
 

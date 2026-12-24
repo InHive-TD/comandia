@@ -1601,6 +1601,7 @@ async function irASuc(s, tab = 'datos') {
 
 function sucSucio() {
   if (sfCreando) return !!($('sf-nombre').value.trim() || $('sf-direccion').value.trim() || $('sf-telefono').value.trim() || sfMesasTotal() > 0 || sfNuevos.length);
+  if (plSucio && !plBorrador && sucEdit && pl && pl.sucursal === sucEdit.id) return true;
   if (!sucEdit || esGerente) return false;
   if (sfTiposListo === sucEdit.id && sfTiposCambiaron()) return true;
   return $('sf-nombre').value.trim() !== sucEdit.nombre || $('sf-direccion').value.trim() !== (sucEdit.direccion || '') || $('sf-telefono').value.trim() !== (sucEdit.telefono || '');
@@ -1613,6 +1614,7 @@ async function guardarSuc() {
   if (!nombre) { $('sf-error').textContent = 'Escribe el nombre de la sucursal.'; return false; }
   if (sfCreando) return sfCrear(nombre, direccion);
   if (!sucEdit) return true;
+  if (plSucio && !plBorrador && pl && pl.sucursal === sucEdit.id && !(await guardarPlano())) return false;
   const datosCambiaron = nombre !== sucEdit.nombre || direccion !== (sucEdit.direccion || '') || $('sf-telefono').value.trim() !== (sucEdit.telefono || '');
   if (!(await sfGuardarTipos())) return false;
   const ok = datosCambiaron ? await accionSucursal('admin/sucursales.php', { accion: 'editar', id: sucEdit.id, nombre, direccion, telefono: $('sf-telefono').value.trim(), activa: sucEdit.activa }, 'Sucursal actualizada') : (avisar('Cambios guardados'), true);
@@ -1664,14 +1666,13 @@ function sfMontarEditor() {
   pl = { sucursal: 0, sucursales: [], activo: true, zonas: sfBorr.zonas, mesas: [] };
   plMesas = sfBorr.mesas; plPoli = sfBorr.poli; plAncho = sfBorr.ancho; plAlto = sfBorr.alto;
   plZona = sfBorr.zonas.length ? sfBorr.zonas[0].id : null; plSel = null; plForma = false; plPunto = null;
-  const panel = $('pl-p-zonas'); $('sf-mesas-zonas').append(panel); panel.hidden = false;
+  $('sf-mesas-zonas').append(plPanel); plPanel.hidden = false;
   plPintarEditor();
 }
-/** Devuelve el editor a «Plano de mesas». */
+/** Guarda el editor en su estacionamiento (para que no se pierda al repintar el panel). */
 function sfDesmontarEditor() {
-  if (!plBorrador) return;
   plBorrador = false; pl = null; plMesas = []; plZona = null; plSel = null; plForma = false; plPunto = null; plPoli = new Map(); plAncho = new Map(); plAlto = new Map();
-  $('pl-p-mesas').before($('pl-p-zonas'));
+  plParkear();
   plMarcarSucio(false);
 }
 function sfModo(m) {
@@ -1794,7 +1795,7 @@ async function sfArmarPlano(id) {
   for (const m of ms0) {
     const mid = porNombre.get('Mesa ' + m.nombre); if (!mid) continue;
     const z = zs.find((x) => x.id === m.zona_id);
-    lista.push({ id: mid, zona_id: idZona.get(z.nombre), x: m.x, y: m.y, forma: m.forma, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null });
+    lista.push({ id: mid, zona_id: idZona.get(z.nombre), x: m.x, y: m.y, forma: m.forma, rotacion: m.forma === 'rectangular' ? (m.rotacion || 0) : 0, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null });
   }
   const zonasCfg = zs.map((z) => ({ id: idZona.get(z.nombre), poligono: sfBorr.poli.get(z.id) || null, ancho_m: sfBorr.ancho.get(z.id) || 10, alto_m: sfBorr.alto.get(z.id) || null })).filter((z) => z.id);
   await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: id, mesas: lista, zonas: zonasCfg });
@@ -1949,7 +1950,7 @@ async function sfPersonalEdicion() {
 
 
 /* ---- Pestaña «Mesas y zonas» ---- */
-const planoDisponible = () => { const b = $('btn-plano'); return !!b && !b.hidden && !b.closest('[hidden]'); };
+const planoDisponible = () => { const b = $('btn-plano'); return !!b && !b.hidden && !b.classList.contains('mod-off') && !b.closest('[hidden]'); };
 
 async function pintarMesas(caja, s) {
   const [r, pl2] = await Promise.all([
@@ -1957,7 +1958,15 @@ async function pintarMesas(caja, s) {
     planoDisponible() ? pedir(API + 'admin/plano.php?sucursal=' + s.id).catch(() => null) : Promise.resolve(null),
   ]);
   if (!sucEdit || sucEdit.id !== s.id) return;
+  plParkear();
   caja.replaceChildren();
+  // Con el plano disponible y al menos una zona, todo se edita en el editor de zonas y plano
+  if (pl2 && (pl2.zonas || []).length) {
+    plBorrador = false;
+    plAplicar(pl2, plSucio && !!pl && pl.sucursal === s.id);
+    caja.append(plPanel); plPanel.hidden = false;
+    return;
+  }
   const conZonas = !!pl2 && (pl2.activo || (pl2.zonas || []).length > 0);
 
   // Zonas (solo con el plano disponible): filtran las mesas y se pueden agregar desde aquí
@@ -2024,19 +2033,6 @@ async function pintarMesas(caja, s) {
   lote.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'lote', sucursal_id: s.id, prefijo: pref.value, desde: Number(d.value), hasta: Number(h.value) }, 'Mesas creadas'); });
   caja.append(uno, lote);
 
-  if (pl2) {
-    const plano = el('button', 'btn', '🗺 Abrir plano completo'); plano.type = 'button';
-    plano.title = 'Arrastra las mesas a su lugar dentro de cada zona';
-    plano.addEventListener('click', async () => {
-      sfDesmontarEditor();
-      plMarcarSucio(false); plMesas = []; pl = null; plZona = null; plSel = null; plForma = false; plPunto = null; plPoli = new Map(); plAncho = new Map(); plTab = 'zonas';
-      try { await plCargar(s.id); } catch (err) { avisar(err.message, true); return; }
-      abrirPagina(dlgPlano, 'btn-plano');
-      actualizarEnlacesPagina();
-    });
-    caja.append(el('div', 'su-plano-fila'));
-    caja.lastChild.append(plano);
-  }
 }
 
 /* ---- Pestaña «Enlace y QR» (el enlace solo se puede copiar, no editar) ---- */
@@ -2625,7 +2621,7 @@ $('ac-guardar').addEventListener('click', async () => { const r = regAbierto(); 
 $('ac-extra').addEventListener('click', () => { const r = regAbierto(); if (r && r.extra) r.extra.fn(); });
 document.addEventListener('click', async (ev) => {
   if (acSaltar || !acSucio()) return;
-  const b = ev.target.closest('.menu-lateral .nav-ico, .barra-movil button, dialog.pagina [id$="-cerrar"]:not(#pl-cerrar), #bp-cerrar, #ct-ir-pago');
+  const b = ev.target.closest('.menu-lateral .nav-ico, .barra-movil button, dialog.pagina [id$="-cerrar"], #bp-cerrar, #ct-ir-pago');
   if (!b || b.id === 'ac-guardar' || b.id === 'ac-extra') return;
   if (b.classList.contains('activo')) return;   // el botón de la misma página
   ev.preventDefault(); ev.stopImmediatePropagation();
@@ -4888,7 +4884,7 @@ $('caja-cerrar').addEventListener('click', () => dlgCaja.close());
 /* ------------------------------------------------------------------ */
 /*  Plano de mesas: zonas por sucursal y mesas arrastrables            */
 /* ------------------------------------------------------------------ */
-const dlgPlano = $('dlg-plano');
+const plPanel = $('pl-p-zonas');   // el editor vive en el estacionamiento #pl-parking y se monta en «Mesas y zonas» de la sucursal
 let pl = null;                 // estado del servidor: { sucursal, sucursales, activo, activo_propio, general_activo, puede_general, zonas, mesas }
 let plMesas = [];              // copia local editable de las mesas (zona_id, x, y, forma)
 let plZona = null;             // id de la zona que se está viendo
@@ -4900,71 +4896,7 @@ let plAlto = new Map();        // alto real (m) de cada zona
 let plBorrador = false;        // true = el editor trabaja sobre una sucursal que aún no se crea (todo local)
 let plForma = false;           // ¿se está dibujando la forma de la zona?
 let plPunto = null;            // punto del contorno elegido
-let plTab = 'zonas';           // pestaña abierta: 'zonas' | 'mesas'
-
-/** Lista de sucursales de la izquierda (con cuántas zonas y mesas tiene cada una). */
-function plPintarLista() {
-  const lista = $('pl-lista'); lista.replaceChildren();
-  for (const x of pl.sucursales) {
-    const b = el('button', 'sm-item' + (x.id === pl.sucursal ? ' sel' : '')); b.type = 'button';
-    b.append(el('span', 'sm-nom', x.nombre), el('small', 'sm-sub', x.id === pl.sucursal ? `${pl.zonas.length} ${pl.zonas.length === 1 ? 'zona' : 'zonas'} · ${plMesas.length} mesas` : 'Abrir'));
-    b.addEventListener('click', () => plIrASucursal(x.id));
-    lista.append(b);
-  }
-  lista.hidden = false;
-}
-async function plIrASucursal(id) {
-  if (id === pl.sucursal) { $('pl-cols').classList.add('detalle'); return; }
-  if (plSucio) {
-    const r = await decidirCambios('Tienes cambios sin guardar en el plano. ¿Qué quieres hacer?');
-    if (r === null) return;
-    if (r === 'guardar' && !(await guardarPlano())) return;
-  }
-  plMarcarSucio(false); plZona = null; plSel = null; plForma = false; plPunto = null;
-  try { await plCargar(id); } catch (err) { $('pl-error').textContent = err.message; }
-}
-function plPintarMesas() {
-  const caja = $('pl-mesas'); caja.replaceChildren();
-  if (!plMesas.length) { caja.append(el('p', 'ayuda', 'Esta sucursal aún no tiene mesas. Agrega una o crea varias de golpe.')); return; }
-  const rejilla = el('div', 'mesas-rejilla');
-  for (const m of plMesas) {
-    const chip = el('span', 'mesa-chip' + (m.activa ? '' : ' inactiva'));
-    const nombre = document.createElement('input');
-    nombre.type = 'text'; nombre.value = m.nombre; nombre.maxLength = 30; nombre.setAttribute('aria-label', 'Nombre de la mesa');
-    nombre.addEventListener('change', () => plAccionMesa({ accion: 'renombrar', id: m.id, nombre: nombre.value.trim() }));
-    const zona = document.createElement('select'); zona.setAttribute('aria-label', 'Zona de la mesa');
-    zona.append(new Option('Sin ubicar', ''));
-    for (const z of pl.zonas) zona.append(new Option(z.nombre, String(z.id)));
-    zona.value = m.zona_id === null ? '' : String(m.zona_id);
-    zona.addEventListener('change', () => {
-      const zid = zona.value === '' ? null : Number(zona.value);
-      if (zid === null) { m.zona_id = null; m.x = null; m.y = null; }
-      else { const n = plMesas.filter((y) => y.zona_id === zid).length; m.zona_id = zid; m.x = 15 + ((n * 13) % 70); m.y = 20 + ((n * 17) % 60); }
-      plMarcarSucio(); plPintar();
-    });
-    const act = el('button', 'btn chico', m.activa ? 'Ocultar' : 'Mostrar'); act.type = 'button';
-    act.addEventListener('click', () => plAccionMesa({ accion: 'activar', id: m.id, activa: !m.activa }));
-    const del = el('button', 'btn chico peligro', '✕'); del.type = 'button'; del.title = 'Eliminar mesa';
-    del.addEventListener('click', async () => {
-      if (await confirmar(`¿Eliminar la ${m.nombre}? Los pedidos anteriores conservan el nombre.`, { si: 'Eliminar', no: 'Volver', peligro: true })) plAccionMesa({ accion: 'eliminar', id: m.id });
-    });
-    chip.append(nombre, zona, act, del);
-    rejilla.append(chip);
-  }
-  caja.append(rejilla);
-}
-/** Cambia una mesa en el servidor y vuelve a leer el plano (conservando lo que se movió sin guardar). */
-async function plAccionMesa(cuerpo, mensaje) {
-  $('pl-error').textContent = '';
-  try { await enviarJson(API + 'admin/mesas.php', cuerpo); await plCargar(pl.sucursal, true); if (mensaje) avisar(mensaje); }
-  catch (err) { $('pl-error').textContent = err.message; await plCargar(pl.sucursal, true).catch(() => {}); }
-}
-$('pl-tabs').addEventListener('click', (ev) => { const b = ev.target.closest('.su-tab'); if (b) { plTab = b.dataset.tab; if (pl) plPintar(); } });
-$('pl-volver').addEventListener('click', () => $('pl-cols').classList.remove('detalle'));
-$('pl-lote').addEventListener('submit', (ev) => {
-  ev.preventDefault();
-  plAccionMesa({ accion: 'lote', sucursal_id: pl.sucursal, prefijo: $('pl-lote-pref').value, desde: Number($('pl-lote-desde').value), hasta: Number($('pl-lote-hasta').value) }, 'Mesas creadas');
-});
+function plParkear() { $('pl-parking').append(plPanel); }
 
 function plMarcarSucio(v = true) { plSucio = v; acActualizar(); }
 
@@ -4984,7 +4916,7 @@ function plAplicar(r, conservar) {
   plMesas = r.mesas.map((m) => {
     const l = conservar && mismaSucursal ? locales.get(m.id) : null;
     // lo que el usuario movió y aún no guardó se conserva, salvo que su zona ya no exista
-    return l && plSucio && (l.zona_id === null || r.zonas.some((z) => z.id === l.zona_id)) ? { ...m, zona_id: l.zona_id, x: l.x, y: l.y, forma: l.forma, ancho_cm: l.ancho_cm, alto_cm: l.alto_cm } : { ...m };
+    return l && plSucio && (l.zona_id === null || r.zonas.some((z) => z.id === l.zona_id)) ? { ...m, zona_id: l.zona_id, x: l.x, y: l.y, forma: l.forma, ancho_cm: l.ancho_cm, alto_cm: l.alto_cm, rotacion: l.rotacion || 0 } : { ...m };
   });
   if (!conservar || !mismaSucursal) plMarcarSucio(false);
   if (!r.zonas.some((z) => z.id === plZona)) plZona = r.zonas.length ? r.zonas[0].id : null;
@@ -4992,20 +4924,9 @@ function plAplicar(r, conservar) {
   plPintar();
 }
 
-function plPintar() {
-  if (plBorrador) { plPintarEditor(); return; }
-  plPintarLista();
-  $('pl-titulo').textContent = (pl.sucursales.find((x) => x.id === pl.sucursal) || {}).nombre || 'Sucursal';
-  const chips = $('pl-chips'); chips.replaceChildren();
-  chips.append(el('span', 'chip ' + (pl.activo ? 'activo' : 'sin'), pl.activo ? '● Plano en Tomar pedidos' : 'Lista sencilla en Tomar pedidos'));
-  for (const b of $('pl-tabs').querySelectorAll('.su-tab')) b.classList.toggle('on', b.dataset.tab === plTab);
-  $('pl-p-zonas').hidden = plTab !== 'zonas'; $('pl-p-mesas').hidden = plTab !== 'mesas';
-  $('pl-cols').classList.add('detalle');
-  plPintarMesas();
-  plPintarEditor();
-}
+function plPintar() { plPintarEditor(); }
 
-/** Editor de zonas y plano (se usa en «Plano de mesas» y, como borrador, al crear una sucursal). */
+/** Editor de zonas y plano (en «Mesas y zonas» de la sucursal; como borrador al crearla). */
 function plPintarEditor() {
   // Pestañas de zonas
   const tabs = $('pl-zonas');
@@ -5021,15 +4942,11 @@ function plPintarEditor() {
   nueva.addEventListener('click', plNuevaZona);
   tabs.append(nueva);
   if (vacioBorr) tabs.prepend(el('p', 'ayuda ancho', 'Aún no hay zonas. Una zona es un área de tu local: Terraza, Salón, Piso 1…'));
-  if (pl.zonas.length === 0 && !plBorrador) {
-    const ej = el('button', 'btn', '✨ Cargar plano de ejemplo'); ej.type = 'button';
-    ej.addEventListener('click', plEjemplo);
-    tabs.append(ej);
-  }
   $('pl-zona-acc').hidden = plZona === null;
   $('pl-lienzo').hidden = vacioBorr; $('pl-sin-t').hidden = $('pl-sin').hidden = plBorrador; $('pl-quitar').hidden = plBorrador;
-  $('pl-zona-n-fila').hidden = $('pl-zona-n-sep').hidden = !plBorrador || plZona === null;
-  if (plBorrador && plZona !== null) $('pl-n').textContent = String(plMesas.filter((m) => m.zona_id === plZona).length);
+  $('pl-ocultar').hidden = $('pl-eliminar').hidden = plBorrador;
+  $('pl-zona-n-fila').hidden = $('pl-zona-n-sep').hidden = plZona === null;
+  if (plZona !== null) $('pl-n').textContent = String(plMesas.filter((m) => m.zona_id === plZona).length);
 
   // Lienzo
   const lienzo = $('pl-lienzo');
@@ -5055,7 +4972,9 @@ function plPintarEditor() {
   const m = plMesas.find((x) => x.id === plSel);
   $('pl-edicion').hidden = plZona === null; $('pl-edicion-campos').hidden = !m; $('pl-edicion-vacio').hidden = !!m;
   if (m) {
-    $('pl-sel-nombre').textContent = 'Mesa ' + m.nombre;
+    $('pl-sel-nombre').value = m.nombre; $('pl-sel-nombre').readOnly = plBorrador;
+    $('pl-girar').hidden = m.forma !== 'rectangular'; $('pl-giro').textContent = (m.rotacion || 0) + '°';
+    $('pl-ocultar').textContent = m.activa ? 'Ocultar' : 'Mostrar';
     document.querySelectorAll('#pl-edicion [data-forma]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.forma === m.forma)));
     const [w, h] = medidasMesa(m);
     $('pl-ancho-et').textContent = m.forma === 'redonda' ? 'Diám.' : m.forma === 'cuadrada' ? 'Lado' : 'Ancho';
@@ -5070,6 +4989,7 @@ function plPintarEditor() {
   const sin = $('pl-sin');
   sin.replaceChildren();
   const libres = plMesas.filter((x) => x.zona_id === null);
+  if (!plBorrador) { const nm = el('button', 'btn chico principal', '＋ Mesa'); nm.type = 'button'; nm.addEventListener('click', () => plCrearMesa(null)); sin.append(nm); }
   if (libres.length === 0) sin.append(el('span', 'ayuda', 'Todas las mesas están ubicadas.'));
   for (const x of libres) {
     const b = el('button', 'btn chico' + (x.activa ? '' : ' inactiva'), x.nombre + (x.activa ? '' : ' (inactiva)'));
@@ -5119,26 +5039,76 @@ function plToken(m) {
   return b;
 }
 
-async function plConfirmarDescartar() {
-  return !plSucio || (await confirmar('Tienes cambios sin guardar en el plano. Si sigues, se pierden.', { si: 'Descartar cambios', peligro: true }));
-}
-async function plEjemplo() {
-  if (!(await confirmar('Esto crea la zona «Piso 1» con 10 mesas de muestra (1 al 10) y activa el plano en esta sucursal. Después puedes moverlas, renombrarlas o quitarlas.', { si: 'Crear ejemplo' }))) return;
-  try { plAplicar(await enviarJson(API + 'admin/plano.php', { accion: 'ejemplo', sucursal_id: pl.sucursal }), false); avisar('Plano de ejemplo creado'); }
-  catch (err) { $('pl-error').textContent = err.message; }
-}
 /* ---- Borrador (sucursal que aún no se crea): zonas y mesas viven solo aquí hasta «Crear sucursal» ---- */
 let plTmp = 0;
 const plRenumerar = () => { let n = 0; for (const z of pl.zonas) for (const m of plMesas.filter((x) => x.zona_id === z.id)) m.nombre = String(++n); };
 function plPonerMesas(zid, n) {
   const aqui = plMesas.filter((m) => m.zona_id === zid);
-  for (let k = aqui.length; k < n; k++) plMesas.push({ id: -(++plTmp), nombre: '', zona_id: zid, x: Math.min(94, 12 + (k % 5) * 17), y: Math.min(90, 20 + Math.floor(k / 5) * 24), forma: 'cuadrada', ancho_cm: null, alto_cm: null, activa: true });
+  for (let k = aqui.length; k < n; k++) plMesas.push({ id: -(++plTmp), nombre: '', zona_id: zid, x: Math.min(94, 12 + (k % 5) * 17), y: Math.min(90, 20 + Math.floor(k / 5) * 24), forma: 'cuadrada', ancho_cm: null, alto_cm: null, rotacion: 0, activa: true });
   for (let k = aqui.length; k > n; k--) { const i = plMesas.lastIndexOf(aqui[k - 1]); plMesas.splice(i, 1); }
   plRenumerar();
   if (plSel !== null && !plMesas.some((m) => m.id === plSel)) plSel = null;
 }
-$('pl-n-mas').addEventListener('click', () => { if (plZona === null) return; plPonerMesas(plZona, Math.min(100, plMesas.filter((m) => m.zona_id === plZona).length + 1)); plMarcarSucio(); plPintar(); sfMesasResumen(); });
-$('pl-n-menos').addEventListener('click', () => { if (plZona === null) return; plPonerMesas(plZona, Math.max(0, plMesas.filter((m) => m.zona_id === plZona).length - 1)); plMarcarSucio(); plPintar(); sfMesasResumen(); });
+/** Crea una mesa en el servidor («Mesa N» siguiente) y, si se pide, la deja puesta en la zona. */
+async function plCrearMesa(zid) {
+  $('pl-error').textContent = '';
+  const n = Math.max(0, ...plMesas.map((m) => Number((/(\d+)\s*$/.exec(m.nombre) || [])[1]) || 0)) + 1;
+  try {
+    const r = await enviarJson(API + 'admin/mesas.php', { accion: 'crear', sucursal_id: pl.sucursal, nombre: 'Mesa ' + n });
+    await plCargar(pl.sucursal, true);
+    const m = zid === null ? null : plMesas.find((x) => x.id === r.id);
+    if (m) {
+      const k = plMesas.filter((y) => y.zona_id === zid).length;
+      m.zona_id = zid; m.x = Math.min(94, 12 + (k % 5) * 17); m.y = Math.min(90, 20 + Math.floor(k / 5) * 24);
+      plSel = m.id; plMarcarSucio(); plPintar();
+    }
+    cargarSucursales().catch(() => {});
+  } catch (err) { $('pl-error').textContent = err.message; }
+}
+/** Elimina una mesa en el servidor (con confirmación) y vuelve a leer el plano. */
+async function plEliminarMesa(m) {
+  if (!(await confirmar(`¿Eliminar la ${m.nombre}? Los pedidos anteriores conservan el nombre.`, { si: 'Eliminar', no: 'Volver', peligro: true }))) return;
+  $('pl-error').textContent = '';
+  try {
+    await enviarJson(API + 'admin/mesas.php', { accion: 'eliminar', id: m.id });
+    if (plSel === m.id) plSel = null;
+    await plCargar(pl.sucursal, true);
+    cargarSucursales().catch(() => {});
+  } catch (err) { $('pl-error').textContent = err.message; }
+}
+$('pl-n-mas').addEventListener('click', () => {
+  if (plZona === null) return;
+  if (!plBorrador) { plCrearMesa(plZona); return; }
+  plPonerMesas(plZona, Math.min(100, plMesas.filter((m) => m.zona_id === plZona).length + 1)); plMarcarSucio(); plPintar(); sfMesasResumen();
+});
+$('pl-n-menos').addEventListener('click', () => {
+  if (plZona === null) return;
+  const aqui = plMesas.filter((m) => m.zona_id === plZona);
+  if (!aqui.length) return;
+  if (!plBorrador) { plEliminarMesa(aqui[aqui.length - 1]); return; }
+  plPonerMesas(plZona, Math.max(0, aqui.length - 1)); plMarcarSucio(); plPintar(); sfMesasResumen();
+});
+$('pl-girar').addEventListener('click', () => {
+  const m = plMesas.find((x) => x.id === plSel);
+  if (m && m.forma === 'rectangular') { m.rotacion = ((m.rotacion || 0) + 15) % 180; plMarcarSucio(); plPintar(); }
+});
+$('pl-ocultar').addEventListener('click', async () => {
+  const m = plMesas.find((x) => x.id === plSel);
+  if (!m || plBorrador) return;
+  $('pl-error').textContent = '';
+  try { await enviarJson(API + 'admin/mesas.php', { accion: 'activar', id: m.id, activa: !m.activa }); await plCargar(pl.sucursal, true); }
+  catch (err) { $('pl-error').textContent = err.message; }
+});
+$('pl-eliminar').addEventListener('click', () => { const m = plMesas.find((x) => x.id === plSel); if (m && !plBorrador) plEliminarMesa(m); });
+$('pl-sel-nombre').addEventListener('change', async () => {
+  const m = plMesas.find((x) => x.id === plSel);
+  if (!m || plBorrador) return;
+  const v = $('pl-sel-nombre').value.trim();
+  if (!v || v === m.nombre) { $('pl-sel-nombre').value = m.nombre; return; }
+  $('pl-error').textContent = '';
+  try { await enviarJson(API + 'admin/mesas.php', { accion: 'renombrar', id: m.id, nombre: v }); m.nombre = v; plPintar(); }
+  catch (err) { $('pl-error').textContent = err.message; $('pl-sel-nombre').value = m.nombre; }
+});
 
 async function plNuevaZona() {
   const nombre = await pedirTexto('Nombre de la nueva zona (ej. Piso 1, Patio, Comedor principal):', { si: 'Crear zona' });
@@ -5180,7 +5150,7 @@ $('pl-zona-eliminar').addEventListener('click', async () => {
 });
 document.querySelectorAll('#pl-edicion [data-forma]').forEach((b) => b.addEventListener('click', () => {
   const m = plMesas.find((x) => x.id === plSel);
-  if (m) { m.forma = b.dataset.forma; if (m.forma === 'rectangular' && !m.alto_cm) m.alto_cm = 80; plMarcarSucio(); plPintar(); }
+  if (m) { m.forma = b.dataset.forma; if (m.forma !== 'rectangular') m.rotacion = 0; if (m.forma === 'rectangular' && !m.alto_cm) m.alto_cm = 80; plMarcarSucio(); plPintar(); }
 }));
 const plMedida = (v) => Math.min(800, Math.max(30, Math.round(Number(v)) || 80));
 $('pl-ancho').addEventListener('change', () => {
@@ -5220,42 +5190,18 @@ $('pl-quitar').addEventListener('click', () => {
   const m = plMesas.find((x) => x.id === plSel);
   if (m) { m.zona_id = null; m.x = null; m.y = null; plSel = null; plMarcarSucio(); plPintar(); }
 });
-$('pl-nueva').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  $('pl-error').textContent = '';
-  const nombre = $('pl-nueva-nombre').value.trim();
-  if (!nombre) return;
-  try {
-    await enviarJson(API + 'admin/mesas.php', { accion: 'crear', sucursal_id: pl.sucursal, nombre });
-    $('pl-nueva-nombre').value = '';
-    await plCargar(pl.sucursal, true);
-    avisar('Mesa creada');
-  } catch (err) { $('pl-error').textContent = err.message; }
-});
 /** Guarda el plano de la sucursal (mesas y zonas). Devuelve true si salió bien. */
 async function guardarPlano() {
   $('pl-error').textContent = '';
   try {
-    const r = await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: pl.sucursal, mesas: plMesas.map((m) => ({ id: m.id, zona_id: m.zona_id, x: m.x, y: m.y, forma: m.forma, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null })), zonas: pl.zonas.map((z) => ({ id: z.id, poligono: plPoli.get(z.id) || null, ancho_m: plAncho.get(z.id) || 10, alto_m: plAlto.get(z.id) || null })) });
+    const r = await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: pl.sucursal, mesas: plMesas.map((m) => ({ id: m.id, zona_id: m.zona_id, x: m.x, y: m.y, forma: m.forma, rotacion: m.forma === 'rectangular' ? (m.rotacion || 0) : 0, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null })), zonas: pl.zonas.map((z) => ({ id: z.id, poligono: plPoli.get(z.id) || null, ancho_m: plAncho.get(z.id) || 10, alto_m: plAlto.get(z.id) || null })) });
     plMarcarSucio(false);
     plAplicar(r, false);
     avisar('Plano guardado');
+    cargarSucursales().catch(() => {});
     return true;
   } catch (err) { $('pl-error').textContent = err.message; return false; }
 }
-PAG['dlg-plano'] = { sucio: () => plSucio, guardar: guardarPlano };
-$('btn-plano').addEventListener('click', async () => {
-  sfDesmontarEditor();
-  $('pl-error').textContent = '';
-  plMarcarSucio(false); plMesas = []; pl = null; plZona = null; plSel = null; plForma = false; plPunto = null; plPoli = new Map(); plAncho = new Map();
-  plTab = 'zonas';
-  try { await plCargar(0); } catch (err) { avisar(err.message, true); return; }
-  abrirPagina(dlgPlano, 'btn-plano');
-  actualizarEnlacesPagina();
-});
-$('pl-cerrar').addEventListener('click', async () => { if (await plConfirmarDescartar()) { plMarcarSucio(false); dlgPlano.close(); } });
-
-
 /* Forma irregular de la zona: puntos del contorno que se arrastran; un ＋ entre dos puntos agrega otro */
 const PL_RECT = () => [[4, 6], [96, 6], [96, 94], [4, 94]];
 function plPuntos(lienzo) {

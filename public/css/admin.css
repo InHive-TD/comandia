@@ -2466,3 +2466,8 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
   #us-lado .sm-item { width: auto; flex: none; }
 }
 .us-barra input[type=search] { padding: .5rem .7rem; border: 1px solid var(--color-borde); border-radius: 8px; font: inherit; background: #fff; }
+
+.plano-fuera { display: none !important; }
+.pl-sel-nombre { width: 100%; font-weight: 700; padding: .3rem .5rem; border: 1px solid var(--color-borde); border-radius: 8px; background: #fff; font: inherit; font-weight: 700; margin-bottom: 6px; }
+.pl-sel-nombre[readonly] { background: transparent; border-color: transparent; padding-left: 0; }
+#pl-girar { width: 100%; margin-bottom: 6px; }
