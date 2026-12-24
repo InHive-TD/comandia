@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241229">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241242">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -984,12 +984,22 @@
         <button type="button" class="su-tab" data-tab="enlace" role="tab">Enlace y QR</button>
       </div>
       <div id="sf-datos" class="su-panel">
-        <label>Nombre <input id="sf-nombre" type="text" maxlength="80" placeholder="Ej. Centro"></label>
-        <label>Dirección (opcional) <input id="sf-direccion" type="text" maxlength="200" placeholder="Calle, número y colonia"></label>
         <div class="su-fila2">
-          <label>Teléfono / WhatsApp <input id="sf-telefono" type="tel" maxlength="30" placeholder="10 dígitos" inputmode="tel"></label>
-          <label id="sf-mesas-ini-fila">Mesas iniciales <span class="tip" tabindex="0" data-tip="Si pones 8 se crean «Mesa 1» a «Mesa 8». Después las acomodas en zonas, las renombras o agregas más. Déjalo en 0 si no tiene mesas.">i</span> <input id="sf-mesas-ini" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0 = sin mesas"></label>
+          <label>Nombre <input id="sf-nombre" type="text" maxlength="80" placeholder="Ej. Centro"></label>
+          <label class="su-tel">Teléfono / WhatsApp <input id="sf-telefono" type="tel" maxlength="30" placeholder="10 dígitos" inputmode="tel"></label>
         </div>
+        <label>Dirección (opcional) <input id="sf-direccion" type="text" maxlength="200" placeholder="Calle, número y colonia"></label>
+        <details id="sf-mesas-det" class="su-det">
+          <summary><span class="su-det-t">Mesas <span class="tip" tabindex="0" data-tip="Elige «Solo mesas» para crear mesas numeradas (Mesa 1, Mesa 2…) o «Mesas por zonas» para activar el plano de mesas de esta sucursal y repartirlas por zona (Salón, Terraza…). Después las acomodas en el plano.">i</span></span><span id="sf-mesas-sum" class="su-det-s"></span></summary>
+          <div class="su-det-c">
+            <div class="su-seg" role="group" aria-label="Cómo crear las mesas">
+              <button id="sf-m-solo" type="button" class="on">Solo mesas</button>
+              <button id="sf-m-zonas" type="button">Mesas por zonas (plano)</button>
+            </div>
+            <label id="sf-mesas-solo" class="su-lin">¿Cuántas mesas? <input id="sf-mesas-ini" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0" style="width:90px"> <small class="ayuda">Se crean «Mesa 1», «Mesa 2»…</small></label>
+            <div id="sf-mesas-zonas" hidden></div>
+          </div>
+        </details>
         <details id="sf-tipos-det" class="su-det">
           <summary><span class="su-det-t">Tipos de pedido que acepta</span><span id="sf-tipos-sum" class="su-det-s"></span></summary>
           <div id="sf-tipos" class="su-det-c"></div>
@@ -1007,7 +1017,7 @@
           </div>
         </details>
         <p id="sf-carta-info" class="ayuda" hidden></p>
-        <label id="sf-principal-fila" class="casilla-int"><input id="sf-principal" type="checkbox"> <span>Será la sucursal principal <span class="tip" tabindex="0" data-tip="La sucursal principal viene marcada por defecto cuando asignas sucursales (combos, promociones, turnos…). Si es la primera, lo es siempre.">i</span></span></label>
+        <label id="sf-principal-fila" class="casilla-int"><input id="sf-principal" type="checkbox"> <span><span class="su-lin-t">Convertir esta en la sucursal principal <span class="tip" tabindex="0" data-tip="La sucursal principal viene marcada por defecto cuando asignas sucursales (combos, promociones, turnos…). Solo hay una: si marcas esto, esta pasa a ser la principal y la actual deja de serlo.">i</span></span><small id="sf-principal-nota" class="ayuda"></small></span></label>
         <p id="sf-enlace-nota" class="ayuda">El enlace del menú se genera solo con el nombre y después no cambia, así los QR impresos siguen sirviendo.</p>
       </div>
       <div id="sf-mesas" class="su-panel" hidden></div>
@@ -1520,7 +1530,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241229"></script>
+  <script src="../js/comun.js?v=202612241242"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1528,7 +1538,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241229"></script>
+  <script src="../js/admin.js?v=202612241242"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

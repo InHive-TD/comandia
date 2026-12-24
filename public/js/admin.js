@@ -1525,10 +1525,10 @@ function abrirSucForm(s, tab = 'datos') {
   $('sf-nombre').value = s ? s.nombre : ''; $('sf-direccion').value = s ? (s.direccion || '') : '';
   $('sf-telefono').value = s ? (s.telefono || '') : '';
   $('sf-nombre').disabled = $('sf-direccion').disabled = $('sf-telefono').disabled = !!s && esGerente;
-  for (const id of ['sf-mesas-ini-fila', 'sf-tipos-det', 'sf-gente-det', 'sf-enlace-nota']) $(id).hidden = !!s;   // solo al crear
-  if (!s) { $('sf-mesas-ini').value = ''; sfPrepararAlta(); }
+  for (const id of ['sf-mesas-det', 'sf-tipos-det', 'sf-gente-det', 'sf-enlace-nota']) $(id).hidden = !!s;   // solo al crear
+  if (!s) { sfPrepararAlta(); const pr = sucDatos.find((x) => x.principal); $('sf-principal-nota').textContent = pr ? `Hoy la principal es «${pr.nombre}». Si lo marcas, esa deja de serlo.` : ''; $('sf-principal-fila').hidden = !pr; }
   $('sf-principal').checked = false;
-  $('sf-principal-fila').hidden = !!s;        // en una sucursal existente se usa el botón «Hacer principal»
+  $('sf-principal-fila').hidden = !!s;        // en una sucursal existente se usa el botón «Hacer principal» (la primera sucursal ya nace principal)
   $('sf-carta').hidden = !!s;
   document.querySelector('input[name="su-carta"][value="general"]').checked = true; sfCartaResumen();
   const info = $('sf-carta-info');
@@ -1557,10 +1557,11 @@ $('sf-pausa').addEventListener('click', async () => {
   if (await accionSucursal('admin/sucursales.php', { accion: 'editar', id: s.id, nombre: s.nombre, direccion: s.direccion || '', telefono: s.telefono || '', activa: !s.activa }, s.activa ? 'Sucursal desactivada' : 'Sucursal reactivada')) abrirSucForm(sucEdit, sucTab);
 });
 
-/* ---- Alta: tipos de pedido, quién la atiende, carta y creación en cadena ---- */
+/* ---- Alta: mesas, tipos de pedido, quién la atiende, carta y creación en cadena ---- */
 const TIPOS_TXT = { aqui: 'Comer aquí', llevar: 'Para llevar', recoger: 'Recoger', domicilio: 'A domicilio' };
-let sfTipos = new Set(), sfTiposBase = [], sfMixtoBase = false;
-let sfPersonal = [], sfGrupos = [], sfNuevos = [], sfRoles = [];
+let sfTipos = new Set(), sfTiposBase = [], sfTiposCfg = null, sfTiposCfgBase = '', sfMixtoBase = false, sfCfgAbierto = new Set();
+let sfPersonal = [], sfGrupos = [], sfNuevos = [], sfRoles = [], sfCorreoListo = false;
+let sfModoMesas = 'solo', sfZonas = [];
 
 function sfCartaResumen() {
   const v = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
@@ -1568,20 +1569,88 @@ function sfCartaResumen() {
 }
 for (const r of document.querySelectorAll('input[name="su-carta"]')) r.addEventListener('change', sfCartaResumen);
 
+/* ---- Mesas (solo mesas o por zonas con plano) ---- */
+function sfMesasTotal() { return sfModoMesas === 'zonas' ? sfZonas.reduce((a, z) => a + (z.n || 0), 0) : Math.max(0, Math.trunc(Number($('sf-mesas-ini').value) || 0)); }
+function sfMesasResumen() {
+  const n = sfMesasTotal();
+  $('sf-mesas-sum').textContent = n === 0 ? 'Sin mesas por ahora' : sfModoMesas === 'zonas' ? `${n} mesas · ${sfZonas.length} ${sfZonas.length === 1 ? 'zona' : 'zonas'} · plano activado` : `${n} mesas · sin plano`;
+}
+function sfPintarZonas() {
+  const caja = $('sf-mesas-zonas'); caja.replaceChildren();
+  for (const [i, z] of sfZonas.entries()) {
+    const f = el('div', 'su-zfila');
+    const nom = document.createElement('input'); nom.type = 'text'; nom.maxLength = 40; nom.value = z.nombre; nom.placeholder = 'Nombre de la zona'; nom.setAttribute('aria-label', 'Nombre de la zona');
+    nom.addEventListener('input', () => { z.nombre = nom.value; });
+    const n = document.createElement('input'); n.type = 'number'; n.min = '0'; n.max = '100'; n.value = String(z.n); n.setAttribute('aria-label', 'Mesas en la zona');
+    n.addEventListener('input', () => { z.n = Math.max(0, Math.min(100, Math.trunc(Number(n.value) || 0))); sfMesasResumen(); tot.textContent = `Total: ${sfMesasTotal()} mesas`; });
+    const x = el('button', 'btn chico peligro', '✕'); x.type = 'button'; x.title = 'Quitar zona'; x.addEventListener('click', () => { sfZonas.splice(i, 1); sfPintarZonas(); });
+    f.append(nom, n, el('span', 'chip', 'mesas'), x); caja.append(f);
+  }
+  const pie = el('div', 'su-zpie'); const nz = el('button', 'btn chico', '＋ Zona'); nz.type = 'button';
+  nz.addEventListener('click', () => { sfZonas.push({ nombre: '', n: 4 }); sfPintarZonas(); });
+  const tot = el('small', 'ayuda', `Total: ${sfMesasTotal()} mesas`);
+  pie.append(nz, tot, el('small', 'ayuda', 'Se crean dentro de su zona; luego las acomodas en el plano.')); caja.append(pie);
+  sfMesasResumen();
+}
+function sfModo(m) {
+  if (m === 'zonas' && sfZonas.length === 0) sfZonas = [{ nombre: 'Salón', n: 8 }, { nombre: 'Terraza', n: 4 }];
+  sfModoMesas = m;
+  $('sf-m-solo').classList.toggle('on', m === 'solo'); $('sf-m-zonas').classList.toggle('on', m === 'zonas');
+  $('sf-mesas-solo').hidden = m !== 'solo'; $('sf-mesas-zonas').hidden = m !== 'zonas';
+  if (m === 'zonas') sfPintarZonas(); else sfMesasResumen();
+}
+$('sf-m-solo').addEventListener('click', () => sfModo('solo'));
+$('sf-m-zonas').addEventListener('click', () => sfModo('zonas'));
+$('sf-mesas-ini').addEventListener('input', sfMesasResumen);
+
+/* ---- Tipos de pedido (cascada con sus ajustes) ---- */
 function sfTiposResumen() { $('sf-tipos-sum').textContent = Object.keys(TIPOS_TXT).filter((t) => sfTipos.has(t)).map((t) => TIPOS_TXT[t]).join(', '); }
 function sfPintarTipos() {
   const caja = $('sf-tipos'); caja.replaceChildren();
+  const cfg = sfTiposCfg;
+  const raizCb = document.createElement('input'); raizCb.type = 'checkbox';
+  const raiz = el('div', 'su-c-fila su-c-raiz'); const rcont = el('span', 'chip', '');
+  raiz.append(el('span', 'su-c-flecha', '▾'), raizCb, el('span', 'su-c-nom', 'Todos los tipos'), rcont); caja.append(raiz);
+  const cuerpo = el('div', 'su-c-hijos'); caja.append(cuerpo);
+  const filas = [];
+  const sync = () => { const n = sfTipos.size, tot = Object.keys(TIPOS_TXT).length; raizCb.checked = n === tot; raizCb.indeterminate = n > 0 && n < tot; rcont.textContent = n === tot ? 'Todos' : `${n} de ${tot}`; for (const f of filas) f.cb.checked = sfTipos.has(f.t); sfTiposResumen(); };
+  raizCb.addEventListener('change', () => { if (raizCb.checked) for (const t of Object.keys(TIPOS_TXT)) sfTipos.add(t); else { sfTipos.clear(); sfTipos.add('aqui'); avisar('Deja al menos un tipo de pedido activo.', true); } sync(); });
+  const sub = (t) => {
+    const c = el('div', 'su-c-sub');
+    const fila = (txt, ayuda, ctrl) => {
+      const f = el('label', 'su-c-ajuste'); const l = el('span', 'su-lin-t', txt);
+      const tp = el('span', 'tip', 'i'); tp.tabIndex = 0; tp.dataset.tip = ayuda; l.append(tp);
+      f.append(l, ctrl); c.append(f);
+    };
+    if (t === 'aqui') {
+      const sel = document.createElement('select');
+      for (const [v, tx] of [['no', 'No pedir mesa (solo el nombre)'], ['opcional', 'Mesa opcional'], ['obligatoria', 'Mesa obligatoria']]) { const o = document.createElement('option'); o.value = v; o.textContent = tx; sel.append(o); }
+      sel.value = cfg.mesa; sel.addEventListener('change', () => { cfg.mesa = sel.value; });
+      fila('Mesa en el pedido', 'Solo aplica si la sucursal tiene mesas. «Obligatoria»: el cliente debe elegir su mesa y el nombre pasa a ser opcional.', sel);
+    } else if (t === 'domicilio') {
+      const env = document.createElement('input'); env.type = 'number'; env.min = '0'; env.max = '9999'; env.step = '0.5'; env.value = String(cfg.envio || ''); env.placeholder = '0'; env.addEventListener('input', () => { cfg.envio = Number(env.value) || 0; });
+      fila('Costo de envío', 'Cargo fijo por llevar el pedido a domicilio. 0 = sin costo de envío.', env);
+      const gr = document.createElement('input'); gr.type = 'number'; gr.min = '0'; gr.max = '99999'; gr.step = '1'; gr.value = String(cfg.envioGratis || ''); gr.placeholder = 'Sin envío gratis'; gr.addEventListener('input', () => { cfg.envioGratis = Number(gr.value) || 0; });
+      fila('Envío gratis desde', 'Si lo que compra el cliente llega a este monto, el envío no se cobra. 0 = nunca es gratis.', gr);
+      const ub = document.createElement('input'); ub.type = 'checkbox'; ub.checked = !!cfg.ubicacion; ub.addEventListener('change', () => { cfg.ubicacion = ub.checked; });
+      fila('Pedir ubicación GPS al cliente', 'Muestra al cliente un botón para enviar su ubicación al pedir a domicilio.', ub);
+    }
+    return c;
+  };
   for (const [t, txt] of Object.entries(TIPOS_TXT)) {
-    const l = el('label', 'su-tipo'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = sfTipos.has(t);
-    c.addEventListener('change', () => {
-      if (c.checked) sfTipos.add(t); else if (sfTipos.size > 1) sfTipos.delete(t); else { c.checked = true; avisar('Deja al menos un tipo de pedido activo.', true); }
-      sfTiposResumen();
-    });
-    l.append(c, el('span', '', txt)); caja.append(l);
+    const f = el('div', 'su-c-hijo');
+    const fila = el('div', 'su-c-fila'); const cb = document.createElement('input'); cb.type = 'checkbox';
+    const tieneSub = t === 'aqui' || t === 'domicilio';
+    const flecha = el('span', 'su-c-flecha', tieneSub ? (sfCfgAbierto.has(t) ? '▾' : '▸') : '');
+    const s = tieneSub ? sub(t) : null; if (s) s.hidden = !sfCfgAbierto.has(t);
+    if (tieneSub) { flecha.tabIndex = 0; flecha.setAttribute('role', 'button'); const alt = () => { if (sfCfgAbierto.has(t)) sfCfgAbierto.delete(t); else sfCfgAbierto.add(t); s.hidden = !sfCfgAbierto.has(t); flecha.textContent = s.hidden ? '▸' : '▾'; }; flecha.addEventListener('click', alt); flecha.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alt(); } }); }
+    cb.addEventListener('change', () => { if (cb.checked) sfTipos.add(t); else if (sfTipos.size > 1) sfTipos.delete(t); else { cb.checked = true; avisar('Deja al menos un tipo de pedido activo.', true); } sync(); });
+    fila.append(flecha, cb, el('span', 'su-c-nom', txt)); f.append(fila); if (s) f.append(s); cuerpo.append(f); filas.push({ t, cb });
   }
-  sfTiposResumen();
+  sync();
 }
 
+/* ---- Quién la atiende ---- */
 function sfGenteResumen() {
   const n = sfGrupos.reduce((a, g) => a + g.hijos.filter((h) => h.marcado).length, 0) + sfNuevos.length;
   $('sf-gente-sum').textContent = n === 0 ? 'Asignar después' : `${n} ${n === 1 ? 'persona' : 'personas'}`;
@@ -1595,67 +1664,108 @@ function sfPintarGente() {
     hijos: sfPersonal.filter((u) => u.rol === rol && u.activo).map((u) => ({ id: String(u.id), nombre: u.nombre, nota: u.sucursal ? u.sucursal : '', marcado: !!u.__marcado, u })),
   })).filter((g) => g.hijos.length);
   if (sfGrupos.length) {
-    const arbol = arbolSel({ raiz: 'Todo el personal', grupos: sfGrupos, dato: 'sfg', porGrupoTxt: 'por puesto', alCambiar: () => { for (const g of sfGrupos) for (const h of g.hijos) h.u.__marcado = !!h.marcado; sfGenteResumen(); } });
+    const arbol = arbolSel({ raiz: 'Personal que ya existe', grupos: sfGrupos, dato: 'sfg', porGrupoTxt: 'por puesto', alCambiar: () => { for (const g of sfGrupos) for (const h of g.hijos) h.u.__marcado = !!h.marcado; sfGenteResumen(); } });
     caja.append(arbol.nodo);
-  } else caja.append(el('p', 'ayuda', 'Aún no hay personal para asignar. Crea a la primera persona aquí abajo.'));
-  // Personas nuevas (se crean junto con la sucursal)
+  }
   const lista = el('div', 'su-nuevos');
   for (const [i, n] of sfNuevos.entries()) {
-    const c = el('span', 'chip', `${n.nombre} · ${ROL_TEXTO[n.rol] || n.rol} `); const x = el('button', 'btn chico peligro', '✕'); x.type = 'button'; x.title = 'Quitar';
+    const c = el('span', 'chip', `${n.nombre} · ${ROL_TEXTO[n.rol] || n.rol}${n.correo ? ' · ' + n.correo : ''} `); const x = el('button', 'btn chico peligro', '✕'); x.type = 'button'; x.title = 'Quitar';
     x.addEventListener('click', () => { sfNuevos.splice(i, 1); sfPintarGente(); });
     c.append(x); lista.append(c);
   }
   if (sfNuevos.length) caja.append(lista);
-  const form = el('div', 'su-nuevo-form'); form.hidden = true;
-  const campo = (et, tipo, ph, extra = {}) => { const l = el('label', '', et); const i = document.createElement('input'); i.type = tipo; i.placeholder = ph; Object.assign(i, extra); l.append(i); form.append(l); return i; };
-  const nom = campo('Nombre', 'text', 'Ej. Ana Pérez', { maxLength: 80 });
-  const usr = campo('Usuario para entrar', 'text', 'ana.perez', { maxLength: 40, autocomplete: 'off' });
-  const pw = campo('Contraseña', 'password', 'Mínimo 8 caracteres', { autocomplete: 'new-password' });
+  const form = el('div', 'su-nuevo-form'); form.hidden = sfNuevos.length > 0 || sfGrupos.length > 0;
+  const campo = (et, tipo, ph, extra = {}) => { const l = el('label', '', et); const i = document.createElement('input'); i.type = tipo; i.placeholder = ph; Object.assign(i, extra); l.append(i); form.append(l); return { i, l }; };
+  const nom = campo('Nombre', 'text', 'Ej. Ana Pérez', { maxLength: 80 }).i;
   const lr = el('label', '', 'Puesto'); const rolSel = document.createElement('select');
   for (const r of roles) { const o = document.createElement('option'); o.value = r; o.textContent = r === 'gerente' ? 'Gerente (administra su sucursal)' : ROL_TEXTO[r]; rolSel.append(o); }
-  if (roles.includes('mesero')) rolSel.value = 'mesero';
-  lr.append(rolSel); form.append(lr);
+  rolSel.value = roles.includes('gerente') ? 'gerente' : (roles[0] || ''); lr.append(rolSel); form.append(lr);
+  let correo = null, usr = null, pw = null;
+  if (sfCorreoListo) { correo = campo('Correo', 'email', 'ana@correo.com', { maxLength: 150 }).i; form.append(Object.assign(el('small', 'ayuda ancho', 'Le llega un correo para que ella o él cree su contraseña.'))); }
+  else { usr = campo('Usuario para entrar', 'text', 'ana.perez', { maxLength: 40, autocomplete: 'off' }).i; pw = campo('Contraseña', 'password', 'Mínimo 8 caracteres', { autocomplete: 'new-password' }).i; }
   const acc = el('div', 'ancho'); const err = el('span', 'msg-error', ''); err.setAttribute('role', 'alert');
   const cancelar = el('button', 'btn chico', 'Cancelar'); cancelar.type = 'button';
   const ok = el('button', 'btn chico principal', 'Agregar persona'); ok.type = 'button';
   acc.append(err, cancelar, ok); form.append(acc);
-  const abrir = el('button', 'btn chico', '＋ Crear usuario'); abrir.type = 'button';
+  const abrir = el('button', 'btn chico', '＋ Crear usuario'); abrir.type = 'button'; abrir.hidden = !form.hidden;
   abrir.addEventListener('click', () => { form.hidden = false; abrir.hidden = true; nom.focus(); });
   cancelar.addEventListener('click', () => { form.hidden = true; abrir.hidden = false; err.textContent = ''; });
   ok.addEventListener('click', () => {
-    const n = nom.value.trim(), u = usr.value.trim().toLowerCase();
+    const n = nom.value.trim();
     if (!n) { err.textContent = 'Escribe el nombre.'; return; }
-    if (!/^[a-z0-9._-]{3,40}$/.test(u)) { err.textContent = 'Usuario: 3 a 40 caracteres, letras sin acento, números, punto, guion o guion bajo.'; return; }
-    if (pw.value.length < 8) { err.textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; }
-    if (sfNuevos.some((x) => x.usuario === u) || sfPersonal.some((x) => x.usuario === u)) { err.textContent = 'Ese usuario ya existe. Elige otro.'; return; }
-    sfNuevos.push({ nombre: n, usuario: u, password: pw.value, rol: rolSel.value });
-    sfPintarGente();
+    let nuevo;
+    if (correo) {
+      const c = correo.value.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) { err.textContent = 'Escribe un correo válido.'; return; }
+      if (sfNuevos.some((x) => x.correo === c) || sfPersonal.some((x) => x.correo === c)) { err.textContent = 'Ese correo ya está en uso.'; return; }
+      nuevo = { nombre: n, correo: c, rol: rolSel.value };
+    } else {
+      const u = usr.value.trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,40}$/.test(u)) { err.textContent = 'Usuario: 3 a 40 caracteres, letras sin acento, números, punto, guion o guion bajo.'; return; }
+      if (pw.value.length < 8) { err.textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; }
+      if (sfNuevos.some((x) => x.usuario === u) || sfPersonal.some((x) => x.usuario === u)) { err.textContent = 'Ese usuario ya existe. Elige otro.'; return; }
+      nuevo = { nombre: n, usuario: u, password: pw.value, rol: rolSel.value };
+    }
+    sfNuevos.push(nuevo); sfPintarGente();
   });
   caja.append(abrir, form);
   sfGenteResumen();
 }
 
-/** Prepara el formulario de alta: tipos de pedido heredados de la empresa y personal disponible. */
+/** Prepara el formulario de alta: valores heredados de la empresa y personal disponible. */
 async function sfPrepararAlta() {
-  sfNuevos = []; sfPersonal = []; sfRoles = [];
+  sfNuevos = []; sfPersonal = []; sfRoles = []; sfZonas = []; sfCorreoListo = false; sfCfgAbierto = new Set();
   sfTiposBase = ['aqui', 'llevar', 'recoger']; sfMixtoBase = false;
+  sfTiposCfg = { mesa: 'no', envio: 0, envioGratis: 0, ubicacion: false }; sfTiposCfgBase = JSON.stringify(sfTiposCfg);
   sfTipos = new Set(sfTiposBase); sfPintarTipos();
+  $('sf-mesas-ini').value = ''; sfModo('solo');
+  $('sf-m-zonas').hidden = !planoDisponible();   // sin el módulo de plano, solo mesas
   $('sf-gente-sum').textContent = 'Asignar después'; $('sf-gente').replaceChildren();
-  $('sf-tipos-det').open = false; $('sf-gente-det').open = false; $('sf-carta').open = false;
+  $('sf-mesas-det').open = false; $('sf-tipos-det').open = false; $('sf-gente-det').open = false; $('sf-carta').open = false;
   try {
     const [cc, us] = await Promise.all([pedir(API + 'admin/cliente-config.php'), pedir(API + 'admin/usuarios.php')]);
     if (sucEdit) return;   // mientras tanto abrieron otra cosa
-    sfTiposBase = (cc.general && cc.general.modalidades) || sfTiposBase; sfMixtoBase = !!(cc.general && cc.general.mixto);
+    const g = cc.general || {};
+    sfTiposBase = g.modalidades || sfTiposBase; sfMixtoBase = !!g.mixto;
+    sfTiposCfg = { mesa: g.mesa || 'no', envio: g.envio || 0, envioGratis: g.envioGratis || 0, ubicacion: !!g.ubicacion }; sfTiposCfgBase = JSON.stringify(sfTiposCfg);
     sfTipos = new Set(sfTiposBase); sfPintarTipos();
-    sfPersonal = us.usuarios.filter((u) => u.rol !== 'admin'); sfRoles = us.roles;
+    sfPersonal = us.usuarios.filter((u) => u.rol !== 'admin'); sfRoles = us.roles; sfCorreoListo = !!us.correo_listo;
     sfPintarGente();
   } catch (err) { $('sf-error').textContent = err.message; }
+}
+
+/** Reparte las mesas recién creadas en cuadrícula dentro de su zona y activa el plano de la sucursal. */
+async function sfArmarPlano(id) {
+  let est = null, num = 0;
+  const zonas = sfZonas.filter((z) => z.nombre.trim() && z.n > 0);
+  for (const z of zonas) est = await enviarJson(API + 'admin/plano.php', { accion: 'zona_crear', sucursal_id: id, nombre: z.nombre.trim() });
+  const idZona = new Map(((est && est.zonas) || []).map((z) => [z.nombre, z.id]));
+  const total = zonas.reduce((a, z) => a + z.n, 0);
+  if (total > 0) await enviarJson(API + 'admin/mesas.php', { accion: 'lote', sucursal_id: id, prefijo: 'Mesa', desde: 1, hasta: total });
+  const ms = (await pedir(API + 'admin/mesas.php?sucursal=' + id)).mesas;
+  const porNombre = new Map(ms.map((m) => [m.nombre, m.id]));
+  const lista = [];
+  for (const z of zonas) {
+    const cols = Math.min(z.n, Math.max(2, Math.ceil(Math.sqrt(z.n * 1.6)))), filas = Math.ceil(z.n / cols);
+    for (let k = 0; k < z.n; k++) {
+      const mid = porNombre.get(`Mesa ${++num}`); if (!mid) continue;
+      lista.push({ id: mid, zona_id: idZona.get(z.nombre.trim()), x: ((k % cols) + 0.5) / cols * 100, y: (Math.floor(k / cols) + 0.5) / filas * 100, forma: 'cuadrada' });
+    }
+  }
+  if (lista.length) await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: id, mesas: lista });
+  await enviarJson(API + 'admin/plano.php', { accion: 'activar', ambito: 'sucursal', sucursal_id: id, activo: true });
 }
 
 /** Crea la sucursal y, en cadena, sus mesas, tipos de pedido y personal. */
 async function sfCrear(nombre, direccion) {
   $('sf-error').textContent = '';
-  const mesasN = Math.max(0, Math.min(100, Math.trunc(Number($('sf-mesas-ini').value) || 0)));
+  const zonasModo = sfModoMesas === 'zonas';
+  if (zonasModo) {
+    const nombres = sfZonas.filter((z) => z.n > 0).map((z) => z.nombre.trim().toLowerCase());
+    if (nombres.some((n) => !n)) { $('sf-mesas-det').open = true; $('sf-error').textContent = 'Ponle nombre a cada zona con mesas, o quítala.'; return; }
+    if (new Set(nombres).size !== nombres.length) { $('sf-mesas-det').open = true; $('sf-error').textContent = 'Hay dos zonas con el mismo nombre.'; return; }
+  }
+  const mesasN = sfMesasTotal();
   const carta = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
   let id;
   try {
@@ -1664,11 +1774,16 @@ async function sfCrear(nombre, direccion) {
   } catch (err) { $('sf-error').textContent = err.message; return; }
   const fallos = [];
   const paso = async (txt, fn) => { try { await fn(); } catch (err) { fallos.push(`${txt}: ${err.message}`); } };
-  if (id && mesasN > 0) await paso('Mesas', () => enviarJson(API + 'admin/mesas.php', { accion: 'lote', sucursal_id: id, prefijo: 'Mesa', desde: 1, hasta: mesasN }));
-  const igual = sfTipos.size === sfTiposBase.length && sfTiposBase.every((t) => sfTipos.has(t));
-  if (id && !igual) await paso('Tipos de pedido', () => enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ambito: 'sucursal', sucursal_id: id, modalidades: [...sfTipos], mixto: sfMixtoBase && sfTipos.has('aqui') && sfTipos.has('llevar') }));
+  if (id && mesasN > 0) {
+    if (zonasModo) await paso('Plano y mesas', () => sfArmarPlano(id));
+    else await paso('Mesas', () => enviarJson(API + 'admin/mesas.php', { accion: 'lote', sucursal_id: id, prefijo: 'Mesa', desde: 1, hasta: mesasN }));
+  }
+  const igual = sfTipos.size === sfTiposBase.length && sfTiposBase.every((t) => sfTipos.has(t)) && JSON.stringify(sfTiposCfg) === sfTiposCfgBase;
+  if (id && !igual) await paso('Tipos de pedido', () => enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ambito: 'sucursal', sucursal_id: id, modalidades: [...sfTipos], mixto: sfMixtoBase && sfTipos.has('aqui') && sfTipos.has('llevar'), mesa: sfTiposCfg.mesa, envio: sfTiposCfg.envio, envio_gratis: sfTiposCfg.envioGratis, ubicacion: sfTiposCfg.ubicacion }));
   if (id) {
-    for (const n of sfNuevos) await paso(`Usuario ${n.nombre}`, () => enviarJson(API + 'admin/usuarios.php', { accion: 'crear', nombre: n.nombre, usuario: n.usuario, password: n.password, rol: n.rol, sucursal_id: id }));
+    for (const n of sfNuevos) await paso(`Usuario ${n.nombre}`, () => enviarJson(API + 'admin/usuarios.php', n.correo
+      ? { accion: 'invitar', nombre: n.nombre, correo: n.correo, rol: n.rol, sucursal_id: id }
+      : { accion: 'crear', nombre: n.nombre, usuario: n.usuario, password: n.password, rol: n.rol, sucursal_id: id }));
     for (const g of sfGrupos) for (const h of g.hijos) if (h.marcado) {
       const u = h.u, principal = u.sucursal_id || id;
       await paso(`Asignar a ${u.nombre}`, () => enviarJson(API + 'admin/usuarios.php', { accion: 'editar', id: u.id, nombre: u.nombre, rol: u.rol, activo: u.activo, sucursal_id: principal, sucursales_extra: [...new Set([...(u.sucursales_extra || []), ...(u.sucursal_id ? [id] : [])])] }));

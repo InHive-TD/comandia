@@ -2346,3 +2346,34 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .su-det-c label.su-tipo { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 500; }
 .su-nuevos .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; }
 .su-nuevos .chip .btn { min-height: 22px; padding: 0 7px; line-height: 1; flex: none; }
+.su-fila2 { grid-template-columns: 1fr 190px; }
+@media (max-width: 520px) { .su-fila2 { grid-template-columns: 1fr; } }
+.su-seg { display: inline-flex; border: 1px solid var(--color-borde); border-radius: 10px; overflow: hidden; width: fit-content; }
+.su-seg button { border: 0; background: #fff; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.su-seg button.on { background: var(--color-vino); color: #fff; }
+.su-lin { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; }
+.su-lin input { width: 90px; }
+.su-zfila { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.su-zfila input[type=text] { flex: 1; min-width: 0; }
+.su-zfila input[type=number] { width: 80px; flex: none; }
+.su-zfila .btn { flex: none; }
+.su-zpie { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.su-c-fila { display: flex; align-items: center; gap: 8px; padding: 6px 2px; }
+.su-c-fila input[type=checkbox] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--color-vino); }
+.su-c-flecha { width: 16px; flex: none; color: var(--color-vino); cursor: pointer; text-align: center; }
+.su-c-nom { font-weight: 600; }
+.su-c-raiz { border-bottom: 1px solid var(--color-borde); padding-bottom: 8px; }
+.su-c-raiz .chip { margin-left: auto; }
+.su-c-hijos { margin-left: 14px; display: grid; }
+.su-c-sub { margin: 0 0 6px 40px; padding: 4px 0 4px 12px; border-left: 2px solid var(--color-borde); display: grid; gap: 8px; }
+.su-c-sub[hidden] { display: none; }
+.su-c-ajuste { display: flex !important; flex-direction: row !important; align-items: center; justify-content: space-between; gap: 10px; font-weight: 500; font-size: .92rem; }
+.su-c-ajuste input[type=number], .su-c-ajuste select { width: 170px; flex: none; }
+.su-c-ajuste input[type=checkbox] { width: 20px; height: 20px; min-height: 0; accent-color: var(--color-vino); }
+.su-lin-t { display: inline-flex; align-items: center; gap: 6px; }
+.su-det > summary .tip, .su-panel label .tip, .casilla-int .tip { vertical-align: middle; }
+.su-det-t { display: inline-flex; align-items: center; gap: 6px; }
+.su-nuevo-form .ancho:not(div) { grid-column: 1 / -1; }
+#sf-principal-fila small { display: block; font-weight: 400; margin-top: 2px; }
+#sf-principal-fila > span { display: grid; gap: 2px; }
+.su-lin[hidden] { display: none !important; }

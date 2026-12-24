@@ -126,7 +126,7 @@ export async function rutasPlataformaNegocios(app: FastifyInstance): Promise<voi
           const n = await tx.ejecutar('INSERT INTO negocios (slug, nombre, plan, vence_en, contacto, notas) VALUES (?, ?, ?, ?, ?, ?)', [slug, nombre, leerPlan(d['plan']), vence, contacto, notas]);
           const nid = n.insertId;
           // Lo mínimo para empezar: una sucursal, una parrilla, los ajustes y el administrador de la empresa.
-          await tx.ejecutar('INSERT INTO sucursales (negocio_id, nombre, orden) VALUES (?, ?, 1)', [nid, sucursalNombre]);
+          await tx.ejecutar('INSERT INTO sucursales (negocio_id, nombre, orden, principal) VALUES (?, ?, 1, 1)', [nid, sucursalNombre]);
           await tx.ejecutar('INSERT INTO estaciones (negocio_id, nombre, orden) VALUES (?, ?, 1)', [nid, 'Parrilla 1']);
           for (const [k, v] of [['bono_llevar', '5'], ['bono_aqui', '0'], ['min_preparacion', '15']] as const) {
             await tx.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?)', [nid, k, v]);

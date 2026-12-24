@@ -79,7 +79,7 @@ export async function migrarAMultinegocio(slug: string, nombre: string): Promise
   // 2) El primer negocio y su sucursal
   const [n] = await bd().execute('INSERT INTO negocios (slug, nombre) VALUES (?, ?)', [slug, nombre.trim()]);
   const nid = (n as { insertId: number }).insertId;
-  const [s] = await bd().execute('INSERT INTO sucursales (negocio_id, nombre, orden) VALUES (?, ?, 1)', [nid, 'Principal']);
+  const [s] = await bd().execute('INSERT INTO sucursales (negocio_id, nombre, orden, principal) VALUES (?, ?, 1, 1)', [nid, 'Principal']);
   const sid = (s as { insertId: number }).insertId;
   log.push(`Negocio “${nombre.trim()}” creado (dirección: /${slug}/, id ${nid}) con su sucursal Principal (id ${sid})`);
 
