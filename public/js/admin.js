@@ -2046,7 +2046,7 @@ async function pintarMesas(caja, s) {
     const zid = (pl2.zonas.find((z) => z.nombre === m.zona) || {}).id || 0;
     return zid === sucZona;
   });
-  const rejilla = el('div', 'mesas-rejilla');
+  const rejilla = el('div', 'mesas-rejilla mv-lista');
   for (const m of visibles) {
     const chip = el('span', 'mesa-chip' + (m.activa ? '' : ' inactiva'));
     const nombre = document.createElement('input');
@@ -2066,24 +2066,29 @@ async function pintarMesas(caja, s) {
     chip.append(nombre, ...(conZonas && m.zona ? [el('span', 'chip', m.zona)] : []), act, del);
     rejilla.append(chip);
   }
-  if (!visibles.length) rejilla.append(el('p', 'ayuda', r.mesas.length ? 'No hay mesas en esta zona.' : 'Esta sucursal aún no tiene mesas. Agrega una o crea varias de golpe.'));
+  if (!visibles.length) rejilla.append(el('p', 'ayuda', 'No hay mesas en esta zona.'));
   caja.append(rejilla);
 
-  const uno = el('form', 'fila-mesas');
-  const nuevo = document.createElement('input');
-  nuevo.type = 'text'; nuevo.maxLength = 30; nuevo.placeholder = 'Nombre de la mesa (ej. Mesa 7, Terraza)'; nuevo.required = true;
+  // Agregar más mesas: mismo estilo que la tarjeta de inicio, plegado para no ocupar espacio
+  const sig = Math.max(0, ...r.mesas.map((m) => Number((/(\d+)\s*$/.exec(m.nombre) || [])[1]) || 0)) + 1;
+  const det = el('details', 'mv-agregar');
+  det.append(el('summary', 'btn', '＋ Agregar mesas'));
+  const cuerpo = el('div', 'mv-vacio mv-cuerpo');
+  const lote = el('form', 'mv-fila');
+  const n = document.createElement('input'); n.type = 'number'; n.min = '1'; n.max = '500'; n.value = '5'; n.required = true; n.setAttribute('aria-label', 'Cuántas mesas');
+  const sub = el('small', 'ayuda', '');
+  const sync = () => { const v = Math.max(1, Math.trunc(Number(n.value) || 1)); sub.textContent = v === 1 ? `Mesa ${sig}` : `Mesa ${sig} a Mesa ${sig + v - 1}`; };
+  n.addEventListener('input', sync); sync();
+  const bc = el('button', 'btn principal', 'Crear mesas'); bc.type = 'submit';
+  lote.append(el('span', '', 'Agregar'), n, el('span', '', 'mesas'), sub, bc);
+  lote.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'lote', sucursal_id: s.id, prefijo: 'Mesa ', desde: sig, hasta: sig + Math.max(1, Math.trunc(Number(n.value) || 1)) - 1 }, 'Mesas creadas'); });
+  const uno = el('form', 'mv-fila mv-uno');
+  const nom = document.createElement('input'); nom.type = 'text'; nom.maxLength = 30; nom.placeholder = '¿Prefieres una a una? Nombre (ej. Terraza 2)'; nom.required = true;
   const b1 = el('button', 'btn', '＋ Mesa'); b1.type = 'submit';
-  uno.append(nuevo, b1);
-  uno.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'crear', sucursal_id: s.id, nombre: nuevo.value.trim() }, 'Mesa agregada'); });
-
-  const lote = el('form', 'fila-mesas');
-  const pref = document.createElement('input'); pref.type = 'text'; pref.maxLength = 20; pref.value = 'Mesa '; pref.setAttribute('aria-label', 'Prefijo');
-  const d = document.createElement('input'); d.type = 'number'; d.min = '1'; d.max = '500'; d.value = '1'; d.setAttribute('aria-label', 'Desde');
-  const h = document.createElement('input'); h.type = 'number'; h.min = '1'; h.max = '500'; h.placeholder = 'hasta'; h.required = true; h.setAttribute('aria-label', 'Hasta');
-  const b2 = el('button', 'btn', 'Crear varias'); b2.type = 'submit';
-  lote.append(el('span', 'ayuda', 'Varias de golpe:'), pref, d, el('span', '', 'a'), h, b2);
-  lote.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'lote', sucursal_id: s.id, prefijo: pref.value, desde: Number(d.value), hasta: Number(h.value) }, 'Mesas creadas'); });
-  caja.append(uno, lote);
+  uno.append(nom, b1);
+  uno.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'crear', sucursal_id: s.id, nombre: nom.value.trim() }, 'Mesa agregada'); });
+  cuerpo.append(lote, uno); det.append(cuerpo);
+  caja.append(det);
 
 }
 

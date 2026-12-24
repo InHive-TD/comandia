@@ -2509,3 +2509,11 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .pl-panel-mesa .pl-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pl-panel-mesa #pl-quitar, .pl-panel-mesa #pl-girar { width: 100%; }
 @media (max-width: 700px) { .pl-cols2 { grid-template-columns: minmax(0, 1fr); } }
+
+.mv-lista { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin: 8px 0 12px; }
+.mv-lista .mesa-chip { border-color: var(--color-borde); background: #fff; padding: 5px; }
+.mv-lista .mesa-chip input { min-width: 0; padding: .35rem .55rem; }
+.mv-lista .mesa-chip .btn { padding: .3rem .55rem; }
+.mv-agregar > summary { display: inline-flex; width: auto; cursor: pointer; list-style: none; }
+.mv-agregar > summary::-webkit-details-marker { display: none; }
+.mv-agregar[open] > summary { margin-bottom: 8px; }
