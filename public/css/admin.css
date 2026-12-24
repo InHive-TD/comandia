@@ -2435,8 +2435,8 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .pl-paso { display: inline-flex; align-items: center; gap: 4px; }
 .pl-paso b { min-width: 24px; text-align: center; }
 .pl-paso .btn { padding: 0 10px; }
-.pl-cols2 { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; align-items: start; }
-.pl-cols2 .plano-lienzo { min-height: 0; max-height: 440px; }
+.pl-cols2 { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; align-items: start; }
+.pl-cols2 .plano-lienzo { min-height: 0; max-height: 70vh; }
 .pl-panel-mesa { border: 1px solid var(--color-borde); border-radius: 10px; padding: 10px; background: #fff; display: grid; gap: 8px; }
 .pl-panel-mesa[hidden], .pl-panel-mesa [hidden] { display: none !important; }
 .pl-panel-mesa h4 { margin: 0; font-size: .95rem; }
@@ -2489,3 +2489,13 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .pl-lados div { display: flex; justify-content: space-between; padding: 2px 0; border-top: 1px solid var(--color-borde); }
 .pl-lados .pl-area { font-weight: 700; }
 .plano-medida.lado { transform: translate(-50%, -50%); z-index: 3; white-space: nowrap; pointer-events: none; }
+
+.pl-bandeja { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; border: 2px dashed #BA7517; background: #FAEEDA; border-radius: 10px; padding: 7px 10px; margin-bottom: 8px; }
+.pl-bandeja.vacia { border-color: var(--color-borde); background: #f6f1ea; padding: 4px 10px; }
+.pl-bandeja small { margin-left: auto; }
+.pl-ficha { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #8a7a6c; border-radius: 8px; background: #fff; font: inherit; font-weight: 700; cursor: grab; touch-action: none; }
+.pl-ficha i { font-style: normal; color: #9a8a7a; letter-spacing: -2px; }
+.pl-ficha.inactiva { opacity: .6; }
+.pl-fantasma { position: fixed; z-index: 9999; transform: translate(-50%, -50%); padding: 8px 12px; border-radius: 10px; border: 2px dashed #BA7517; background: #FAEEDA; font-weight: 700; pointer-events: none; }
+.plano-lienzo.recibe { outline: 2px dashed #BA7517; outline-offset: 2px; }
+.plano-lienzo.sobre { background-color: #fff6e6; }

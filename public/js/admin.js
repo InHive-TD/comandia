@@ -4995,7 +4995,7 @@ function plPintarEditor() {
   tabs.append(nueva);
   if (vacioBorr) tabs.prepend(el('p', 'ayuda ancho', 'Aún no hay zonas. Una zona es un área de tu local: Terraza, Salón, Piso 1…'));
   $('pl-zona-acc').hidden = plZona === null;
-  $('pl-lienzo').hidden = vacioBorr; $('pl-sin-t').hidden = $('pl-sin').hidden = plBorrador; $('pl-quitar').hidden = plBorrador;
+  $('pl-lienzo').hidden = vacioBorr; $('pl-sin').hidden = plBorrador || plZona === null; $('pl-quitar').hidden = plBorrador;
   $('pl-ocultar').hidden = $('pl-eliminar').hidden = plBorrador;
   $('pl-zona-n-fila').hidden = $('pl-zona-n-sep').hidden = plZona === null;
   if (plZona !== null) $('pl-n').textContent = String(plMesas.filter((m) => m.zona_id === plZona).length);
@@ -5006,7 +5006,7 @@ function plPintarEditor() {
   lienzo.style.width = '';
   if (plZona !== null) {
     const ax = plAncho.get(plZona) || 10, al = plAlto.get(plZona) || Math.round(ax * 6.25) / 10;
-    lienzo.style.width = `min(100%, ${Math.round(440 * ax / al)}px)`;
+    lienzo.style.width = `min(100%, ${(70 * ax / al).toFixed(1)}vh)`;
     lienzo.append(el('span', 'plano-medida mx', `← ${ax} m →`), el('span', 'plano-medida my', `← ${al} m →`));
   }
   $('pl-forma-barra').hidden = !(plForma && plZona !== null);
@@ -5015,7 +5015,7 @@ function plPintarEditor() {
     lienzo.append(el('div', 'plano-vacio', 'Crea tu primera zona con «＋ Zona» (por ejemplo: Piso 1, Patio o Comedor principal).'));
   } else {
     const aqui = plMesas.filter((m) => m.zona_id === plZona);
-    if (aqui.length === 0 && !plForma) lienzo.append(el('div', 'plano-vacio', 'Esta zona está vacía. Usa «＋» junto a Mesas para agregar la primera.'));
+    if (aqui.length === 0 && !plForma) lienzo.append(el('div', 'plano-vacio', 'Esta zona está vacía. Usa «＋» junto a Mesas para agregar la primera, o arrastra aquí una mesa suelta.'));
     for (const m of aqui) lienzo.append(plToken(m));
     if (plForma) plPuntos(lienzo);
   }
@@ -5038,23 +5038,54 @@ function plPintarEditor() {
   $('pl-zona-ancho').value = plZona === null ? '' : String(plAncho.get(plZona) || 10);
   $('pl-zona-alto').value = plZona === null ? '' : String(plAlto.get(plZona) || Math.round((plAncho.get(plZona) || 10) * 6.25) / 10);
 
-  // Mesas sin ubicar
+  // Bandeja «Sin ubicar»: fichas que se arrastran al plano (o se tocan para colocarlas solas)
   const sin = $('pl-sin');
   sin.replaceChildren();
   const libres = plMesas.filter((x) => x.zona_id === null);
-  $('pl-sin-t').hidden = $('pl-sin').hidden = plBorrador || libres.length === 0;
-  for (const x of libres) {
-    const b = el('button', 'btn chico' + (x.activa ? '' : ' inactiva'), x.nombre + (x.activa ? '' : ' (inactiva)'));
-    b.type = 'button';
-    b.disabled = plZona === null;
-    b.title = plZona === null ? 'Primero crea una zona' : 'Ponerla en la zona de arriba';
-    b.addEventListener('click', () => {
-      const n = plMesas.filter((y) => y.zona_id === plZona).length;
-      x.zona_id = plZona; x.x = 15 + ((n * 13) % 70); x.y = 20 + ((n * 17) % 60);
-      plSel = x.id; plMarcarSucio(); plPintar();
-    });
-    sin.append(b);
-  }
+  sin.classList.toggle('vacia', libres.length === 0);
+  sin.append(el('b', '', 'Sin ubicar'));
+  if (libres.length === 0) sin.append(el('small', 'ayuda', 'Aquí quedan las mesas que saques del plano: arrástralas aquí para quitarlas.'));
+  else sin.append(el('small', 'ayuda pl-band-ayuda', 'Arrástralas al plano, o tócalas para ponerlas solas.'));
+  for (const x of libres) sin.append(plFicha(x));
+}
+
+/** Pone una mesa suelta dentro de la zona abierta (en x, y % del plano; si no se dan, en la siguiente posición libre). */
+function plColocar(x, px, py) {
+  if (plZona === null) return;
+  const n = plMesas.filter((y) => y.zona_id === plZona).length;
+  x.zona_id = plZona;
+  x.x = px === undefined ? Math.min(94, 12 + (n % 5) * 17) : Math.min(97, Math.max(3, px));
+  x.y = py === undefined ? Math.min(90, 20 + Math.floor(n / 5) * 24) : Math.min(95, Math.max(5, py));
+  plSel = x.id; plMarcarSucio(); plPintar();
+}
+/** Ficha de una mesa suelta: arrastrable hacia el plano. */
+function plFicha(x) {
+  const b = el('button', 'pl-ficha' + (x.activa ? '' : ' inactiva'));
+  b.type = 'button'; b.append(el('i', '', '⋮⋮'), document.createTextNode(x.nombre + (x.activa ? '' : ' (oculta)')));
+  let ini = null, fant = null;
+  const dentro = (r, ev) => ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+  b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); ini = { x: ev.clientX, y: ev.clientY, movido: false }; });
+  b.addEventListener('pointermove', (ev) => {
+    if (!ini) return;
+    if (!ini.movido && Math.hypot(ev.clientX - ini.x, ev.clientY - ini.y) < 5) return;
+    if (!ini.movido) { ini.movido = true; fant = el('div', 'pl-fantasma', x.nombre); document.body.append(fant); $('pl-lienzo').classList.add('recibe'); }
+    fant.style.left = ev.clientX + 'px'; fant.style.top = ev.clientY + 'px';
+    $('pl-lienzo').classList.toggle('sobre', dentro($('pl-lienzo').getBoundingClientRect(), ev));
+  });
+  const fin = (ev, cancelar) => {
+    if (!ini) return;
+    const { movido } = ini; ini = null;
+    if (fant) { fant.remove(); fant = null; }
+    $('pl-lienzo').classList.remove('recibe', 'sobre');
+    if (cancelar) return;
+    if (plZona === null) { avisar('Primero crea una zona.', true); return; }
+    if (!movido) { plColocar(x); return; }
+    const r = $('pl-lienzo').getBoundingClientRect();
+    if (dentro(r, ev)) plColocar(x, ((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100);
+  };
+  b.addEventListener('pointerup', (ev) => fin(ev, false));
+  b.addEventListener('pointercancel', (ev) => fin(ev, true));
+  return b;
 }
 
 /** Mesa arrastrable. Un toque sin mover la selecciona; arrastrar la reubica (con el dedo o el mouse). */
@@ -5078,10 +5109,14 @@ function plToken(m) {
     m.y = Math.min(95, Math.max(5, ((ev.clientY - r.top) / r.height) * 100));
     b.style.left = m.x + '%'; b.style.top = m.y + '%';
   });
-  const soltar = () => {
+  const soltar = (ev) => {
     if (!inicio) return;
     const movido = inicio.movido;
     inicio = null;
+    const bd = plBorrador ? null : $('pl-sin').getBoundingClientRect();
+    if (movido && bd && ev.clientX >= bd.left && ev.clientX <= bd.right && ev.clientY >= bd.top && ev.clientY <= bd.bottom) {
+      m.zona_id = null; m.x = null; m.y = null; plSel = null; plMarcarSucio(); plPintar(); return;   // soltada sobre la bandeja = se quita del plano
+    }
     if (movido) plMarcarSucio();
     plSel = m.id;
     plPintar();
