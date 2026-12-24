@@ -177,6 +177,7 @@ export async function asegurarEsquema(): Promise<void> {
   await asegurarColumna('ordenes', 'reparto_entrega_en', 'DATETIME NULL');
   await asegurarColumna('mesas', 'ancho_cm', 'SMALLINT UNSIGNED NULL');   // medidas reales de la mesa (cm); NULL = las de su forma
   await asegurarColumna('mesas', 'alto_cm', 'SMALLINT UNSIGNED NULL');
+  await asegurarColumna('zonas', 'alto_m', 'DECIMAL(5,1) NULL');   // alto real del espacio (m); vacío = proporción 16:10 del ancho
   await asegurarColumna('zonas', 'ancho_m', 'DECIMAL(5,1) NOT NULL DEFAULT 10.0');   // ancho real del espacio que muestra el plano (m)
   await asegurarColumna('mesas', 'escala', 'DECIMAL(3,2) NOT NULL DEFAULT 1.00');   // tamaño de la mesa en el plano (0.5 a 2.5)
   await asegurarColumna('zonas', 'poligono', 'TEXT NULL');   // forma irregular de la zona: JSON [[x,y],…] en % del lienzo (NULL = rectángulo)

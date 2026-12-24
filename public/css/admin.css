@@ -2421,3 +2421,9 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #pl-lote input[type=text] { width: 110px; }
 #pl-lote input[type=number] { width: 80px; }
 #pl-lote .btn, #pl-nueva .btn { flex: none; width: auto; }
+.pl-paso { display: inline-flex; align-items: center; gap: 6px; }
+.pl-paso b { min-width: 24px; text-align: center; }
+.pl-paso .btn { flex: none; width: auto; min-height: 0; padding: 4px 10px; }
+#sf-mesas-zonas #pl-p-zonas { margin: 0; padding: 0; }
+#pl-zona-acc .pl-med input { width: 84px; }
+#pl-zona-acc { align-items: flex-end; row-gap: 8px; }

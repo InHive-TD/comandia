@@ -11,11 +11,12 @@ function medidasMesa(m) {
   return [w, forma === 'rectangular' ? (m.alto_cm || b[1]) : w];
 }
 /** Pone la mesa a escala real: el lienzo (16:10) representa `anchoM` metros de ancho. */
-function aplicarTamanoMesa(b, m, anchoM) {
+function aplicarTamanoMesa(b, m, anchoM, altoM) {
   const [w, h] = medidasMesa(m);
   const ancho = (anchoM || 10) * 100;
+  const alto = altoM ? altoM * 100 : (ancho * 10) / 16;
   b.style.width = (w / ancho) * 100 + '%';
-  b.style.height = (h / ((ancho * 10) / 16)) * 100 + '%';
+  b.style.height = (h / alto) * 100 + '%';
   b.style.setProperty('--fs', String(Math.min(w, h) / ancho * 100 * 0.38));
 }
 
@@ -35,6 +36,9 @@ function pintarLienzoZona(lienzo, zona) {
   lienzo.replaceChildren();
   const poli = zona && Array.isArray(zona.poligono) ? zona.poligono : null;
   lienzo.classList.toggle('con-forma', !!poli);
+  const ax = zona && zona.ancho_m, al = zona && zona.alto_m;
+  lienzo.style.aspectRatio = ax && al ? `${ax} / ${al}` : '';
+  lienzo.style.minHeight = ax && al ? '0' : '';
   if (poli) lienzo.append(fondoZona(poli));
 }
 
@@ -72,7 +76,7 @@ function elegirMesaEnPlano({ zonas, mesas, elegida, permitirQuitar, bloquear }) 
       if (!aqui.length) lienzo.append(el('div', 'plano-vacio', 'No hay mesas dibujadas en esta zona.'));
       for (const m of aqui) {
         const b = el('button', 'plano-mesa ' + (m.forma === 'larga' ? 'rectangular' : m.forma) + (String(m.id) === String(elegida) ? ' elegida' : ''), m.nombre);
-        b.type = 'button'; b.style.left = m.x + '%'; b.style.top = m.y + '%'; aplicarTamanoMesa(b, m, (zonas.find((z) => z.id === zona) || {}).ancho_m);
+        b.type = 'button'; b.style.left = m.x + '%'; b.style.top = m.y + '%'; aplicarTamanoMesa(b, m, (zonas.find((z) => z.id === zona) || {}).ancho_m, (zonas.find((z) => z.id === zona) || {}).alto_m);
         if (m.reservada) { b.classList.add('reservada'); b.title = `Reservada a las ${m.reservada.hora} (${m.reservada.nombre})`; b.textContent = '🔒 ' + m.nombre; b.disabled = !!bloquear; }
         b.addEventListener('click', () => elegir(m));
         lienzo.append(b);

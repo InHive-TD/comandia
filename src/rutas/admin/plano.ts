@@ -4,7 +4,7 @@
  *   GET  /admin/plano?sucursal=ID → { puede_general, general_activo, sucursales, sucursal, activo, activo_propio, zonas, mesas }
  *   POST { accion: 'activar', ambito: 'general'|'sucursal', sucursal_id?, activo }   usar (o no) el plano al elegir mesa
  *        { accion: 'zona_crear', sucursal_id, nombre } · { accion: 'zona_renombrar', id, nombre } · { accion: 'zona_eliminar', id }
- *        { accion: 'guardar', sucursal_id, mesas: [{ id, zona_id|null, x, y, forma, ancho_cm, alto_cm }], zonas?: [{ id, poligono|null, ancho_m }] }
+ *        { accion: 'guardar', sucursal_id, mesas: [{ id, zona_id|null, x, y, forma, ancho_cm, alto_cm }], zonas?: [{ id, poligono|null, ancho_m, alto_m }] }
  *
  * El dueño trabaja con cualquier sucursal; el gerente solo con la suya. Quitar una zona NO borra sus mesas: quedan «sin ubicar».
  */
@@ -140,7 +140,8 @@ export async function rutasAdminPlano(app: FastifyInstance): Promise<void> {
               if (!zonasOk.has(zid)) continue;
               const poli = leerPoligono(z['poligono']);
               const ancho = Math.min(100, Math.max(2, Number(z['ancho_m']) || 10));
-              await t.ejecutar('UPDATE zonas SET poligono = ?, ancho_m = ? WHERE id = ?', [poli ? JSON.stringify(poli) : null, ancho.toFixed(1), zid]);
+              const alto = Math.min(100, Math.max(2, Number(z['alto_m']) || Math.round(ancho * 6.25) / 10));
+              await t.ejecutar('UPDATE zonas SET poligono = ?, ancho_m = ?, alto_m = ? WHERE id = ?', [poli ? JSON.stringify(poli) : null, ancho.toFixed(1), alto.toFixed(1), zid]);
             }
           });
           } catch (e) {

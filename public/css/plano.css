@@ -50,3 +50,7 @@
 
 .plano-mesa.reservada { border-style: dashed; background: #f2eadf; opacity: .8; }
 .plano-mesa.reservada:disabled { cursor: not-allowed; opacity: .5; }
+
+.plano-medida { position: absolute; font-size: .72rem; color: #6b5a4a; background: rgba(255,255,255,.85); padding: 0 6px; border-radius: 6px; pointer-events: none; z-index: 2; white-space: nowrap; }
+.plano-medida.mx { top: 4px; left: 50%; transform: translateX(-50%); }
+.plano-medida.my { left: 4px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: left top; margin-left: 8px; }
