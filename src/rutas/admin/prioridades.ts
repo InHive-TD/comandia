@@ -19,6 +19,7 @@ import { PRIORIDAD_DEFECTO, efectivaPrioridad, nivelesPrioridad, validarPriorida
 import { bonosModalidad, categoriasLote, contexto, enTransaccion, minutosPreparacion, modificadoresLote, productosLote } from '../../ordenes.js';
 import { enteros, entero, noVacio } from '../../util.js';
 import { filas } from '../../db.js';
+import { planoActivoEn } from '../../plano.js';
 
 /** ¿El dueño dejó el código rápido activo para toda la empresa? (por defecto sí) */
 export async function codigoRapidoGeneral(nid: number): Promise<boolean> {
@@ -49,6 +50,14 @@ export async function pedirPorMesaEn(nid: number, sid: number): Promise<boolean>
   const propio = r.find((f) => f['clave'] === `pedir_por_mesa@${sid}`);
   const general = r.find((f) => f['clave'] === 'pedir_por_mesa');
   return (propio ?? general)?.['valor'] === '1';
+}
+
+async function estadoPlanoMesas(nid: number, alcance: number | null) {
+  const sucs = await filas(`SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1${alcance !== null ? ` AND id = ${Math.trunc(alcance)}` : ''} ORDER BY orden, id`, [nid]);
+  const g = await filas("SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = 'plano_mesas'", [nid]);
+  const out = [];
+  for (const s of sucs) out.push({ id: Number(s['id']), nombre: s['nombre'], activo: await planoActivoEn(nid, Number(s['id'])) });
+  return { general: g[0]?.['valor'] === '1', puede_general: alcance === null, sucursales: out };
 }
 
 async function estadoPedirPorMesa(nid: number, alcance: number | null) {
@@ -214,13 +223,13 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
         for (const x of extrasProd) productos.find((p) => p.id === Number(x['producto_id']))?.extras.push({ id: Number(x['id']), nombre: String(x['nombre']) });
         const general = alcance === null;
         return { ok: true, estaciones, productos, modalidad: await bonosModalidad(c, general), min_preparacion: await minutosPreparacion(c, general), lote: await categoriasLote(c, general), lote_productos: await productosLote(c, general), lote_modificadores: await modificadoresLote(c, general), general,
-          codigo_rapido: await estadoCodigoRapido(c.nid, alcance), caja_en_pedidos: await estadoCajaEnPedidos(c.nid, alcance), cocina_horizontal: await estadoCocinaHorizontal(c.nid, alcance), pedir_por_mesa: await estadoPedirPorMesa(c.nid, alcance), carriles: await estadoCarriles(c.nid, alcance), prioridad_tiempos: await estadoPrioridad(c.nid, alcance) };
+          codigo_rapido: await estadoCodigoRapido(c.nid, alcance), caja_en_pedidos: await estadoCajaEnPedidos(c.nid, alcance), cocina_horizontal: await estadoCocinaHorizontal(c.nid, alcance), pedir_por_mesa: await estadoPedirPorMesa(c.nid, alcance), plano_mesas: await estadoPlanoMesas(c.nid, alcance), carriles: await estadoCarriles(c.nid, alcance), prioridad_tiempos: await estadoPrioridad(c.nid, alcance) };
       }
 
       exigirMetodo(req, 'POST');
       const datos = cuerpoJson(req);
       const accion = String(datos['accion'] ?? '');
-      if (alcance !== null && !['lote', 'modalidad', 'codigo_rapido', 'caja_en_pedidos', 'cocina_horizontal', 'pedir_por_mesa', 'carril_activo', 'carriles', 'prioridad_tiempos', 'prioridad_quitar'].includes(accion)) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto.');
+      if (alcance !== null && !['lote', 'modalidad', 'codigo_rapido', 'caja_en_pedidos', 'cocina_horizontal', 'pedir_por_mesa', 'plano_mesas', 'carril_activo', 'carriles', 'prioridad_tiempos', 'prioridad_quitar'].includes(accion)) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto.');
       const guardar = (clave: string, valor: string) =>
         c.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, clave, valor]);
 
@@ -306,6 +315,20 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
         });
         await guardar(clave, JSON.stringify(lista));
         return { ok: true, carriles: await estadoCarriles(c.nid, alcance) };
+      }
+
+      // Usar (o no) el plano al elegir la mesa en Tomar pedidos: para toda la empresa (valor por defecto) o por sucursal.
+      if (accion === 'plano_mesas') {
+        const activo = noVacio(datos['activo']);
+        if (datos['ambito'] === 'general') {
+          if (alcance !== null) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto para toda la empresa.');
+          await guardar('plano_mesas', activo ? '1' : '0');
+        } else {
+          const sid = alcance ?? entero(datos['sucursal_id']);
+          if ((await c.filas('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [sid, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
+          await guardar(`plano_mesas@${sid}`, activo ? '1' : '0');
+        }
+        return { ok: true, plano_mesas: await estadoPlanoMesas(c.nid, alcance) };
       }
 
       if (accion === 'pedir_por_mesa') {

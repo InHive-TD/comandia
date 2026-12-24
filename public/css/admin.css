@@ -2412,3 +2412,12 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .su-pers-nom { font-weight: 700; margin-right: 2px; }
 .su-pers-fila .btn { margin-left: auto; flex: none; width: auto; }
 .su-tab[hidden] { display: none; }
+.pl-mesas { margin-top: 10px; }
+.mesa-chip select { max-width: 130px; }
+#pl-der .plano-pestanas { margin-top: 0; }
+#pl-zona-acc { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; margin: 8px 0; }
+#pl-zona-acc .btn { flex: none; width: auto; min-height: 0; padding: 6px 12px; }
+#pl-zona-acc .pl-med { margin: 0; }
+#pl-lote input[type=text] { width: 110px; }
+#pl-lote input[type=number] { width: 80px; }
+#pl-lote .btn, #pl-nueva .btn { flex: none; width: auto; }

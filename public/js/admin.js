@@ -2002,7 +2002,7 @@ async function pintarMesas(caja, s) {
     const plano = el('button', 'btn', '🗺 Abrir plano completo'); plano.type = 'button';
     plano.title = 'Arrastra las mesas a su lugar dentro de cada zona';
     plano.addEventListener('click', async () => {
-      plMarcarSucio(false); plMesas = []; pl = null; plZona = null; plSel = null; plForma = false; plPunto = null; plPoli = new Map(); plAncho = new Map();
+      plMarcarSucio(false); plMesas = []; pl = null; plZona = null; plSel = null; plForma = false; plPunto = null; plPoli = new Map(); plAncho = new Map(); plTab = 'zonas';
       try { await plCargar(s.id); } catch (err) { avisar(err.message, true); return; }
       abrirPagina(dlgPlano, 'btn-plano');
       actualizarEnlacesPagina();
@@ -2725,6 +2725,7 @@ const dlgTomaPedidos = $('dlg-toma-pedidos');
 
 let tpOrig = null; let tpEstado = new Map(); let tpSucursales = [];
 let tmOrig = null; let tmEstado = new Map();
+let pmOrig = null; let pmGrupo = null; let pmArbol = null;
 let ceOrig = null; let ceEstado = new Map(); let ceSucursales = [];
 
 /** Botón «Caja» en Tomar pedidos: interruptor general y una casilla por sucursal (mismo esquema que el código rápido). */
@@ -2797,6 +2798,23 @@ function pintarPedirPorMesa(pm) {
     lista.append(fila);
   }
 }
+/** «Usar el plano al elegir la mesa»: cascada «Toda la empresa» → sucursales (solo si el plano de mesas está disponible). */
+function pintarPlanoMesas(pm) {
+  $('pm-sec').hidden = !planoDisponible() || !pm;
+  if (!pm) return;
+  pmOrig = { general: pm.general, puede_general: pm.puede_general, sucursales: pm.sucursales.map((x) => ({ id: x.id, activo: x.activo })) };
+  pmGrupo = pm.sucursales.map((x) => ({ id: String(x.id), nombre: x.nombre, propio: true, marcado: x.activo, hijos: [] }));
+  pmArbol = arbolSel({ raiz: pm.puede_general ? 'Toda la empresa' : '', grupos: pmGrupo, abierto: pm.sucursales.length < 4, alCambiar: acActualizar });
+  $('pm-arbol').replaceChildren(pmArbol.nodo);
+}
+function pmCambios() {
+  if (!pmOrig || !pmGrupo) return [];
+  const c = [];
+  const todas = pmGrupo.length > 0 && pmGrupo.every((g) => g.marcado);
+  if (pmOrig.puede_general && todas !== pmOrig.general) c.push({ ambito: 'general', activo: todas });
+  for (const g of pmGrupo) { const o = pmOrig.sucursales.find((x) => String(x.id) === g.id); if (o && !!g.marcado !== o.activo) c.push({ ambito: 'sucursal', sucursal_id: Number(g.id), activo: !!g.marcado }); }
+  return c;
+}
 function tmCambios() {
   if (!tmOrig) return [];
   const c = [];
@@ -2810,28 +2828,29 @@ async function guardarTomaPedidos() {
   try {
     if (ctSucio()) await guardarTiposPedido();
     for (const c of tmCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'pedir_por_mesa', ...c });
+    for (const c of pmCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'plano_mesas', ...c });
     for (const c of tpCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'codigo_rapido', ...c });
     for (const c of ceCambios()) await enviarJson(API + 'admin/prioridades.php', { accion: 'caja_en_pedidos', ...c });
     avisar('Ajustes de Tomar pedidos guardados');
     await cargarCfgCliente();
     const ap = await pedir(API + 'admin/prioridades.php');
-    pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar();
+    pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); pintarPlanoMesas(ap.plano_mesas); acActualizar();
     return true;
   } catch (err) {
     $('tp-error').textContent = err.message;
     try { await cargarCfgCliente(); } catch { /* se queda como estaba */ }
-    try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); acActualizar(); } catch { /* se queda como estaba */ }
+    try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); pintarPlanoMesas(ap.plano_mesas); acActualizar(); } catch { /* se queda como estaba */ }
     return false;
   }
 }
 $('tm-general').addEventListener('change', acActualizar);
 $('tp-general').addEventListener('change', () => { tpPintarLista(); acActualizar(); });
 $('ce-general').addEventListener('change', () => { cePintarLista(); acActualizar(); });
-PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || ceCambios().length > 0 || tmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
+PAG['dlg-toma-pedidos'] = { sucio: () => tpCambios().length > 0 || ceCambios().length > 0 || tmCambios().length > 0 || pmCambios().length > 0 || ctSucio(), guardar: guardarTomaPedidos };
 
 $('btn-toma-pedidos').addEventListener('click', async () => {
   $('tp-error').textContent = '';
-  try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }
+  try { const ap = await pedir(API + 'admin/prioridades.php'); pintarCodigoRapido(ap.codigo_rapido); pintarCajaEnPedidos(ap.caja_en_pedidos); pintarPedirPorMesa(ap.pedir_por_mesa); pintarPlanoMesas(ap.plano_mesas); await cargarCfgCliente(); } catch (err) { avisar(err.message, true); return; }
   abrirPagina(dlgTomaPedidos, 'btn-toma-pedidos');
 });
 $('tp-cerrar').addEventListener('click', () => dlgTomaPedidos.close());
@@ -4852,6 +4871,71 @@ let plPoli = new Map();        // forma de cada zona (id → [[x,y],…] o null 
 let plAncho = new Map();       // ancho real (m) de cada zona, con lo que aún no se guarda
 let plForma = false;           // ¿se está dibujando la forma de la zona?
 let plPunto = null;            // punto del contorno elegido
+let plTab = 'zonas';           // pestaña abierta: 'zonas' | 'mesas'
+
+/** Lista de sucursales de la izquierda (con cuántas zonas y mesas tiene cada una). */
+function plPintarLista() {
+  const lista = $('pl-lista'); lista.replaceChildren();
+  for (const x of pl.sucursales) {
+    const b = el('button', 'sm-item' + (x.id === pl.sucursal ? ' sel' : '')); b.type = 'button';
+    b.append(el('span', 'sm-nom', x.nombre), el('small', 'sm-sub', x.id === pl.sucursal ? `${pl.zonas.length} ${pl.zonas.length === 1 ? 'zona' : 'zonas'} · ${plMesas.length} mesas` : 'Abrir'));
+    b.addEventListener('click', () => plIrASucursal(x.id));
+    lista.append(b);
+  }
+  lista.hidden = false;
+}
+async function plIrASucursal(id) {
+  if (id === pl.sucursal) { $('pl-cols').classList.add('detalle'); return; }
+  if (plSucio) {
+    const r = await decidirCambios('Tienes cambios sin guardar en el plano. ¿Qué quieres hacer?');
+    if (r === null) return;
+    if (r === 'guardar' && !(await guardarPlano())) return;
+  }
+  plMarcarSucio(false); plZona = null; plSel = null; plForma = false; plPunto = null;
+  try { await plCargar(id); } catch (err) { $('pl-error').textContent = err.message; }
+}
+function plPintarMesas() {
+  const caja = $('pl-mesas'); caja.replaceChildren();
+  if (!plMesas.length) { caja.append(el('p', 'ayuda', 'Esta sucursal aún no tiene mesas. Agrega una o crea varias de golpe.')); return; }
+  const rejilla = el('div', 'mesas-rejilla');
+  for (const m of plMesas) {
+    const chip = el('span', 'mesa-chip' + (m.activa ? '' : ' inactiva'));
+    const nombre = document.createElement('input');
+    nombre.type = 'text'; nombre.value = m.nombre; nombre.maxLength = 30; nombre.setAttribute('aria-label', 'Nombre de la mesa');
+    nombre.addEventListener('change', () => plAccionMesa({ accion: 'renombrar', id: m.id, nombre: nombre.value.trim() }));
+    const zona = document.createElement('select'); zona.setAttribute('aria-label', 'Zona de la mesa');
+    zona.append(new Option('Sin ubicar', ''));
+    for (const z of pl.zonas) zona.append(new Option(z.nombre, String(z.id)));
+    zona.value = m.zona_id === null ? '' : String(m.zona_id);
+    zona.addEventListener('change', () => {
+      const zid = zona.value === '' ? null : Number(zona.value);
+      if (zid === null) { m.zona_id = null; m.x = null; m.y = null; }
+      else { const n = plMesas.filter((y) => y.zona_id === zid).length; m.zona_id = zid; m.x = 15 + ((n * 13) % 70); m.y = 20 + ((n * 17) % 60); }
+      plMarcarSucio(); plPintar();
+    });
+    const act = el('button', 'btn chico', m.activa ? 'Ocultar' : 'Mostrar'); act.type = 'button';
+    act.addEventListener('click', () => plAccionMesa({ accion: 'activar', id: m.id, activa: !m.activa }));
+    const del = el('button', 'btn chico peligro', '✕'); del.type = 'button'; del.title = 'Eliminar mesa';
+    del.addEventListener('click', async () => {
+      if (await confirmar(`¿Eliminar la ${m.nombre}? Los pedidos anteriores conservan el nombre.`, { si: 'Eliminar', no: 'Volver', peligro: true })) plAccionMesa({ accion: 'eliminar', id: m.id });
+    });
+    chip.append(nombre, zona, act, del);
+    rejilla.append(chip);
+  }
+  caja.append(rejilla);
+}
+/** Cambia una mesa en el servidor y vuelve a leer el plano (conservando lo que se movió sin guardar). */
+async function plAccionMesa(cuerpo, mensaje) {
+  $('pl-error').textContent = '';
+  try { await enviarJson(API + 'admin/mesas.php', cuerpo); await plCargar(pl.sucursal, true); if (mensaje) avisar(mensaje); }
+  catch (err) { $('pl-error').textContent = err.message; await plCargar(pl.sucursal, true).catch(() => {}); }
+}
+$('pl-tabs').addEventListener('click', (ev) => { const b = ev.target.closest('.su-tab'); if (b) { plTab = b.dataset.tab; if (pl) plPintar(); } });
+$('pl-volver').addEventListener('click', () => $('pl-cols').classList.remove('detalle'));
+$('pl-lote').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  plAccionMesa({ accion: 'lote', sucursal_id: pl.sucursal, prefijo: $('pl-lote-pref').value, desde: Number($('pl-lote-desde').value), hasta: Number($('pl-lote-hasta').value) }, 'Mesas creadas');
+});
 
 function plMarcarSucio(v = true) { plSucio = v; acActualizar(); }
 
@@ -4879,13 +4963,14 @@ function plAplicar(r, conservar) {
 }
 
 function plPintar() {
-  const sel = $('pl-suc');
-  sel.replaceChildren(...pl.sucursales.map((s) => new Option(s.nombre, String(s.id))));
-  sel.value = String(pl.sucursal);
-  $('pl-suc-fila').hidden = pl.sucursales.length < 2;
-  $('pl-activo').checked = pl.activo;
-  $('pl-general-fila').hidden = !pl.puede_general;
-  $('pl-general').checked = pl.general_activo;
+  plPintarLista();
+  $('pl-titulo').textContent = (pl.sucursales.find((x) => x.id === pl.sucursal) || {}).nombre || 'Sucursal';
+  const chips = $('pl-chips'); chips.replaceChildren();
+  chips.append(el('span', 'chip ' + (pl.activo ? 'activo' : 'sin'), pl.activo ? '● Plano en Tomar pedidos' : 'Lista sencilla en Tomar pedidos'));
+  for (const b of $('pl-tabs').querySelectorAll('.su-tab')) b.classList.toggle('on', b.dataset.tab === plTab);
+  $('pl-p-zonas').hidden = plTab !== 'zonas'; $('pl-p-mesas').hidden = plTab !== 'mesas';
+  $('pl-cols').classList.add('detalle');
+  plPintarMesas();
 
   // Pestañas de zonas
   const tabs = $('pl-zonas');
@@ -5054,7 +5139,7 @@ $('pl-nueva').addEventListener('submit', async (ev) => {
     await enviarJson(API + 'admin/mesas.php', { accion: 'crear', sucursal_id: pl.sucursal, nombre });
     $('pl-nueva-nombre').value = '';
     await plCargar(pl.sucursal, true);
-    avisar('Mesa creada: tócala en «Mesas sin ubicar» para ponerla en el plano');
+    avisar('Mesa creada');
   } catch (err) { $('pl-error').textContent = err.message; }
 });
 /** Guarda el plano de la sucursal (mesas y zonas). Devuelve true si salió bien. */
@@ -5069,22 +5154,10 @@ async function guardarPlano() {
   } catch (err) { $('pl-error').textContent = err.message; return false; }
 }
 PAG['dlg-plano'] = { sucio: () => plSucio, guardar: guardarPlano };
-$('pl-suc').addEventListener('change', async () => {
-  if (!(await plConfirmarDescartar())) { $('pl-suc').value = String(pl.sucursal); return; }
-  plMarcarSucio(false); plZona = null; plSel = null; plForma = false; plPunto = null;
-  try { await plCargar(Number($('pl-suc').value)); } catch (err) { $('pl-error').textContent = err.message; }
-});
-$('pl-activo').addEventListener('change', async () => {
-  try { plAplicar(await enviarJson(API + 'admin/plano.php', { accion: 'activar', ambito: 'sucursal', sucursal_id: pl.sucursal, activo: $('pl-activo').checked }), true); avisar($('pl-activo').checked ? 'Plano activado en esta sucursal' : 'Plano desactivado en esta sucursal'); }
-  catch (err) { $('pl-error').textContent = err.message; $('pl-activo').checked = pl.activo; }
-});
-$('pl-general').addEventListener('change', async () => {
-  try { plAplicar(await enviarJson(API + 'admin/plano.php', { accion: 'activar', ambito: 'general', sucursal_id: pl.sucursal, activo: $('pl-general').checked }), true); avisar('Valor por defecto de la empresa guardado'); }
-  catch (err) { $('pl-error').textContent = err.message; $('pl-general').checked = pl.general_activo; }
-});
 $('btn-plano').addEventListener('click', async () => {
   $('pl-error').textContent = '';
   plMarcarSucio(false); plMesas = []; pl = null; plZona = null; plSel = null; plForma = false; plPunto = null; plPoli = new Map(); plAncho = new Map();
+  plTab = 'zonas';
   try { await plCargar(0); } catch (err) { avisar(err.message, true); return; }
   abrirPagina(dlgPlano, 'btn-plano');
   actualizarEnlacesPagina();
