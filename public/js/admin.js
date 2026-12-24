@@ -1334,7 +1334,7 @@ function pintarUsuarios() {
   fil.hidden = roles.length < 3;
   const q = $('us-buscar').value.trim().toLowerCase();
   const gente = r.usuarios
-    .filter((u) => (usSel === 'todos' || usGrupoDe(u, r) === usSel) && (!usRol || u.rol === usRol)
+    .filter((u) => (usSel === 'todos' || usGrupoDe(u, r) === usSel || (u.rol === 'admin' && usSel !== 'sin')) && (!usRol || u.rol === usRol)
       && (!q || u.nombre.toLowerCase().includes(q) || (u.usuario || '').toLowerCase().includes(q) || (u.correo || '').toLowerCase().includes(q)))
     .sort((a, b) => (a.rol === 'admin' ? -1 : 0) - (b.rol === 'admin' ? -1 : 0) || porRol(a, b));
   const caja = $('lista-usuarios'); caja.replaceChildren();
@@ -1365,6 +1365,7 @@ function renglonUsuario(u, r) {
   quien.append(el('strong', '', u.nombre), el('span', 'ayuda', u.correo || '@' + u.usuario));
   const chips = el('div', 'us-chips');
   chips.append(el('span', 'chip rol-' + u.rol, ROL_TEXTO[u.rol]));
+  if (u.rol === 'admin') chips.append(el('span', 'chip', 'Toda la empresa'));
   if (usSel === 'todos' && u.rol !== 'admin') { const sn = (r.sucursales.find((x) => x.id === u.sucursal_id) || {}).nombre; if (sn) chips.append(el('span', 'chip', sn)); }
   const extra = (u.sucursales_extra || []).map((id) => (r.sucursales.find((x) => x.id === id) || {}).nombre).filter(Boolean);
   if (extra.length) chips.append(el('span', 'chip', '+ ' + extra.join(' + ')));
