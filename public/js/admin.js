@@ -1989,6 +1989,58 @@ async function pintarMesas(caja, s) {
     caja.append(fila);
   }
 
+  // Sin mesas todavía: tarjeta de inicio (solo mesas, o por zonas con plano)
+  if (!r.mesas.length) {
+    caja.replaceChildren();
+    const tarjeta = el('div', 'mv-vacio');
+    tarjeta.append(el('strong', 'mv-tit', 'Aún no hay mesas en esta sucursal'), el('span', 'ayuda', 'Elige cómo quieres organizarlas; después puedes cambiarlo.'));
+    const ops = el('div', 'mv-ops'); tarjeta.append(ops);
+    const cuerpo = el('div', 'mv-cuerpo'); tarjeta.append(cuerpo);
+    const op = (id, tit, txt) => { const b = el('button', 'mv-op', ''); b.type = 'button'; b.dataset.id = id; b.append(el('b', '', tit), el('small', '', txt)); return b; };
+    const bSolo = op('solo', 'Solo mesas', 'Una lista sencilla: Mesa 1, Mesa 2… El mesero elige de la lista.');
+    ops.append(bSolo);
+    let bZonas = null;
+    if (pl2) { bZonas = op('zonas', 'Mesas por zonas (plano)', 'Dibujas Patio, Salón, Terraza… y acomodas cada mesa en su lugar.'); ops.append(bZonas); }
+    const pintarCuerpo = (modo) => {
+      for (const b of ops.children) b.classList.toggle('on', b.dataset.id === modo);
+      cuerpo.replaceChildren();
+      if (modo === 'zonas') {
+        const nz = el('button', 'btn principal', '＋ Crear mi primera zona'); nz.type = 'button';
+        nz.addEventListener('click', async () => {
+          const nombre = await pedirTexto('Nombre de la zona (ej. Terraza, Salón, Piso 1)');
+          if (!nombre || !nombre.trim()) return;
+          if (await accionSucursal('admin/plano.php', { accion: 'zona_crear', sucursal_id: s.id, nombre: nombre.trim() }, 'Zona creada')) {
+            // el plano nace con 2 mesas de ejemplo en la zona
+            try {
+              await enviarJson(API + 'admin/mesas.php', { accion: 'lote', sucursal_id: s.id, prefijo: 'Mesa', desde: 1, hasta: 2 });
+              await sfPintarTab();
+            } catch (err) { $('sf-error').textContent = err.message; }
+          }
+        });
+        cuerpo.append(nz);
+        return;
+      }
+      const lote = el('form', 'mv-fila');
+      const n = document.createElement('input'); n.type = 'number'; n.min = '1'; n.max = '500'; n.value = '8'; n.required = true; n.setAttribute('aria-label', 'Cuántas mesas');
+      const sub = el('small', 'ayuda', '');
+      const sync = () => { const v = Math.max(1, Math.trunc(Number(n.value) || 1)); sub.textContent = v === 1 ? 'Mesa 1' : `Mesa 1 a Mesa ${v}`; };
+      n.addEventListener('input', sync); sync();
+      const bc = el('button', 'btn principal', 'Crear mesas'); bc.type = 'submit';
+      lote.append(el('span', '', 'Crear'), n, el('span', '', 'mesas'), sub, bc);
+      lote.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'lote', sucursal_id: s.id, prefijo: 'Mesa ', desde: 1, hasta: Math.max(1, Math.trunc(Number(n.value) || 1)) }, 'Mesas creadas'); });
+      const uno = el('form', 'mv-fila mv-uno');
+      const nom = document.createElement('input'); nom.type = 'text'; nom.maxLength = 30; nom.placeholder = '¿Prefieres una a una? Nombre (ej. Terraza 2)'; nom.required = true;
+      const b1 = el('button', 'btn', '＋ Mesa'); b1.type = 'submit';
+      uno.append(nom, b1);
+      uno.addEventListener('submit', (ev) => { ev.preventDefault(); accionSucursal('admin/mesas.php', { accion: 'crear', sucursal_id: s.id, nombre: nom.value.trim() }, 'Mesa agregada'); });
+      cuerpo.append(lote, uno);
+    };
+    for (const b of ops.children) b.addEventListener('click', () => pintarCuerpo(b.dataset.id));
+    pintarCuerpo('solo');
+    caja.append(tarjeta);
+    return;
+  }
+
   const visibles = r.mesas.filter((m) => {
     if (!conZonas || sucZona === null) return true;
     const zid = (pl2.zonas.find((z) => z.nombre === m.zona) || {}).id || 0;
@@ -4967,6 +5019,7 @@ function plPintarEditor() {
     for (const m of aqui) lienzo.append(plToken(m));
     if (plForma) plPuntos(lienzo);
   }
+  plPintarLados();
 
   // Edición de la mesa seleccionada
   const m = plMesas.find((x) => x.id === plSel);
@@ -5203,6 +5256,41 @@ async function guardarPlano() {
 }
 /* Forma irregular de la zona: puntos del contorno que se arrastran; un ＋ entre dos puntos agrega otro */
 const PL_RECT = () => [[4, 6], [96, 6], [96, 94], [4, 94]];
+/** Medidas de cada lado de la zona (m) según su ancho y alto reales; con 4 puntos se llaman Arriba/Derecha/Abajo/Izquierda. */
+function plLados(poli, ax, al) {
+  const n = poli.length;
+  const cx = poli.reduce((a, p) => a + p[0], 0) / n, cy = poli.reduce((a, p) => a + p[1], 0) / n;
+  const lados = poli.map((p, i) => {
+    const q = poli[(i + 1) % n];
+    const dx = (q[0] - p[0]) * ax / 100, dy = (q[1] - p[1]) * al / 100;
+    const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    const nombre = Math.abs(dx) >= Math.abs(dy) ? (my < cy ? 'Arriba' : 'Abajo') : (mx < cx ? 'Izquierda' : 'Derecha');
+    return { nombre, m: Math.round(Math.hypot(dx, dy) * 10) / 10, mx, my };
+  });
+  const nombres = lados.map((l) => l.nombre);
+  if (n !== 4 || new Set(nombres).size !== 4) lados.forEach((l, i) => { l.nombre = 'Lado ' + (i + 1); });
+  let area = 0;
+  poli.forEach((p, i) => { const q = poli[(i + 1) % n]; area += (p[0] * ax / 100) * (q[1] * al / 100) - (q[0] * ax / 100) * (p[1] * al / 100); });
+  return { lados, area: Math.round(Math.abs(area) / 2) };
+}
+/** Etiquetas sobre cada lado del plano y tabla de medidas (se recalcula al mover los puntos). */
+function plPintarLados() {
+  const lienzo = $('pl-lienzo'), caja = $('pl-lados');
+  lienzo.querySelectorAll('.plano-medida.lado').forEach((x) => x.remove());
+  const poli = plZona === null ? null : plPoli.get(plZona);
+  caja.hidden = !poli;
+  if (!poli) return;
+  const ax = plAncho.get(plZona) || 10, al = plAlto.get(plZona) || Math.round(ax * 6.25) / 10;
+  const { lados, area } = plLados(poli, ax, al);
+  caja.replaceChildren(el('strong', '', 'Medidas de la zona'));
+  for (const l of lados) {
+    const t = el('span', 'plano-medida lado', `${l.nombre} ${l.m} m`);
+    t.style.left = Math.min(86, Math.max(14, l.mx)) + '%'; t.style.top = Math.min(92, Math.max(8, l.my)) + '%';
+    lienzo.append(t);
+    const f = el('div', ''); f.append(el('span', '', l.nombre), el('span', '', l.m + ' m')); caja.append(f);
+  }
+  const fa = el('div', 'pl-area'); fa.append(el('span', '', 'Área aprox.'), el('span', '', '≈ ' + area + ' m²')); caja.append(fa);
+}
 function plPuntos(lienzo) {
   const poli = plPoli.get(plZona);
   const svgPol = lienzo.querySelector('polygon');
@@ -5229,7 +5317,7 @@ function plPuntos(lienzo) {
       p[0] = Math.round(Math.min(100, Math.max(0, ((ev.clientX - r.left) / r.width) * 100)) * 100) / 100;
       p[1] = Math.round(Math.min(100, Math.max(0, ((ev.clientY - r.top) / r.height) * 100)) * 100) / 100;
       b.style.left = p[0] + '%'; b.style.top = p[1] + '%';
-      redibujarPoligono();
+      redibujarPoligono(); plPintarLados();
     });
     b.addEventListener('pointerup', () => { if (!ini) return; const movido = ini.movido; ini = null; plPunto = i; if (movido) plMarcarSucio(); plPintar(); });
     b.addEventListener('pointercancel', () => { ini = null; });
