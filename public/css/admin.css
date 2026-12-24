@@ -2403,3 +2403,12 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
   .sm-volver { display: inline-flex; }
 }
 .sm-der .su-panel { margin-top: 10px; }
+.su-alta { display: grid; gap: 10px; }
+.su-alta[hidden] { display: none; }
+#sf-mesas-vivo[hidden] { display: none; }
+.su-sub-t { margin: 6px 0 0; font-size: .95rem; }
+.su-pers { display: grid; gap: 6px; }
+.su-pers-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border: 1px solid var(--color-borde); border-radius: 10px; }
+.su-pers-nom { font-weight: 700; margin-right: 2px; }
+.su-pers-fila .btn { margin-left: auto; flex: none; width: auto; }
+.su-tab[hidden] { display: none; }

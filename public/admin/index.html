@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612131100">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241246">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241255">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1097,6 +1097,8 @@
       <div id="sf-tabs" class="su-tabs" role="tablist">
         <button type="button" class="su-tab on" data-tab="datos" role="tab">Datos</button>
         <button type="button" class="su-tab" data-tab="mesas" role="tab">Mesas y zonas</button>
+        <button type="button" class="su-tab" data-tab="tipos" role="tab">Tipos de pedido</button>
+        <button type="button" class="su-tab" data-tab="personal" role="tab">Personal</button>
         <button type="button" class="su-tab" data-tab="enlace" role="tab">Enlace y QR</button>
       </div>
       <div id="sf-datos" class="su-panel">
@@ -1105,25 +1107,6 @@
           <label class="su-tel">Teléfono / WhatsApp <input id="sf-telefono" type="tel" maxlength="30" placeholder="10 dígitos" inputmode="tel"></label>
         </div>
         <label>Dirección (opcional) <input id="sf-direccion" type="text" maxlength="200" placeholder="Calle, número y colonia"></label>
-        <details id="sf-mesas-det" class="su-det">
-          <summary><span class="su-det-t">Mesas <span class="tip" tabindex="0" data-tip="Elige «Solo mesas» para crear mesas numeradas (Mesa 1, Mesa 2…) o «Mesas por zonas» para activar el plano de mesas de esta sucursal y repartirlas por zona (Salón, Terraza…). Después las acomodas en el plano.">i</span></span><span id="sf-mesas-sum" class="su-det-s"></span></summary>
-          <div class="su-det-c">
-            <div class="su-seg" role="group" aria-label="Cómo crear las mesas">
-              <button id="sf-m-solo" type="button" class="on">Solo mesas</button>
-              <button id="sf-m-zonas" type="button">Mesas por zonas (plano)</button>
-            </div>
-            <label id="sf-mesas-solo" class="su-lin">¿Cuántas mesas? <input id="sf-mesas-ini" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0" style="width:90px"> <small class="ayuda">Se crean «Mesa 1», «Mesa 2»…</small></label>
-            <div id="sf-mesas-zonas" hidden></div>
-          </div>
-        </details>
-        <details id="sf-tipos-det" class="su-det">
-          <summary><span class="su-det-t">Tipos de pedido que acepta</span><span id="sf-tipos-sum" class="su-det-s"></span></summary>
-          <div id="sf-tipos" class="su-det-c"></div>
-        </details>
-        <details id="sf-gente-det" class="su-det">
-          <summary><span class="su-det-t">Quién la atiende</span><span id="sf-gente-sum" class="su-det-s"></span></summary>
-          <div id="sf-gente" class="su-det-c"></div>
-        </details>
         <details id="sf-carta" class="su-det">
           <summary><span class="su-det-t">Carta (platillos)</span><span id="sf-carta-sum" class="su-det-s"></span></summary>
           <div class="su-det-c su-carta">
@@ -1136,7 +1119,26 @@
         <label id="sf-principal-fila" class="casilla-int"><input id="sf-principal" type="checkbox"> <span><span class="su-lin-t">Convertir esta en la sucursal principal <span class="tip" tabindex="0" data-tip="La sucursal principal viene marcada por defecto cuando asignas sucursales (combos, promociones, turnos…). Solo hay una: si marcas esto, esta pasa a ser la principal y la actual deja de serlo.">i</span></span><small id="sf-principal-nota" class="ayuda"></small></span></label>
         <p id="sf-enlace-nota" class="ayuda">El enlace del menú se genera solo con el nombre y después no cambia, así los QR impresos siguen sirviendo.</p>
       </div>
-      <div id="sf-mesas" class="su-panel" hidden></div>
+      <div id="sf-mesas" class="su-panel" hidden>
+        <div id="sf-mesas-alta" class="su-alta">
+          <p class="ayuda"><span id="sf-mesas-sum"></span> <span class="tip" tabindex="0" data-tip="Elige «Solo mesas» para crear mesas numeradas (Mesa 1, Mesa 2…) o «Mesas por zonas» para activar el plano de mesas de esta sucursal y repartirlas por zona (Salón, Terraza…). Después las acomodas en el plano.">i</span></p>
+          <div class="su-seg" role="group" aria-label="Cómo crear las mesas">
+            <button id="sf-m-solo" type="button" class="on">Solo mesas</button>
+            <button id="sf-m-zonas" type="button">Mesas por zonas (plano)</button>
+          </div>
+          <label id="sf-mesas-solo" class="su-lin">¿Cuántas mesas? <input id="sf-mesas-ini" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0" style="width:90px"> <small class="ayuda">Se crean «Mesa 1», «Mesa 2»…</small></label>
+          <div id="sf-mesas-zonas" hidden></div>
+        </div>
+        <div id="sf-mesas-vivo"></div>
+      </div>
+      <div id="sf-tipos-p" class="su-panel" hidden>
+        <p class="ayuda">Aceptan: <span id="sf-tipos-sum"></span></p>
+        <div id="sf-tipos"></div>
+      </div>
+      <div id="sf-gente-p" class="su-panel" hidden>
+        <p class="ayuda" id="sf-gente-sum"></p>
+        <div id="sf-gente"></div>
+      </div>
       <div id="sf-enlace" class="su-panel" hidden></div>
           <p id="sf-error" class="msg-error" role="alert"></p>
         </section>
@@ -1535,7 +1537,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241246"></script>
+  <script src="../js/comun.js?v=202612241255"></script>
   <script src="../js/selectorMesa.js?v=202612131100"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1543,7 +1545,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241246"></script>
+  <script src="../js/admin.js?v=202612241255"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

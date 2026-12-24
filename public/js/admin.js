@@ -1503,17 +1503,19 @@ async function accionSucursal(url, cuerpo, mensaje) {
 }
 
 /* ---- Pestañas de la ventana ---- */
+const SF_PANELES = { datos: 'sf-datos', mesas: 'sf-mesas', tipos: 'sf-tipos-p', personal: 'sf-gente-p', enlace: 'sf-enlace' };
 function sfIr(tab) {
   sucTab = tab;
   for (const b of $('sf-tabs').querySelectorAll('.su-tab')) b.classList.toggle('on', b.dataset.tab === tab);
-  for (const t of ['datos', 'mesas', 'enlace']) $('sf-' + t).hidden = t !== tab;
+  for (const [t, id] of Object.entries(SF_PANELES)) $(id).hidden = t !== tab;
   $('sf-error').textContent = '';
   sfPintarTab().catch((err) => { $('sf-error').textContent = err.message; });
 }
 $('sf-tabs').addEventListener('click', (ev) => { const b = ev.target.closest('.su-tab'); if (b && !b.disabled) sfIr(b.dataset.tab); });
 async function sfPintarTab() {
   if (!sucEdit) return;
-  if (sucTab === 'mesas') await pintarMesas($('sf-mesas'), sucEdit);
+  if (sucTab === 'mesas') await pintarMesas($('sf-mesas-vivo'), sucEdit);
+  else if (sucTab === 'personal') await sfPersonalEdicion();
   else if (sucTab === 'enlace') pintarEnlace($('sf-enlace'), sucEdit);
 }
 
@@ -1538,16 +1540,20 @@ function seleccionarSuc(s, tab = 'datos') {
   $('sf-nombre').value = s ? s.nombre : ''; $('sf-direccion').value = s ? (s.direccion || '') : '';
   $('sf-telefono').value = s ? (s.telefono || '') : '';
   $('sf-nombre').disabled = $('sf-direccion').disabled = $('sf-telefono').disabled = !!s && esGerente;
-  for (const id of ['sf-mesas-det', 'sf-tipos-det', 'sf-gente-det', 'sf-enlace-nota']) $(id).hidden = !!s;   // solo al crear
+  $('sf-enlace-nota').hidden = !!s; $('sf-mesas-alta').hidden = !!s; $('sf-mesas-vivo').hidden = !s;
   if (!s) { sfPrepararAlta(); const pr = sucDatos.find((x) => x.principal); $('sf-principal-nota').textContent = pr ? `Hoy la principal es «${pr.nombre}». Si lo marcas, esa deja de serlo.` : ''; $('sf-principal-fila').hidden = !pr; }
-  else $('sf-principal-fila').hidden = true;      // en una sucursal existente se usa el botón «Hacer principal» (la primera sucursal ya nace principal)
+  else { $('sf-principal-fila').hidden = true; if (!esGerente) sfCargarTiposEdicion(s); }      // en una sucursal existente se usa el botón «Hacer principal» (la primera sucursal ya nace principal)
   $('sf-principal').checked = false;
   $('sf-carta').hidden = !!s;
   document.querySelector('input[name="su-carta"][value="general"]').checked = true; sfCartaResumen();
   const info = $('sf-carta-info');
   info.hidden = !s; if (s) info.textContent = s.carta_propia ? 'Esta sucursal usa su propia carta (se edita en Platillos).' : 'Esta sucursal usa la carta general de la empresa.';
-  for (const b of $('sf-tabs').querySelectorAll('.su-tab')) b.disabled = !s && b.dataset.tab !== 'datos';
-  $('sf-tabs').hidden = !s;
+  for (const b of $('sf-tabs').querySelectorAll('.su-tab')) {
+    const t = b.dataset.tab;
+    b.disabled = !s && t === 'enlace';
+    b.hidden = esGerente && (t === 'tipos' || t === 'personal');
+    if (t === 'enlace') b.textContent = s ? 'Enlace y QR' : 'Enlace y QR 🔒';
+  }
   sfEncabezado();
   sfIr(s ? tab : 'datos');
   acActualizar();
@@ -1566,6 +1572,7 @@ async function irASuc(s, tab = 'datos') {
 function sucSucio() {
   if (sfCreando) return !!($('sf-nombre').value.trim() || $('sf-direccion').value.trim() || $('sf-telefono').value.trim() || sfMesasTotal() > 0 || sfNuevos.length);
   if (!sucEdit || esGerente) return false;
+  if (sfTiposListo === sucEdit.id && sfTiposCambiaron()) return true;
   return $('sf-nombre').value.trim() !== sucEdit.nombre || $('sf-direccion').value.trim() !== (sucEdit.direccion || '') || $('sf-telefono').value.trim() !== (sucEdit.telefono || '');
 }
 for (const id of ['sf-nombre', 'sf-direccion', 'sf-telefono', 'sf-mesas-ini']) $(id).addEventListener('input', () => acActualizar());
@@ -1576,7 +1583,9 @@ async function guardarSuc() {
   if (!nombre) { $('sf-error').textContent = 'Escribe el nombre de la sucursal.'; return false; }
   if (sfCreando) return sfCrear(nombre, direccion);
   if (!sucEdit) return true;
-  const ok = await accionSucursal('admin/sucursales.php', { accion: 'editar', id: sucEdit.id, nombre, direccion, telefono: $('sf-telefono').value.trim(), activa: sucEdit.activa }, 'Sucursal actualizada');
+  const datosCambiaron = nombre !== sucEdit.nombre || direccion !== (sucEdit.direccion || '') || $('sf-telefono').value.trim() !== (sucEdit.telefono || '');
+  if (!(await sfGuardarTipos())) return false;
+  const ok = datosCambiaron ? await accionSucursal('admin/sucursales.php', { accion: 'editar', id: sucEdit.id, nombre, direccion, telefono: $('sf-telefono').value.trim(), activa: sucEdit.activa }, 'Sucursal actualizada') : (avisar('Cambios guardados'), true);
   if (ok) { sucEdit = sucDatos.find((x) => x.id === sucEdit.id) || sucEdit; sfEncabezado(); acActualizar(); }
   return ok;
 }
@@ -1714,41 +1723,7 @@ function sfPintarGente() {
     c.append(x); lista.append(c);
   }
   if (sfNuevos.length) caja.append(lista);
-  const form = el('div', 'su-nuevo-form'); form.hidden = sfNuevos.length > 0 || sfGrupos.length > 0;
-  const campo = (et, tipo, ph, extra = {}) => { const l = el('label', '', et); const i = document.createElement('input'); i.type = tipo; i.placeholder = ph; Object.assign(i, extra); l.append(i); form.append(l); return { i, l }; };
-  const nom = campo('Nombre', 'text', 'Ej. Ana Pérez', { maxLength: 80 }).i;
-  const lr = el('label', '', 'Puesto'); const rolSel = document.createElement('select');
-  for (const r of roles) { const o = document.createElement('option'); o.value = r; o.textContent = r === 'gerente' ? 'Gerente (administra su sucursal)' : ROL_TEXTO[r]; rolSel.append(o); }
-  rolSel.value = roles.includes('gerente') ? 'gerente' : (roles[0] || ''); lr.append(rolSel); form.append(lr);
-  let correo = null, usr = null, pw = null;
-  if (sfCorreoListo) { correo = campo('Correo', 'email', 'ana@correo.com', { maxLength: 150 }).i; form.append(Object.assign(el('small', 'ayuda ancho', 'Le llega un correo para que ella o él cree su contraseña.'))); }
-  else { usr = campo('Usuario para entrar', 'text', 'ana.perez', { maxLength: 40, autocomplete: 'off' }).i; pw = campo('Contraseña', 'password', 'Mínimo 8 caracteres', { autocomplete: 'new-password' }).i; }
-  const acc = el('div', 'ancho'); const err = el('span', 'msg-error', ''); err.setAttribute('role', 'alert');
-  const cancelar = el('button', 'btn chico', 'Cancelar'); cancelar.type = 'button';
-  const ok = el('button', 'btn chico principal', 'Agregar persona'); ok.type = 'button';
-  acc.append(err, cancelar, ok); form.append(acc);
-  const abrir = el('button', 'btn chico', '＋ Crear usuario'); abrir.type = 'button'; abrir.hidden = !form.hidden;
-  abrir.addEventListener('click', () => { form.hidden = false; abrir.hidden = true; nom.focus(); });
-  cancelar.addEventListener('click', () => { form.hidden = true; abrir.hidden = false; err.textContent = ''; });
-  ok.addEventListener('click', () => {
-    const n = nom.value.trim();
-    if (!n) { err.textContent = 'Escribe el nombre.'; return; }
-    let nuevo;
-    if (correo) {
-      const c = correo.value.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) { err.textContent = 'Escribe un correo válido.'; return; }
-      if (sfNuevos.some((x) => x.correo === c) || sfPersonal.some((x) => x.correo === c)) { err.textContent = 'Ese correo ya está en uso.'; return; }
-      nuevo = { nombre: n, correo: c, rol: rolSel.value };
-    } else {
-      const u = usr.value.trim().toLowerCase();
-      if (!/^[a-z0-9._-]{3,40}$/.test(u)) { err.textContent = 'Usuario: 3 a 40 caracteres, letras sin acento, números, punto, guion o guion bajo.'; return; }
-      if (pw.value.length < 8) { err.textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; }
-      if (sfNuevos.some((x) => x.usuario === u) || sfPersonal.some((x) => x.usuario === u)) { err.textContent = 'Ese usuario ya existe. Elige otro.'; return; }
-      nuevo = { nombre: n, usuario: u, password: pw.value, rol: rolSel.value };
-    }
-    sfNuevos.push(nuevo); sfPintarGente();
-  });
-  caja.append(abrir, form);
+  sfFormNuevo(caja, roles, async (n) => { sfNuevos.push(n); sfPintarGente(); }, sfNuevos.length === 0 && sfGrupos.length === 0);
   sfGenteResumen();
 }
 
@@ -1761,7 +1736,7 @@ async function sfPrepararAlta() {
   $('sf-mesas-ini').value = ''; sfModo('solo');
   $('sf-m-zonas').hidden = !planoDisponible();   // sin el módulo de plano, solo mesas
   $('sf-gente-sum').textContent = 'Asignar después'; $('sf-gente').replaceChildren();
-  $('sf-mesas-det').open = false; $('sf-tipos-det').open = false; $('sf-gente-det').open = false; $('sf-carta').open = false;
+  $('sf-carta').open = false;
   try {
     const [cc, us] = await Promise.all([pedir(API + 'admin/cliente-config.php'), pedir(API + 'admin/usuarios.php')]);
     if (sucEdit) return;   // mientras tanto abrieron otra cosa
@@ -1802,8 +1777,8 @@ async function sfCrear(nombre, direccion) {
   const zonasModo = sfModoMesas === 'zonas';
   if (zonasModo) {
     const nombres = sfZonas.filter((z) => z.n > 0).map((z) => z.nombre.trim().toLowerCase());
-    if (nombres.some((n) => !n)) { $('sf-mesas-det').open = true; $('sf-error').textContent = 'Ponle nombre a cada zona con mesas, o quítala.'; return false; }
-    if (new Set(nombres).size !== nombres.length) { $('sf-mesas-det').open = true; $('sf-error').textContent = 'Hay dos zonas con el mismo nombre.'; return false; }
+    if (nombres.some((n) => !n)) { sfIr('mesas'); $('sf-error').textContent = 'Ponle nombre a cada zona con mesas, o quítala.'; return false; }
+    if (new Set(nombres).size !== nombres.length) { sfIr('mesas'); $('sf-error').textContent = 'Hay dos zonas con el mismo nombre.'; return false; }
   }
   const mesasN = sfMesasTotal();
   const carta = (document.querySelector('input[name="su-carta"]:checked') || {}).value || 'general';
@@ -1818,8 +1793,7 @@ async function sfCrear(nombre, direccion) {
     if (zonasModo) await paso('Plano y mesas', () => sfArmarPlano(id));
     else await paso('Mesas', () => enviarJson(API + 'admin/mesas.php', { accion: 'lote', sucursal_id: id, prefijo: 'Mesa', desde: 1, hasta: mesasN }));
   }
-  const igual = sfTipos.size === sfTiposBase.length && sfTiposBase.every((t) => sfTipos.has(t)) && JSON.stringify(sfTiposCfg) === sfTiposCfgBase;
-  if (id && !igual) await paso('Tipos de pedido', () => enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ambito: 'sucursal', sucursal_id: id, modalidades: [...sfTipos], mixto: sfMixtoBase && sfTipos.has('aqui') && sfTipos.has('llevar'), mesa: sfTiposCfg.mesa, envio: sfTiposCfg.envio, envio_gratis: sfTiposCfg.envioGratis, ubicacion: sfTiposCfg.ubicacion }));
+  if (id && sfTiposCambiaron()) await paso('Tipos de pedido', () => enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ambito: 'sucursal', sucursal_id: id, modalidades: [...sfTipos], mixto: sfMixtoBase && sfTipos.has('aqui') && sfTipos.has('llevar'), mesa: sfTiposCfg.mesa, envio: sfTiposCfg.envio, envio_gratis: sfTiposCfg.envioGratis, ubicacion: sfTiposCfg.ubicacion }));
   if (id) {
     for (const n of sfNuevos) await paso(`Usuario ${n.nombre}`, () => enviarJson(API + 'admin/usuarios.php', n.correo
       ? { accion: 'invitar', nombre: n.nombre, correo: n.correo, rol: n.rol, sucursal_id: id }
@@ -1836,6 +1810,117 @@ async function sfCrear(nombre, direccion) {
   if (fallos.length) $('sf-error').textContent = fallos.join(' · ');
   return true;
 }
+
+/* ---- Edición de una sucursal existente: tipos de pedido (con Guardar) y personal (al momento) ---- */
+let sfTiposListo = 0;   // id de la sucursal cuyos tipos de pedido están cargados para editar
+function sfTiposCambiaron() { return !(sfTipos.size === sfTiposBase.length && sfTiposBase.every((t) => sfTipos.has(t)) && JSON.stringify(sfTiposCfg) === sfTiposCfgBase); }
+async function sfCargarTiposEdicion(s) {
+  sfTiposListo = 0; sfCfgAbierto = new Set();
+  try {
+    const cc = await pedir(API + 'admin/cliente-config.php');
+    if (!sucEdit || sucEdit.id !== s.id) return;
+    const e = (cc.sucursales.find((x) => x.id === s.id) || {}).efectivo || {};
+    sfTiposBase = e.modalidades || ['aqui', 'llevar', 'recoger']; sfMixtoBase = !!e.mixto;
+    sfTiposCfg = { mesa: e.mesa || 'no', envio: e.envio || 0, envioGratis: e.envioGratis || 0, ubicacion: !!e.ubicacion }; sfTiposCfgBase = JSON.stringify(sfTiposCfg);
+    sfTipos = new Set(sfTiposBase); sfPintarTipos(); sfTiposListo = s.id;
+  } catch (err) { $('sf-error').textContent = err.message; }
+}
+async function sfGuardarTipos() {
+  if (!sucEdit || sfTiposListo !== sucEdit.id || !sfTiposCambiaron()) return true;
+  try {
+    await enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ambito: 'sucursal', sucursal_id: sucEdit.id, modalidades: [...sfTipos], mixto: sfMixtoBase && sfTipos.has('aqui') && sfTipos.has('llevar'), mesa: sfTiposCfg.mesa, envio: sfTiposCfg.envio, envio_gratis: sfTiposCfg.envioGratis, ubicacion: sfTiposCfg.ubicacion });
+    sfTiposBase = [...sfTipos]; sfTiposCfgBase = JSON.stringify(sfTiposCfg);
+    return true;
+  } catch (err) { $('sf-error').textContent = err.message; return false; }
+}
+
+/** Formulario «＋ Crear usuario»: en el alta solo reúne a la persona; al editar la crea al momento. */
+function sfFormNuevo(caja, roles, alAgregar, abierto) {
+  const form = el('div', 'su-nuevo-form'); form.hidden = !abierto;
+  const campo = (et, tipo, ph, extra = {}) => { const l = el('label', '', et); const i = document.createElement('input'); i.type = tipo; i.placeholder = ph; Object.assign(i, extra); l.append(i); form.append(l); return i; };
+  const nom = campo('Nombre', 'text', 'Ej. Ana Pérez', { maxLength: 80 });
+  const lr = el('label', '', 'Puesto'); const rolSel = document.createElement('select');
+  for (const r of roles) { const o = document.createElement('option'); o.value = r; o.textContent = r === 'gerente' ? 'Gerente (administra su sucursal)' : ROL_TEXTO[r]; rolSel.append(o); }
+  rolSel.value = roles.includes('gerente') ? 'gerente' : (roles[0] || ''); lr.append(rolSel); form.append(lr);
+  let correo = null, usr = null, pw = null;
+  if (sfCorreoListo) { correo = campo('Correo', 'email', 'ana@correo.com', { maxLength: 150 }); form.append(el('small', 'ayuda ancho', 'Le llega un correo para que ella o él cree su contraseña.')); }
+  else { usr = campo('Usuario para entrar', 'text', 'ana.perez', { maxLength: 40, autocomplete: 'off' }); pw = campo('Contraseña', 'password', 'Mínimo 8 caracteres', { autocomplete: 'new-password' }); }
+  const acc = el('div', 'ancho'); const err = el('span', 'msg-error', ''); err.setAttribute('role', 'alert');
+  const cancelar = el('button', 'btn chico', 'Cancelar'); cancelar.type = 'button';
+  const ok = el('button', 'btn chico principal', 'Agregar persona'); ok.type = 'button';
+  acc.append(err, cancelar, ok); form.append(acc);
+  const abrir = el('button', 'btn chico', '＋ Crear usuario'); abrir.type = 'button'; abrir.hidden = !form.hidden;
+  abrir.addEventListener('click', () => { form.hidden = false; abrir.hidden = true; nom.focus(); });
+  cancelar.addEventListener('click', () => { form.hidden = true; abrir.hidden = false; err.textContent = ''; });
+  ok.addEventListener('click', async () => {
+    const n = nom.value.trim();
+    if (!n) { err.textContent = 'Escribe el nombre.'; return; }
+    let nuevo;
+    if (correo) {
+      const c = correo.value.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) { err.textContent = 'Escribe un correo válido.'; return; }
+      if (sfNuevos.some((x) => x.correo === c) || sfPersonal.some((x) => x.correo === c)) { err.textContent = 'Ese correo ya está en uso.'; return; }
+      nuevo = { nombre: n, correo: c, rol: rolSel.value };
+    } else {
+      const u = usr.value.trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,40}$/.test(u)) { err.textContent = 'Usuario: 3 a 40 caracteres, letras sin acento, números, punto, guion o guion bajo.'; return; }
+      if (pw.value.length < 8) { err.textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; }
+      if (sfNuevos.some((x) => x.usuario === u) || sfPersonal.some((x) => x.usuario === u)) { err.textContent = 'Ese usuario ya existe. Elige otro.'; return; }
+      nuevo = { nombre: n, usuario: u, password: pw.value, rol: rolSel.value };
+    }
+    err.textContent = '';
+    try { await alAgregar(nuevo); } catch (e) { err.textContent = e.message; }
+  });
+  caja.append(abrir, form);
+}
+const sfCuerpoUsuario = (n, sid) => (n.correo ? { accion: 'invitar', nombre: n.nombre, correo: n.correo, rol: n.rol, sucursal_id: sid } : { accion: 'crear', nombre: n.nombre, usuario: n.usuario, password: n.password, rol: n.rol, sucursal_id: sid });
+
+/** Pestaña «Personal» de una sucursal existente: quién la atiende, quitar, asignar a alguien o crear un usuario. */
+async function sfPersonalEdicion() {
+  const s = sucEdit; if (!s || esGerente) return;
+  const us = await pedir(API + 'admin/usuarios.php');
+  if (!sucEdit || sucEdit.id !== s.id) return;
+  sfPersonal = us.usuarios.filter((u) => u.rol !== 'admin'); sfRoles = us.roles; sfCorreoListo = !!us.correo_listo; sfNuevos = [];
+  const caja = $('sf-gente'); caja.replaceChildren();
+  const aqui = sfPersonal.filter((u) => u.sucursal_id === s.id || (u.sucursales_extra || []).includes(s.id));
+  const otros = sfPersonal.filter((u) => !aqui.includes(u) && u.activo);
+  $('sf-gente-sum').textContent = aqui.length ? `${aqui.length} ${aqui.length === 1 ? 'persona atiende' : 'personas atienden'} esta sucursal.` : 'Aún no hay personal en esta sucursal.';
+  const lista = el('div', 'su-pers');
+  for (const u of aqui) {
+    const f = el('div', 'su-pers-fila');
+    f.append(el('span', 'su-pers-nom', u.nombre), el('span', 'chip', ROL_TEXTO[u.rol] || u.rol), ...(u.activo ? [] : [el('span', 'chip sin', 'Inactivo')]), ...(u.sucursal_id === s.id && (u.sucursales_extra || []).length ? [el('span', 'chip', 'Su sucursal principal')] : []));
+    const q = el('button', 'btn chico peligro', 'Quitar'); q.type = 'button'; q.title = 'Quitar de esta sucursal';
+    q.addEventListener('click', async () => {
+      const extras = (u.sucursales_extra || []).filter((x) => x !== s.id);
+      let principal = u.sucursal_id;
+      if (u.sucursal_id === s.id) { if (!extras.length) { $('sf-error').textContent = `${u.nombre} solo trabaja aquí. Cámbialo de sucursal en Usuarios para poder quitarlo.`; return; } principal = extras.shift(); }
+      if (!(await confirmar(`¿Quitar a ${u.nombre} de «${s.nombre}»?`, { si: 'Quitar', peligro: true }))) return;
+      $('sf-error').textContent = '';
+      try { await enviarJson(API + 'admin/usuarios.php', { accion: 'editar', id: u.id, nombre: u.nombre, rol: u.rol, activo: u.activo, sucursal_id: principal, sucursales_extra: extras }); avisar('Persona quitada de la sucursal'); await cargarSucursales(); await sfPersonalEdicion(); } catch (err) { $('sf-error').textContent = err.message; }
+    });
+    f.append(q); lista.append(f);
+  }
+  if (aqui.length) caja.append(lista);
+  // Asignar a alguien que ya existe
+  const roles = ['gerente', 'caja', 'mesero', 'taquero', 'repartidor'].filter((r) => sfRoles.includes(r));
+  const grupos = roles.map((rol) => ({ id: rol, nombre: ROL_TEXTO[rol] || rol, hijos: otros.filter((u) => u.rol === rol).map((u) => ({ id: String(u.id), nombre: u.nombre, nota: u.sucursal || '', marcado: false, u })) })).filter((g) => g.hijos.length);
+  if (grupos.length) {
+    caja.append(el('h4', 'su-sub-t', 'Asignar personal que ya existe'));
+    const btn = el('button', 'btn chico principal', 'Asignar a esta sucursal'); btn.type = 'button'; btn.disabled = true;
+    const arbol = arbolSel({ raiz: 'Personal de otras sucursales', grupos, dato: 'sfp', porGrupoTxt: 'por puesto', alCambiar: () => { const n = grupos.reduce((a, g) => a + g.hijos.filter((h) => h.marcado).length, 0); btn.disabled = n === 0; btn.textContent = n ? `Asignar a esta sucursal (${n})` : 'Asignar a esta sucursal'; } });
+    caja.append(arbol.nodo, btn);
+    btn.addEventListener('click', async () => {
+      $('sf-error').textContent = ''; btn.disabled = true;
+      try {
+        for (const g of grupos) for (const h of g.hijos) if (h.marcado) { const u = h.u; await enviarJson(API + 'admin/usuarios.php', { accion: 'editar', id: u.id, nombre: u.nombre, rol: u.rol, activo: u.activo, sucursal_id: u.sucursal_id || s.id, sucursales_extra: [...new Set([...(u.sucursales_extra || []), ...(u.sucursal_id ? [s.id] : [])])] }); }
+        avisar('Personal asignado'); await cargarSucursales(); await sfPersonalEdicion();
+      } catch (err) { $('sf-error').textContent = err.message; await sfPersonalEdicion(); }
+    });
+  }
+  caja.append(el('h4', 'su-sub-t', 'Crear un usuario nuevo para esta sucursal'));
+  sfFormNuevo(caja, roles, async (n) => { await enviarJson(API + 'admin/usuarios.php', sfCuerpoUsuario(n, s.id)); avisar('Persona agregada'); await cargarSucursales(); await sfPersonalEdicion(); }, false);
+}
+
 
 /* ---- Pestaña «Mesas y zonas» ---- */
 const planoDisponible = () => { const b = $('btn-plano'); return !!b && !b.hidden && !b.closest('[hidden]'); };
