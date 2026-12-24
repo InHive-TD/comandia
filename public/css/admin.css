@@ -2448,3 +2448,21 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 @media (max-width: 700px) { .pl-cols2 { grid-template-columns: minmax(0, 1fr); } }
 .pl-formas .btn[aria-pressed="true"] { background: var(--color-amarillo); border-color: var(--color-amarillo); font-weight: 800; }
 .pl-g2 .btn { white-space: nowrap; padding: 0 6px; }
+
+/* Usuarios: barra lateral de grupos + lista de personas */
+.us-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.us-barra h3 { margin: 0; font-size: 1.1rem; }
+.us-barra input[type=search] { flex: 1; min-width: 140px; }
+.us-barra .us-der { margin-left: auto; }
+.us-barra .btn { flex: none; width: auto; }
+.us-filtros { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.us-f { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--color-borde); background: #fff; font: inherit; font-size: .85rem; cursor: pointer; }
+.us-f.on { background: var(--color-vino); color: #fff; border-color: var(--color-vino); }
+#us-cols .sm-izq .sm-tit { justify-content: space-between; flex-wrap: nowrap; }
+#us-cols .sm-der .us-renglon { padding-left: 4px; padding-right: 4px; }
+@media (max-width: 700px) {
+  #us-cols.sm-cols:not(.detalle) .sm-der { display: block; }
+  #us-lado { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
+  #us-lado .sm-item { width: auto; flex: none; }
+}
+.us-barra input[type=search] { padding: .5rem .7rem; border: 1px solid var(--color-borde); border-radius: 8px; font: inherit; background: #fff; }

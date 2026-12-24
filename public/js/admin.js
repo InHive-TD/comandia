@@ -1294,42 +1294,69 @@ async function cargarUsuarios() {
   $('us-permisos-caja').replaceChildren(); permisosNuevo = null;
   $('us-permisos-caja').hidden = !r.permisos_catalogo.length;
   if (r.permisos_catalogo.length) { permisosNuevo = casillasPermisos(r.permisos_catalogo, permPrevios, () => $('us-rol').value); $('us-rol').onchange = () => permisosNuevo?.refrescar(); $('us-permisos-caja').append(...permisosNuevo.caja.childNodes); }
-  // ---- Lista jerárquica y colapsada: Administración → cada sucursal (gerente, caja, mesero, cocina) ----
-  const caja = $('lista-usuarios');
-  caja.replaceChildren();
   usuariosCtx = { r, ROLES_PERSONAL, hayVarias };
-  const JERARQUIA = ['gerente', 'caja', 'mesero', 'taquero', 'repartidor'];       // orden dentro de cada sucursal
-  const porRol = (a, b) => (JERARQUIA.indexOf(a.rol) - JERARQUIA.indexOf(b.rol)) || a.nombre.localeCompare(b.nombre, 'es');
+  pintarUsuarios();
+}
 
-  const duenos = r.usuarios.filter((u) => u.rol === 'admin');
-  if (duenos.length) caja.append(grupoUsuarios('dueno', '👑 Administración de la empresa', duenos, r, false));
-  const sinSucursal = r.usuarios.filter((u) => u.rol !== 'admin' && !r.sucursales.some((s) => s.id === u.sucursal_id));
-  for (const s of r.sucursales) {
-    const gente = r.usuarios.filter((u) => u.rol !== 'admin' && u.sucursal_id === s.id).sort(porRol);
-    caja.append(grupoUsuarios('s' + s.id, '📍 ' + s.nombre, gente, r, true));
+let usSel = 'todos';      // grupo elegido en la barra lateral: todos | dueno | s<id> | sin
+let usRol = '';           // filtro por puesto ('' = todos)
+const JERARQUIA = ['gerente', 'caja', 'mesero', 'taquero', 'repartidor'];       // orden dentro de cada sucursal
+const porRol = (a, b) => (JERARQUIA.indexOf(a.rol) - JERARQUIA.indexOf(b.rol)) || a.nombre.localeCompare(b.nombre, 'es');
+/** ¿A qué grupo de la barra lateral pertenece esta persona? */
+const usGrupoDe = (u, r) => (u.rol === 'admin' ? 'dueno' : r.sucursales.some((s) => s.id === u.sucursal_id) ? 's' + u.sucursal_id : 'sin');
+
+/** Barra lateral (Todos / Administración / sucursales con su número de personas), filtros por puesto y lista de personas. */
+function pintarUsuarios() {
+  const { r } = usuariosCtx;
+  const grupos = [['todos', 'Todos', r.usuarios.length]];
+  const duenos = r.usuarios.filter((u) => u.rol === 'admin').length;
+  if (duenos) grupos.push(['dueno', '👑 Administración', duenos]);
+  for (const s of r.sucursales) grupos.push(['s' + s.id, '📍 ' + s.nombre, r.usuarios.filter((u) => usGrupoDe(u, r) === 's' + s.id).length]);
+  const sin = r.usuarios.filter((u) => usGrupoDe(u, r) === 'sin').length;
+  if (sin) grupos.push(['sin', 'Sin sucursal', sin]);
+  if (!grupos.some((g) => g[0] === usSel)) usSel = 'todos';
+  const lado = $('us-lado'); lado.replaceChildren();
+  for (const [k, t, n] of grupos) {
+    const b = el('button', 'sm-item' + (k === usSel ? ' sel' : '')); b.type = 'button';
+    const tit = el('span', 'sm-tit'); tit.append(el('span', 'sm-nom', t), el('span', 'chip', String(n)));
+    b.append(tit);
+    b.addEventListener('click', () => { usSel = k; usVista('lista'); pintarUsuarios(); });
+    lado.append(b);
   }
-  if (sinSucursal.length) caja.append(grupoUsuarios('sin', 'Sin sucursal asignada', sinSucursal.sort(porRol), r, true));
+  const fil = $('us-filtros'); fil.replaceChildren();
+  const roles = [['', 'Todos'], ...ROLES_ORDEN.concat(['admin']).filter((v) => r.usuarios.some((u) => u.rol === v)).map((v) => [v, ROL_TEXTO[v]])];
+  if (!roles.some((x) => x[0] === usRol)) usRol = '';
+  for (const [v, t] of roles) {
+    const b = el('button', 'us-f' + (v === usRol ? ' on' : ''), t); b.type = 'button';
+    b.addEventListener('click', () => { usRol = v; pintarUsuarios(); });
+    fil.append(b);
+  }
+  fil.hidden = roles.length < 3;
+  const q = $('us-buscar').value.trim().toLowerCase();
+  const gente = r.usuarios
+    .filter((u) => (usSel === 'todos' || usGrupoDe(u, r) === usSel) && (!usRol || u.rol === usRol)
+      && (!q || u.nombre.toLowerCase().includes(q) || (u.usuario || '').toLowerCase().includes(q) || (u.correo || '').toLowerCase().includes(q)))
+    .sort((a, b) => (a.rol === 'admin' ? -1 : 0) - (b.rol === 'admin' ? -1 : 0) || porRol(a, b));
+  const caja = $('lista-usuarios'); caja.replaceChildren();
+  if (!gente.length) caja.append(el('p', 'ayuda us-vacio', usSel === 'todos' && !q && !usRol ? 'Aún no hay personas.' : 'No hay personas con ese filtro.'));
+  for (const u of gente) caja.append(renglonUsuario(u, r));
 }
 
-let usuariosCtx = null;                 // datos de la última carga (para la ventana de edición)
-const usuariosAbiertos = new Set();     // grupos expandidos (por defecto todos colapsados)
-
-/** Un grupo (administración o sucursal) con sus renglones compactos; las sucursales se expanden/colapsan. */
-function grupoUsuarios(clave, titulo, gente, r, colapsable) {
-  const det = el('details', 'us-grupo');
-  det.open = !colapsable || usuariosAbiertos.has(clave);
-  const resumen = el('summary', 'us-grupo-resumen');
-  const activos = gente.filter((u) => u.activo).length;
-  resumen.append(el('span', 'cat-nombre', titulo), el('span', 'chip', `${gente.length} persona${gente.length === 1 ? '' : 's'}`));
-  if (activos !== gente.length) resumen.append(el('span', 'chip sin', `${gente.length - activos} desactivada${gente.length - activos === 1 ? '' : 's'}`));
-  det.append(resumen);
-  if (!colapsable) resumen.classList.add('fijo');
-  if (gente.length === 0) det.append(el('p', 'ayuda us-vacio', 'Aún no hay personas en esta sucursal.'));
-  for (const u of gente) det.append(renglonUsuario(u, r));
-  if (colapsable) det.addEventListener('toggle', () => { if (det.open) usuariosAbiertos.add(clave); else usuariosAbiertos.delete(clave); });
-  else det.addEventListener('click', (ev) => { if (ev.target.closest('summary')) ev.preventDefault(); });   // el grupo del dueño siempre visible
-  return det;
+/** Cambia lo que se ve en el panel derecho: la lista, el formulario de alta o la edición de una persona. */
+function usVista(v) {
+  $('us-vista-lista').hidden = v !== 'lista'; $('us-vista-form').hidden = v !== 'form'; $('us-editar').hidden = v !== 'editar';
+  $('us-error').textContent = '';
 }
+$('us-buscar').addEventListener('input', () => { if (usuariosCtx) pintarUsuarios(); });
+$('us-nueva').addEventListener('click', () => {
+  usVista('form');
+  const m = /^s(\d+)$/.exec(usSel);
+  if (m && [...$('us-sucursal').options].some((o) => o.value === m[1])) { $('us-sucursal').value = m[1]; $('us-sucursal').dispatchEvent(new Event('change')); }
+  $('us-nombre').focus();
+});
+$('us-atras').addEventListener('click', () => usVista('lista'));
+
+let usuariosCtx = null;                 // datos de la última carga (para la edición)
 
 /** Renglón compacto: nombre, usuario, rol, estado y botón Editar. */
 function renglonUsuario(u, r) {
@@ -1338,6 +1365,7 @@ function renglonUsuario(u, r) {
   quien.append(el('strong', '', u.nombre), el('span', 'ayuda', u.correo || '@' + u.usuario));
   const chips = el('div', 'us-chips');
   chips.append(el('span', 'chip rol-' + u.rol, ROL_TEXTO[u.rol]));
+  if (usSel === 'todos' && u.rol !== 'admin') { const sn = (r.sucursales.find((x) => x.id === u.sucursal_id) || {}).nombre; if (sn) chips.append(el('span', 'chip', sn)); }
   const extra = (u.sucursales_extra || []).map((id) => (r.sucursales.find((x) => x.id === id) || {}).nombre).filter(Boolean);
   if (extra.length) chips.append(el('span', 'chip', '+ ' + extra.join(' + ')));
   if (u.id === r.yo) chips.append(el('span', 'chip', 'Tú'));
@@ -1356,16 +1384,13 @@ function renglonUsuario(u, r) {
   const editar = el('button', 'btn chico', '✎ Editar');
   editar.type = 'button';
   editar.addEventListener('click', () => abrirEditarUsuario(u));
-  const actividad = $('btn-bitacora').hidden ? null : el('button', 'btn chico', 'Ver su actividad');
-  if (actividad) { actividad.type = 'button'; actividad.addEventListener('click', () => verActividadDe(u)); }
-  fila.append(quien, chips, ...(desbloquear ? [desbloquear] : []), ...(actividad ? [actividad] : []), editar);
+  fila.append(quien, chips, ...(desbloquear ? [desbloquear] : []), editar);
   return fila;
 }
 
 /** Ventana (modal) para editar a una persona: datos, sucursales, contraseña y el interruptor "Activo". */
 function abrirEditarUsuario(u) {
   const { r, ROLES_PERSONAL, hayVarias } = usuariosCtx;
-  const dlg = $('dlg-usuario-editar');
   $('ue-error').textContent = '';
   $('ue-titulo').textContent = u.nombre;
   $('ue-usuario').textContent = '@' + u.usuario;
@@ -1402,8 +1427,8 @@ function abrirEditarUsuario(u) {
         accion: 'editar', id: u.id, nombre: $('ue-nombre').value.trim(), rol: esAdmin ? u.rol : rol.value,
         sucursal_id: esAdmin ? null : Number(suc.value), ...(extraFila ? { sucursales_extra: extraFila.valor() } : {}), ...(permFila ? { permisos: permFila.valor() } : {}), activo,
       });
-      dlg.close();
       await cargarUsuarios();
+      usVista('lista');
       avisar('Usuario actualizado');
     } catch (err) { $('ue-error').textContent = err.message; }
   };
@@ -1421,8 +1446,8 @@ function abrirEditarUsuario(u) {
         await enviarJson(API + 'admin/usuarios.php', { accion: 'reenviar', id: u.id });
         avisar('Enlace enviado a ' + u.correo);
       }
-      $('dlg-usuario-editar').close();
       await cargarUsuarios();
+      usVista('lista');
     } catch (err) { $('ue-error').textContent = err.message; }
   };
   $('ue-clave').onclick = async () => {
@@ -1431,9 +1456,12 @@ function abrirEditarUsuario(u) {
     try { await enviarJson(API + 'admin/usuarios.php', { accion: 'clave', id: u.id, password: p }); avisar('Contraseña cambiada'); }
     catch (err) { $('ue-error').textContent = err.message; }
   };
-  dlg.showModal();
+  const act = $('ue-actividad');
+  act.hidden = $('btn-bitacora').hidden;
+  act.onclick = () => verActividadDe(u);
+  usVista('editar');
 }
-$('ue-cerrar').addEventListener('click', () => $('dlg-usuario-editar').close());
+$('ue-cerrar').addEventListener('click', () => usVista('lista'));
 
 async function accionUsuario(cuerpo, mensajeOk) {
   $('us-error').textContent = '';
@@ -1451,6 +1479,7 @@ async function accionUsuario(cuerpo, mensajeOk) {
 $('btn-usuarios').addEventListener('click', async () => {
   $('us-error').textContent = '';
   try { await cargarUsuarios(); } catch (err) { $('us-error').textContent = err.message; }
+  usVista('lista');
   abrirPagina(dlgUsuarios, 'btn-usuarios');
 });
 $('us-cerrar').addEventListener('click', () => dlgUsuarios.close());
@@ -1463,7 +1492,7 @@ $('form-nuevo-usuario').addEventListener('submit', async (ev) => {
     ? await accionUsuario({ accion: 'invitar', correo, ...comun }, 'Invitación enviada a ' + correo)
     : await accionUsuario({ accion: 'crear', usuario: $('us-usuario').value.trim(), password: $('us-password').value, ...comun }, 'Usuario creado');
   boton.disabled = false;
-  if (ok) { for (const id of ['us-nombre', 'us-correo', 'us-usuario', 'us-password']) $(id).value = ''; sincronizarCorreoUsuario(); }
+  if (ok) { for (const id of ['us-nombre', 'us-correo', 'us-usuario', 'us-password']) $(id).value = ''; sincronizarCorreoUsuario(); usVista('lista'); }
 });
 function sincronizarCorreoUsuario() {
   const conCorreo = $('us-correo').value.trim() !== '';

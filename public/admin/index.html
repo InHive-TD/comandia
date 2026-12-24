@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241311">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241318">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241332">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -958,40 +958,77 @@
         <strong>Caja</strong>: levanta pedidos, los entrega y cobra.
         Cada persona trabaja en una sucursal. El administrador de la empresa puede todo y ve todas.
       </p>
-      <details class="us-nuevo-det">
-      <summary class="btn chico">＋ Agregar persona</summary>
-      <form id="form-nuevo-usuario" class="formulario nuevo-usuario" autocomplete="off">
-        <label>Nombre
-          <input id="us-nombre" type="text" maxlength="80" placeholder="Ej. María López" required>
-        </label>
-        <label>Correo electrónico <small>(recomendado)</small>
-          <input id="us-correo" type="email" maxlength="150" autocapitalize="none" placeholder="Ej. maria@correo.com">
-        </label>
-        <p id="us-correo-ayuda" class="ayuda">Con correo, le llega una invitación para confirmarlo y crear su propia contraseña. Sin correo, tú le pones usuario y contraseña (útil para tablets de cocina).</p>
-        <label id="us-fila-usuario">Usuario para entrar
-          <input id="us-usuario" type="text" maxlength="40" autocapitalize="none" placeholder="Ej. maria">
-        </label>
-        <label id="us-fila-password">Contraseña (mínimo 10 caracteres)
-          <input id="us-password" type="text" minlength="10" maxlength="200" autocomplete="off">
-        </label>
-        <label>Rol
-          <select id="us-rol">
-            <option value="mesero">Mesero (Tomar pedidos y mesas)</option>
-            <option value="caja">Caja (levanta, entrega y cobra)</option>
-            <option value="taquero">Cocina</option>
-          </select>
-        </label>
-        <label>Sucursal
-          <select id="us-sucursal" required></select>
-        </label>
-        <div id="us-extra-caja" class="us-extra" hidden></div>
-        <div id="us-permisos-caja" class="us-extra" hidden></div>
-        <button id="us-enviar" class="btn principal" type="submit">Crear usuario</button>
-      </form>
-      </details>
       <p id="us-error" class="msg-error" role="alert"></p>
-      <div id="lista-usuarios" class="lista-usuarios"></div>
-
+      <div id="us-cols" class="sm-cols">
+        <aside class="sm-izq"><div id="us-lado" class="lista-sucursales"></div></aside>
+        <section class="sm-der">
+          <div id="us-vista-lista">
+            <div class="us-barra">
+              <input id="us-buscar" type="search" maxlength="60" placeholder="Buscar por nombre o usuario" autocomplete="off">
+              <button id="us-nueva" class="btn principal chico" type="button">＋ Agregar persona</button>
+            </div>
+            <div id="us-filtros" class="us-filtros"></div>
+            <div id="lista-usuarios" class="lista-usuarios"></div>
+          </div>
+          <div id="us-vista-form" hidden>
+            <div class="us-barra"><button id="us-atras" class="btn chico" type="button">← Personas</button><h3 id="us-form-titulo">Nueva persona</h3></div>
+            <form id="form-nuevo-usuario" class="formulario nuevo-usuario" autocomplete="off">
+              <label>Nombre
+                <input id="us-nombre" type="text" maxlength="80" placeholder="Ej. María López" required>
+              </label>
+              <label>Correo electrónico <span class="tip" tabindex="0" data-tip="Con correo, le llega una invitación para confirmarlo y crear su propia contraseña. Sin correo, tú le pones usuario y contraseña (útil para tablets de cocina).">i</span>
+                <input id="us-correo" type="email" maxlength="150" autocapitalize="none" placeholder="Ej. maria@correo.com">
+              </label>
+              <label id="us-fila-usuario">Usuario para entrar
+                <input id="us-usuario" type="text" maxlength="40" autocapitalize="none" placeholder="Ej. maria">
+              </label>
+              <label id="us-fila-password">Contraseña (mínimo 10 caracteres)
+                <input id="us-password" type="text" minlength="10" maxlength="200" autocomplete="off">
+              </label>
+              <label>Rol
+                <select id="us-rol">
+                  <option value="mesero">Mesero (Tomar pedidos y mesas)</option>
+                  <option value="caja">Caja (levanta, entrega y cobra)</option>
+                  <option value="taquero">Cocina</option>
+                </select>
+              </label>
+              <label>Sucursal
+                <select id="us-sucursal" required></select>
+              </label>
+              <div id="us-extra-caja" class="us-extra" hidden></div>
+              <div id="us-permisos-caja" class="us-extra" hidden></div>
+              <button id="us-enviar" class="btn principal" type="submit">Crear usuario</button>
+            </form>
+          </div>
+          <div id="us-editar" hidden>
+            <div class="us-barra"><button id="ue-cerrar" class="btn chico" type="button">← Personas</button><h3 id="ue-titulo"></h3><button id="ue-guardar" class="btn principal chico us-der" type="button">Guardar</button></div>
+            <div class="formulario">
+              <p class="ayuda" id="ue-usuario"></p>
+              <label>Nombre
+                <input id="ue-nombre" type="text" maxlength="80">
+              </label>
+              <label id="ue-fila-rol">Rol
+                <select id="ue-rol"></select>
+              </label>
+              <label id="ue-fila-suc">Sucursal
+                <select id="ue-sucursal"></select>
+              </label>
+              <div id="ue-extra" class="us-extra" hidden></div>
+              <div id="ue-permisos" class="us-extra" hidden></div>
+              <label id="ue-activo-fila" class="casilla ue-activo">
+                <input id="ue-activo" type="checkbox"> <span>Activo <span class="tip" tabindex="0" data-tip="Si lo quitas, pierde el acceso de inmediato.">i</span></span>
+              </label>
+              <p id="ue-correo" class="ayuda"></p>
+              <div class="perfil-botones">
+                <button id="ue-reenviar" class="btn" type="button">✉ Reenviar enlace</button>
+                <button id="ue-clave" class="btn" type="button">Nueva contraseña…</button>
+                <button id="ue-actividad" class="btn" type="button" hidden>Ver su actividad</button>
+              </div>
+              <p id="ue-error" class="msg-error" role="alert"></p>
+            </div>
+          </div>
+        </section>
+      </div>
       <div class="acciones-dialogo">
         <button id="us-cerrar" class="btn" type="button">Cerrar</button>
       </div>
@@ -1002,36 +1039,6 @@
 
 
   <!-- Editar persona (ventana) -->
-  <dialog id="dlg-usuario-editar">
-    <div class="formulario dialogo">
-      <h2 id="ue-titulo"></h2>
-      <p class="ayuda" id="ue-usuario"></p>
-      <label>Nombre
-        <input id="ue-nombre" type="text" maxlength="80">
-      </label>
-      <label id="ue-fila-rol">Rol
-        <select id="ue-rol"></select>
-      </label>
-      <label id="ue-fila-suc">Sucursal
-        <select id="ue-sucursal"></select>
-      </label>
-      <div id="ue-extra" class="us-extra" hidden></div>
-      <div id="ue-permisos" class="us-extra" hidden></div>
-      <label id="ue-activo-fila" class="casilla ue-activo">
-        <input id="ue-activo" type="checkbox"> <span>Activo <small>(si lo quitas, pierde el acceso)</small></span>
-      </label>
-      <p id="ue-correo" class="ayuda"></p>
-      <div class="perfil-botones">
-        <button id="ue-reenviar" class="btn" type="button">✉ Reenviar enlace</button>
-        <button id="ue-clave" class="btn" type="button">Nueva contraseña…</button>
-      </div>
-      <p id="ue-error" class="msg-error" role="alert"></p>
-      <div class="acciones-dialogo">
-        <button id="ue-cerrar" class="btn" type="button">Cerrar</button>
-        <button id="ue-guardar" class="btn principal" type="button">Guardar</button>
-      </div>
-    </div>
-  </dialog>
 
   <!-- Apariencia: logo y colores de la empresa -->
   <dialog id="dlg-apariencia" class="pagina">
@@ -1566,7 +1573,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241318"></script>
+  <script src="../js/comun.js?v=202612241332"></script>
   <script src="../js/selectorMesa.js?v=202612241311"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1574,7 +1581,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241318"></script>
+  <script src="../js/admin.js?v=202612241332"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
