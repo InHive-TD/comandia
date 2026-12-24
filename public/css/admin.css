@@ -2435,8 +2435,8 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .pl-paso { display: inline-flex; align-items: center; gap: 4px; }
 .pl-paso b { min-width: 24px; text-align: center; }
 .pl-paso .btn { padding: 0 10px; }
-.pl-cols2 { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 10px; align-items: start; }
-.pl-cols2 .plano-lienzo { min-height: 0; max-height: 360px; }
+.pl-cols2 { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; align-items: start; }
+.pl-cols2 .plano-lienzo { min-height: 0; max-height: 440px; }
 .pl-panel-mesa { border: 1px solid var(--color-borde); border-radius: 10px; padding: 10px; background: #fff; display: grid; gap: 8px; }
 .pl-panel-mesa[hidden], .pl-panel-mesa [hidden] { display: none !important; }
 .pl-panel-mesa h4 { margin: 0; font-size: .95rem; }

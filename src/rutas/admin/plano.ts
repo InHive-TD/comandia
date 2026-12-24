@@ -132,7 +132,7 @@ export async function rutasAdminPlano(app: FastifyInstance): Promise<void> {
               const y = Math.min(100, Math.max(0, Number(m['y']) || 0));
               const forma = formaMesa(m['forma']);
               const medida = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Math.min(800, Math.max(30, Math.round(Number(v)) || 0)) || null);
-              const giro = forma === 'rectangular' ? ((Math.round(Number(m['rotacion']) || 0) % 360) + 360) % 360 : 0;
+              const giro = forma !== 'redonda' ? ((Math.round(Number(m['rotacion']) || 0) % 360) + 360) % 360 : 0;
               await t.ejecutar('UPDATE mesas SET zona_id = ?, pos_x = ?, pos_y = ?, forma = ?, ancho_cm = ?, alto_cm = ?, rotacion = ? WHERE id = ?', [zona, x.toFixed(2), y.toFixed(2), forma, medida(m['ancho_cm']), medida(m['alto_cm']), giro, id]);
             }
             // Forma de cada zona (puntos del contorno); sin puntos válidos = rectángulo

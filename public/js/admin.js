@@ -1795,7 +1795,7 @@ async function sfArmarPlano(id) {
   for (const m of ms0) {
     const mid = porNombre.get('Mesa ' + m.nombre); if (!mid) continue;
     const z = zs.find((x) => x.id === m.zona_id);
-    lista.push({ id: mid, zona_id: idZona.get(z.nombre), x: m.x, y: m.y, forma: m.forma, rotacion: m.forma === 'rectangular' ? (m.rotacion || 0) : 0, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null });
+    lista.push({ id: mid, zona_id: idZona.get(z.nombre), x: m.x, y: m.y, forma: m.forma, rotacion: m.forma !== 'redonda' ? (m.rotacion || 0) : 0, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null });
   }
   const zonasCfg = zs.map((z) => ({ id: idZona.get(z.nombre), poligono: sfBorr.poli.get(z.id) || null, ancho_m: sfBorr.ancho.get(z.id) || 10, alto_m: sfBorr.alto.get(z.id) || null })).filter((z) => z.id);
   await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: id, mesas: lista, zonas: zonasCfg });
@@ -4954,7 +4954,7 @@ function plPintarEditor() {
   lienzo.style.width = '';
   if (plZona !== null) {
     const ax = plAncho.get(plZona) || 10, al = plAlto.get(plZona) || Math.round(ax * 6.25) / 10;
-    lienzo.style.width = `min(100%, ${Math.round(330 * ax / al)}px)`;
+    lienzo.style.width = `min(100%, ${Math.round(440 * ax / al)}px)`;
     lienzo.append(el('span', 'plano-medida mx', `← ${ax} m →`), el('span', 'plano-medida my', `← ${al} m →`));
   }
   $('pl-forma-barra').hidden = !(plForma && plZona !== null);
@@ -4963,7 +4963,7 @@ function plPintarEditor() {
     lienzo.append(el('div', 'plano-vacio', 'Crea tu primera zona con «＋ Zona» (por ejemplo: Piso 1, Patio o Comedor principal).'));
   } else {
     const aqui = plMesas.filter((m) => m.zona_id === plZona);
-    if (aqui.length === 0 && !plForma) lienzo.append(el('div', 'plano-vacio', 'Esta zona está vacía. Toca una mesa de «Mesas sin ubicar» para ponerla aquí.'));
+    if (aqui.length === 0 && !plForma) lienzo.append(el('div', 'plano-vacio', 'Esta zona está vacía. Usa «＋» junto a Mesas para agregar la primera.'));
     for (const m of aqui) lienzo.append(plToken(m));
     if (plForma) plPuntos(lienzo);
   }
@@ -4973,7 +4973,7 @@ function plPintarEditor() {
   $('pl-edicion').hidden = plZona === null; $('pl-edicion-campos').hidden = !m; $('pl-edicion-vacio').hidden = !!m;
   if (m) {
     $('pl-sel-nombre').value = m.nombre; $('pl-sel-nombre').readOnly = plBorrador;
-    $('pl-girar').hidden = m.forma !== 'rectangular'; $('pl-giro').textContent = (m.rotacion || 0) + '°';
+    $('pl-girar').hidden = m.forma === 'redonda'; $('pl-giro').textContent = (m.rotacion || 0) + '°';
     $('pl-ocultar').textContent = m.activa ? 'Ocultar' : 'Mostrar';
     document.querySelectorAll('#pl-edicion [data-forma]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.forma === m.forma)));
     const [w, h] = medidasMesa(m);
@@ -4989,8 +4989,7 @@ function plPintarEditor() {
   const sin = $('pl-sin');
   sin.replaceChildren();
   const libres = plMesas.filter((x) => x.zona_id === null);
-  if (!plBorrador) { const nm = el('button', 'btn chico principal', '＋ Mesa'); nm.type = 'button'; nm.addEventListener('click', () => plCrearMesa(null)); sin.append(nm); }
-  if (libres.length === 0) sin.append(el('span', 'ayuda', 'Todas las mesas están ubicadas.'));
+  $('pl-sin-t').hidden = $('pl-sin').hidden = plBorrador || libres.length === 0;
   for (const x of libres) {
     const b = el('button', 'btn chico' + (x.activa ? '' : ' inactiva'), x.nombre + (x.activa ? '' : ' (inactiva)'));
     b.type = 'button';
@@ -5090,7 +5089,7 @@ $('pl-n-menos').addEventListener('click', () => {
 });
 $('pl-girar').addEventListener('click', () => {
   const m = plMesas.find((x) => x.id === plSel);
-  if (m && m.forma === 'rectangular') { m.rotacion = ((m.rotacion || 0) + 15) % 180; plMarcarSucio(); plPintar(); }
+  if (m && m.forma !== 'redonda') { m.rotacion = ((m.rotacion || 0) + 15) % (m.forma === 'cuadrada' ? 90 : 180); plMarcarSucio(); plPintar(); }
 });
 $('pl-ocultar').addEventListener('click', async () => {
   const m = plMesas.find((x) => x.id === plSel);
@@ -5150,7 +5149,7 @@ $('pl-zona-eliminar').addEventListener('click', async () => {
 });
 document.querySelectorAll('#pl-edicion [data-forma]').forEach((b) => b.addEventListener('click', () => {
   const m = plMesas.find((x) => x.id === plSel);
-  if (m) { m.forma = b.dataset.forma; if (m.forma !== 'rectangular') m.rotacion = 0; if (m.forma === 'rectangular' && !m.alto_cm) m.alto_cm = 80; plMarcarSucio(); plPintar(); }
+  if (m) { m.forma = b.dataset.forma; if (m.forma === 'redonda') m.rotacion = 0; if (m.forma === 'rectangular' && !m.alto_cm) m.alto_cm = 80; plMarcarSucio(); plPintar(); }
 }));
 const plMedida = (v) => Math.min(800, Math.max(30, Math.round(Number(v)) || 80));
 $('pl-ancho').addEventListener('change', () => {
@@ -5194,7 +5193,7 @@ $('pl-quitar').addEventListener('click', () => {
 async function guardarPlano() {
   $('pl-error').textContent = '';
   try {
-    const r = await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: pl.sucursal, mesas: plMesas.map((m) => ({ id: m.id, zona_id: m.zona_id, x: m.x, y: m.y, forma: m.forma, rotacion: m.forma === 'rectangular' ? (m.rotacion || 0) : 0, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null })), zonas: pl.zonas.map((z) => ({ id: z.id, poligono: plPoli.get(z.id) || null, ancho_m: plAncho.get(z.id) || 10, alto_m: plAlto.get(z.id) || null })) });
+    const r = await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: pl.sucursal, mesas: plMesas.map((m) => ({ id: m.id, zona_id: m.zona_id, x: m.x, y: m.y, forma: m.forma, rotacion: m.forma !== 'redonda' ? (m.rotacion || 0) : 0, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null })), zonas: pl.zonas.map((z) => ({ id: z.id, poligono: plPoli.get(z.id) || null, ancho_m: plAncho.get(z.id) || 10, alto_m: plAlto.get(z.id) || null })) });
     plMarcarSucio(false);
     plAplicar(r, false);
     avisar('Plano guardado');
