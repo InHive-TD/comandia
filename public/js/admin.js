@@ -5003,10 +5003,10 @@ function plPintarEditor() {
   // Lienzo
   const lienzo = $('pl-lienzo');
   pintarLienzoZona(lienzo, { poligono: plZona === null ? null : plPoli.get(plZona), ancho_m: plZona === null ? null : plAncho.get(plZona), alto_m: plZona === null ? null : plAlto.get(plZona) });
-  lienzo.style.width = '';
+  lienzo.style.width = ''; $('pl-cols2').style.removeProperty('--pl-w');
   if (plZona !== null) {
     const ax = plAncho.get(plZona) || 10, al = plAlto.get(plZona) || Math.round(ax * 6.25) / 10;
-    lienzo.style.width = `min(100%, ${(70 * ax / al).toFixed(1)}vh)`;
+    lienzo.style.width = '100%'; $('pl-cols2').style.setProperty('--pl-w', `${(70 * ax / al).toFixed(1)}vh`);
     lienzo.append(el('span', 'plano-medida mx', `← ${ax} m →`), el('span', 'plano-medida my', `← ${al} m →`));
   }
   $('pl-forma-barra').hidden = !(plForma && plZona !== null);

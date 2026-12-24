@@ -2435,7 +2435,7 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .pl-paso { display: inline-flex; align-items: center; gap: 4px; }
 .pl-paso b { min-width: 24px; text-align: center; }
 .pl-paso .btn { padding: 0 10px; }
-.pl-cols2 { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; align-items: start; }
+.pl-cols2 { display: grid; grid-template-columns: minmax(0, var(--pl-w, 1fr)) minmax(230px, 1fr); gap: 14px; align-items: start; }
 .pl-cols2 .plano-lienzo { min-height: 0; max-height: 70vh; }
 .pl-panel-mesa { border: 1px solid var(--color-borde); border-radius: 10px; padding: 10px; background: #fff; display: grid; gap: 8px; }
 .pl-panel-mesa[hidden], .pl-panel-mesa [hidden] { display: none !important; }
@@ -2499,3 +2499,13 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .pl-fantasma { position: fixed; z-index: 9999; transform: translate(-50%, -50%); padding: 8px 12px; border-radius: 10px; border: 2px dashed #BA7517; background: #FAEEDA; font-weight: 700; pointer-events: none; }
 .plano-lienzo.recibe { outline: 2px dashed #BA7517; outline-offset: 2px; }
 .plano-lienzo.sobre { background-color: #fff6e6; }
+
+/* El panel de la mesa ocupa todo el espacio que deja el plano */
+.pl-panel-mesa { padding: 14px; gap: 12px; align-self: stretch; align-content: start; }
+.pl-panel-mesa .btn { padding: .55rem .8rem; font-size: .95rem; }
+.pl-panel-mesa .pl-sel-nombre { font-size: 1.1rem; padding: .5rem .7rem; }
+.pl-panel-mesa .pl-formas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pl-panel-mesa .pl-g input { width: 100px; padding: .45rem .6rem; font-size: 1rem; }
+.pl-panel-mesa .pl-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pl-panel-mesa #pl-quitar, .pl-panel-mesa #pl-girar { width: 100%; }
+@media (max-width: 700px) { .pl-cols2 { grid-template-columns: minmax(0, 1fr); } }
