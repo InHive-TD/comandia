@@ -1213,7 +1213,6 @@ const ROLES_ORDEN = ['mesero', 'caja', 'taquero', 'repartidor', 'gerente'];
  */
 function casillasSucursalesExtra(sucursales, selPrincipal, marcadas) {
   const caja = el('div', 'us-extra');
-  caja.append(el('span', 'ayuda', 'También trabaja en (podrá cambiar de sucursal desde la pantalla):'));
   const fila = el('div', 'lote-lista');
   fila.dataset.desplegable = 'También trabaja en'; fila.dataset.vacio = 'Solo su sucursal';
   const casillas = [];

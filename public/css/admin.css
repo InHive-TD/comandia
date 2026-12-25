@@ -2523,3 +2523,12 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .us-incluye-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .us-extra-cab { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .us-perm .as-fila .tip { margin-left: 4px; }
+
+/* Alta de persona: dos columnas (una en celular) */
+#form-nuevo-usuario { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; align-items: start; }
+#form-nuevo-usuario .us-extra, #form-nuevo-usuario > .btn { grid-column: 1 / -1; }
+#form-nuevo-usuario > .btn { justify-self: start; width: auto; }
+#form-nuevo-usuario label > span { display: flex; align-items: center; gap: 6px; }
+#form-nuevo-usuario label[hidden] { display: none; }
+#us-extra-caja:empty, #us-permisos-caja:empty { display: none; }
+@media (max-width: 700px) { #form-nuevo-usuario { grid-template-columns: 1fr; } }
