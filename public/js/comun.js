@@ -1191,7 +1191,7 @@ function arbolSel({ raiz = '', grupos, alCambiar = () => {}, abierto = false, da
   if (raiz) {
     cbRaiz = caja(true);
     const r = fila('as-raiz', true, cbRaiz, raiz); chipRaiz = chip('', false); r.f.append(chipRaiz);
-    cuerpoRaiz.hidden = !abierto; r.fl.textContent = abierto ? '▾' : '▸';
+    cuerpoRaiz.hidden = true; r.fl.textContent = '▸';   // estándar: la jerarquía mayor (raíz) siempre arranca colapsada, se pase lo que se pase en «abierto»
     r.f.addEventListener('click', (ev) => { if (ev.target === cbRaiz) return; abrirCerrar(r.fl, cuerpoRaiz); });
     cbRaiz.addEventListener('change', () => {
       for (const g of grupos) {

@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251622">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612251622">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251628">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612251628">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../api/tema.php">
@@ -1283,19 +1283,13 @@
           </div>
         </div>
         <div id="ct-envio-fila" class="ct-envio" hidden>
-          <label>Costo de envío ($)
-            <input id="ct-envio" type="number" min="0" max="9999" step="0.5" inputmode="decimal" placeholder="0">
-          </label>
-          <label>Envío gratis desde ($)
-            <span class="tip" tabindex="0" data-tip="Si el pedido llega a este monto, el envío no se cobra. Déjalo vacío o en 0 para cobrar siempre el costo de envío.">i</span>
-            <input id="ct-envio-gratis" type="number" min="0" max="99999" step="1" inputmode="decimal" placeholder="Sin envío gratis">
-          </label>
-          <label class="lote-op ct-ubic">
-            <input id="ct-ubicacion" type="checkbox">
-            <span>Dejar que el cliente mande su ubicación <span class="tip" tabindex="0" data-tip="Muestra al cliente el botón «Usar mi ubicación actual» (GPS de su celular). El repartidor llega al punto exacto en Google Maps. Los campos de calle, número, colonia y municipio siguen siendo obligatorios.">i</span></span>
-          </label>
-        </div>
-        
+            <span class="ct-envio-tit">Opciones de A domicilio</span>
+            <div class="ct-envio-campos">
+              <label class="ct-campo"><span class="ct-et">Costo de envío</span><span class="ct-moneda"><b>$</b><input id="ct-envio" type="number" min="0" max="9999" step="0.5" inputmode="decimal" placeholder="0"></span></label>
+              <label class="ct-campo"><span class="ct-et">Envío gratis desde <span class="tip" tabindex="0" data-tip="Si el pedido llega a este monto, el envío no se cobra. Déjalo vacío o en 0 para cobrar siempre el costo de envío.">i</span></span><span class="ct-moneda"><b>$</b><input id="ct-envio-gratis" type="number" min="0" max="99999" step="1" inputmode="decimal" placeholder="Sin envío gratis"></span></label>
+            </div>
+            <label class="switch ct-ubic"><input id="ct-ubicacion" type="checkbox"><span class="slider"></span><span>Dejar que el cliente mande su ubicación <span class="tip" tabindex="0" data-tip="Muestra al cliente el botón «Usar mi ubicación actual» (GPS de su celular). El repartidor llega al punto exacto en Google Maps. Los campos de calle, número, colonia y municipio siguen siendo obligatorios.">i</span></span></label>
+          </div>
           <label class="switch"><input id="ct-mixto" type="checkbox"><span class="slider"></span><span>Elegir plato por plato <span class="tip" tabindex="0" data-tip="En un pedido para comer aquí, el cliente puede poner un plato para llevar y otro no. Necesita «Comer aquí» y «Para llevar».">i</span></span></label>
           <p id="ct-nota" class="ayuda" hidden></p>
           <p id="ct-error" class="msg-error" role="alert"></p>
@@ -1614,22 +1608,22 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251622"></script>
+  <script src="../js/comun.js?v=202612251628"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/tablero.js?v=202612251622"></script>
+  <script src="../js/tablero.js?v=202612251628"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251622"></script>
-  <script src="../js/ticketsVista.js?v=202612251622"></script>
+  <script src="../js/admin.js?v=202612251628"></script>
+  <script src="../js/ticketsVista.js?v=202612251628"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612251622"></script>
-  <script src="../js/recetas.js?v=202612251622"></script>
+  <script src="../js/jornada.js?v=202612251628"></script>
+  <script src="../js/recetas.js?v=202612251628"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612251622"></script>
+  <script src="../js/centro.js?v=202612251628"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>

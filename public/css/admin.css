@@ -2666,9 +2666,14 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .as-g:hover, .as-raiz:hover { background: rgba(0,0,0,.03); }
 .as-g .as-flecha, .as-raiz .as-flecha { font-size: .9rem; }
 
-/* Tomar pedido · Ajustes: opciones de «A domicilio» compactas bajo la cascada de tipos */
-.sec .ct-envio { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 0 0 0 34px; padding: 10px 12px; border: 1px dashed var(--color-borde, #ddd); border-radius: 10px; }
-.sec .ct-envio > label:not(.lote-op) { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; position: relative; }
-.sec .ct-envio input[type="number"] { width: 140px; height: 36px; padding: 0 10px; }
-.sec .ct-envio .tip { position: static; margin-left: 4px; }
-.sec .ct-envio .ct-ubic { flex: 1 0 100%; border: 0; padding: 0; background: none; min-height: 0; }
+/* Tomar pedido · Ajustes: opciones de «A domicilio» en un bloque ordenado bajo la cascada de tipos */
+.sec .ct-envio { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 0 34px; padding: 12px 14px; border: 1px solid var(--color-borde, #e5e7eb); border-radius: 10px; background: #faf7f2; }
+.sec .ct-envio[hidden] { display: none; }
+.ct-envio-tit { font-size: .8rem; font-weight: 600; color: var(--texto-suave, #6b7280); }
+.ct-envio-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 220px)); gap: 12px 16px; }
+.ct-campo { display: flex; flex-direction: column; gap: 5px; margin: 0; }
+.ct-et { display: flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 600; min-height: 20px; }
+.ct-moneda { display: flex; align-items: center; height: 38px; border: 1px solid var(--color-borde, #d9d3c7); border-radius: 8px; background: #fff; overflow: hidden; }
+.ct-moneda b { padding: 0 10px; color: var(--texto-suave, #6b7280); font-weight: 600; background: #f3eee6; align-self: stretch; display: flex; align-items: center; }
+.ct-moneda input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0 10px; background: transparent; outline: none; font-size: .95rem; }
+.ct-moneda:focus-within { outline: 2px solid var(--color-vino); outline-offset: 1px; }

@@ -3089,7 +3089,7 @@ function filaRaizSel(contenedor, cajas, nombre = 'Todos') {
   const x = document.createElement('input'); x.type = 'checkbox'; x.dataset.grupo = '1';
   const fl = el('span', 'as-flecha', '▾'); const chip = el('span', 'as-chip', '');
   const f = el('div', 'as-fila as-raiz sel-todo'); f.append(fl, x, el('span', 'as-nom', nombre), chip);
-  contenedor.classList.add('con-raiz');
+  contenedor.classList.add('con-raiz', 'raiz-cerrada'); fl.textContent = '▸';   // la jerarquía mayor arranca siempre colapsada
   const libres = () => lista().filter((c) => !c.disabled);
   const sincronizar = () => {
     const a = libres(), n = a.filter((c) => c.checked).length;
@@ -3163,7 +3163,7 @@ function ambitoArbol(cont, opciones, marcar, atributo, titulo = 'Todas las sucur
 function ambitoCascadaEmpresa(cont, opciones, marcar, atributo) {
   const nodo = el('div', 'as-arbol');
   const [, nombreRaiz] = opciones[0];
-  const mk = (v, esRaiz) => { const x = document.createElement('input'); x.type = 'checkbox'; x.dataset[atributo] = v; if (esRaiz) x.dataset.grupo = '1'; x.checked = marcar.includes(v); return x; };
+  const mk = (v, esRaiz) => { const x = document.createElement('input'); x.type = 'checkbox'; x.dataset[atributo] = v; if (esRaiz) { x.dataset.grupo = '1'; x.dataset.nombre = nombreRaiz; } x.checked = marcar.includes(v); return x; };
   const cbRaiz = mk('general', true);
   const fl = el('span', 'as-flecha', '▸'); const chip = el('span', 'as-chip', '');
   const raiz = el('div', 'as-fila as-raiz'); raiz.append(fl, cbRaiz, el('span', 'as-nom', nombreRaiz), chip);
@@ -5655,7 +5655,9 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
     return sm ? (sm.querySelector('span') || sm).textContent.trim() : '';
   };
   function resumenDe(cuerpo, vacio) {
-    const todas = [...cuerpo.querySelectorAll('input[type="checkbox"]')].filter((c) => !c.closest('.sel-todo') && c.dataset.grupo === undefined);
+    const todas = [...cuerpo.querySelectorAll('input[type="checkbox"]')].filter((c) => !c.closest('.sel-todo') && (c.dataset.grupo === undefined || (c.dataset.nombre && c.closest('.as-raiz'))));
+    const raizAmb = todas.find((c) => c.dataset.grupo !== undefined);   // «Toda la empresa» como destino: si está completa, basta su nombre
+    if (raizAmb && raizAmb.checked && !raizAmb.indeterminate) return raizAmb.dataset.nombre;
     const marcadas = todas.filter((c) => c.checked).filter((c) => {
       const d = c.closest('details.cr-platillos');   // si la categoría completa está marcada, sus platillos no se cuentan aparte
       const cat = d && d.querySelector(':scope > summary > input[type="checkbox"]');
