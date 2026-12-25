@@ -2692,3 +2692,25 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #pt-desp .pt-rejilla .ia-stepper input { width: 42px; height: 30px; padding: 0; border: 0; background: transparent; text-align: center; }
 #pt-desp .pt-rejilla { gap: 10px 22px; }
 #pt-desp .pt-rejilla > label { flex-wrap: nowrap; white-space: nowrap; }
+/* Reservaciones (Tomar pedido → Ajustes) */
+.rv-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 18px; margin: 12px 0 0; }
+.rv-campo { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+.rv-min { display: inline-flex; align-items: center; gap: 8px; } .rv-min small { color: var(--texto-suave, #6b7280); }
+.rv-suc { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; } .rv-suc select { width: auto; min-height: 0; padding: 5px 8px; }
+.rv-beta { font-size: .68rem; padding: 1px 7px; vertical-align: 2px; }
+.rv-av { margin-top: 16px; }
+/* Reservaciones en Tomar pedido */
+.rs-cuenta { display: inline-block; font-size: .72rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: rgba(10,107,78,.12); color: var(--color-boton, #0a6b4e); vertical-align: 1px; }
+.rs-cuenta:empty { display: none; }
+.rs-barra { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 8px 0; } .rs-barra .btn { margin-left: auto; }
+.rs-fila-campos { display: flex; flex-wrap: wrap; gap: 12px 16px; margin: 10px 0; }
+.rs-campo { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; flex: 1 1 150px; } .rs-campo.rs-ancho { flex-basis: 100%; }
+.rs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.rs-chip { border: 1px solid var(--color-borde); background: #fff; border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.rs-chip.on { background: rgba(10,107,78,.12); border-color: var(--color-boton, #0a6b4e); font-weight: 600; }
+.dlg-reservas { max-width: 600px; width: calc(100% - 24px); }
+.dlg-reservas [hidden] { display: none !important; }
+.rv-campo input[type="time"] { min-height: 40px; padding: 6px 10px; border: 1px solid var(--color-borde); border-radius: 10px; font: inherit; }
+#rv-int-seg { flex-wrap: nowrap; }
+.rs-campo > .fa-et, #rs-vista-nueva > .fa-et { font-weight: 600; font-size: .85rem; }
+.rs-campo input[type="date"], .rs-barra input[type="date"] { min-height: 40px; padding: 6px 10px; border: 1px solid var(--color-borde); border-radius: 10px; font: inherit; }

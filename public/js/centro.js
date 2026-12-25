@@ -9,11 +9,11 @@ const CA_PAGINAS = [
   ['Ofertas', 'btn-ofertas-ajustes', 'dlg-ofertas-ajustes', 'combos promociones cupones descuentos combinar'],
   ['Inventario', 'btn-inv-ajustes', 'dlg-inv-ajustes', 'descontar caducidad mermas envase resurtido producción recetas obligatorias'],
   ['Cliente', 'btn-pedidos-qr', 'dlg-pedidos-qr', 'qr tipos de pedido domicilio llevar mesa pestañas menú celular'],
-  ['Tomar pedido', 'btn-toma-pedidos', 'dlg-toma-pedidos', 'código rápido mesero mostrador plano mesas pedir por mesa entregadas'],
+  ['Tomar pedido', 'btn-toma-pedidos', 'dlg-toma-pedidos', 'código rápido mesero mostrador plano mesas pedir por mesa entregadas reservaciones reservar agenda'],
   ['Caja', 'btn-caja-cfg', 'dlg-caja', 'turnos corte conteo ciego fondo propina terminales cobro descuentos ticket'],
   ['Cocina', 'btn-prioridades', 'dlg-prioridades', 'tiempos prioridad orden comandas lote parrillas semáforo'],
   ['Repartidor', 'btn-reparto-cfg', 'dlg-reparto-ajustes', 'reparto domicilio asignar mensaje aviso cliente envío'],
-  ['Sucursales y mesas', 'btn-suc-ajustes', 'dlg-suc-ajustes', 'reservaciones plano de mesas'],
+  ['Sucursales y mesas', 'btn-suc-ajustes', 'dlg-suc-ajustes', 'plano de mesas'],
   ['Empresa', 'btn-empresa-ajustes', 'dlg-empresa-ajustes', 'datos fiscales rfc razón social facturación qr logo colores apariencia'],
 ];
 const CA_DLG = new Set(CA_PAGINAS.map((p) => p[2]));

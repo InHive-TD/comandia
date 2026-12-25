@@ -1852,42 +1852,84 @@ function ajustarTiposOk() {
 /* ------------------------------------------------------------------ */
 /*  Reservaciones (solo si la sucursal las tiene activas)               */
 /* ------------------------------------------------------------------ */
-let rsFecha = '';
+const rs = { fecha: '', datos: null, zona: 0, hora: '' };
+const RS_ETI = { activa: 'Por llegar', sentada: 'Llegó', cancelada: 'Cancelada', no_llego: 'No llegó' };
+const rsPorLlegar = (r) => r.reservas.filter((x) => x.estado === 'activa').length;
 async function rsRevisar() {
   let r = { activo: false };
   try { r = await pedir(API + 'reservas.php'); } catch { /* sin reservaciones */ }
   $('btn-reservas').hidden = !r.activo;
+  const n = r.activo ? rsPorLlegar(r) : 0; $('rs-cuenta-btn').textContent = n ? `${n} hoy` : ''; $('rs-cuenta-btn').hidden = !n;
 }
 async function rsCargar(fecha) {
   const r = await pedir(API + 'reservas.php' + (fecha ? '?fecha=' + encodeURIComponent(fecha) : ''));
   if (!r.activo) { $('btn-reservas').hidden = true; $('dlg-reservas').close(); return; }
-  rsFecha = r.fecha; $('rs-dia').value = r.fecha;
-  $('rs-mesa').replaceChildren(new Option('Asignar automáticamente', ''), ...r.mesas.map((m) => new Option(`Mesa ${m.nombre} (${m.capacidad} pers.)`, String(m.id))));
+  rs.datos = r; rs.fecha = r.fecha; $('rs-dia').value = r.fecha;
+  const n = rsPorLlegar(r); $('rs-cuenta').textContent = n ? `· ${n} por llegar` : '';
+  if (r.fecha === r.hoy) { $('rs-cuenta-btn').textContent = n ? `${n} hoy` : ''; $('rs-cuenta-btn').hidden = !n; }
   const lista = $('rs-lista'); lista.replaceChildren();
   if (!r.reservas.length) lista.append(el('p', 'ayuda', 'No hay reservaciones este día.'));
-  const ETI = { activa: 'Por llegar', sentada: 'Llegó', cancelada: 'Cancelada', no_llego: 'No llegó' };
   for (const x of r.reservas) {
     const f = el('div', 'rs-fila' + (x.estado === 'cancelada' || x.estado === 'no_llego' ? ' rs-nada' : ''));
-    f.append(el('strong', '', x.hora), el('span', 'rs-quien', ` ${x.nombre} · ${x.personas} pers. · mesa ${x.mesa}${x.telefono ? ' · ' + x.telefono : ''}${x.notas ? ' · ' + x.notas : ''} `), el('em', '', ETI[x.estado] || x.estado));
-    const acc = (txt, estado) => { const b = el('button', 'btn chico', txt); b.type = 'button'; b.addEventListener('click', async () => { try { await enviarJson(API + 'reservas.php', { accion: 'estado', id: x.id, estado }); await rsCargar(rsFecha); } catch (err) { avisar(err.message, true); } }); return b; };
+    f.append(el('strong', 'rs-hora', x.hora), el('span', 'rs-quien', `${x.nombre} · ${x.personas} pers. · mesa ${x.mesa}${x.telefono ? ' · ' + x.telefono : ''}${x.notas ? ' · ' + x.notas : ''}`), el('span', 'rs-estado ' + x.estado, RS_ETI[x.estado] || x.estado));
+    const acc = (txt, estado) => { const b = el('button', 'btn chico', txt); b.type = 'button'; b.addEventListener('click', async () => { try { await enviarJson(API + 'reservas.php', { accion: 'estado', id: x.id, estado }); await rsCargar(rs.fecha); } catch (err) { avisar(err.message, true); } }); return b; };
     if (x.estado === 'activa') f.append(acc('Llegó', 'sentada'), acc('No llegó', 'no_llego'), acc('Cancelar', 'cancelada')); else f.append(acc('Reactivar', 'activa'));
     lista.append(f);
   }
 }
+function rsVista(nueva) { $('rs-vista-lista').hidden = nueva; $('rs-vista-nueva').hidden = !nueva; $('rs-pie').hidden = nueva; }
+/** Horas con mesa libre para la fecha, personas y zona elegidas. */
+async function rsHoras() {
+  const cont = $('rs-horas'); rs.hora = '';
+  const personas = Number($('rs-personas').value), fecha = $('rs-fecha').value;
+  if (!fecha || !(personas >= 1)) { cont.replaceChildren(el('p', 'ayuda', 'Elige la fecha y cuántas personas son.')); return; }
+  try {
+    const r = await pedir(API + `reservas.php?horas=1&fecha=${encodeURIComponent(fecha)}&personas=${personas}&zona=${rs.zona || 0}`);
+    cont.replaceChildren();
+    if (!r.horas.length) { cont.append(el('p', 'ayuda', 'No hay mesa libre ese día para esa cantidad de personas. Prueba otra fecha o zona.')); return; }
+    for (const h of r.horas) {
+      const b = el('button', 'rs-chip', h); b.type = 'button';
+      b.addEventListener('click', () => { rs.hora = h; for (const x of cont.querySelectorAll('.rs-chip')) x.classList.toggle('on', x === b); });
+      cont.append(b);
+    }
+  } catch (err) { cont.replaceChildren(el('p', 'msg-error', err.message)); }
+}
+function rsNueva() {
+  const D = rs.datos; $('rs-error').textContent = ''; rs.zona = 0;
+  $('rs-fecha').value = rs.fecha; $('rs-fecha').min = D.hoy;
+  const zc = $('rs-zonas'); zc.replaceChildren();
+  const hayZonas = D.modo === 'zona' && D.zonas.length > 0;
+  $('rs-zona-campo').hidden = !hayZonas;
+  if (hayZonas) for (const [id, nom] of [[0, 'Cualquiera'], ...D.zonas.map((z) => [z.id, z.nombre])]) {
+    const b = el('button', 'rs-chip' + (id === 0 ? ' on' : ''), nom); b.type = 'button';
+    b.addEventListener('click', () => { rs.zona = id; for (const x of zc.querySelectorAll('.rs-chip')) x.classList.toggle('on', x === b); rsHoras(); });
+    zc.append(b);
+  }
+  $('rs-mesa-campo').hidden = D.modo !== 'mesa';
+  $('rs-mesa').replaceChildren(new Option('Asignar automáticamente', ''), ...D.mesas.map((m) => new Option(`Mesa ${m.nombre} (${m.capacidad} pers.)`, String(m.id))));
+  rsVista(true); rsHoras();
+}
 $('btn-reservas').addEventListener('click', async () => {
-  $('rs-error').textContent = '';
-  try { await rsCargar(''); $('dlg-reservas').showModal(); } catch (err) { avisar(err.message, true); }
+  try { await rsCargar(''); rsVista(false); $('dlg-reservas').showModal(); } catch (err) { avisar(err.message, true); }
 });
 $('rs-dia').addEventListener('change', () => rsCargar($('rs-dia').value).catch((err) => avisar(err.message, true)));
-$('rs-cerrar').addEventListener('click', () => $('dlg-reservas').close());
+$('rs-cerrar').addEventListener('click', () => { $('dlg-reservas').close(); rsRevisar(); });
+$('rs-nueva').addEventListener('click', rsNueva);
+$('rs-volver').addEventListener('click', () => rsVista(false));
+$('rs-fecha').addEventListener('change', rsHoras);
+$('rs-personas').addEventListener('change', rsHoras);
+for (const [id, d] of [['rs-menos', -1], ['rs-mas', 1]]) $(id).addEventListener('click', () => {
+  const i = $('rs-personas'); i.value = Math.min(Number(i.max) || 60, Math.max(1, (Number(i.value) || 1) + d)); rsHoras();
+});
 $('rs-crear').addEventListener('click', async () => {
   $('rs-error').textContent = '';
+  if (!rs.hora) { $('rs-error').textContent = 'Elige una hora.'; return; }
   try {
-    const r = await enviarJson(API + 'reservas.php', { accion: 'crear', nombre: $('rs-nombre').value.trim(), telefono: $('rs-tel').value.trim(), personas: Number($('rs-personas').value), fecha: rsFecha, hora: $('rs-hora').value, mesa_id: $('rs-mesa').value ? Number($('rs-mesa').value) : undefined, notas: $('rs-notas').value.trim() });
+    const r = await enviarJson(API + 'reservas.php', { accion: 'crear', nombre: $('rs-nombre').value.trim(), telefono: $('rs-tel').value.trim(), personas: Number($('rs-personas').value), fecha: $('rs-fecha').value, hora: rs.hora, zona_id: rs.zona || undefined, mesa_id: $('rs-mesa').value ? Number($('rs-mesa').value) : undefined, notas: $('rs-notas').value.trim() });
     avisar(`Reservado: mesa ${r.mesa}, código ${r.codigo}`);
     $('rs-nombre').value = ''; $('rs-tel').value = ''; $('rs-notas').value = '';
-    await rsCargar(rsFecha);
-  } catch (err) { $('rs-error').textContent = err.message; }
+    await rsCargar($('rs-fecha').value); rsVista(false);
+  } catch (err) { $('rs-error').textContent = err.message; rsHoras(); }
 });
 rsRevisar();
 

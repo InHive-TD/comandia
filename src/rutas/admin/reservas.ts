@@ -2,8 +2,9 @@
  * Reservaciones de mesa: configuración y agenda (dueño o gerente de la sucursal).
  *
  *   GET  /admin/reservas?sucursal=ID&fecha=AAAA-MM-DD → { global, puede_global, sucursales:[{id,nombre,activo}], sucursal, cfg, mesas:[{id,nombre,zona,capacidad}], fecha, reservas:[…] }
- *   POST { accion:'global', activo }                                   (solo dueño)
+ *   POST { accion:'global', activo, cliente? }                                   (solo dueño)
  *        { accion:'config', sucursal_id, cfg:{activo,duracion_min,antes_min,anticipacion_min,dias_max,intervalo_min,hora_ini,hora_fin,personas_max} }
+ *        { accion:'activar_suc', sucursal_id, activo }
  *        { accion:'capacidad', sucursal_id, mesas:[{id,capacidad}] }
  *        { accion:'crear', sucursal_id, nombre, telefono?, personas, fecha, hora, notas?, mesa_id? }   (personal: sin anticipación mínima)
  *        { accion:'estado', id, estado:'activa'|'cancelada'|'no_llego'|'sentada' }
@@ -15,7 +16,7 @@ import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../../au
 import { ejecutar } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto, enTransaccion } from '../../ordenes.js';
-import { CFG_BASE, aMs, ahora, cfgEfectiva, cfgSucursal, deMs, limpiarCfg, mesasLibres, reservasGlobal } from '../../reservas.js';
+import { CFG_BASE, aMs, ahora, cfgEfectiva, cfgSucursal, deMs, horasDisponibles, limpiarCfg, mesasLibres, reservasCliente, reservasGlobal } from '../../reservas.js';
 import type { CfgReservas } from '../../reservas.js';
 import type { Cx } from '../../ordenes.js';
 
@@ -25,7 +26,7 @@ const horaOk = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2
 const codigo = (): string => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = randomBytes(6); return [...b].map((x) => L[x % L.length]).join(''); };
 
 /** Crea la reservación asignando la mesa libre más justa (o la pedida por el personal). `personal` salta la anticipación mínima y la cuadrícula de horas. */
-export async function crearReserva(c: Cx, sucursal: number, cfg: CfgReservas, d: { nombre: string; telefono: string | null; personas: number; fecha: string; hora: string; notas: string | null; origen: 'qr' | 'personal'; mesaId?: number }): Promise<{ id: number; codigo: string; mesa: string; inicio: string }> {
+export async function crearReserva(c: Cx, sucursal: number, cfg: CfgReservas, d: { nombre: string; telefono: string | null; personas: number; fecha: string; hora: string; notas: string | null; origen: 'qr' | 'personal'; zonaId?: number; mesaId?: number }): Promise<{ id: number; codigo: string; mesa: string; inicio: string }> {
   const ini = aMs(`${d.fecha} ${d.hora}`);
   const inicio = deMs(ini), fin = deMs(ini + cfg.duracion_min * 60000);
   const n = aMs(await ahora(c));
@@ -36,7 +37,7 @@ export async function crearReserva(c: Cx, sucursal: number, cfg: CfgReservas, d:
   const r = await enTransaccion(c, async (t) => {
     // Se bloquean las mesas de la sucursal mientras se decide, para que dos reservaciones simultáneas no tomen la misma
     await t.filas('SELECT id FROM mesas WHERE negocio_id = ? AND sucursal_id = ? FOR UPDATE', [c.nid, sucursal]);
-    const libres = await mesasLibres({ ...c, ejecutar: t.ejecutar, filas: t.filas }, sucursal, d.personas, inicio, fin);
+    const libres = await mesasLibres({ ...c, ejecutar: t.ejecutar, filas: t.filas }, sucursal, d.personas, inicio, fin, 0, d.zonaId ?? 0);
     const elegida = d.mesaId ? libres.find((x) => x.mesa_id === d.mesaId) : libres[0];
     if (!elegida) throw fallo(d.mesaId ? 'Esa mesa no está libre en ese horario (o no alcanza para tantas personas).' : 'Ya no hay mesa libre para ese horario. Prueba con otra hora.', 409);
     const cod = codigo();
@@ -71,7 +72,8 @@ export async function rutasAdminReservas(app: FastifyInstance): Promise<void> {
         const hoy = String((await c.filas('SELECT CURDATE() AS f'))[0]?.['f']);
         const fecha = fechaOk(q['fecha']) ? q['fecha'] : hoy;
         const sucursales = [];
-        for (const s of visibles) sucursales.push({ ...s, activo: (await cfgSucursal(c, s.id)).activo });
+        for (const s of visibles) sucursales.push({ ...s, activo: (await cfgSucursal(c, s.id)).activo, mesas: Number((await c.filas('SELECT COUNT(*) AS n FROM mesas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1', [c.nid, s.id]))[0]?.['n'])});
+        const zonas = (await c.filas('SELECT id, nombre FROM zonas WHERE negocio_id = ? AND sucursal_id = ? ORDER BY orden, id', [c.nid, sid])).map((z) => ({ id: Number(z['id']), nombre: String(z['nombre']) }));
         const mesas = (await c.filas('SELECT m.id, m.nombre, m.capacidad, z.nombre AS zona FROM mesas m LEFT JOIN zonas z ON z.id = m.zona_id WHERE m.negocio_id = ? AND m.sucursal_id = ? AND m.activa = 1 ORDER BY m.orden, m.id', [c.nid, sid]))
           .map((m) => ({ id: Number(m['id']), nombre: String(m['nombre']), zona: m['zona'] === null ? null : String(m['zona']), capacidad: Number(m['capacidad']) }));
         const reservas = (await c.filas(
@@ -79,7 +81,7 @@ export async function rutasAdminReservas(app: FastifyInstance): Promise<void> {
              FROM reservas r LEFT JOIN mesas m ON m.id = r.mesa_id WHERE r.negocio_id = ? AND r.sucursal_id = ? AND DATE(r.inicio) = ? ORDER BY r.inicio, r.id`, [c.nid, sid, fecha]))
           .map((r) => ({ id: Number(r['id']), codigo: String(r['codigo']), nombre: String(r['nombre']), telefono: r['telefono'] === null ? '' : String(r['telefono']), personas: Number(r['personas']), notas: r['notas'] === null ? '' : String(r['notas']),
             estado: String(r['estado']), origen: String(r['origen']), mesa: String(r['mesa'] ?? ''), hora: String(r['hora']), hasta: String(r['hasta']) }));
-        return { ok: true, global: await reservasGlobal(c), puede_global: esDueno, sucursales, sucursal: sid, cfg: await cfgSucursal(c, sid), mesas, fecha, hoy, reservas };
+        return { ok: true, global: await reservasGlobal(c), cliente: await reservasCliente(c), puede_global: esDueno, sucursales, zonas, sucursal: sid, cfg: await cfgSucursal(c, sid), mesas, fecha, hoy, reservas };
       }
 
       exigirMetodo(req, 'POST');
@@ -88,13 +90,19 @@ export async function rutasAdminReservas(app: FastifyInstance): Promise<void> {
 
       if (accion === 'global') {
         if (!esDueno) throw new ErrorHttp(403, 'sin_permiso', 'Solo el dueño puede encender o apagar las reservaciones de toda la empresa.');
-        await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, 'reservas_cfg', JSON.stringify({ activo: d['activo'] === true })]);
+        await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, 'reservas_cfg', JSON.stringify({ activo: d['activo'] === true, cliente: d['cliente'] === undefined ? await reservasCliente(c) : d['cliente'] === true })]);
         return { ok: true };
       }
       if (accion === 'config') {
         const sid = sucursalDe(d['sucursal_id']);
         const cfg = limpiarCfg((d['cfg'] && typeof d['cfg'] === 'object' ? d['cfg'] : {}) as Record<string, unknown>);
         if (cfg.hora_ini > cfg.hora_fin) throw fallo('La hora de la última reservación no puede ser antes de la primera.');
+        await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, `reservas_cfg@${sid}`, JSON.stringify(cfg)]);
+        return { ok: true };
+      }
+      if (accion === 'activar_suc') {
+        const sid = sucursalDe(d['sucursal_id']);
+        const cfg = { ...(await cfgSucursal(c, sid)), activo: d['activo'] === true };
         await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, `reservas_cfg@${sid}`, JSON.stringify(cfg)]);
         return { ok: true };
       }
@@ -119,7 +127,7 @@ export async function rutasAdminReservas(app: FastifyInstance): Promise<void> {
         if (!(personas >= 1 && personas <= 60)) throw fallo('Indica cuántas personas son.');
         if (!fechaOk(d['fecha']) || !horaOk(d['hora'])) throw fallo('Elige la fecha y la hora.');
         const notas = [...String(d['notas'] ?? '').trim()].slice(0, 255).join('') || null;
-        const r = await crearReserva(c, sid, cfg, { nombre, telefono: tel, personas, fecha: d['fecha'], hora: d['hora'], notas, origen: 'personal', mesaId: Math.trunc(Number(d['mesa_id'])) || undefined });
+        const r = await crearReserva(c, sid, cfg, { nombre, telefono: tel, personas, fecha: d['fecha'], hora: d['hora'], notas, origen: 'personal', zonaId: Math.trunc(Number(d['zona_id'])) || undefined, mesaId: Math.trunc(Number(d['mesa_id'])) || undefined });
         return { ok: true, ...r };
       }
       if (accion === 'estado') {
@@ -153,12 +161,19 @@ export async function rutasReservasPersonal(app: FastifyInstance): Promise<void>
         const q = req.query as Record<string, unknown>;
         const hoy = String((await c.filas('SELECT CURDATE() AS f'))[0]?.['f']);
         const fecha = fechaOk(q['fecha']) ? q['fecha'] : hoy;
+        if (q['horas'] !== undefined) {
+          const personas = Math.trunc(Number(q['personas']));
+          if (!fechaOk(q['fecha']) || !(personas >= 1 && personas <= 60)) throw fallo('Elige la fecha y cuántas personas son.');
+          const zona = Math.trunc(Number(q['zona'])) || 0;
+          return { ok: true, horas: await horasDisponibles(c, c.sid, { ...cfg, anticipacion_min: 0, dias_max: 365 }, q['fecha'], personas, cfg.modo === 'zona' ? zona : 0) };
+        }
+        const zonas = (await c.filas('SELECT id, nombre FROM zonas WHERE negocio_id = ? AND sucursal_id = ? ORDER BY orden, id', [c.nid, c.sid])).map((z) => ({ id: Number(z['id']), nombre: String(z['nombre']) }));
         const mesas = (await c.filas('SELECT id, nombre, capacidad FROM mesas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid])).map((m) => ({ id: Number(m['id']), nombre: String(m['nombre']), capacidad: Number(m['capacidad']) }));
         const reservas = (await c.filas(
           `SELECT r.id, r.nombre, r.telefono, r.personas, r.notas, r.estado, m.nombre AS mesa, DATE_FORMAT(r.inicio, '%H:%i') AS hora
              FROM reservas r LEFT JOIN mesas m ON m.id = r.mesa_id WHERE r.negocio_id = ? AND r.sucursal_id = ? AND DATE(r.inicio) = ? ORDER BY r.inicio, r.id`, [c.nid, c.sid, fecha]))
           .map((r) => ({ id: Number(r['id']), nombre: String(r['nombre']), telefono: r['telefono'] === null ? '' : String(r['telefono']), personas: Number(r['personas']), notas: r['notas'] === null ? '' : String(r['notas']), estado: String(r['estado']), mesa: String(r['mesa'] ?? ''), hora: String(r['hora']) }));
-        return { ok: true, activo: true, fecha, hoy, mesas, reservas };
+        return { ok: true, activo: true, fecha, hoy, modo: cfg.modo, personas_max: cfg.personas_max, duracion_min: cfg.duracion_min, zonas, mesas, reservas };
       }
       exigirMetodo(req, 'POST');
       if (!cfg) throw new ErrorHttp(403, 'reservas_desactivadas', 'Esta sucursal no recibe reservaciones.');
@@ -180,7 +195,7 @@ export async function rutasReservasPersonal(app: FastifyInstance): Promise<void>
       if (!(personas >= 1 && personas <= 60)) throw fallo('Indica cuántas personas son.');
       if (!fechaOk(d['fecha']) || !horaOk(d['hora'])) throw fallo('Elige la fecha y la hora.');
       const notas = [...String(d['notas'] ?? '').trim()].slice(0, 255).join('') || null;
-      const r = await crearReserva(c, c.sid, cfg, { nombre, telefono: tel, personas, fecha: d['fecha'], hora: d['hora'], notas, origen: 'personal', mesaId: Math.trunc(Number(d['mesa_id'])) || undefined });
+      const r = await crearReserva(c, c.sid, cfg, { nombre, telefono: tel, personas, fecha: d['fecha'], hora: d['hora'], notas, origen: 'personal', zonaId: cfg.modo === 'zona' ? Math.trunc(Number(d['zona_id'])) || undefined : undefined, mesaId: cfg.modo === 'mesa' ? Math.trunc(Number(d['mesa_id'])) || undefined : undefined });
       return { ok: true, ...r };
     },
   });

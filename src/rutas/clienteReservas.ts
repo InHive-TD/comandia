@@ -12,7 +12,7 @@ import { cuerpoJson, exigirMetodo, fijarSucursalPublica } from '../auth.js';
 import { ejecutar } from '../db.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import { contexto } from '../ordenes.js';
-import { cfgEfectiva, horasDisponibles } from '../reservas.js';
+import { cfgEfectiva, horasDisponibles, reservasCliente } from '../reservas.js';
 import { crearReserva } from './admin/reservas.js';
 
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
@@ -33,7 +33,7 @@ export async function rutasClienteReservas(app: FastifyInstance): Promise<void> 
     handler: async (req: FastifyRequest) => {
       await fijarSucursalPublica(req);
       const c = contexto(req);
-      const cfg = await cfgEfectiva(c, c.sid);
+      const cfg = (await reservasCliente(c)) ? await cfgEfectiva(c, c.sid) : null;   // beta: el cliente solo reserva si el dueño lo encendió en Ajustes → Cliente
       const q = req.query as Record<string, unknown>;
       const ip = sha(`${req.ip}|reserva`).slice(0, 40);
       const intentos = async (): Promise<number> => Number((await c.filas("SELECT COUNT(*) AS n FROM intentos_login WHERE negocio_id = ? AND usuario = 'reserva' AND ip = ? AND creado_en > (NOW() - INTERVAL 10 MINUTE)", [c.nid, ip]))[0]?.['n']);

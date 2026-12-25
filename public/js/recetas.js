@@ -863,7 +863,6 @@ const MODS = {
   parrillas: { url: 'admin/parrillas.php', leer: (d) => ({ on: !!d.activo, puede: true }), poner: (v) => ({ accion: 'activo', activo: v }), ocultar: ['btn-parrillas'] },
   pendiente: { url: 'admin/cocina/pantallas.php', leer: (d) => ({ on: !!d.pendiente, puede: !!d.puede }), poner: (v) => ({ pendiente: v }), ocultar: [] },
   entregadas: { url: 'admin/cocina/pantallas.php', leer: (d) => ({ on: !!d.entregadas, puede: !!d.puede }), poner: (v) => ({ entregadas: v }), ocultar: [] },
-  reservas: { url: 'admin/reservas.php', leer: (d) => ({ on: !!d.global, puede: !!d.puede_global }), poner: (v) => ({ accion: 'global', activo: v }), ocultar: ['btn-reservas'] },
   plano: { url: 'admin/plano.php', leer: (d) => ({ on: !!d.general_activo, puede: !!d.puede_general, sid: d.sucursal }), poner: (v, m) => ({ accion: 'activar', ambito: 'general', sucursal_id: m.sid, activo: v }), ocultar: ['btn-plano'] },
 };
 const modEst = {};
@@ -900,7 +899,7 @@ function modPintar(pares) {
   }
 }
 const OA = [['oa-combos', 'combos'], ['oa-promo', 'promos'], ['oa-cupon', 'cupones']];
-const SA = [['sa-reserv', 'reservas'], ['sa-plano', 'plano']];
+const SA = [['sa-plano', 'plano']];
 PAG['dlg-ofertas-ajustes'] = { sucio: () => modSucio(OA), guardar: () => modGuardar(OA, 'oa-error') };
 PAG['dlg-suc-ajustes'] = { sucio: () => modSucio(SA), guardar: () => modGuardar(SA, 'sa-error') };
 for (const [btn, dlg, pares] of [['btn-ofertas-ajustes', 'dlg-ofertas-ajustes', OA], ['btn-suc-ajustes', 'dlg-suc-ajustes', SA]]) {

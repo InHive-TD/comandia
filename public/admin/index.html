@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251723">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612251723">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251743">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612251743">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../api/tema.php">
@@ -156,7 +156,6 @@
           <div class="menu-desp-items">
             <button id="btn-sucursales" data-titulo="Sucursales y mesas" class="btn nav-ico i-sucursales" type="button">Sucursales<span class="info-i" title="Tus sucursales, sus mesas, horarios y datos. Con varias sucursales el cliente elige a cuál pide.">ⓘ</span></button>
             <button id="btn-plano" data-titulo="Plano de mesas" class="btn nav-ico i-plano plano-fuera" type="button">Plano de mesas<span class="info-i" title="Dibujo de tu salón con las mesas ubicadas, para elegirlas con un toque al tomar pedidos.">ⓘ</span></button>
-            <button id="btn-reservas" data-titulo="Reservaciones de mesa" class="btn nav-ico i-reserva" type="button">Reservaciones<span class="info-i" title="Reservaciones de mesa: horarios, capacidad y las reservas del día.">ⓘ</span></button>
             <button id="btn-suc-ajustes" data-titulo="Sucursales y mesas · Ajustes" class="btn nav-ico i-sucursales" type="button">Ajustes<span class="info-i" title="Enciende o apaga Reservaciones y Plano de mesas. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
           </div>
         </div>
@@ -661,18 +660,6 @@
       <div class="ex-botones"><button id="cu-nuevo" class="btn" type="button">＋ Nuevo cupón</button></div>
       <p id="cu-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="cu-cerrar" class="btn" type="button">Cerrar</button></div>
-    </div>
-  </dialog>
-
-  <dialog id="dlg-reservas" class="dlg-ancho pagina">
-    <div class="formulario dialogo">
-      <h2>Reservaciones de mesa</h2>
-      <p class="ayuda">Los clientes (y tu personal) agendan una mesa por día, hora y número de personas; el sistema asigna una mesa libre con capacidad suficiente y la deja bloqueada en su horario. Solo aplica a sucursales que tienen mesas.</p>
-      <label class="switch"><input id="rs-global" type="checkbox"><span class="slider"></span><span>🪑 Reservaciones activadas <span class="tip" tabindex="0" data-tip="Interruptor general de la empresa. Apagado, ninguna sucursal recibe reservaciones. Encendido, cada sucursal las activa por separado abajo.">i</span></span></label>
-      <label id="rs-suc-fila" class="promo-campo"><span class="fa-et">Sucursal</span><select id="rs-sucursal"></select></label>
-      <div id="rs-cuerpo"></div>
-      <p id="rs-error" class="msg-error" role="alert"></p>
-      <div class="acciones-dialogo"><button id="rs-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1356,6 +1343,47 @@
           <label class="switch sec-switch"><input id="te-activo" type="checkbox" aria-label="Pantalla Entregadas"><span class="slider"></span></label></div>
         <div class="sec-cuerpo"><div id="te-bloques" class="ia-cocina-cuerpo" hidden></div><p id="te-error" class="msg-error" role="alert"></p></div>
       </section>
+      <section class="sec" id="rv-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Reservaciones <span class="tip" tabindex="0" data-tip="Apagado, ninguna sucursal recibe reservaciones. Encendido, elige abajo en qué sucursales. Solo aplica a sucursales que tienen mesas. Quien toma pedidos las crea y las ve desde el botón Reservaciones de Tomar pedido.">i</span></h3><p class="sec-sub">Agenda mesas por día, hora y número de personas.</p></div>
+          <label class="switch sec-switch"><input id="rv-global" type="checkbox" aria-label="Reservaciones"><span class="slider"></span></label></div>
+        <div id="rv-cuerpo-g" class="sec-cuerpo">
+          <div id="rv-ambitos"></div>
+          <p id="rv-nota" class="ia-pista" hidden></p>
+        </div>
+      </section>
+      <section class="sec" id="rv-reglas-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Cómo se reserva <span class="tip" tabindex="0" data-tip="Qué elige quien reserva. El sistema asigna una mesa libre con lugar suficiente y la deja apartada en su horario.">i</span></h3><p class="sec-sub">Reglas de la sucursal elegida.</p></div>
+          <label id="rv-suc-fila" class="rv-suc" hidden><span class="ia-pista">Reglas de</span> <select id="rv-sucursal" aria-label="Sucursal"></select></label></div>
+        <div class="sec-cuerpo">
+          <div class="ja-seg" id="rv-modo-seg" role="group" aria-label="Cómo se reserva"><button type="button" data-v="zona">Capacidad y zona</button><button type="button" data-v="capacidad">Solo capacidad</button><button type="button" data-v="mesa">Mesa específica</button></div>
+          <p id="rv-modo-frase" class="ia-pista"></p>
+          <div class="rv-rejilla">
+            <label class="rv-campo"><span class="fa-et">Máx. personas por reservación <span class="tip" tabindex="0" data-tip="Más personas que esto: se debe llamar o hablar con la sucursal.">i</span></span><input id="rv-pmax" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
+            <label class="rv-campo"><span class="fa-et">Duración de la reservación <span class="tip" tabindex="0" data-tip="Cuánto tiempo se guarda la mesa por reservación.">i</span></span><span class="rv-min"><input id="rv-dur" type="number" min="30" max="360" step="5" inputmode="numeric"><small>min</small></span></label>
+          </div>
+        </div>
+      </section>
+      <section class="sec" id="rv-hor-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Horario y anticipación</h3><p class="sec-sub">Cuándo se puede reservar.</p></div></div>
+        <div class="sec-cuerpo">
+          <div class="rv-rejilla">
+            <label class="rv-campo"><span class="fa-et">Primera hora</span><input id="rv-hi" type="time"></label>
+            <label class="rv-campo"><span class="fa-et">Última hora <span class="tip" tabindex="0" data-tip="Última hora de llegada que se ofrece (no la hora de cierre).">i</span></span><input id="rv-hf" type="time"></label>
+            <div class="rv-campo"><span class="fa-et">Horarios cada (min)</span><div class="ja-seg" id="rv-int-seg" role="group" aria-label="Horarios cada"><button type="button" data-v="15">15</button><button type="button" data-v="30">30</button><button type="button" data-v="60">60</button></div></div>
+          </div>
+          <div class="rv-rejilla">
+            <label class="rv-campo"><span class="fa-et">Reservar con al menos <span class="tip" tabindex="0" data-tip="Con cuánta anticipación mínima puede reservar un cliente (60 = hasta una hora antes). El personal no tiene este límite.">i</span></span><span class="rv-min"><input id="rv-antic" type="number" min="0" max="10080" step="5" inputmode="numeric"><small>min de anticipación</small></span></label>
+            <label class="rv-campo"><span class="fa-et">Se puede reservar hasta <span class="tip" tabindex="0" data-tip="Hasta cuántos días adelante se puede reservar.">i</span></span><span class="rv-min"><input id="rv-dias" type="number" min="1" max="365" step="1" inputmode="numeric"><small>días adelante</small></span></label>
+          </div>
+          <details class="desplegable rv-av"><summary><span class="desp-titulo">Avanzado</span><span class="desp-resumen ayuda">Bloqueo previo y capacidad de las mesas</span></summary>
+            <div class="desp-cuerpo">
+              <label class="rv-campo"><span class="fa-et">Bloquear la mesa antes <span class="tip" tabindex="0" data-tip="Desde cuántos minutos antes de la hora la mesa aparece 🔒 reservada y no se asigna a otro pedido.">i</span></span><span class="rv-min"><input id="rv-antes" type="number" min="0" max="240" step="5" inputmode="numeric"><small>min</small></span></label>
+              <details class="desplegable"><summary><span class="desp-titulo">Capacidad de las mesas</span><span class="desp-resumen ayuda">Personas que caben en cada una</span></summary><div class="desp-cuerpo"><div id="rv-caps" class="rs-caps"></div></div></details>
+            </div>
+          </details>
+          <p id="rv-error" class="msg-error" role="alert"></p>
+        </div>
+      </section>
       <div class="acciones-dialogo"><button id="tp-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
@@ -1384,10 +1412,6 @@
   </dialog>
   <dialog id="dlg-suc-ajustes" class="pagina">
     <div class="formulario dialogo">
-      <section class="sec" id="sa-reserv-sec">
-        <div class="sec-cab"><div class="sec-tit"><h3>Reservaciones <span class="tip" tabindex="0" data-tip="Interruptor general. Cada sucursal decide después si recibe reservaciones.">i</span></h3><p class="sec-sub">Permite apartar mesas con anticipación.</p></div>
-          <label class="switch sec-switch"><input id="sa-reserv" type="checkbox" aria-label="Reservaciones"><span class="slider"></span></label></div>
-      </section>
       <section class="sec" id="sa-plano-sec">
         <div class="sec-cab"><div class="sec-tit"><h3>Plano de mesas <span class="tip" tabindex="0" data-tip="Apagado, se elige la mesa con la lista de siempre y desaparece la pantalla del plano.">i</span></h3><p class="sec-sub">Elegir y administrar mesas en un plano visual.</p></div>
           <label class="switch sec-switch"><input id="sa-plano" type="checkbox" aria-label="Plano de mesas"><span class="slider"></span></label></div>
@@ -1604,6 +1628,10 @@
           <p id="uc-error" class="msg-error" role="alert"></p>
         </div>
       </section>
+      <section class="sec" id="rv-cli-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Reservaciones por el cliente <span class="chip rv-beta">Beta</span> <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, el cliente ve el botón Reservar mesa en su pantalla y agenda por su cuenta, con las reglas de Tomar pedido → Reservaciones. Requiere tener las reservaciones activadas ahí.">i</span></h3><p class="sec-sub">Que el cliente agende su propia mesa desde su celular.</p></div>
+          <label class="switch sec-switch"><input id="rv-cliente" type="checkbox" aria-label="Reservaciones por el cliente"><span class="slider"></span></label></div>
+      </section>
       <section class="sec">
         <div class="sec-cab"><div class="sec-tit"><h3>Pago <span class="tip" tabindex="0" data-tip="Datos de la cuenta para que el cliente pague por transferencia.">i</span></h3><p class="sec-sub">Datos para cobrar por transferencia.</p></div>
           <button id="ct-ir-pago" class="btn chico" type="button">Configurar…</button></div>
@@ -1615,22 +1643,23 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251723"></script>
+  <script src="../js/comun.js?v=202612251743"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/tablero.js?v=202612251723"></script>
+  <script src="../js/tablero.js?v=202612251743"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251723"></script>
-  <script src="../js/ticketsVista.js?v=202612251723"></script>
+  <script src="../js/admin.js?v=202612251743"></script>
+  <script src="../js/ticketsVista.js?v=202612251743"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612251723"></script>
-  <script src="../js/recetas.js?v=202612251723"></script>
+  <script src="../js/jornada.js?v=202612251743"></script>
+  <script src="../js/recetas.js?v=202612251743"></script>
+  <script src="../js/reservas.js?v=202612251743"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612251723"></script>
+  <script src="../js/centro.js?v=202612251743"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>
