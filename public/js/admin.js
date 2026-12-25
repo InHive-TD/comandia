@@ -1517,22 +1517,29 @@ $('btn-usuarios').addEventListener('click', async () => {
 $('us-cerrar').addEventListener('click', () => dlgUsuarios.close());
 $('form-nuevo-usuario').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const correo = $('us-correo').value.trim();
+  const correo = usAcceso === 'correo' ? $('us-correo').value.trim() : '';
   const comun = { nombre: $('us-nombre').value.trim(), rol: $('us-rol').value, sucursal_id: Number($('us-sucursal').value), ...(extraNuevo ? { sucursales_extra: extraNuevo.valor() } : {}), ...(permisosNuevo ? { permisos: permisosNuevo.valor() } : {}) };
   const boton = $('us-enviar'); boton.disabled = true;
   const ok = correo
     ? await accionUsuario({ accion: 'invitar', correo, ...comun }, 'Invitación enviada a ' + correo)
     : await accionUsuario({ accion: 'crear', usuario: $('us-usuario').value.trim(), password: $('us-password').value, ...comun }, 'Usuario creado');
   boton.disabled = false;
-  if (ok) { for (const id of ['us-nombre', 'us-correo', 'us-usuario', 'us-password']) $(id).value = ''; sincronizarCorreoUsuario(); usVista('lista'); }
+  if (ok) { for (const id of ['us-nombre', 'us-correo', 'us-usuario', 'us-password']) $(id).value = ''; usAcceso = 'correo'; sincronizarCorreoUsuario(); usVista('lista'); }
 });
+let usAcceso = 'correo';   // 'correo' (invitación, lo más seguro) | 'clave' (usuario y contraseña: solo Cocina, para tablets compartidas)
 function sincronizarCorreoUsuario() {
-  const conCorreo = $('us-correo').value.trim() !== '';
-  $('us-fila-usuario').hidden = conCorreo; $('us-fila-password').hidden = conCorreo;
-  $('us-usuario').required = !conCorreo; $('us-password').required = !conCorreo;
+  const permiteClave = $('us-rol').value === 'taquero';
+  if (!permiteClave) usAcceso = 'correo';
+  const conCorreo = usAcceso === 'correo';
+  $('us-acceso').hidden = !permiteClave;
+  $('us-acc-correo').classList.toggle('on', conCorreo); $('us-acc-clave').classList.toggle('on', !conCorreo);
+  $('us-fila-correo').hidden = !conCorreo; $('us-fila-usuario').hidden = conCorreo; $('us-fila-password').hidden = conCorreo;
+  $('us-correo').required = conCorreo; $('us-usuario').required = !conCorreo; $('us-password').required = !conCorreo;
   $('us-enviar').textContent = conCorreo ? '✉ Enviar invitación' : 'Crear usuario';
 }
-$('us-correo').addEventListener('input', sincronizarCorreoUsuario);
+$('us-acc-correo').addEventListener('click', () => { usAcceso = 'correo'; sincronizarCorreoUsuario(); });
+$('us-acc-clave').addEventListener('click', () => { usAcceso = 'clave'; sincronizarCorreoUsuario(); });
+$('us-rol').addEventListener('change', sincronizarCorreoUsuario);
 sincronizarCorreoUsuario();
 
 /* ------------------------------------------------------------------ */
