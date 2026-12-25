@@ -1415,12 +1415,14 @@ function renglonUsuario(u, r) {
     });
   }
   const editar = el('button', 'btn chico', '✎ Editar');
-  editar.type = 'button';
+  editar.type = 'button'; editar.title = 'Editar persona';
   editar.addEventListener('click', () => abrirEditarUsuario(u));
   const actividad = el('button', 'btn chico', '📋 Actividad');
   actividad.type = 'button'; actividad.hidden = $('btn-bitacora').hidden;
   actividad.addEventListener('click', () => verActividadDe(u));
-  fila.append(quien, chips, ...(desbloquear ? [desbloquear] : []), actividad, editar);
+  const acc = el('div', 'us-acc');
+  acc.append(...(desbloquear ? [desbloquear] : []), actividad, editar);
+  fila.append(quien, chips, acc);
   return fila;
 }
 

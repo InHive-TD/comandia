@@ -551,13 +551,15 @@ fieldset.extras-campo { border: 1px solid #d9c690; border-radius: 10px; padding:
 .us-renglon.inactivo { opacity: .6; }
 .us-quien { display: flex; flex-direction: column; min-width: 0; }
 .us-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.us-acc { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.us-acc .btn { width: auto; }
 .chip.activo { background: #e3f3e3; color: #256b2a; }
 .chip.rol-gerente { background: var(--color-vino); color: #fff; }
 .us-nuevo-det { margin-top: 12px; }
 .us-nuevo-det > summary { display: inline-flex; align-items: center; cursor: pointer; list-style: none; }
 .us-nuevo-det > summary::-webkit-details-marker { display: none; }
 .ue-activo { display: flex; align-items: center; gap: 8px; }
-@media (max-width: 640px) { .us-renglon { grid-template-columns: 1fr auto; } .us-chips { grid-column: 1 / -1; order: 3; } }
+@media (max-width: 640px) { .us-renglon { grid-template-columns: 1fr auto; } .us-chips { grid-column: 1 / -1; order: 3; } .us-acc { grid-column: 1 / -1; order: 4; justify-content: flex-start; } }
 
 /* Las secciones son páginas: no hay botón de cerrar. Las acciones (Guardar, Cancelar…) quedan en una barra pegada abajo. */
 dialog.pagina .acciones-dialogo [id$="-cerrar"] { display: none; }
