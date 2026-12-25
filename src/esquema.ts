@@ -990,6 +990,7 @@ async function actualizarV2(): Promise<void> {
     ancla DATE NULL,
     PRIMARY KEY (negocio_id, sucursal_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await asegurarColumna('inv_jornada_cfg', 'dias_semana', "VARCHAR(13) NOT NULL DEFAULT ''");   // días de conteo (0-6, separados por coma); vacío = el de dia_semana
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_jornadas (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

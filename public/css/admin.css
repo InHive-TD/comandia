@@ -2629,3 +2629,17 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
   .ca-cols { grid-template-columns: minmax(0, 1fr); }
   .ca-rail { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; }
 }
+
+/* Apertura y cierre · Ajustes */
+.ja-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--color-borde); border-radius: 10px; overflow: hidden; margin-top: 4px; }
+.ja-seg button { border: 0; background: #fff; padding: 7px 14px; font: inherit; cursor: pointer; }
+.ja-seg button + button { border-left: 1px solid var(--color-borde); }
+.ja-seg button.on { background: #f3e3d6; color: var(--color-vino); font-weight: 700; }
+.ja-dias { display: flex; flex-wrap: wrap; gap: 6px; }
+.ja-dias button { width: 40px; height: 36px; border: 1px solid var(--color-borde); border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+.ja-dias button.on { background: #f3e3d6; border-color: var(--color-vino); color: var(--color-vino); font-weight: 700; }
+.ja-aviso { margin: 0; padding: 7px 12px; border-radius: 8px; background: #fff4d6; color: #7a5200; font-size: .85rem; }
+.ja-resumen { margin: 12px 0 0; padding: 9px 14px; border-radius: 10px; background: #e8f0fb; color: #1d4a85; }
+.ja-resumen:empty { display: none; }
+#ja-campos.ja-apagado, .sec.ja-apagado { opacity: .45; pointer-events: none; }
+#ja-sucs .as-fila.bloqueada { opacity: .6; }

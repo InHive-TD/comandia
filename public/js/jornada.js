@@ -123,49 +123,144 @@ $('btn-jornada').addEventListener('click', async () => { abrirPagina(dlgJr, 'btn
 $('jr-cerrar').addEventListener('click', () => dlgJr.close());
 
 /* ------------------------------------------------------------------ Ajustes (un solo «Guardar» fijo) */
-const ja = { d: null, base: '', sid: null };
-const jaSnap = () => JSON.stringify({ a: $('ja-activo').checked, f: $('ja-frecuencia').value, n: $('ja-n').value, d: $('ja-dia').value, r: $('ja-rot').checked, c: [...document.querySelectorAll('#ja-criticos input[data-id]')].filter((x) => x.checked).map((x) => x.dataset.id).sort() });
-function jaVisibles() {
-  const f = $('ja-frecuencia').value;
-  $('ja-n-fila').hidden = f !== 'cada_n'; $('ja-dia-fila').hidden = f !== 'semanal'; $('ja-rot-fila').hidden = f === 'semanal';
-  $('ja-campos').style.opacity = $('ja-activo').checked ? '' : '.5';
+// La configuración es por sucursal, pero se puede aplicar a varias a la vez: la cascada «Aplica a» decide dónde se guarda lo que se ve.
+const ja = { d: null, base: '', baseForm: '', sid: null, marcadas: new Set(), sucs: [], abierto: true };
+const JA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const JA_PLURAL = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+const JA_ORDEN = [1, 2, 3, 4, 5, 6, 0];                     // la semana empieza en lunes
+const jaDias = new Set();
+let jaFrec = 'diaria';
+const jaOrdenados = (set) => JA_ORDEN.filter((d) => set.has(d));
+const jaLista = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]);
+const jaCriticos = () => [...document.querySelectorAll('#ja-criticos input[data-id]')].filter((x) => x.checked).map((x) => x.dataset.id).sort();
+const jaForm = () => JSON.stringify({ a: $('ja-activo').checked, f: jaFrec, n: $('ja-n').value, d: [...jaDias].sort(), r: $('ja-rot').checked, c: jaCriticos() });
+const jaSnap = () => jaForm() + '|' + [...ja.marcadas].sort().join(',');
+const jaTextoCfg = (c) => (!c ? '' : !c.activo ? 'Apagado' : c.frecuencia === 'diaria' ? 'Todos los días' : c.frecuencia === 'cada_n' ? `Cada ${c.cada_n} días` : jaOrdenados(new Set(c.dias)).map((d) => JA_CORTO[d]).join(', '));
+const jaFirma = (c) => JSON.stringify([c.activo, c.frecuencia, c.cada_n, c.frecuencia === 'semanal' ? c.dias : null, c.rotativo]);
+
+function jaResumen() {
+  const nombres = ja.sucs.filter((x) => ja.marcadas.has(x.id)).map((x) => x.nombre);
+  const n = jaCriticos().length, plural = nombres.length > 1;
+  let t;
+  if (!nombres.length) t = 'Marca al menos una sucursal.';
+  else if (!$('ja-activo').checked) t = `${jaLista(nombres)} ${plural ? 'no piden' : 'no pide'} conteo de inventario.`;
+  else if (jaFrec === 'semanal' && !jaDias.size) t = 'Marca al menos un día de la semana.';
+  else {
+    const rot = $('ja-rot').checked;
+    const cuando = jaFrec === 'diaria' ? 'todos los días' : jaFrec === 'cada_n' ? `cada ${$('ja-n').value || 2} días` : 'los ' + jaLista(jaOrdenados(jaDias).map((d) => JA_PLURAL[d]));
+    let que;
+    if (jaFrec === 'semanal' && jaDias.size === 1) que = 'se cuenta todo ese día.';
+    else if (jaFrec === 'semanal') que = !rot ? 'se cuenta todo cada vez.' : n ? `siempre los ${n} críticos y el resto se reparte entre esos días.` : 'los insumos se reparten entre esos días.';
+    else que = rot ? (n ? `siempre los ${n} críticos y el resto se reparte durante la semana.` : 'los insumos se reparten durante la semana.') : (n ? `solo los ${n} críticos.` : 'no hay insumos por contar: marca críticos o activa la rotación.');
+    t = `${jaLista(nombres)} cuenta${plural ? 'n' : ''} el inventario ${cuando}: ${que}`;
+  }
+  $('ja-resumen').textContent = t;
 }
-async function jaCargar() {
+function jaVisibles() {
+  const on = $('ja-activo').checked;
+  $('ja-campos').classList.toggle('ja-apagado', !on);
+  $('ja-criticos').closest('.sec').classList.toggle('ja-apagado', !on);
+  for (const b of $('ja-frec').querySelectorAll('button')) b.classList.toggle('on', b.dataset.f === jaFrec);
+  $('ja-dias-fila').hidden = jaFrec !== 'semanal';
+  for (const b of $('ja-dias-fila').querySelectorAll('button')) { const sel = jaDias.has(Number(b.dataset.d)); b.classList.toggle('on', sel); b.setAttribute('aria-pressed', String(sel)); }
+  $('ja-n-fila').hidden = jaFrec !== 'cada_n';
+  $('ja-rot-fila').hidden = jaFrec === 'semanal' && jaDias.size <= 1;
+  $('ja-rot-txt').textContent = jaFrec === 'semanal' ? 'Rotar el resto de los insumos entre esos días' : 'Rotar el resto de los insumos durante la semana';
+  const firmas = new Set(ja.sucs.filter((x) => ja.marcadas.has(x.id) && x.cfg).map((x) => jaFirma(x.cfg)));
+  $('ja-mixto').hidden = firmas.size < 2;
+  jaResumen();
+}
+function jaPoner(c) {
+  $('ja-activo').checked = c.activo; jaFrec = c.frecuencia; $('ja-n').value = c.cada_n; $('ja-rot').checked = c.rotativo;
+  jaDias.clear(); for (const d of c.dias && c.dias.length ? c.dias : [c.dia_semana]) jaDias.add(Number(d));
+}
+
+/** Cascada «Toda la empresa» → sucursales, cada una con su estado actual; las que no se pueden cambiar salen bloqueadas. */
+function jaPintarSucs() {
+  const cont = $('ja-sucs'); cont.replaceChildren();
+  $('ja-aplica-sec').hidden = ja.sucs.length < 2;
+  if (ja.sucs.length < 2) return;
+  const nodo = el('div', 'as-arbol');
+  const libres = ja.sucs.filter((x) => x.editable);
+  const mk = (grupo) => { const x = document.createElement('input'); x.type = 'checkbox'; if (grupo) x.dataset.grupo = '1'; return x; };
+  const cbRaiz = mk(true); cbRaiz.disabled = libres.length < ja.sucs.length;
+  if (cbRaiz.disabled) cbRaiz.title = 'Solo el dueño puede aplicar a todas las sucursales.';
+  const fl = el('span', 'as-flecha', ja.abierto ? '▾' : '▸'); fl.setAttribute('role', 'button');
+  const chip = el('span', 'as-chip');
+  const raiz = el('div', 'as-fila as-raiz'); raiz.append(fl, cbRaiz, el('span', 'as-nom', 'Toda la empresa'), chip);
+  const cuerpo = el('div', 'as-cuerpo'); cuerpo.hidden = !ja.abierto;
+  const cajas = new Map();
+  for (const x of ja.sucs) {
+    const c = mk(false); c.checked = ja.marcadas.has(x.id); c.disabled = !x.editable; cajas.set(x.id, c);
+    const f = el('div', 'as-fila as-h' + (x.editable ? '' : ' bloqueada'));
+    f.append(el('span', 'as-flecha', ''), c, el('span', 'as-nom', x.nombre));
+    const e = el('span', 'as-chip' + (x.cfg && x.cfg.activo ? ' on' : ''), x.editable ? jaTextoCfg(x.cfg) : '🔒');
+    if (!x.editable) f.title = 'Solo el dueño o quien administra esa sucursal puede cambiarla.';
+    f.append(e); cuerpo.append(f);
+    c.addEventListener('change', () => { if (c.checked) ja.marcadas.add(x.id); else ja.marcadas.delete(x.id); sync(); jaMarcasCambio(); });
+  }
+  const sync = () => {
+    const n = ja.marcadas.size, todas = n === ja.sucs.length;
+    cbRaiz.checked = todas; cbRaiz.indeterminate = !todas && n > 0;
+    chip.textContent = todas ? 'Todas' : n ? `${n} de ${ja.sucs.length}` : 'Ninguna'; chip.className = 'as-chip' + (n ? ' on' : '');
+  };
+  cbRaiz.addEventListener('change', () => { for (const x of libres) { if (cbRaiz.checked) ja.marcadas.add(x.id); else ja.marcadas.delete(x.id); cajas.get(x.id).checked = cbRaiz.checked; } sync(); jaMarcasCambio(); });
+  raiz.addEventListener('click', (ev) => { if (ev.target === cbRaiz) return; ja.abierto = cuerpo.hidden; cuerpo.hidden = !ja.abierto; fl.textContent = ja.abierto ? '▾' : '▸'; });
+  nodo.append(raiz, cuerpo); cont.append(nodo); sync();
+}
+
+/** Al cambiar las sucursales marcadas: si aún no se ha editado nada, se muestran los ajustes de la primera marcada. */
+async function jaMarcasCambio() {
+  const primera = ja.sucs.find((x) => ja.marcadas.has(x.id));
+  if (primera && primera.id !== ja.sid && jaForm() === ja.baseForm) { await jaCargar(primera.id); return; }
+  jaVisibles(); acActualizar();
+}
+
+/** Lee la configuración de una sucursal (la primera de la empresa si no se indica) y la muestra; `conservar` mantiene las marcas. */
+async function jaCargar(sid, conservar = true) {
   $('ja-error').textContent = '';
-  jr.sucursales = jr.sucursales || null;
-  const sid = await jrSucursales($('ja-sucursal'), $('ja-suc-fila'));
-  ja.sid = sid;
   try {
-    ja.d = await pedir(API + 'admin/jornada/ajustes.php' + jrQuery(sid));
-    const c = ja.d.cfg;
-    $('ja-activo').checked = c.activo; $('ja-frecuencia').value = c.frecuencia; $('ja-n').value = c.cada_n; $('ja-dia').value = c.dia_semana; $('ja-rot').checked = c.rotativo;
+    if (!sid && !jr.sucursales) { try { jr.sucursales = (await pedir(API + 'admin/sucursales.php')).sucursales.filter((x) => x.activa); } catch { jr.sucursales = []; } }
+    if (!sid && jr.sucursales[0]) sid = jr.sucursales[0].id;
+    ja.d = await pedir(API + 'admin/jornada/ajustes.php' + jrQuery(sid || null));
+    ja.sid = ja.d.sucursal_id; ja.sucs = ja.d.sucursales || [];
+    if (!conservar || !ja.marcadas.size) ja.marcadas = new Set([ja.sid]);
+    for (const id of [...ja.marcadas]) if (!ja.sucs.some((x) => x.id === id && x.editable)) ja.marcadas.delete(id);
+    jaPoner(ja.d.cfg);
     const cont = $('ja-criticos'); cont.replaceChildren();
     // Cascada estándar: «Todos los insumos» → categoría → insumo
     const porCat = new Map();
     for (const i of ja.d.insumos) { const c = i.categoria || 'Sin categoría'; if (!porCat.has(c)) porCat.set(c, []); porCat.get(c).push({ id: String(i.id), nombre: i.nombre, marcado: !!i.critico }); }
     cont.append(arbolSel({ raiz: 'Todos los insumos', grupos: [...porCat].map(([c, hijos]) => ({ id: c, nombre: c, hijos })), dato: 'id' }).nodo);
-    cont.addEventListener('change', acActualizar);
-    jaVisibles(); ja.base = jaSnap(); acActualizar();
+    jaPintarSucs(); jaVisibles();
+    ja.baseForm = jaForm(); ja.base = jaSnap(); acActualizar();
   } catch (e) { $('ja-error').textContent = e.message; }
 }
+const jaBloqueado = () => ja.marcadas.size === 0 || (jaFrec === 'semanal' && jaDias.size === 0);
 async function jaGuardar() {
   $('ja-error').textContent = '';
+  if (jaBloqueado()) { $('ja-error').textContent = ja.marcadas.size === 0 ? 'Marca al menos una sucursal.' : 'Marca al menos un día de la semana.'; return false; }
   const dias = {}; for (const i of ja.d.insumos) if (i.dia !== null) dias[i.id] = i.dia;
+  const varias = ja.sucs.every((x) => x.editable);
   try {
     await enviarJson(API + 'admin/jornada.php', {
-      accion: 'cfg_guardar', sucursal_id: ja.sid, activo: $('ja-activo').checked, frecuencia: $('ja-frecuencia').value, cada_n: Number($('ja-n').value),
-      dia_semana: Number($('ja-dia').value), rotativo: $('ja-rot').checked,
-      criticos: [...document.querySelectorAll('#ja-criticos input[data-id]')].filter((x) => x.checked).map((x) => Number(x.dataset.id)), dias,
+      accion: 'cfg_guardar', sucursal_id: ja.sid, sucursal_ids: varias ? [...ja.marcadas] : undefined,
+      activo: $('ja-activo').checked, frecuencia: jaFrec, cada_n: Number($('ja-n').value),
+      dias_semana: jaOrdenados(jaDias), rotativo: $('ja-rot').checked,
+      criticos: jaCriticos().map(Number), dias,
     });
-    avisar('Ajustes guardados');
-    ja.base = jaSnap(); acActualizar();
+    avisar(ja.marcadas.size > 1 ? `Ajustes guardados en ${ja.marcadas.size} sucursales` : 'Ajustes guardados');
+    await jaCargar(ja.sid);
     return true;
   } catch (e) { $('ja-error').textContent = e.message; return false; }
 }
-PAG['dlg-jornada-ajustes'] = { sucio: () => ja.d !== null && jaSnap() !== ja.base, guardar: jaGuardar };
-for (const id of ['ja-activo', 'ja-frecuencia', 'ja-n', 'ja-dia', 'ja-rot']) $(id).addEventListener('input', () => { jaVisibles(); acActualizar(); });
-$('ja-sucursal').addEventListener('change', async () => { if (acSucio()) { const r = await decidirCambios('Tienes cambios sin guardar en esta sucursal.'); if (r === null) { $('ja-sucursal').value = ja.sid; return; } if (r === 'guardar' && !(await jaGuardar())) { $('ja-sucursal').value = ja.sid; return; } } jaCargar(); });
-$('btn-jornada-ajustes').addEventListener('click', async () => { abrirPagina(dlgJa, 'btn-jornada-ajustes'); await jaCargar(); });
+PAG['dlg-jornada-ajustes'] = { sucio: () => ja.d !== null && jaSnap() !== ja.base, guardar: jaGuardar, bloqueado: jaBloqueado };
+const jaCambio = () => { jaVisibles(); acActualizar(); };
+for (const id of ['ja-activo', 'ja-n', 'ja-rot']) $(id).addEventListener('input', jaCambio);
+$('ja-criticos').addEventListener('change', jaCambio);
+$('ja-frec').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-f]'); if (!b) return; jaFrec = b.dataset.f; jaCambio(); });
+$('ja-dias-fila').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-d]'); if (!b) return; const d = Number(b.dataset.d); if (jaDias.has(d)) jaDias.delete(d); else jaDias.add(d); jaCambio(); });
+$('btn-jornada-ajustes').addEventListener('click', async () => { abrirPagina(dlgJa, 'btn-jornada-ajustes'); await jaCargar(null, false); });
 $('jr-ir-ajustes').addEventListener('click', () => $('btn-jornada-ajustes').click());
 $('ja-cerrar').addEventListener('click', () => dlgJa.close());
 

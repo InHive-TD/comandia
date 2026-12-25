@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241936">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251113">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -774,17 +774,30 @@
 
   <dialog id="dlg-jornada-ajustes" class="pagina">
     <div class="formulario dialogo">
-      <label id="ja-suc-fila" hidden>Sucursal <select id="ja-sucursal"></select></label>
-      <label class="switch"><input id="ja-activo" type="checkbox"><span class="slider"></span><span>Contar el inventario en esta sucursal <span class="info-i" title="Apagado, la sucursal no pide conteo de apertura ni de cierre.">ⓘ</span></span></label>
-      <div id="ja-campos">
-        <label class="promo-campo"><span class="fa-et">Cada cuándo se cuenta</span>
-          <select id="ja-frecuencia"><option value="diaria">Todos los días</option><option value="cada_n">Cada cierto número de días</option><option value="semanal">Una vez por semana</option></select></label>
-        <label id="ja-n-fila" class="promo-campo" hidden><span class="fa-et">Cada cuántos días</span><input id="ja-n" type="number" min="2" max="30" step="1" value="2"></label>
-        <label id="ja-dia-fila" class="promo-campo" hidden><span class="fa-et">Qué día se cuenta todo</span>
-          <select id="ja-dia"><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option><option value="0">Domingo</option></select></label>
-        <label id="ja-rot-fila" class="switch"><input id="ja-rot" type="checkbox"><span class="slider"></span><span>Rotar el resto de los insumos durante la semana <span class="info-i" title="Los críticos se cuentan cada día de conteo. Los demás se reparten solos entre los días de la semana para no contarlos todos a la vez.">ⓘ</span></span></label>
+      <section class="sec" id="ja-aplica-sec">
+        <div class="sec-cab">
+          <div class="sec-tit"><h3>Aplica a <span class="tip" tabindex="0" data-tip="Marca las sucursales donde quieres usar esta configuración: al guardar se aplica a todas las marcadas. Lo que ves abajo son los ajustes de la primera marcada.">i</span></h3><p class="sec-sub">Lo de abajo se guarda en las sucursales que marques.</p></div>
+        </div>
+        <div class="sec-cuerpo"><div id="ja-sucs"></div><p id="ja-mixto" class="ja-aviso" hidden>Estas sucursales hoy tienen ajustes distintos; al guardar se igualan. Se muestran los de la primera.</p></div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab">
+          <div class="sec-tit"><h3>Conteo de inventario <span class="tip" tabindex="0" data-tip="Apagado, las sucursales marcadas no piden conteo de apertura ni de cierre.">i</span></h3><p class="sec-sub">Pide contar al abrir y al cerrar la sucursal.</p></div>
+          <label class="switch sec-switch" title="Contar el inventario"><input id="ja-activo" type="checkbox" aria-label="Contar el inventario"><span class="slider"></span></label>
+        </div>
+        <div id="ja-campos" class="sec-cuerpo">
+          <div class="ja-bloque"><span class="fa-et">Cada cuándo se cuenta</span>
+            <div class="ja-seg" id="ja-frec" role="group" aria-label="Cada cuándo se cuenta"><button type="button" data-f="diaria">Todos los días</button><button type="button" data-f="semanal">Días de la semana</button><button type="button" data-f="cada_n">Cada N días</button></div></div>
+          <div id="ja-dias-fila" class="ja-dias" role="group" aria-label="Días de conteo"><button type="button" data-d="1" aria-label="lunes" aria-pressed="false">L</button><button type="button" data-d="2" aria-label="martes" aria-pressed="false">M</button><button type="button" data-d="3" aria-label="miércoles" aria-pressed="false">M</button><button type="button" data-d="4" aria-label="jueves" aria-pressed="false">J</button><button type="button" data-d="5" aria-label="viernes" aria-pressed="false">V</button><button type="button" data-d="6" aria-label="sábado" aria-pressed="false">S</button><button type="button" data-d="0" aria-label="domingo" aria-pressed="false">D</button></div>
+          <label id="ja-n-fila" class="promo-campo"><span class="fa-et">Cada cuántos días</span><input id="ja-n" type="number" min="2" max="30" step="1" value="2"></label>
+          <label id="ja-rot-fila" class="switch"><input id="ja-rot" type="checkbox"><span class="slider"></span><span><span id="ja-rot-txt">Rotar el resto de los insumos durante la semana</span> <span class="tip" tabindex="0" data-tip="Los críticos se cuentan cada día de conteo. Los demás se reparten solos entre los días para no contarlos todos a la vez. Apagado con varios días, se cuenta todo cada vez.">i</span></span></label>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Insumos críticos <span class="tip" tabindex="0" data-tip="Se cuentan en cada conteo, sin importar la rotación.">i</span></h3><p class="sec-sub">Los que siempre se cuentan.</p></div></div>
         <div id="ja-criticos" class="lote-lista" data-desplegable="Insumos críticos" data-vacio="Ninguno" data-sin-seltodo="1"></div>
-      </div>
+      </section>
+      <p id="ja-resumen" class="ja-resumen" aria-live="polite"></p>
       <p id="ja-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="ja-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
@@ -1566,7 +1579,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241936"></script>
+  <script src="../js/comun.js?v=202612251113"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1574,14 +1587,14 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241936"></script>
-  <script src="../js/ticketsVista.js?v=202612241936"></script>
+  <script src="../js/admin.js?v=202612251113"></script>
+  <script src="../js/ticketsVista.js?v=202612251113"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612241936"></script>
+  <script src="../js/jornada.js?v=202612251113"></script>
   <script src="../js/recetas.js?v=202612221724"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612241936"></script>
+  <script src="../js/centro.js?v=202612251113"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>

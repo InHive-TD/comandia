@@ -25,10 +25,20 @@ export interface CfgJornada {
   frecuencia: 'diaria' | 'cada_n' | 'semanal';
   cada_n: number;
   dia_semana: number;
+  /** Días de la semana de conteo (0 = domingo) cuando la frecuencia es «semanal» (uno o varios). */
+  dias: number[];
   rotativo: boolean;
   ancla: string | null;
 }
-export const CFG_INICIAL: CfgJornada = { activo: false, frecuencia: 'diaria', cada_n: 2, dia_semana: 0, rotativo: true, ancla: null };
+export const CFG_INICIAL: CfgJornada = { activo: false, frecuencia: 'diaria', cada_n: 2, dia_semana: 0, dias: [0], rotativo: true, ancla: null };
+
+/** Lista de días 0-6 sin repetir y ordenada, a partir de un texto «1,3,5» o de una lista. */
+export function limpiarDias(x: unknown): number[] {
+  const bruto = Array.isArray(x) ? x : String(x ?? '').split(',');
+  const out = new Set<number>();
+  for (const v of bruto) { if (v === '' || v === null) continue; const n = Math.round(Number(v)); if (n >= 0 && n <= 6) out.add(n); }
+  return [...out].sort((a, b) => a - b);
+}
 
 /** Fecha operativa (AAAA-MM-DD) y día de la semana (0 = domingo) de ahora, con corte a las 4 a.m. */
 export async function hoyOperativo(): Promise<{ fecha: string; dia: number }> {
@@ -37,16 +47,18 @@ export async function hoyOperativo(): Promise<{ fecha: string; dia: number }> {
 }
 
 export async function cfgDe(nid: number, sid: number): Promise<CfgJornada> {
-  const f = await fila("SELECT activo, frecuencia, cada_n, dia_semana, rotativo, DATE_FORMAT(ancla, '%Y-%m-%d') AS ancla FROM inv_jornada_cfg WHERE negocio_id = ? AND sucursal_id = ?", [nid, sid]);
+  const f = await fila("SELECT activo, frecuencia, cada_n, dia_semana, dias_semana, rotativo, DATE_FORMAT(ancla, '%Y-%m-%d') AS ancla FROM inv_jornada_cfg WHERE negocio_id = ? AND sucursal_id = ?", [nid, sid]);
   if (!f) return { ...CFG_INICIAL };
-  return { activo: Number(f['activo']) === 1, frecuencia: f['frecuencia'] as CfgJornada['frecuencia'], cada_n: Number(f['cada_n']), dia_semana: Number(f['dia_semana']), rotativo: Number(f['rotativo']) === 1, ancla: f['ancla'] ? String(f['ancla']) : null };
+  const diaSem = Number(f['dia_semana']);
+  const dias = limpiarDias(f['dias_semana']);   // las configuraciones anteriores solo tenían un día: se toma ese
+  return { activo: Number(f['activo']) === 1, frecuencia: f['frecuencia'] as CfgJornada['frecuencia'], cada_n: Number(f['cada_n']), dia_semana: diaSem, dias: dias.length ? dias : [diaSem], rotativo: Number(f['rotativo']) === 1, ancla: f['ancla'] ? String(f['ancla']) : null };
 }
 
 /** ¿Hoy es día de conteo para esta sucursal? (diaria: siempre; cada N días: desde la fecha de arranque; semanal: el día elegido) */
 export function tocaContar(cfg: CfgJornada, fecha: string, dia: number): boolean {
   if (!cfg.activo) return false;
   if (cfg.frecuencia === 'diaria') return true;
-  if (cfg.frecuencia === 'semanal') return dia === cfg.dia_semana;
+  if (cfg.frecuencia === 'semanal') return cfg.dias.includes(dia);
   if (!cfg.ancla) return true;
   const dias = Math.round((Date.parse(fecha) - Date.parse(cfg.ancla)) / 86_400_000);
   return dias >= 0 && dias % Math.max(1, cfg.cada_n) === 0;
@@ -71,7 +83,11 @@ export async function insumosDeJornada(nid: number, sid: number, cfg: CfgJornada
     // Semanal: ese día se cuenta todo. Si no: los críticos y, si hay rotativo, lo que cae en el día de la semana (automático = id mod 7).
     // Un preparado con existencia propia caduca pronto: se cuenta siempre que toque contar (es «crítico» por naturaleza).
     const esPrep = Number(x['preparacion']) === 1 && Number(x['con_existencia']) === 1;
-    const hoy = !toca ? false : esPrep || cfg.frecuencia === 'semanal' ? true : critico || (cfg.rotativo && (d ?? Number(x['id']) % 7) === dia);
+    const id = Number(x['id']);
+    // Con varios días de la semana, los no críticos se reparten entre esos días (el día fijo del insumo cuenta si es uno de ellos).
+    const repartido = cfg.frecuencia === 'semanal' && cfg.dias.length > 1 && cfg.rotativo;
+    const asignado = d !== null && cfg.dias.includes(d) ? d : cfg.dias[id % Math.max(1, cfg.dias.length)];
+    const hoy = !toca ? false : esPrep ? true : cfg.frecuencia === 'semanal' ? (repartido ? critico || asignado === dia : true) : critico || (cfg.rotativo && (d ?? id % 7) === dia);
     return { id: Number(x['id']), nombre: String(x['nombre']), categoria: x['categoria'] === null ? null : String(x['categoria']), unidad: String(x['unidad']), existencia: redondo(Number(x['existencia']), 3), critico, dia: d, toca: hoy, prep: esPrep };
   });
 }
@@ -152,8 +168,9 @@ export async function guardarCfg(nid: number, sid: number, d: Record<string, unk
   if (!['diaria', 'cada_n', 'semanal'].includes(frecuencia)) throw fallo('Elige cada cuándo se cuenta el inventario.');
   const cadaN = Math.round(Number(d['cada_n'] ?? 2));
   if (frecuencia === 'cada_n' && !(cadaN >= 2 && cadaN <= 30)) throw fallo('«Cada cuántos días» debe estar entre 2 y 30.');
-  const diaSem = Math.round(Number(d['dia_semana'] ?? 0));
-  if (!(diaSem >= 0 && diaSem <= 6)) throw fallo('Elige el día de la semana.');
+  const dias = limpiarDias(d['dias_semana'] ?? (d['dia_semana'] !== undefined ? [d['dia_semana']] : []));
+  if (frecuencia === 'semanal' && !dias.length) throw fallo('Marca al menos un día de la semana.');
+  const diaSem = dias[0] ?? 0;
   const activo = d['activo'] === true || d['activo'] === 1 || d['activo'] === '1';
   const rotativo = d['rotativo'] !== false && d['rotativo'] !== 0 && d['rotativo'] !== '0';
   const previa = await cfgDe(nid, sid);
@@ -162,9 +179,9 @@ export async function guardarCfg(nid: number, sid: number, d: Record<string, unk
   const ancla = frecuencia === 'cada_n' && (!previa.ancla || previa.frecuencia !== 'cada_n' || previa.cada_n !== cadaN || !previa.activo) ? hoy : previa.ancla;
   await transaccion(async (tx) => {
     await tx.ejecutar(
-      `INSERT INTO inv_jornada_cfg (negocio_id, sucursal_id, activo, frecuencia, cada_n, dia_semana, rotativo, ancla) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE activo = VALUES(activo), frecuencia = VALUES(frecuencia), cada_n = VALUES(cada_n), dia_semana = VALUES(dia_semana), rotativo = VALUES(rotativo), ancla = VALUES(ancla)`,
-      [nid, sid, activo ? 1 : 0, frecuencia, cadaN, diaSem, rotativo ? 1 : 0, ancla],
+      `INSERT INTO inv_jornada_cfg (negocio_id, sucursal_id, activo, frecuencia, cada_n, dia_semana, dias_semana, rotativo, ancla) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE activo = VALUES(activo), frecuencia = VALUES(frecuencia), cada_n = VALUES(cada_n), dia_semana = VALUES(dia_semana), dias_semana = VALUES(dias_semana), rotativo = VALUES(rotativo), ancla = VALUES(ancla)`,
+      [nid, sid, activo ? 1 : 0, frecuencia, cadaN, diaSem, dias.join(','), rotativo ? 1 : 0, ancla],
     );
     if (Array.isArray(d['criticos'])) {
       const crit = new Set((d['criticos'] as unknown[]).map((x) => entero(x)));

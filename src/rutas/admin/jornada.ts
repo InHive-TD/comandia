@@ -3,14 +3,14 @@
  *
  *   GET  /admin/jornada?sucursal=ID     → configuración, estado de hoy (apertura/cierre) e insumos con lo que toca contar
  *   GET  /admin/jornada/ajustes?sucursal=ID → configuración + todos los insumos con su marca de crítico/día (pantalla de ajustes)
- *   POST { accion: 'cfg_guardar', sucursal_id, activo, frecuencia, cada_n, dia_semana, rotativo, criticos: [ids], dias: {id: 0-6} }  (administrador y gerente)
+ *   POST { accion: 'cfg_guardar', sucursal_id, sucursal_ids?: [ids], activo, frecuencia ('diaria'|'cada_n'|'semanal'), cada_n, dias_semana: [0-6], rotativo, criticos: [ids], dias: {id: 0-6} }  (administrador y gerente; sucursal_ids solo el administrador)
  *   POST { accion: 'apertura', sucursal_id, conteos?: [{insumo_id, contado, motivo?}], entradas?: [{insumo_id, cantidad, costo?, caduca?}] }  (permiso «jornada»)
  *   POST { accion: 'cierre', sucursal_id, conteos: [{insumo_id, contado, motivo?}], coinciden: [ids] }                                   (permiso «jornada»)
  * Quien tiene el permiso por delegación trabaja siempre en su sucursal.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
-import { fila, transaccion } from '../../db.js';
+import { fila, filas, transaccion } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { aplicarConteos, aplicarEntradas, cfgDe, guardarCfg, hoyOperativo, insumosDeJornada, jornadaDe, MOTIVOS_CONTEO, tocaContar } from '../../jornada.js';
 import { permisosDe, requerirPermiso } from '../../permisos.js';
@@ -56,7 +56,15 @@ export async function rutasAdminJornada(app: FastifyInstance): Promise<void> {
     const sid = await sucursalDe(req, yo.alcance, (req.query as Record<string, unknown>)['sucursal']);
     const cfg = await cfgDe(nid, sid);
     const { fecha, dia } = await hoyOperativo();
-    return { ok: true, sucursal_id: sid, cfg, fecha, insumos: await insumosDeJornada(nid, sid, cfg, dia, false) };
+    // Todas las sucursales con su configuración; las que quien consulta no puede cambiar (gerente) van bloqueadas y sin detalle.
+    const todas = await filas('SELECT id, nombre FROM sucursales WHERE negocio_id = ? AND activa = 1 ORDER BY orden, id', [nid]);
+    const sucursales = [];
+    for (const x of todas) {
+      const id = Number(x['id']);
+      const editable = yo.alcance === null || yo.alcance === id;
+      sucursales.push({ id, nombre: String(x['nombre']), editable, cfg: editable ? await cfgDe(nid, id) : null });
+    }
+    return { ok: true, sucursal_id: sid, cfg, fecha, insumos: await insumosDeJornada(nid, sid, cfg, dia, false), sucursales };
   });
 
   app.post('/admin/jornada', async (req, reply) => {
@@ -69,8 +77,22 @@ export async function rutasAdminJornada(app: FastifyInstance): Promise<void> {
     if (accion === 'cfg_guardar') {
       const yo = await requerirGestion(req);
       const sid = await sucursalDe(req, yo.alcance, d['sucursal_id']);
-      await guardarCfg(nid, sid, d);
-      return { ok: true };
+      // Puede aplicarse a varias sucursales a la vez; el gerente solo a la suya. Los días fijos por insumo de cada una se respetan.
+      let sids = [sid];
+      if (Array.isArray(d['sucursal_ids']) && yo.alcance === null) {
+        sids = [];
+        for (const x of d['sucursal_ids'] as unknown[]) { const id = await sucursalDe(req, null, x); if (!sids.includes(id)) sids.push(id); }
+        if (!sids.length) throw fallo('Marca al menos una sucursal.');
+      }
+      for (const s of sids) {
+        const cuerpo: Record<string, unknown> = { ...d };
+        if (s !== sid) {
+          const prop = await filas('SELECT insumo_id, dia FROM inv_jornada_insumo WHERE negocio_id = ? AND sucursal_id = ? AND dia IS NOT NULL', [nid, s]);
+          cuerpo['dias'] = Object.fromEntries(prop.map((r) => [String(r['insumo_id']), Number(r['dia'])]));
+        }
+        await guardarCfg(nid, s, cuerpo);
+      }
+      return { ok: true, sucursales: sids.length };
     }
 
     if (accion !== 'apertura' && accion !== 'cierre') throw fallo('Acción no reconocida.');
