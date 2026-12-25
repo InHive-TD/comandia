@@ -219,7 +219,7 @@ async function iaCocinaCargar() {
 }
 /** Desplegable «quién puede…»: por puesto (incluye a quien entre después) y personas en específico, con «Seleccionar todo». st = { sel: {clave: Set de ids}, roles: {clave: Set de puestos} } */
 function selPermiso(d, st, clave, titulo, ayuda) {
-  const det = document.createElement('details'); det.className = 'ia-sel';
+  const det = document.createElement('details'); det.className = 'ia-sel'; det.open = true;
   const sm = document.createElement('summary');
   const resumen = () => {
     const pr = d.roles.filter((r) => st.roles[clave].has(r.id)).map((r) => r.nombre);
@@ -235,7 +235,7 @@ function selPermiso(d, st, clave, titulo, ayuda) {
     hijos: d.usuarios.filter((u) => u.rol_id === r.id).map((u) => ({ id: u.id, nombre: u.nombre, nota: u.sucursal || '', marcado: st.sel[clave].has(u.id) })),
   }));
   const a = arbolSel({
-    raiz: 'Todos los roles', grupos,
+    raiz: 'Todos los roles', grupos, abierto: true,
     alCambiar: () => {
       st.roles[clave] = new Set(grupos.filter((g) => g.marcado).map((g) => g.id));
       st.sel[clave] = new Set(grupos.flatMap((g) => g.hijos.filter((h) => h.marcado).map((h) => h.id)));
