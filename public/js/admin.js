@@ -1416,7 +1416,10 @@ function renglonUsuario(u, r) {
   const editar = el('button', 'btn chico', '✎ Editar');
   editar.type = 'button';
   editar.addEventListener('click', () => abrirEditarUsuario(u));
-  fila.append(quien, chips, ...(desbloquear ? [desbloquear] : []), editar);
+  const actividad = el('button', 'btn chico', '📋 Actividad');
+  actividad.type = 'button'; actividad.hidden = $('btn-bitacora').hidden;
+  actividad.addEventListener('click', () => verActividadDe(u));
+  fila.append(quien, chips, ...(desbloquear ? [desbloquear] : []), actividad, editar);
   return fila;
 }
 
@@ -1426,7 +1429,10 @@ function abrirEditarUsuario(u) {
   $('ue-error').textContent = '';
   $('ue-titulo').textContent = u.nombre;
   $('ue-usuario').textContent = '@' + u.usuario;
-  $('ue-correo').textContent = u.correo ? `Correo: ${u.correo}${u.pendiente ? ' · aún no crea su contraseña' : ''}` : 'Sin correo registrado: entra con usuario y contraseña.';
+  $('ue-correo').textContent = u.correo ? `${u.correo}${u.pendiente ? ' · aún no crea su contraseña' : ''}` : 'Sin correo: entra con usuario y contraseña.';
+  const pintarEstado = (activo) => { const e = $('ue-estado'); e.className = 'chip ' + (activo ? 'activo' : 'sin'); e.textContent = activo ? '● Activo' : 'Desactivado'; };
+  pintarEstado(!!u.activo);
+  $('ue-activo').onchange = () => pintarEstado($('ue-activo').checked);
   $('ue-reenviar').textContent = u.correo ? (u.pendiente ? '✉ Reenviar invitación' : '✉ Restablecer contraseña por correo') : '✉ Agregar correo e invitar';
   $('ue-nombre').value = u.nombre;
   const esAdmin = u.rol === 'admin';
@@ -1488,9 +1494,6 @@ function abrirEditarUsuario(u) {
     try { await enviarJson(API + 'admin/usuarios.php', { accion: 'clave', id: u.id, password: p }); avisar('Contraseña cambiada'); }
     catch (err) { $('ue-error').textContent = err.message; }
   };
-  const act = $('ue-actividad');
-  act.hidden = $('btn-bitacora').hidden;
-  act.onclick = () => verActividadDe(u);
   usVista('editar');
 }
 $('ue-cerrar').addEventListener('click', () => usVista('lista'));

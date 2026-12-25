@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241854">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241904">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -979,29 +979,31 @@
             </form>
           </div>
           <div id="us-editar" hidden>
-            <div class="us-barra"><button id="ue-cerrar" class="btn chico" type="button">← Personas</button><h3 id="ue-titulo"></h3><button id="ue-guardar" class="btn principal chico us-der" type="button">Guardar</button></div>
-            <div class="formulario">
-              <p class="ayuda" id="ue-usuario"></p>
-              <label>Nombre
-                <input id="ue-nombre" type="text" maxlength="80">
-              </label>
-              <label id="ue-fila-rol">Rol
-                <select id="ue-rol"></select>
-              </label>
-              <label id="ue-fila-suc">Sucursal
-                <select id="ue-sucursal"></select>
-              </label>
+            <div class="us-barra"><button id="ue-cerrar" class="btn chico" type="button">← Personas</button><h3 id="ue-titulo"></h3><span id="ue-usuario" class="ayuda"></span><span id="ue-estado" class="chip"></span><button id="ue-guardar" class="btn principal chico us-der" type="button">Guardar</button></div>
+            <div class="formulario ue-form">
+              <div class="us-g3">
+                <label>Nombre
+                  <input id="ue-nombre" type="text" maxlength="80">
+                </label>
+                <label id="ue-fila-rol">Puesto
+                  <select id="ue-rol"></select>
+                </label>
+                <label id="ue-fila-suc">Sucursal
+                  <select id="ue-sucursal"></select>
+                </label>
+              </div>
+              <div class="ue-acc">
+                <div class="ue-acc-t"><b>Acceso</b><span id="ue-correo" class="ayuda"></span></div>
+                <div class="ue-acc-b">
+                  <button id="ue-reenviar" class="btn chico" type="button">✉ Reenviar enlace</button>
+                  <button id="ue-clave" class="btn chico" type="button">🔑 Nueva contraseña…</button>
+                  <label id="ue-activo-fila" class="casilla ue-activo us-der">
+                    <input id="ue-activo" type="checkbox"> <span>Activo <span class="tip" tabindex="0" data-tip="Si lo quitas, pierde el acceso de inmediato.">i</span></span>
+                  </label>
+                </div>
+              </div>
               <div id="ue-extra" class="us-extra" hidden></div>
               <div id="ue-permisos" class="us-extra" hidden></div>
-              <label id="ue-activo-fila" class="casilla ue-activo">
-                <input id="ue-activo" type="checkbox"> <span>Activo <span class="tip" tabindex="0" data-tip="Si lo quitas, pierde el acceso de inmediato.">i</span></span>
-              </label>
-              <p id="ue-correo" class="ayuda"></p>
-              <div class="perfil-botones">
-                <button id="ue-reenviar" class="btn" type="button">✉ Reenviar enlace</button>
-                <button id="ue-clave" class="btn" type="button">Nueva contraseña…</button>
-                <button id="ue-actividad" class="btn" type="button" hidden>Ver su actividad</button>
-              </div>
               <p id="ue-error" class="msg-error" role="alert"></p>
             </div>
           </div>
@@ -1551,7 +1553,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241854"></script>
+  <script src="../js/comun.js?v=202612241904"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1559,11 +1561,11 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241854"></script>
+  <script src="../js/admin.js?v=202612241904"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612241854"></script>
+  <script src="../js/jornada.js?v=202612241904"></script>
   <script src="../js/recetas.js?v=202612221724"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>

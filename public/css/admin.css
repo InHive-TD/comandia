@@ -2584,3 +2584,13 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .formulario .bt-chip.bt-sel select { border: 0; background-color: transparent; padding: .3rem 1.2rem .3rem .2rem; }
 .bt-r { grid-template-columns: 76px 30px minmax(0, 1fr) auto; }
 .bt-r > .ayuda { white-space: nowrap; }
+
+/* Editar persona: compacto */
+.ue-form { gap: 10px; }
+.ue-acc { border: 1px solid var(--color-borde); border-radius: 10px; padding: 9px 12px; display: grid; gap: 8px; }
+.ue-acc-t { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.ue-acc-b { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ue-acc-b .btn { flex: none; width: auto; }
+.ue-acc-b .ue-activo { margin-left: auto; font-weight: 400; display: inline-flex; flex-direction: row; gap: 6px; }
+.us-barra .chip { flex: none; }
+.ue-acc-b .ue-activo > span { display: inline-flex; align-items: center; gap: 6px; }
