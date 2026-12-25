@@ -2594,3 +2594,10 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ue-acc-b .ue-activo { margin-left: auto; font-weight: 400; display: inline-flex; flex-direction: row; gap: 6px; }
 .us-barra .chip { flex: none; }
 .ue-acc-b .ue-activo > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Registros: encabezados de columna (mismas columnas que las filas) */
+.bt-r { grid-template-columns: 76px 30px minmax(0, 1fr) 104px; }
+.bt-hd { display: grid; grid-template-columns: 76px 30px minmax(0, 1fr) 104px; gap: 10px; padding: 6px 0; font-size: .72rem; font-weight: 700; color: #7a6a5a; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--color-borde); }
+.bt-r.bt-3, .bt-hd.bt-3 { grid-template-columns: 76px 30px minmax(0, 1fr); }
+.bt-der { text-align: right; } .bt-monto { text-align: right; font-weight: 700; white-space: nowrap; }
+@media (max-width: 560px) { .bt-hd { display: none; } .bt-r { grid-template-columns: 52px 28px minmax(0, 1fr) auto; } .bt-r.bt-3 { grid-template-columns: 52px 28px minmax(0, 1fr); } }

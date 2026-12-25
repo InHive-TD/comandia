@@ -184,22 +184,37 @@ function btDia(lista, d) {
 }
 const btIniciales = (n) => (String(n || 'S').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('') || 'S').toUpperCase();
 const btClaseAccion = (a) => /elimin|borr|cancel|quit|baja/i.test(a) ? 'el' : /crear|alta|lote|agreg|nuevo|invit/i.test(a) ? 'cr' : /edit|activ|guard|cambi|renombr|principal|clave|permiso/i.test(a) ? 'ed' : 'ot';
-function btFilaBase(d, nombre, cuerpo, tag, claseTag) {
-  const f = el('div', 'bt-r');
+function btFilaBase(d, nombre, cuerpo, ultimo, tres) {
+  const f = el('div', 'bt-r' + (tres ? ' bt-3' : ''));
   f.append(el('span', 'ayuda', d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })), el('span', 'bt-av', btIniciales(nombre)), cuerpo);
-  if (tag) f.append(el('span', 'bt-tag ' + claseTag, tag));
+  if (ultimo) f.append(ultimo);
   return f;
 }
 function btFila(r) {
   const t = el('span', 'bt-cuerpo');
   t.append(el('b', '', `${r.usuario || 'Sistema'}`), el('span', 'ayuda', ` ${ROLES_TXT[r.rol] || r.rol || '—'}${r.sucursal ? ' · ' + r.sucursal : ''}`), el('br'), document.createTextNode(r.resumen || `${r.accion ? r.accion + ' en ' : ''}${String(r.ruta).replace('/:slug/api/', '')}`));
-  return btFilaBase(btFechaDe(r), r.usuario, t, r.accion || '', btClaseAccion(r.accion || ''));
+  return btFilaBase(btFechaDe(r), r.usuario, t, r.accion ? el('span', 'bt-tag ' + btClaseAccion(r.accion), r.accion) : null, false);
 }
+const btDinero = (n) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function btOtraFila(r) {
-  const t = el('span', 'bt-cuerpo'); const tit = el('b', '', r.titulo); if (r.signo) tit.style.color = r.signo > 0 ? 'var(--text-success, #0a6b4e)' : 'var(--text-danger, #a32d2d)';
-  t.append(tit, el('span', 'ayuda', ' ' + [r.quien, r.sucursal].filter(Boolean).join(' · ')));
+  const t = el('span', 'bt-cuerpo');
+  t.append(el('b', '', r.titulo), el('span', 'ayuda', ' ' + [r.quien, r.sucursal].filter(Boolean).join(' · ')));
   if (r.detalle) t.append(el('br'), el('span', '', r.detalle));
-  return btFilaBase(btFechaDe(r), r.quien, t, '', '');
+  let monto = null;
+  if (bt.tab === 'caja' && r.monto !== undefined) { monto = el('span', 'bt-monto', (r.signo > 0 ? '+ ' : '− ') + btDinero(r.monto)); monto.style.color = r.signo > 0 ? 'var(--text-success, #0a6b4e)' : 'var(--text-danger, #a32d2d)'; }
+  return btFilaBase(btFechaDe(r), r.quien, t, monto, bt.tab !== 'caja');
+}
+const BT_COLS = {
+  cambios: ['Persona y qué hizo', 'Tipo'], caja: ['Movimiento y motivo', 'Monto'],
+  agotados: ['Qué se agotó y quién lo marcó', ''], jornada: ['Apertura o cierre y quién lo hizo', ''],
+};
+/** Fila de encabezados de columna, alineada con las filas de cada sección. */
+function btEncabezado(lista) {
+  const [c, u] = BT_COLS[bt.tab];
+  const h = el('div', 'bt-hd' + (u ? '' : ' bt-3'));
+  h.append(el('span', '', 'Hora'), el('span', ''), el('span', '', c));
+  if (u) h.append(el('span', bt.tab === 'caja' ? 'bt-der' : '', u));
+  lista.append(h);
 }
 /** Marca los atajos de fecha activos y muestra «Limpiar filtros» solo si hay algo filtrado. */
 function btSync() {
@@ -224,7 +239,7 @@ async function btCargar(mas = false) {
     try {
       const r = await pedir(API + 'admin/registros.php?' + p);
       const lista = $('bt-lista'); lista.replaceChildren(); bt.dia = '';
-      if (!r.registros.length) lista.append(el('p', 'ayuda', 'Sin registros con esos filtros.'));
+      if (!r.registros.length) lista.append(el('p', 'ayuda', 'Sin registros con esos filtros.')); else btEncabezado(lista);
       for (const x of r.registros) { btDia(lista, btFechaDe(x)); lista.append(btOtraFila(x)); }
       $('bt-mas').hidden = true;
     } catch (e) { $('bt-error').textContent = e.message; }
@@ -240,7 +255,7 @@ async function btCargar(mas = false) {
   try {
     const r = await pedir(API + 'admin/bitacora.php?' + p);
     const lista = $('bt-lista'); if (!mas) { lista.replaceChildren(); bt.dia = ''; }
-    if (!r.registros.length && !mas) lista.append(el('p', 'ayuda', 'Sin actividad con esos filtros.'));
+    if (!r.registros.length && !mas) lista.append(el('p', 'ayuda', 'Sin actividad con esos filtros.')); else if (!mas) btEncabezado(lista);
     for (const x of r.registros) { btDia(lista, btFechaDe(x)); lista.append(btFila(x)); }
     bt.ultimo = r.registros.length ? r.registros[r.registros.length - 1].id : bt.ultimo;
     $('bt-mas').hidden = !r.hay_mas;

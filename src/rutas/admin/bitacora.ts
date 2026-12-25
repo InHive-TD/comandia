@@ -60,7 +60,7 @@ export async function rutasAdminBitacora(app: FastifyInstance): Promise<void> {
     };
     const TIPO_CAJA: Record<string, string> = { entrada: 'Entrada de dinero', salida: 'Salida de dinero (gasto)', retiro: 'Retiro', entrega: 'Entrega a caja general', recepcion: 'Recepción de caja', devolucion: 'Devolución al cliente' };
     const dinero = (n: number): string => '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    type Reg = { fecha: string; titulo: string; detalle: string; quien: string | null; sucursal: string | null; signo?: number };
+    type Reg = { fecha: string; titulo: string; detalle: string; quien: string | null; sucursal: string | null; signo?: number; monto?: number };
     let reg: Reg[] = [];
     if (tipo === 'caja') {
       const f = filtro('m.creado_en', 't.sucursal_id');
@@ -68,7 +68,7 @@ export async function rutasAdminBitacora(app: FastifyInstance): Promise<void> {
         `SELECT m.tipo, m.monto, m.motivo, m.creado_en, u.nombre AS quien, s.nombre AS sucursal
            FROM caja_movimientos m JOIN caja_turnos t ON t.id = m.turno_id LEFT JOIN usuarios u ON u.id = m.creado_por LEFT JOIN sucursales s ON s.id = t.sucursal_id
           WHERE m.negocio_id = ?${f.sql} ORDER BY m.id DESC LIMIT 200`, [nid, ...f.par]);
-      reg = r.map((x) => ({ fecha: String(x['creado_en']), titulo: `${TIPO_CAJA[String(x['tipo'])] ?? String(x['tipo'])} · ${dinero(Number(x['monto']))}`, detalle: String(x['motivo'] ?? ''), quien: (x['quien'] as string | null) ?? null, sucursal: (x['sucursal'] as string | null) ?? null, signo: ['entrada', 'recepcion'].includes(String(x['tipo'])) ? 1 : -1 }));
+      reg = r.map((x) => ({ fecha: String(x['creado_en']), titulo: TIPO_CAJA[String(x['tipo'])] ?? String(x['tipo']), monto: Number(x['monto']), detalle: String(x['motivo'] ?? ''), quien: (x['quien'] as string | null) ?? null, sucursal: (x['sucursal'] as string | null) ?? null, signo: ['entrada', 'recepcion'].includes(String(x['tipo'])) ? 1 : -1 }));
     } else if (tipo === 'agotados') {
       const f = filtro('g.marcado_en', 'g.sucursal_id');
       const r = await filas(
