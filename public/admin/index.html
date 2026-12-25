@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251113">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251401">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612251401">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../api/tema.php">
@@ -1439,20 +1439,36 @@
     <div class="formulario dialogo">
       <p id="rc-aviso-off" class="ayuda" hidden>Recetas está apagado: tus recetas se conservan, pero no se descuenta inventario ni se calcula el costo. Actívalo en Menú → Ajustes para usar las opciones de abajo.</p>
       <div id="rc-vista-ajustes">
-        <div id="rc-dep">
-        <p id="rc-aviso-sin" class="ayuda"></p>
-        <label class="promo-campo"><span class="fa-et">Descontar inventario <span class="tip" tabindex="0" data-tip="Apagado no descuenta nada (las recetas solo sirven para costos). Al enviar a cocina: en cuanto se levanta el pedido. Al marcar listo: cuando cocina termina cada platillo. Al cobrar: solo cuando se paga en Caja. Si el pedido se cancela, el inventario se repone solo.">i</span></span>
-          <select id="rc-cuando"><option value="apagado">No descontar</option><option value="enviar">Al enviar a cocina</option><option value="listo">Al marcar listo</option><option value="cobrar">Al cobrar</option></select></label>
-        <label class="promo-campo"><span class="fa-et">Si no alcanza el inventario <span class="tip" tabindex="0" data-tip="Permitir: la venta nunca se frena y la existencia puede quedar en negativo (avisa que falta registrar compras). Frenar: no deja levantar un pedido si algún insumo de su receta no alcanza.">i</span></span>
-          <select id="rc-sinstock"><option value="permitir">Permitir vender (existencia negativa)</option><option value="frenar">Frenar la venta</option></select></label>
-        <label class="switch"><input id="rc-oblig" type="checkbox"><span class="slider"></span><span>Recetas obligatorias <span class="tip" tabindex="0" data-tip="Encendido, todos los platillos deben tener receta para activar el descuento. Apagado, los platillos sin receta simplemente no descuentan nada (se avisa cuáles faltan).">i</span></span></label>
-        <label class="promo-campo"><span class="fa-et">Avisar caducidad con <span class="tip" tabindex="0" data-tip="Los lotes que caducan dentro de estos días aparecen en «Por caducar», en el tablero y marcan en cocina el platillo que los usa.">i</span></span>
-          <input id="rc-dias" type="number" min="1" max="60" step="1"> <span class="ayuda">días de anticipación</span></label>
-        </div>
-        <label class="switch" id="ia-env-caja"><input id="ia-envases" type="checkbox"><span class="slider"></span><span>Control por envase (beta) <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, puedes controlar cada envase por separado en los insumos que elijas (se abre con el primer uso y cuenta su vida «una vez abierto») y aparece la lista «Ingredientes por usar primero» en cocina. Apagado, todo sigue con el total y la caducidad por compra.">i</span></span></label>
+        <section class="sec" id="rc-dep">
+          <div class="sec-cab">
+            <div class="sec-tit"><h3>Descuento de inventario <span class="tip" tabindex="0" data-tip="Apagado no descuenta nada (las recetas solo sirven para costos). Al enviar a cocina: en cuanto se levanta el pedido. Al marcar listo: cuando cocina termina cada platillo. Al cobrar: solo cuando se paga en Caja. Si el pedido se cancela, el inventario se repone solo.">i</span></h3><p class="sec-sub">Que cada venta baje las existencias según su receta.</p></div>
+            <button type="button" id="rc-aviso-sin" class="ia-aviso" hidden></button>
+            <label class="switch sec-switch" title="Descontar inventario"><input id="rc-desc-on" type="checkbox" aria-label="Descontar inventario"><span class="slider"></span></label>
+          </div>
+          <div id="rc-desc-cuerpo" class="sec-cuerpo">
+            <div class="ja-bloque"><span class="fa-et">Cuándo se descuenta</span>
+              <div class="ja-seg" id="rc-cuando-seg" role="group" aria-label="Cuándo se descuenta"><button type="button" data-v="enviar">Al enviar a cocina</button><button type="button" data-v="listo">Al marcar listo</button><button type="button" data-v="cobrar">Al cobrar</button></div></div>
+            <div class="ja-bloque"><span class="fa-et">Si no alcanza el inventario <span class="tip" tabindex="0" data-tip="Permitir: la venta nunca se frena y la existencia puede quedar en negativo (avisa que falta registrar compras). Frenar: no deja levantar un pedido si algún insumo de su receta no alcanza.">i</span></span>
+              <div class="ja-seg" id="rc-sinstock-seg" role="group" aria-label="Si no alcanza el inventario"><button type="button" data-v="permitir">Permitir vender</button><button type="button" data-v="frenar">Frenar la venta</button></div></div>
+            <label class="switch"><input id="rc-oblig" type="checkbox"><span class="slider"></span><span>Recetas obligatorias <span class="tip" tabindex="0" data-tip="Encendido, todos los platillos deben tener receta para activar el descuento. Apagado, los platillos sin receta simplemente no descuentan nada (se avisa cuáles faltan).">i</span></span></label>
+            <p id="rc-desc-frase" class="ia-pista"></p>
+          </div>
+          <div hidden>
+            <select id="rc-cuando"><option value="apagado">No descontar</option><option value="enviar">Al enviar a cocina</option><option value="listo">Al marcar listo</option><option value="cobrar">Al cobrar</option></select>
+            <select id="rc-sinstock"><option value="permitir">Permitir vender (existencia negativa)</option><option value="frenar">Frenar la venta</option></select>
+          </div>
+        </section>
+        <section class="sec" id="rc-cad">
+          <div class="sec-cab"><div class="sec-tit"><h3>Caducidad <span class="tip" tabindex="0" data-tip="Los lotes que caducan dentro de estos días aparecen en «Por caducar», en el tablero y marcan en cocina el platillo que los usa.">i</span></h3><p class="sec-sub">Qué tan pronto se marca lo que está por vencer.</p></div></div>
+          <div class="sec-cuerpo">
+            <div class="ia-paso" id="rc-dias-fila"><span>Avisar con</span><span class="ia-stepper"><button type="button" id="rc-dias-menos" aria-label="Un día menos">−</button><input id="rc-dias" type="number" min="1" max="60" step="1" aria-label="Días de anticipación"><button type="button" id="rc-dias-mas" aria-label="Un día más">+</button></span><span>días de anticipación</span></div>
+            <p class="ia-pista">Se ve en <button type="button" class="ia-enlace" id="ia-ir-caducar">Inventario → Existencias → Por caducar</button>, en el inicio del panel y en Cocina.</p>
+            <label class="switch" id="ia-env-caja"><input id="ia-envases" type="checkbox"><span class="slider"></span><span>Control por envase <span class="chip-beta">beta</span> <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, puedes controlar cada envase por separado en los insumos que elijas (se abre con el primer uso y cuenta su vida «una vez abierto») y aparece la lista «Ingredientes por usar primero» en cocina. Apagado, todo sigue con el total y la caducidad por compra.">i</span></span></label>
+          </div>
+        </section>
       </div>
-      <div id="ia-mermas" class="ia-cocina" hidden></div>
-      <div id="ia-cocina" class="ia-cocina" hidden></div>
+      <div id="ia-mermas" hidden></div>
+      <div id="ia-cocina" hidden></div>
       <p id="ia-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="ia-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
@@ -1579,22 +1595,22 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251113"></script>
+  <script src="../js/comun.js?v=202612251401"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/tablero.js?v=202612171614"></script>
+  <script src="../js/tablero.js?v=202612251401"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251113"></script>
-  <script src="../js/ticketsVista.js?v=202612251113"></script>
+  <script src="../js/admin.js?v=202612251401"></script>
+  <script src="../js/ticketsVista.js?v=202612251401"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612251113"></script>
-  <script src="../js/recetas.js?v=202612221724"></script>
+  <script src="../js/jornada.js?v=202612251401"></script>
+  <script src="../js/recetas.js?v=202612251401"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612251113"></script>
+  <script src="../js/centro.js?v=202612251401"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>

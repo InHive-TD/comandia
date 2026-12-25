@@ -2643,3 +2643,19 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ja-resumen:empty { display: none; }
 #ja-campos.ja-apagado, .sec.ja-apagado { opacity: .45; pointer-events: none; }
 #ja-sucs .as-fila.bloqueada { opacity: .6; }
+
+/* Inventario · Ajustes */
+.ia-aviso { flex: none; border: 0; background: #fff4d6; color: #7a5200; border-radius: 999px; padding: 3px 11px; font: inherit; font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.ia-aviso:hover { background: #ffe9ad; }
+.ia-aviso.ok { background: #dff1e4; color: #20703a; cursor: default; }
+.ia-pista { margin: 0; padding: 7px 11px; border-radius: 8px; background: #f6f1ea; color: #6b5a4a; font-size: .85rem; }
+.ia-pista:empty { display: none; }
+.ia-enlace { border: 0; background: none; padding: 0; font: inherit; color: var(--color-vino); text-decoration: underline; cursor: pointer; }
+.ia-paso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ia-stepper { display: inline-flex; align-items: center; border: 1px solid var(--color-borde); border-radius: 8px; overflow: hidden; background: #fff; }
+.ia-stepper button { width: 32px; height: 34px; border: 0; background: #f6f1ea; font: inherit; font-size: 1.1rem; cursor: pointer; }
+.ia-stepper input { width: 52px; height: 34px; border: 0; text-align: center; font: inherit; font-weight: 700; -moz-appearance: textfield; }
+.ia-stepper input::-webkit-outer-spin-button, .ia-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.chip-beta { font-size: .7rem; padding: 1px 8px; border-radius: 999px; background: #f3e3d6; color: #8a4b1c; }
+#ia-mermas, #ia-cocina { margin: 0; padding: 0; border: 0; display: block; }
+#ia-mermas[hidden], #ia-cocina[hidden] { display: none; }

@@ -861,7 +861,7 @@ const Tablero = (() => {
         kpi({ titulo: 'Compras recibidas', valor: dinero.format(compras), nota: `${n0.format(d.compras.reduce((a, x) => a + x.n, 0))} compras` }),
         kpi({ titulo: 'Consumo por ventas', valor: dinero.format((por.consumo || {}).valor || 0), nota: 'Lo que gastaron las recetas vendidas' }),
         kpi({ titulo: 'Mermas', valor: dinero.format((por.merma || {}).valor || 0), color: (por.merma || {}).valor ? 'var(--mal)' : undefined, nota: `${n0.format((por.merma || {}).n || 0)} registros` }),
-        kpi({ titulo: 'Por caducar (7 días)', valor: n0.format(d.caducidad.por_caducar), nota: d.caducidad.valor ? dinero.format(d.caducidad.valor) + ' en riesgo' : undefined }),
+        kpi({ titulo: `Por caducar (${d.caducidad.dias || 7} días)`, valor: n0.format(d.caducidad.por_caducar), nota: d.caducidad.valor ? dinero.format(d.caducidad.valor) + ' en riesgo' : undefined }),
         kpi({ titulo: 'Vencidos sin confirmar', valor: n0.format(d.caducidad.vencidos), color: d.caducidad.vencidos ? 'var(--mal)' : undefined }),
       );
       frag.append(grid);

@@ -78,19 +78,67 @@ function rcCfgPintar() {
   $('rc-activo').checked = c.activo;
   $('rc-cuando').value = c.cuando; $('rc-sinstock').value = c.sin_stock; $('rc-oblig').checked = c.obligatorias; $('rc-dias').value = c.dias_aviso;
   const sin = rc.datos.platillos.filter((p) => !p.lineas.length && !Object.keys(p.por_sucursal).length).length;
-  $('rc-aviso-sin').textContent = sin ? `⚠ ${sin} platillo${sin === 1 ? '' : 's'} sin receta: ${c.obligatorias ? 'con recetas obligatorias hay que completarlos' : 'no descontarán inventario hasta que tengan receta'}.` : '✓ Todos los platillos tienen receta.';
+  const av = $('rc-aviso-sin'); av.hidden = false; av.disabled = !sin; av.classList.toggle('ok', !sin);
+  av.textContent = sin ? `⚠ ${sin} platillo${sin === 1 ? '' : 's'} sin receta · Ver` : '✓ Todos con receta';
+  av.title = sin ? `${c.obligatorias ? 'Con recetas obligatorias hay que completarlos' : 'No descontarán inventario hasta que tengan receta'}. Abre Recetas con solo esos platillos.` : '';
+  if (c.cuando !== 'apagado') rc.ultCuando = c.cuando;
   rcDepPintar();
+  rcDescPintar();
   rc.base = rcCfgSnap();
 }
 /** Lo que depende de Recetas queda visible pero deshabilitado (con aviso al pasar el cursor) mientras Recetas esté apagado. */
 function rcDepPintar() {
   const on = $('rc-activo').checked;
-  for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig', 'rc-dias']) {
-    const campo = $(id); campo.disabled = !on;
-    const caja = campo.closest('label'); if (caja) { caja.classList.toggle('desactivado', !on); caja.title = on ? '' : 'Requiere activar Recetas'; }
-  }
+  const bloqueables = ['rc-desc-on', 'rc-oblig', 'rc-dias', 'rc-dias-menos', 'rc-dias-mas', 'rc-cuando', 'rc-sinstock'];
+  for (const id of bloqueables) $(id).disabled = !on;
+  for (const b of document.querySelectorAll('#rc-cuando-seg button, #rc-sinstock-seg button')) b.disabled = !on;
+  $('rc-dep').classList.toggle('ja-apagado', !on); $('rc-dias-fila').classList.toggle('ja-apagado', !on);
+  $('rc-dep').title = on ? '' : 'Requiere activar Recetas'; $('rc-dias-fila').title = on ? '' : 'Requiere activar Recetas';
   $('rc-aviso-off').hidden = on;
 }
+/** Refleja en la tarjeta de descuento lo elegido (el interruptor equivale a «No descontar» y se recuerda la última opción). */
+function rcDescPintar() {
+  const v = $('rc-cuando').value, on = v !== 'apagado';
+  if (on) rc.ultCuando = v;
+  $('rc-desc-on').checked = on;
+  $('rc-desc-cuerpo').classList.toggle('ja-apagado', !on);
+  for (const b of $('rc-cuando-seg').querySelectorAll('button')) b.classList.toggle('on', on && b.dataset.v === v);
+  for (const b of $('rc-sinstock-seg').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === $('rc-sinstock').value);
+  const cuando = { enviar: 'en cuanto se envía el pedido a cocina', listo: 'cuando cocina marca el platillo como listo', cobrar: 'al cobrar el pedido' }[v];
+  $('rc-desc-frase').textContent = !on ? 'No se descuenta inventario: las recetas solo sirven para calcular costos.'
+    : `Se descuenta ${cuando}. ` + ($('rc-sinstock').value === 'permitir' ? 'Si falta, la venta sigue y la existencia puede quedar en negativo.' : 'Si falta algún insumo, no se deja levantar el pedido.')
+    + ($('rc-oblig').checked ? ' Todos los platillos necesitan receta.' : ' Los platillos sin receta no descuentan nada.');
+}
+const rcPonerSelect = (id, v) => { const x = $(id); if (x.value === v) return; x.value = v; x.dispatchEvent(new Event('change', { bubbles: true })); };
+$('rc-desc-on').addEventListener('change', () => rcPonerSelect('rc-cuando', $('rc-desc-on').checked ? (rc.ultCuando || 'cobrar') : 'apagado'));
+$('rc-cuando-seg').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-v]'); if (b && !b.disabled) rcPonerSelect('rc-cuando', b.dataset.v); });
+$('rc-sinstock-seg').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-v]'); if (b && !b.disabled) rcPonerSelect('rc-sinstock', b.dataset.v); });
+for (const [id, paso] of [['rc-dias-menos', -1], ['rc-dias-mas', 1]]) $(id).addEventListener('click', () => {
+  const n = Math.min(60, Math.max(1, (Number($('rc-dias').value) || 3) + paso));
+  $('rc-dias').value = n; $('rc-dias').dispatchEvent(new Event('input', { bubbles: true }));
+});
+for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig']) $(id).addEventListener('change', rcDescPintar);
+/** Abre Recetas ya filtrada en «Sin receta» (con aviso si hay cambios sin guardar aquí). */
+$('rc-aviso-sin').addEventListener('click', async () => {
+  if (PAG['dlg-inv-ajustes'].sucio()) {
+    const r = await decidirCambios('Tienes cambios sin guardar en estos ajustes.');
+    if (r === null) return;
+    if (r === 'guardar' && !(await PAG['dlg-inv-ajustes'].guardar())) return;
+  }
+  try { await rcCargar(); } catch (err) { avisar(err.message, true); return; }
+  rc.q = ''; $('rc-buscar').value = ''; rc.suc = 0; rc.sel = null; rc.tab = 'platillos'; rc.f = 'sin';
+  if (rcUI.montado) rcEditorVacio();
+  rcPintar();
+  abrirPagina(dlgRecetas, 'btn-inv-recetas');
+});
+$('ia-ir-caducar').addEventListener('click', async () => {
+  if (PAG['dlg-inv-ajustes'].sucio()) {
+    const r = await decidirCambios('Tienes cambios sin guardar en estos ajustes.');
+    if (r === null) return;
+    if (r === 'guardar' && !(await PAG['dlg-inv-ajustes'].guardar())) return;
+  }
+  await abrirInventario('existencias'); inv.tab = 'caducidad'; if (inv.datos) pintarInventario();
+});
 $('rc-activo').addEventListener('change', () => { rcDepPintar(); acActualizar(); });
 for (const id of ['rc-cuando', 'rc-sinstock', 'rc-oblig', 'rc-dias']) { $(id).addEventListener('input', () => acActualizar()); $(id).addEventListener('change', () => acActualizar()); }
 PAG['dlg-recetas'] = { inline: true, sucio: () => rcSucio(), guardar: () => rcGuardarReceta(), avisar: (s) => { if (rcUI.cab) rcUI.cab.marcar(s); } };
@@ -200,16 +248,20 @@ function selPermiso(d, st, clave, titulo, ayuda) {
 }
 function iaCocinaPintar() {
   const caja = $('ia-cocina'); const d = iaC.d; caja.replaceChildren(); caja.hidden = false;
-  const tit = document.createElement('h3'); tit.textContent = 'Cocina';
-  const interr = document.createElement('label'); interr.className = 'switch';
-  const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = iaC.activo; ck.disabled = !d.puede_activar;
-  const sl = document.createElement('span'); sl.className = 'slider';
-  const tx = document.createElement('span'); tx.append('Preparar y pedir resurtido desde Cocina ');
+  const sec = document.createElement('section'); sec.className = 'sec';
+  const cab = document.createElement('div'); cab.className = 'sec-cab';
+  const bloqueT = document.createElement('div'); bloqueT.className = 'sec-tit';
+  const h = document.createElement('h3'); h.append('Preparar y resurtir desde Cocina ');
   const tip = document.createElement('span'); tip.className = 'tip'; tip.tabIndex = 0; tip.textContent = 'i';
-  tip.dataset.tip = 'Apagado por defecto. Encendido, en Cocina aparecen «Preparar» (registrar lo que se preparó) y «Resurtir» (avisar qué se está acabando) para las personas que elijas abajo. Los avisos llegan a Proveedores y compras → Por comprar.' + (d.puede_activar ? '' : ' Solo el administrador de la empresa lo enciende o apaga.');
-  tx.append(tip); interr.append(ck, sl, tx);
-  caja.append(tit, interr);
-  const cuerpo = document.createElement('div'); cuerpo.className = 'ia-cocina-cuerpo';
+  tip.dataset.tip = 'Apagado por defecto. Encendido, en Cocina aparecen «Preparar» (registrar lo que se preparó) y «Resurtir» (avisar qué se está acabando) para las personas que elijas abajo. Los avisos llegan a Proveedores y compras → Por comprar.' + (d.puede_activar ? '' : ' Solo el administrador de la empresa lo enciende.');
+  h.append(tip);
+  const sub = document.createElement('p'); sub.className = 'sec-sub'; sub.textContent = 'Que cocina registre lo preparado y avise qué se acaba.';
+  bloqueT.append(h, sub);
+  const interr = document.createElement('label'); interr.className = 'switch sec-switch'; interr.title = 'Preparar y resurtir desde Cocina';
+  const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = iaC.activo; ck.disabled = !d.puede_activar; ck.setAttribute('aria-label', 'Preparar y resurtir desde Cocina');
+  const sl = document.createElement('span'); sl.className = 'slider'; interr.append(ck, sl);
+  cab.append(bloqueT, interr);
+  const cuerpo = document.createElement('div'); cuerpo.className = 'sec-cuerpo';
   const bloque = (clave, titulo, ayuda) => selPermiso(d, iaC, clave, titulo, ayuda);
   cuerpo.append(
     bloque('produccion_registrar', 'Quién puede preparar', 'Pueden registrar desde Cocina cuánto salió de cada preparado. No ven costos ni editan recetas. El administrador y el gerente siempre pueden.'),
@@ -228,7 +280,7 @@ function iaCocinaPintar() {
   cuerpo.append(exi);
   cuerpo.hidden = !iaC.activo;
   ck.addEventListener('change', () => { iaC.activo = ck.checked; cuerpo.hidden = !ck.checked; acActualizar(); });
-  caja.append(cuerpo);
+  sec.append(cab, cuerpo); caja.append(sec);
   iaMermasPintar();
 }
 /** Tarjeta «Mermas»: interruptor + quién puede registrarlas (puestos y personas, en cascada). */
@@ -237,12 +289,12 @@ function iaMermasPintar() {
   const sec = document.createElement('section'); sec.className = 'sec';
   const cab = document.createElement('div'); cab.className = 'sec-cab';
   const bloqueT = document.createElement('div');
-  const tit = document.createElement('div'); tit.className = 'sec-tit'; tit.textContent = 'Mermas ';
+  const tit = document.createElement('div'); tit.className = 'sec-tit'; const h3m = document.createElement('h3'); h3m.append('Mermas '); tit.append(h3m);
   const tip = document.createElement('span'); tip.className = 'tip'; tip.tabIndex = 0; tip.textContent = 'i';
   tip.dataset.tip = 'Apagado por defecto. Encendido, aparece «Mermas» en Inventario y, para las personas que elijas abajo, también en Cocina, Caja y Tomar pedidos. Cada merma queda con el nombre de quien la registró en la bitácora de inventario.' + (d.puede_activar ? '' : ' Solo el administrador de la empresa lo cambia.');
-  tit.append(tip);
-  const sub = document.createElement('div'); sub.className = 'sec-sub'; sub.textContent = 'Registrar lo que se pierde: caducó, se cayó, error de cocina…';
-  bloqueT.append(tit, sub);
+  h3m.append(tip);
+  const sub = document.createElement('p'); sub.className = 'sec-sub'; sub.textContent = 'Registrar lo que se pierde: caducó, se cayó, error de cocina…';
+  tit.append(sub); bloqueT.append(tit);
   const interr = document.createElement('label'); interr.className = 'switch sec-switch';
   const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = iaC.mermas; ck.disabled = !d.puede_activar;
   const sl = document.createElement('span'); sl.className = 'slider'; interr.append(ck, sl);

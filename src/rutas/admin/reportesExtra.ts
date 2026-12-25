@@ -15,6 +15,7 @@ import { requerirGestion } from '../../auth.js';
 import { MOTIVOS } from '../../control.js';
 import { filas } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
+import { diasAvisoDe } from '../../insumosUrgentes.js';
 import { redondear } from '../../ordenes.js';
 import { entero } from '../../util.js';
 
@@ -159,14 +160,15 @@ export async function rutasReportesExtra(app: FastifyInstance): Promise<void> {
       const compras = (await filas(
         `SELECT COALESCE(p.nombre, 'Sin proveedor') AS clave, COUNT(*) AS n, COALESCE(SUM(c.total), 0) AS total FROM inv_compras c LEFT JOIN inv_proveedores p ON p.id = c.proveedor_id
           WHERE c.negocio_id = ? AND DATE(c.creado_en) BETWEEN ? AND ?${suc ? ' AND c.sucursal_id = ?' : ''} AND c.estado = 'recibida' GROUP BY clave ORDER BY total DESC`, par)).map((f) => ({ clave: String(f['clave']), n: ent(f['n']), total: num(f['total']) }));
+      const diasAviso = await diasAvisoDe(nid);   // los mismos días que se configuran en Inventario → Ajustes → Caducidad
       const cad = (await filas(
-        `SELECT COALESCE(SUM(l.caduca < CURDATE()), 0) AS vencidos, COALESCE(SUM(l.caduca >= CURDATE() AND l.caduca <= CURDATE() + INTERVAL 7 DAY), 0) AS por_caducar, COALESCE(SUM(CASE WHEN l.caduca <= CURDATE() + INTERVAL 7 DAY THEN l.cantidad * l.costo END), 0) AS valor
-           FROM inv_lotes l WHERE l.negocio_id = ?${suc ? ' AND l.sucursal_id = ?' : ''} AND l.cantidad > 0 AND l.caduca IS NOT NULL`, suc ? [nid, sucFiltro] : [nid]))[0];
+        `SELECT COALESCE(SUM(l.caduca < CURDATE()), 0) AS vencidos, COALESCE(SUM(l.caduca >= CURDATE() AND l.caduca <= CURDATE() + INTERVAL ? DAY), 0) AS por_caducar, COALESCE(SUM(CASE WHEN l.caduca <= CURDATE() + INTERVAL ? DAY THEN l.cantidad * l.costo END), 0) AS valor
+           FROM inv_lotes l WHERE l.negocio_id = ?${suc ? ' AND l.sucursal_id = ?' : ''} AND l.cantidad > 0 AND l.caduca IS NOT NULL`, suc ? [diasAviso, diasAviso, nid, sucFiltro] : [diasAviso, diasAviso, nid]))[0];
       const lista = (await filas(
         `SELECT m.id, DATE_FORMAT(m.creado_en, '%Y-%m-%d') AS fecha, DATE_FORMAT(m.creado_en, '%H:%i') AS hora, m.tipo, m.cantidad, m.costo, m.motivo, m.nota, m.usuario_id AS u, i.nombre, i.unidad
            FROM inv_movimientos m JOIN inv_insumos i ON i.id = m.insumo_id WHERE ${cond} AND m.tipo <> 'consumo' ORDER BY m.id DESC LIMIT 300`, par))
         .map((f) => ({ id: Number(f['id']), fecha: String(f['fecha']), hora: String(f['hora']), tipo: String(f['tipo']), cantidad: Math.round(Number(f['cantidad']) * 1000) / 1000, unidad: String(f['unidad']), valor: num(Math.abs(Number(f['cantidad'])) * Number(f['costo'])), motivo: f['motivo'] === null ? '' : String(f['motivo']), nota: f['nota'] === null ? '' : String(f['nota']), nombre: String(f['nombre']), quien: f['u'] === null ? 'Sistema' : quien(f['u']).nombre }));
-      return { ok: true, activo: true, desde, hasta, por_tipo: porTipo, merma_motivo: mermaMotivo, merma_persona: mermaPersona, top_consumo: topConsumo, top_merma: topMerma, compras, caducidad: { vencidos: ent(cad?.['vencidos']), por_caducar: ent(cad?.['por_caducar']), valor: num(cad?.['valor']) }, lista };
+      return { ok: true, activo: true, desde, hasta, por_tipo: porTipo, merma_motivo: mermaMotivo, merma_persona: mermaPersona, top_consumo: topConsumo, top_merma: topMerma, compras, caducidad: { vencidos: ent(cad?.['vencidos']), por_caducar: ent(cad?.['por_caducar']), valor: num(cad?.['valor']), dias: diasAviso }, lista };
     }
 
     // ======================= Reservas =======================
