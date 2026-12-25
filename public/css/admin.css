@@ -2652,9 +2652,11 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ia-pista:empty { display: none; }
 .ia-enlace { border: 0; background: none; padding: 0; font: inherit; color: var(--color-vino); text-decoration: underline; cursor: pointer; }
 .ia-paso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.ia-stepper { display: inline-flex; align-items: center; border: 1px solid var(--color-borde); border-radius: 8px; overflow: hidden; background: #fff; }
-.ia-stepper button { width: 32px; height: 34px; border: 0; background: #f6f1ea; font: inherit; font-size: 1.1rem; cursor: pointer; }
-.ia-stepper input { width: 52px; height: 34px; border: 0; text-align: center; font: inherit; font-weight: 700; -moz-appearance: textfield; }
+/* contenedor con aire: los botones grises quedan separados del borde */
+.ia-stepper { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--color-borde); border-radius: 10px; background: #fff; }
+.ia-stepper button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 7px; background: #f6f1ea; font: inherit; font-size: 1.1rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ia-stepper button:hover { background: #eadfd2; }
+.ia-stepper input { width: 48px; height: 34px; padding: 0; border: 0; background: transparent; text-align: center; font: inherit; font-weight: 700; -moz-appearance: textfield; }
 .ia-stepper input::-webkit-outer-spin-button, .ia-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .chip-beta { font-size: .7rem; padding: 1px 8px; border-radius: 999px; background: #f3e3d6; color: #8a4b1c; }
 #ia-mermas, #ia-cocina { margin: 0; padding: 0; border: 0; display: block; }
