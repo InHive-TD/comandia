@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251641">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251709">
   <link rel="stylesheet" href="../css/tablero.css?v=202612251641">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -1387,10 +1387,9 @@
   <dialog id="dlg-reparto-ajustes" class="pagina">
     <div class="formulario dialogo">
       <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="reparto" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de repartidor ↗</a></div>
-      <p class="ayuda">Enciende solo lo que uses: lo apagado no se borra. Es el reparto de los pedidos «A domicilio» (el tipo de pedido se ofrece en Ajustes de Tomar pedidos).</p>
       <div class="sec">
         <div class="sec-cab">
-          <div class="sec-tit"><h3>Reparto a domicilio</h3><p class="sec-sub">Enciéndelo y elige en qué sucursales. Solo ahí funciona la pantalla de Repartidor.</p></div>
+          <div class="sec-tit"><h3>Reparto a domicilio <span class="tip" tabindex="0" data-tip="Es el reparto de los pedidos «A domicilio». Lo apagado no se borra. El tipo de pedido «A domicilio» se ofrece en Ajustes de Tomar pedido.">i</span></h3><p class="sec-sub">Enciéndelo y elige en qué sucursales. Solo ahí funciona la pantalla de Repartidor.</p></div>
           <label class="switch sec-switch" title="Activar el reparto a domicilio"><input id="rep-activo" type="checkbox" aria-label="Activar el reparto a domicilio"><span class="slider"></span></label>
         </div>
         <div class="sec-cuerpo" id="rep-suc" hidden></div>
@@ -1414,13 +1413,10 @@
       <div class="sec" id="rep-campos-sec" hidden>
         <div class="sec-cab"><div class="sec-tit"><h3>Cómo funciona</h3><p class="sec-sub">Asignación de pedidos y aviso al cliente.</p></div></div>
         <div class="sec-cuerpo">
-          <label class="ct-fila">¿Quién asigna los pedidos? <span class="tip" tabindex="0" data-tip="Con «El repartidor toma su pedido», cualquiera de ellos elige de la lista de listos. Con «Caja lo asigna», cada repartidor solo ve lo que Caja le dio. Con la tercera opción, pasa lo que ocurra primero.">i</span>
-            <select id="rep-asig">
-              <option value="toma">El repartidor toma su pedido</option>
-              <option value="caja">Caja lo asigna</option>
-              <option value="ambos">Las dos: Caja asigna o el repartidor toma</option>
-            </select>
-          </label>
+          <div class="ja-bloque"><span class="fa-et">¿Quién asigna los pedidos? <span class="tip" tabindex="0" data-tip="Con «El repartidor toma su pedido», cualquiera de ellos elige de la lista de listos. Con «Caja lo asigna», cada repartidor solo ve lo que Caja le dio. Con la tercera opción, pasa lo que ocurra primero.">i</span></span>
+            <div class="ja-seg" id="rep-asig-seg" role="group" aria-label="¿Quién asigna los pedidos?"><button type="button" data-v="toma">El repartidor toma su pedido</button><button type="button" data-v="caja">Caja lo asigna</button><button type="button" data-v="ambos">Las dos</button></div>
+            <p id="rep-asig-frase" class="ia-pista"></p>
+            <select id="rep-asig" hidden><option value="toma">El repartidor toma su pedido</option><option value="caja">Caja lo asigna</option><option value="ambos">Las dos: Caja asigna o el repartidor toma</option></select></div>
           <label class="ct-fila">Mensaje de aviso al cliente <span class="tip" tabindex="0" data-tip="Se abre en WhatsApp ya escrito cuando el repartidor toca «Avisarle que voy en camino». Puedes usar {cliente}, {repartidor}, {negocio} y {pedido}.">i</span>
             <input id="rep-msg" type="text" maxlength="240">
           </label>
@@ -1616,7 +1612,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251641"></script>
+  <script src="../js/admin.js?v=202612251709"></script>
   <script src="../js/ticketsVista.js?v=202612251641"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

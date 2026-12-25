@@ -3049,7 +3049,7 @@ function repPintar(r) {
   repRoles = new Set(r.cfg.roles || []);
   repGente = new Set(r.personal.filter((u) => u.reparte && !u.por_rol && !repRoles.has(u.rol)).map((u) => u.id));
   $('rep-activo').checked = r.cfg.activo; repVisibles();
-  $('rep-asig').value = r.cfg.asignacion; $('rep-msg').value = r.cfg.mensaje;
+  $('rep-asig').value = r.cfg.asignacion; $('rep-msg').value = r.cfg.mensaje; repAsigPintar();
   for (const x of document.querySelectorAll('input[name="rep-ui"]')) x.checked = x.value === (r.cfg.interfaz || 'compacta');
   $('rep-campos-sec').hidden = repSuc.size === 0;
   repPintarArboles();
@@ -3070,7 +3070,13 @@ $('rep-activo').addEventListener('change', () => {
   if ($('rep-activo').checked && repSuc.size === 0 && repDatos) { for (const x of repDatos.sucursales) repSuc.add(x.id); repPintarArboles(); $('rep-campos-sec').hidden = false; }   // al encenderlo, arranca en todas las sucursales
   repVisibles(); acActualizar();
 });
-$('rep-asig').addEventListener('change', acActualizar); $('rep-ui').addEventListener('change', acActualizar); $('rep-msg').addEventListener('input', acActualizar);
+const repAsigPintar = () => {
+  const v = $('rep-asig').value;
+  for (const b of $('rep-asig-seg').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === v);
+  $('rep-asig-frase').textContent = { toma: 'Cada repartidor toma de la lista el pedido que va a llevar.', caja: 'Quien está en Caja elige qué repartidor lleva cada pedido.', ambos: 'Caja puede asignar el pedido, o el repartidor lo toma él mismo.' }[v] || '';
+};
+$('rep-asig-seg').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-v]'); if (!b) return; $('rep-asig').value = b.dataset.v; $('rep-asig').dispatchEvent(new Event('change', { bubbles: true })); });
+$('rep-asig').addEventListener('change', () => { repAsigPintar(); acActualizar(); }); $('rep-ui').addEventListener('change', acActualizar); $('rep-msg').addEventListener('input', acActualizar);
 $('btn-reparto-cfg').addEventListener('click', async () => {
   $('rep-error').textContent = '';
   try { repPintar(await pedir(API + 'admin/reparto.php')); } catch (err) { avisar(err.message, true); return; }
