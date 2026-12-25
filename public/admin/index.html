@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241844">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241847">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -952,21 +952,20 @@
                   <select id="us-sucursal" required></select>
                 </label>
               </div>
-              <div id="us-acceso" class="us-acceso" hidden>
-                <span class="us-acc-t">Cómo va a entrar <span class="tip" tabindex="0" data-tip="Con correo le llega una invitación para crear su propia contraseña (lo más seguro). Usuario y contraseña es para tablets compartidas, por ejemplo la de cocina.">i</span></span>
-                <div class="us-seg"><button id="us-acc-correo" type="button" class="on">✉ Con correo</button><button id="us-acc-clave" type="button">🔑 Usuario y contraseña</button></div>
-              </div>
-              <div class="us-g2">
-                <label id="us-fila-correo"><span>Correo electrónico <span class="tip" tabindex="0" data-tip="Le llega una invitación para confirmarlo y crear su propia contraseña.">i</span></span>
-                  <input id="us-correo" type="email" maxlength="150" autocapitalize="none" placeholder="Ej. maria@correo.com">
-                </label>
-                <label id="us-fila-usuario" hidden><span>Usuario para entrar</span>
-                  <input id="us-usuario" type="text" maxlength="40" autocapitalize="none" placeholder="Ej. cocina1">
-                </label>
-                <label id="us-fila-password" hidden><span>Contraseña <span class="tip" tabindex="0" data-tip="Mínimo 10 caracteres.">i</span></span>
-                  <input id="us-password" type="text" minlength="10" maxlength="200" autocomplete="off">
-                </label>
-              </div>
+              <label id="us-fila-correo"><span>Correo electrónico <span class="tip" tabindex="0" data-tip="Le llega una invitación para confirmarlo y, si quiere, crear su propia contraseña. Es la forma más segura de entrar.">i</span> <em id="us-correo-op" class="us-op" hidden>opcional en Cocina</em></span>
+                <input id="us-correo" type="email" maxlength="150" autocapitalize="none" placeholder="Ej. maria@correo.com">
+              </label>
+              <details id="us-clave-det" class="us-clave">
+                <summary>Usuario y contraseña <span class="tip" tabindex="0" data-tip="Opcional: para que entre sin correo (por ejemplo, la tablet compartida de cocina). La contraseña es temporal: al entrar por primera vez el sistema le pide crear la suya.">i</span></summary>
+                <div class="us-g2">
+                  <label><span>Usuario para entrar</span>
+                    <input id="us-usuario" type="text" maxlength="40" autocapitalize="none" autocomplete="off" placeholder="Ej. cocina1">
+                  </label>
+                  <label><span>Contraseña temporal <span class="tip" tabindex="0" data-tip="Mínimo 10 caracteres.">i</span> <button id="us-ver" type="button" class="us-ver">👁 Ver</button></span>
+                    <input id="us-password" type="password" minlength="10" maxlength="200" autocomplete="new-password">
+                  </label>
+                </div>
+              </details>
               <div id="us-extra-caja" class="us-extra" hidden></div>
               <div id="us-permisos-caja" class="us-extra" hidden></div>
               <button id="us-enviar" class="btn principal" type="submit">✉ Enviar invitación</button>
@@ -1545,7 +1544,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241844"></script>
+  <script src="../js/comun.js?v=202612241847"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1553,7 +1552,7 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241844"></script>
+  <script src="../js/admin.js?v=202612241847"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>

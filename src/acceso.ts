@@ -104,7 +104,7 @@ export async function rutasAcceso(app: FastifyInstance): Promise<void> {
     }
     if (largo(password) < 10) throw fallo('La contraseña debe tener al menos 10 caracteres.');
     if (largo(password) > 200) throw fallo('La contraseña es demasiado larga.');
-    await ejecutar('UPDATE usuarios SET password_hash = ?, clave_pendiente = 0 WHERE id = ? AND negocio_id = ?', [await bcrypt.hash(password, 10), Number(f['usuario_id']), req.negocio.id]);
+    await ejecutar('UPDATE usuarios SET password_hash = ?, clave_pendiente = 0, cambiar_clave = 0 WHERE id = ? AND negocio_id = ?', [await bcrypt.hash(password, 10), Number(f['usuario_id']), req.negocio.id]);
     await ejecutar('UPDATE tokens_usuario SET usado_en = NOW() WHERE usuario_id = ? AND usado_en IS NULL', [Number(f['usuario_id'])]);
     return { ok: true, correo: f['correo'], destino: rutaInicioDeRol(String(f['rol'])) };
   });

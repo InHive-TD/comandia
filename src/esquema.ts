@@ -101,6 +101,8 @@ export async function asegurarEsquema(): Promise<void> {
   await ejecutar('ALTER TABLE productos MODIFY grupo_obligatorio VARCHAR(255) NULL').catch(() => undefined);
   // Foto de perfil de cada usuario (nombre del archivo en uploads, igual que las fotos de platillos)
   await asegurarColumna('usuarios', 'foto', 'VARCHAR(80) NULL');
+  // Contraseña temporal puesta por el administrador: en el primer acceso la persona debe crear la suya.
+  await asegurarColumna('usuarios', 'cambiar_clave', 'TINYINT(1) NOT NULL DEFAULT 0');
   // Lo mismo para el administrador de la plataforma (se guarda en uploads/0/)
   await asegurarColumna('plataforma_admins', 'foto', 'VARCHAR(80) NULL');
   // Acceso con correo: el admin invita, la persona confirma el correo y crea su propia contraseña.

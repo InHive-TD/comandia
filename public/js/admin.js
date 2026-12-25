@@ -1517,29 +1517,35 @@ $('btn-usuarios').addEventListener('click', async () => {
 $('us-cerrar').addEventListener('click', () => dlgUsuarios.close());
 $('form-nuevo-usuario').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const correo = usAcceso === 'correo' ? $('us-correo').value.trim() : '';
+  const correo = $('us-correo').value.trim();
+  const usuarioClave = $('us-clave-det').open ? $('us-usuario').value.trim() : '';
+  const passwordClave = $('us-clave-det').open ? $('us-password').value : '';
   const comun = { nombre: $('us-nombre').value.trim(), rol: $('us-rol').value, sucursal_id: Number($('us-sucursal').value), ...(extraNuevo ? { sucursales_extra: extraNuevo.valor() } : {}), ...(permisosNuevo ? { permisos: permisosNuevo.valor() } : {}) };
   const boton = $('us-enviar'); boton.disabled = true;
   const ok = correo
-    ? await accionUsuario({ accion: 'invitar', correo, ...comun }, 'Invitación enviada a ' + correo)
-    : await accionUsuario({ accion: 'crear', usuario: $('us-usuario').value.trim(), password: $('us-password').value, ...comun }, 'Usuario creado');
+    ? await accionUsuario({ accion: 'invitar', correo, ...(usuarioClave || passwordClave ? { usuario: usuarioClave, password: passwordClave } : {}), ...comun }, 'Invitación enviada a ' + correo)
+    : await accionUsuario({ accion: 'crear', usuario: usuarioClave, password: passwordClave, ...comun }, 'Usuario creado');
   boton.disabled = false;
-  if (ok) { for (const id of ['us-nombre', 'us-correo', 'us-usuario', 'us-password']) $(id).value = ''; usAcceso = 'correo'; sincronizarCorreoUsuario(); usVista('lista'); }
+  if (ok) { for (const id of ['us-nombre', 'us-correo', 'us-usuario', 'us-password']) $(id).value = ''; $('us-clave-det').open = false; $('us-clave-det').dataset.auto = ''; sincronizarCorreoUsuario(); usVista('lista'); }
 });
-let usAcceso = 'correo';   // 'correo' (invitación, lo más seguro) | 'clave' (usuario y contraseña: solo Cocina, para tablets compartidas)
+/* Alta: el correo es el acceso principal; «Usuario y contraseña» es opcional (y viene abierto en Cocina, donde el correo es opcional). */
 function sincronizarCorreoUsuario() {
-  const permiteClave = $('us-rol').value === 'taquero';
-  if (!permiteClave) usAcceso = 'correo';
-  const conCorreo = usAcceso === 'correo';
-  $('us-acceso').hidden = !permiteClave;
-  $('us-acc-correo').classList.toggle('on', conCorreo); $('us-acc-clave').classList.toggle('on', !conCorreo);
-  $('us-fila-correo').hidden = !conCorreo; $('us-fila-usuario').hidden = conCorreo; $('us-fila-password').hidden = conCorreo;
-  $('us-correo').required = conCorreo; $('us-usuario').required = !conCorreo; $('us-password').required = !conCorreo;
-  $('us-enviar').textContent = conCorreo ? '✉ Enviar invitación' : 'Crear usuario';
+  const cocina = $('us-rol').value === 'taquero';
+  const det = $('us-clave-det');
+  $('us-correo-op').hidden = !cocina;
+  if (cocina && det.dataset.auto !== '1') { det.open = true; det.dataset.auto = '1'; }
+  if (!cocina && det.dataset.auto === '1') { det.dataset.auto = ''; if (!$('us-usuario').value && !$('us-password').value) det.open = false; }
+  const conCorreo = $('us-correo').value.trim() !== '';
+  const conClave = det.open && ($('us-usuario').value.trim() !== '' || $('us-password').value !== '');
+  $('us-correo').required = !(cocina && det.open);
+  const piden = det.open && (conClave || !conCorreo);
+  $('us-usuario').required = piden; $('us-password').required = piden;
+  $('us-enviar').textContent = conCorreo ? (conClave ? '✉ Crear y enviar invitación' : '✉ Enviar invitación') : 'Crear usuario';
 }
-$('us-acc-correo').addEventListener('click', () => { usAcceso = 'correo'; sincronizarCorreoUsuario(); });
-$('us-acc-clave').addEventListener('click', () => { usAcceso = 'clave'; sincronizarCorreoUsuario(); });
+for (const id of ['us-correo', 'us-usuario', 'us-password']) $(id).addEventListener('input', sincronizarCorreoUsuario);
+$('us-clave-det').addEventListener('toggle', sincronizarCorreoUsuario);
 $('us-rol').addEventListener('change', sincronizarCorreoUsuario);
+$('us-ver').addEventListener('click', () => { const p = $('us-password'); const ver = p.type === 'password'; p.type = ver ? 'text' : 'password'; $('us-ver').textContent = ver ? '🙈 Ocultar' : '👁 Ver'; });
 sincronizarCorreoUsuario();
 
 /* ------------------------------------------------------------------ */

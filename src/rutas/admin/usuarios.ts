@@ -2,7 +2,8 @@
  * Usuarios del equipo de una empresa. Lo usan el dueño y el gerente.
  *
  *   GET  → lista de usuarios, las sucursales disponibles y los roles que quien consulta puede asignar.
- *   POST { accion: 'crear',  nombre, usuario, password, rol, sucursal_id, sucursales_extra? }
+ *   POST { accion: 'crear',  nombre, usuario, password, rol, sucursal_id, sucursales_extra? }   (contraseña temporal: al primer acceso debe cambiarla)
+ *   POST { accion: 'invitar', nombre, correo, rol, sucursal_id, usuario?, password? }          (con usuario y contraseña puede entrar ya, además de la invitación)
  *   POST { accion: 'editar', id, nombre, rol, activo, sucursal_id, sucursales_extra? }
  *   POST { accion: 'clave',  id, password }
  *
@@ -136,7 +137,7 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           const sucursalId = sucursalDelPersonal(d['sucursal_id']);
           const existe = await fila('SELECT COUNT(*) AS n FROM usuarios WHERE negocio_id = ? AND usuario = ?', [nid, usuario]);
           if (Number(existe?.['n']) > 0) throw new ErrorHttp(409, 'validacion', 'Ya existe un usuario con ese nombre de acceso. Elige otro.');
-          const r = await ejecutar('INSERT INTO usuarios (negocio_id, sucursal_id, nombre, usuario, password_hash, rol) VALUES (?, ?, ?, ?, ?, ?)', [
+          const r = await ejecutar('INSERT INTO usuarios (negocio_id, sucursal_id, nombre, usuario, password_hash, rol, cambiar_clave) VALUES (?, ?, ?, ?, ?, ?, 1)', [
             nid, sucursalId, nombre, usuario, await bcrypt.hash(password, 10), rol,
           ]);
           await guardarExtras(r.insertId, extrasDe(d['sucursales_extra'], sucursalId));
@@ -180,13 +181,26 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           const sucursalId = sucursalDelPersonal(d['sucursal_id']);
           const dup = await fila('SELECT COUNT(*) AS n FROM usuarios WHERE negocio_id = ? AND correo = ?', [nid, correo]);
           if (Number(dup?.['n']) > 0) throw new ErrorHttp(409, 'validacion', 'Ya existe una persona con ese correo.');
-          // Nombre de acceso interno: la parte del correo antes de la @ (único dentro de la empresa).
-          let base = (correo.split('@')[0] ?? '').replace(/[^a-z0-9._-]/g, '').slice(0, 34);
-          if (base.length < 3) base = (base + 'usuario').slice(0, 10);
-          let usuario = base;
-          for (let i = 2; Number((await fila('SELECT COUNT(*) AS n FROM usuarios WHERE negocio_id = ? AND usuario = ?', [nid, usuario]))?.['n']) > 0; i++) usuario = `${base}${i}`;
-          const r = await ejecutar('INSERT INTO usuarios (negocio_id, sucursal_id, nombre, usuario, correo, clave_pendiente, password_hash, rol) VALUES (?, ?, ?, ?, ?, 1, ?, ?)', [
-            nid, sucursalId, nombre, usuario, correo, await bcrypt.hash(randomBytes(24).toString('hex'), 10), rol,
+          // Opcional: usuario y contraseña temporal para entrar ya (al primer acceso se le pide crear la suya).
+          const usuarioPedido = String(d['usuario'] ?? '').trim().toLowerCase();
+          const passwordTemp = String(d['password'] ?? '');
+          const conClave = usuarioPedido !== '' || passwordTemp !== '';
+          let usuario: string;
+          if (conClave) {
+            if (!/^[a-z0-9._-]{3,40}$/.test(usuarioPedido)) throw fallo('El usuario debe tener de 3 a 40 caracteres: letras sin acento, números, punto, guion o guion bajo.');
+            validarPassword(passwordTemp);
+            const existe = await fila('SELECT COUNT(*) AS n FROM usuarios WHERE negocio_id = ? AND usuario = ?', [nid, usuarioPedido]);
+            if (Number(existe?.['n']) > 0) throw new ErrorHttp(409, 'validacion', 'Ya existe un usuario con ese nombre de acceso. Elige otro.');
+            usuario = usuarioPedido;
+          } else {
+            // Nombre de acceso interno: la parte del correo antes de la @ (único dentro de la empresa).
+            let base = (correo.split('@')[0] ?? '').replace(/[^a-z0-9._-]/g, '').slice(0, 34);
+            if (base.length < 3) base = (base + 'usuario').slice(0, 10);
+            usuario = base;
+            for (let i = 2; Number((await fila('SELECT COUNT(*) AS n FROM usuarios WHERE negocio_id = ? AND usuario = ?', [nid, usuario]))?.['n']) > 0; i++) usuario = `${base}${i}`;
+          }
+          const r = await ejecutar('INSERT INTO usuarios (negocio_id, sucursal_id, nombre, usuario, correo, clave_pendiente, cambiar_clave, password_hash, rol) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            nid, sucursalId, nombre, usuario, correo, conClave ? 0 : 1, conClave ? 1 : 0, await bcrypt.hash(conClave ? passwordTemp : randomBytes(24).toString('hex'), 10), rol,
           ]);
           await guardarExtras(r.insertId, extrasDe(d['sucursales_extra'], sucursalId));
           await guardarPermisos(r.insertId, permisosDeCuerpo(d['permisos']), rol);
@@ -234,7 +248,7 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           const password = String(d['password'] ?? '');
           validarPassword(password);
           await objetivo(id);
-          await ejecutar('UPDATE usuarios SET password_hash = ? WHERE id = ? AND negocio_id = ?', [await bcrypt.hash(password, 10), id, nid]);
+          await ejecutar('UPDATE usuarios SET password_hash = ?, cambiar_clave = 1 WHERE id = ? AND negocio_id = ?', [await bcrypt.hash(password, 10), id, nid]);
           return { ok: true };
         }
         default:

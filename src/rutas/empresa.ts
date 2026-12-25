@@ -7,7 +7,7 @@ import { contextoNegocio, csrfToken, cuerpoJson, requerirRol, resolverSucursal, 
 import { config } from '../config.js';
 import { anotarFallo, bloqueoActual } from '../bloqueos.js';
 import { ejecutar, fila, filas } from '../db.js';
-import { ErrorHttp } from '../errores.js';
+import { ErrorHttp, fallo } from '../errores.js';
 import { sucursalesActivas } from '../negocio.js';
 import { efectivo, estadoPedidosCliente, pestanasCliente, pestanasDe } from '../pedidosClientes.js';
 import { rutasAdminProductos } from './admin/productos.js';
@@ -135,7 +135,7 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
       throw new ErrorHttp(429, 'bloqueado', 'Demasiados intentos desde esta conexión. Espera 10 minutos e inténtalo de nuevo.');
     }
 
-    const f = await fila('SELECT id, nombre, rol, password_hash, clave_pendiente, bloqueado, nivel_bloqueo, fallos_login, GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), bloqueo_hasta)) AS espera FROM usuarios WHERE negocio_id = ? AND (usuario = ? OR correo = ?) AND activo = 1', [nid, usuario, usuario]);
+    const f = await fila('SELECT id, nombre, rol, password_hash, clave_pendiente, cambiar_clave, bloqueado, nivel_bloqueo, fallos_login, GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), bloqueo_hasta)) AS espera FROM usuarios WHERE negocio_id = ? AND (usuario = ? OR correo = ?) AND activo = 1', [nid, usuario, usuario]);
     const bloqueo = f ? bloqueoActual({ bloqueado: f['bloqueado'], espera: f['espera'] }) : null;
     if (bloqueo) throw bloqueo;
     if (f && Number(f['clave_pendiente']) === 1) {
@@ -154,6 +154,16 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
     }
     await ejecutar('UPDATE usuarios SET fallos_login = 0, nivel_bloqueo = 0, bloqueo_hasta = NULL WHERE id = ?', [Number(f['id'])]);
     await ejecutar('DELETE FROM intentos_login WHERE negocio_id = ? AND ip = ? AND usuario = ?', [nid, ip, usuario.slice(0, 40)]);
+
+    // Contraseña temporal (la puso el administrador): antes de dejarla entrar debe crear la suya.
+    if (Number(f['cambiar_clave']) === 1) {
+      const nueva = String(d['nueva'] ?? '');
+      if (nueva === '') throw new ErrorHttp(403, 'cambiar_clave', 'Por seguridad, crea tu propia contraseña para continuar.');
+      if ([...nueva].length < 10) throw fallo('La nueva contraseña debe tener al menos 10 caracteres.');
+      if (nueva.length > 200) throw fallo('La nueva contraseña es demasiado larga.');
+      if (nueva === password) throw fallo('La nueva contraseña debe ser distinta de la temporal.');
+      await ejecutar('UPDATE usuarios SET password_hash = ?, cambiar_clave = 0 WHERE id = ?', [await bcrypt.hash(nueva, 10), Number(f['id'])]);
+    }
 
     // Un usuario solo puede estar en UN dispositivo a la vez. Se considera "abierta" otra sesión del mismo usuario
     // si tuvo actividad en los últimos MINUTOS_SESION_ACTIVA minutos (cada petición renueva su caducidad).

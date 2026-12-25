@@ -89,11 +89,44 @@ function sucursalDeLaDireccion() {
 const claveLS = (k) => `${slugActual()}${sucursalDeLaDireccion() ? '/' + sucursalDeLaDireccion() : ''}:${k}`;
 
 /** Envía un objeto como JSON por POST. */
-function enviarJson(ruta, objeto) {
-  return pedir(ruta, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(objeto),
+async function enviarJson(ruta, objeto) {
+  const enviar = (o) => pedir(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+  try {
+    return await enviar(objeto);
+  } catch (err) {
+    // Contraseña temporal puesta por el administrador: se pide crear la propia antes de entrar (sirve a todas las pantallas de acceso).
+    if (err && err.codigo === 'cambiar_clave' && /login\.php$/.test(ruta)) return pedirClaveNueva(err, (nueva) => enviar({ ...objeto, nueva }));
+    throw err;
+  }
+}
+
+/** Ventana «Crea tu contraseña»: se queda abierta hasta que el servidor la acepte; «Cancelar» devuelve el aviso original. */
+function pedirClaveNueva(errorOriginal, enviar) {
+  return new Promise((resolver, rechazar) => {
+    const d = document.createElement('dialog');
+    d.style.cssText = 'width:min(92vw,420px);padding:22px 20px 18px;border:0;border-top:6px solid var(--color-principal,#0f6b4b);border-radius:12px';
+    const mk = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt) e.textContent = txt; return e; };
+    const campo = (txt) => { const l = mk('label', 'display:block;margin:0 0 10px;font-weight:600', txt); const i = mk('input', 'display:block;width:100%;margin-top:4px;padding:9px;font:inherit;box-sizing:border-box'); i.type = 'password'; i.autocomplete = 'new-password'; i.minLength = 10; i.maxLength = 200; i.required = true; l.append(i); return [l, i]; };
+    const [l1, i1] = campo('Nueva contraseña (mínimo 10 caracteres)');
+    const [l2, i2] = campo('Repite la nueva contraseña');
+    const err = mk('p', 'color:#a32d2d;min-height:1.2em;margin:0 0 8px'); err.setAttribute('role', 'alert');
+    const fila = mk('div', 'display:flex;gap:10px');
+    const no = mk('button', 'flex:1;padding:10px;font:inherit;cursor:pointer', 'Cancelar'); no.type = 'button';
+    const si = mk('button', 'flex:1;padding:10px;font:inherit;cursor:pointer;font-weight:700', 'Guardar y entrar'); si.type = 'submit';
+    fila.append(no, si);
+    const f = mk('form'); f.append(l1, l2, err, fila);
+    d.append(mk('p', 'margin:0 0 6px;font-size:1.1rem;font-weight:700', 'Crea tu contraseña'), mk('p', 'margin:0 0 14px;color:#555', errorOriginal.message), f);
+    document.body.append(d); d.showModal(); i1.focus();
+    const cerrar = () => { d.close(); d.remove(); };
+    no.addEventListener('click', () => { cerrar(); rechazar(errorOriginal); });
+    d.addEventListener('cancel', (ev) => { ev.preventDefault(); no.click(); });
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); err.textContent = '';
+      if (i1.value !== i2.value) { err.textContent = 'Las dos contraseñas no coinciden.'; return; }
+      si.disabled = true;
+      try { const r = await enviar(i1.value); cerrar(); resolver(r); }
+      catch (e) { err.textContent = e.message; si.disabled = false; }
+    });
   });
 }
 

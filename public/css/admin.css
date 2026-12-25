@@ -2537,10 +2537,18 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #form-nuevo-usuario { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .us-g3 { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px 12px; }
 .us-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-.us-acceso { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.us-acc-t { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .us-seg { display: inline-flex; border: 1px solid var(--color-borde); border-radius: 8px; overflow: hidden; }
 .us-seg button { padding: .4rem .9rem; border: 0; background: #fff; font: inherit; cursor: pointer; }
 .us-seg button.on { background: var(--color-vino); color: #fff; }
 #form-nuevo-usuario label[hidden] { display: none; }
 @media (max-width: 700px) { .us-g3, .us-g2 { grid-template-columns: 1fr; } }
+
+/* Alta de persona: usuario y contraseña opcional */
+.us-op { font-weight: 400; font-style: normal; color: #7a6a5a; font-size: .85em; }
+.us-clave { border: 1px solid var(--color-borde); border-radius: 8px; padding: 8px 10px; }
+.us-clave > summary { cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 6px; list-style: none; }
+.us-clave > summary::-webkit-details-marker { display: none; }
+.us-clave > summary::before { content: '＋'; }
+.us-clave[open] > summary::before { content: '▾'; }
+.us-clave .us-g2 { margin-top: 8px; }
+.us-ver { border: 0; background: none; cursor: pointer; font: inherit; font-weight: 400; color: var(--color-principal); padding: 0 0 0 6px; }
