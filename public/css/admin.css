@@ -2665,3 +2665,10 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 /* Cascada: el chip de conteo y la flecha de desplegar quedan juntos a la derecha de la fila */
 .as-g:hover, .as-raiz:hover { background: rgba(0,0,0,.03); }
 .as-g .as-flecha, .as-raiz .as-flecha { font-size: .9rem; }
+
+/* Tomar pedido · Ajustes: opciones de «A domicilio» compactas bajo la cascada de tipos */
+.sec .ct-envio { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 0 0 0 34px; padding: 10px 12px; border: 1px dashed var(--color-borde, #ddd); border-radius: 10px; }
+.sec .ct-envio > label:not(.lote-op) { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; position: relative; }
+.sec .ct-envio input[type="number"] { width: 140px; height: 36px; padding: 0 10px; }
+.sec .ct-envio .tip { position: static; margin-left: 4px; }
+.sec .ct-envio .ct-ubic { flex: 1 0 100%; border: 0; padding: 0; background: none; min-height: 0; }

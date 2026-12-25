@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251558">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612251413">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251622">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612251622">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../api/tema.php">
@@ -1267,13 +1267,13 @@
 
   <dialog id="dlg-toma-pedidos" class="pagina">
     <div class="formulario dialogo">
-            <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="pedidos" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de pedidos ↗</a></div>
-      <h2>Ajustes de Tomar pedidos</h2>
-        <h3 class="cp-sub">🧾 Tipos de pedido que se ofrecen</h3>
-        <p class="ayuda">Los tipos que se ofrecen al levantar un pedido, tanto en Tomar pedidos como en la pantalla del cliente. Si apagas uno, desaparece de ahí y su carril de cocina se oculta. «Llevar» es lo que el cliente se lleva en el momento; «Recoger», el que pasa a buscarlo después; «A domicilio», lo que se le envía (pide dirección y teléfono, y suma el costo de envío).</p>
-        <div id="ct-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
-        <select id="ct-ambito" hidden></select>
-        <div id="ct-mods" class="lote-lista" data-sin-seltodo="1" data-desplegable="Tipos de pedido" data-vacio="Ninguno">
+      <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="pedidos" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de pedidos ↗</a></div>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Tipos de pedido <span class="tip" tabindex="0" data-tip="Los tipos que se ofrecen al levantar un pedido, tanto en Tomar pedidos como en la pantalla del cliente. Si apagas uno, desaparece de ahí y su carril de cocina se oculta. «Llevar» es lo que el cliente se lleva en el momento; «Recoger», el que pasa a buscarlo después; «A domicilio», lo que se le envía (pide dirección y teléfono, y suma el costo de envío).">i</span></h3><p class="sec-sub">Los que se ofrecen en Tomar pedidos y en la pantalla del cliente.</p></div></div>
+        <div class="sec-cuerpo">
+          <div id="ct-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="Aplica a" data-vacio="Ninguna"></div>
+          <select id="ct-ambito" hidden></select>
+          <div id="ct-mods" class="lote-lista" data-sin-seltodo="1">
           <label class="lote-op"><input type="checkbox" data-mod="aqui"><span>🍽 Comer aquí</span></label>
           <label class="lote-op"><input type="checkbox" data-grupo="llevar"><span>🥡 Para llevar</span></label>
           <div class="ct-sub" data-sin-seltodo="1">
@@ -1292,69 +1292,66 @@
           </label>
           <label class="lote-op ct-ubic">
             <input id="ct-ubicacion" type="checkbox">
-            <span>📍 Dejar que el cliente mande su ubicación <span class="tip" tabindex="0" data-tip="Muestra al cliente el botón «Usar mi ubicación actual» (GPS de su celular). El repartidor llega al punto exacto en Google Maps. Los campos de calle, número, colonia y municipio siguen siendo obligatorios.">i</span></span>
+            <span>Dejar que el cliente mande su ubicación <span class="tip" tabindex="0" data-tip="Muestra al cliente el botón «Usar mi ubicación actual» (GPS de su celular). El repartidor llega al punto exacto en Google Maps. Los campos de calle, número, colonia y municipio siguen siendo obligatorios.">i</span></span>
           </label>
         </div>
-        <label class="lote-op">
-          <input id="ct-mixto" type="checkbox">
-          <span><strong>Elegir plato por plato:</strong> en un pedido para comer aquí, el cliente puede poner un plato para llevar y otro no (necesita «Comer aquí» y «Para llevar»)</span>
-        </label>
-        <label class="ct-fila">🪑 Mesa en pedidos para comer aquí
-          <select id="ct-mesa">
-            <option value="no">No pedir mesa (solo el nombre)</option>
-            <option value="opcional">Mesa opcional: el cliente puede elegirla</option>
-            <option value="obligatoria">Mesa obligatoria (el nombre pasa a ser opcional)</option>
-          </select>
-          <small>Solo aplica si la sucursal tiene mesas y el pedido es para comer aquí. En «Llevar», «Recoger» y «A domicilio» siempre se pide el nombre.</small>
-        </label>
-        <p id="ct-nota" class="ayuda" hidden></p>
-        <p id="ct-error" class="msg-error" role="alert"></p>
-      <section id="pm-sec" class="sec" hidden>
-        <h3 class="cp-sub">🗺 Usar el plano al elegir la mesa <span class="tip" tabindex="0" data-tip="Con el plano, el mesero elige la zona y toca la mesa en el dibujo de tu salón. Apagado, elige la mesa de una lista sencilla. El plano se arma en «Plano de mesas».">i</span></h3>
-        <div id="pm-arbol"></div>
-        <p id="pm-error" class="msg-error" role="alert"></p>
+        
+          <label class="switch"><input id="ct-mixto" type="checkbox"><span class="slider"></span><span>Elegir plato por plato <span class="tip" tabindex="0" data-tip="En un pedido para comer aquí, el cliente puede poner un plato para llevar y otro no. Necesita «Comer aquí» y «Para llevar».">i</span></span></label>
+          <p id="ct-nota" class="ayuda" hidden></p>
+          <p id="ct-error" class="msg-error" role="alert"></p>
+        </div>
       </section>
-      <h3 class="cp-sub">🍽 Pedir por mesa o por nombre</h3>
-      <p class="ayuda">Si marcas “por mesa”, al levantar un pedido “Aquí” la mesa es obligatoria y el nombre del cliente es opcional (si no lo escriben, el pedido se llama “Mesa N”). Para llevar y recoger siempre se pide el nombre. Las mesas se crean en “Sucursales y mesas”.</p>
-      <label id="tm-general-fila" class="lote-op" hidden>
-        <input id="tm-general" type="checkbox">
-        <span><strong>Toda la empresa</strong> pide por mesa <span class="tip" tabindex="0" data-tip="Cada sucursal puede cambiarlo abajo.">i</span></span>
-      </label>
-      <div id="tm-lista" class="lote-lista" data-sin-seltodo="1"></div>
-      <p id="tm-error" class="msg-error" role="alert"></p>
-      <h3 class="cp-sub">⌨️ Levantar pedidos por código rápido</h3>
-      <p class="ayuda">Muestra el buscador de códigos (como “2 AH XQ”) y su botón Agregar. Si lo desactivas, quienes toman pedidos solo ven las categorías y los platillos para tocar.</p>
-      <label id="tp-general-fila" class="lote-op" hidden>
-        <input id="tp-general" type="checkbox">
-        <span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal lo usa.">i</span></span>
-      </label>
-      <div id="tp-lista" class="lote-lista" data-sin-seltodo="1"></div>
-      <p id="tp-nota" class="ayuda" hidden>El dueño desactivó el código rápido en toda la empresa. Solo él puede volver a activarlo.</p>
-      <p id="tp-error" class="msg-error" role="alert"></p>
-      <h3 class="cp-sub">💵 Cobrar desde Pedidos</h3>
-      <p class="ayuda">Muestra el botón «Caja» en la pantalla de Pedidos para pasar a cobrar. Quién puede cobrar sigue dependiendo del rol de cada usuario (los que levantan pedidos necesitan el permiso de Ajustes de caja). Encendido por defecto.</p>
-      <label id="ce-general-fila" class="lote-op" hidden>
-        <input id="ce-general" type="checkbox">
-        <span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal lo usa.">i</span></span>
-      </label>
-      <div id="ce-lista" class="lote-lista" data-sin-seltodo="1"></div>
-      <p id="ce-nota" class="ayuda" hidden>El dueño apagó la caja en Pedidos para toda la empresa. Solo él puede volver a activarla.</p>
-      <p id="ce-error" class="msg-error" role="alert"></p>
-      <h3 class="cp-sub">🖥 Interfaz para levantar pedidos</h3>
-      <div id="ui-ped" class="ui-opciones">
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Mesa en pedidos para comer aquí <span class="tip" tabindex="0" data-tip="Solo aplica si la sucursal tiene mesas y el pedido es para comer aquí. En «Llevar», «Recoger» y «A domicilio» siempre se pide el nombre. Las mesas se crean en «Sucursales y mesas».">i</span></h3><p class="sec-sub">Cómo se identifica el pedido.</p></div></div>
+        <div class="sec-cuerpo">
+          <div class="ja-seg" id="ct-mesa-seg" role="group" aria-label="Mesa en pedidos para comer aquí"><button type="button" data-v="no">Solo el nombre</button><button type="button" data-v="opcional">Mesa opcional</button><button type="button" data-v="obligatoria">Mesa obligatoria</button></div>
+          <p id="ct-mesa-frase" class="ia-pista"></p>
+          <select id="ct-mesa" hidden><option value="no">No pedir mesa (solo el nombre)</option><option value="opcional">Mesa opcional: el cliente puede elegirla</option><option value="obligatoria">Mesa obligatoria (el nombre pasa a ser opcional)</option></select>
+          <div class="ja-bloque"><span class="fa-et">Pedir por mesa <span class="tip" tabindex="0" data-tip="Si marcas «por mesa», al levantar un pedido «Aquí» la mesa es obligatoria y el nombre del cliente es opcional (si no lo escriben, el pedido se llama «Mesa N»). Para llevar y recoger siempre se pide el nombre.">i</span></span>
+            <label id="tm-general-fila" class="lote-op" hidden><input id="tm-general" type="checkbox"><span><strong>Toda la empresa</strong> pide por mesa <span class="tip" tabindex="0" data-tip="Cada sucursal puede cambiarlo abajo.">i</span></span></label>
+            <div id="tm-lista" class="lote-lista" data-sin-seltodo="1"></div></div>
+          <p id="tm-error" class="msg-error" role="alert"></p>
+          <div id="pm-sec" class="ja-bloque" hidden><span class="fa-et">Elegir la mesa en el plano <span class="tip" tabindex="0" data-tip="Con el plano, el mesero elige la zona y toca la mesa en el dibujo de tu salón. Apagado, elige la mesa de una lista sencilla. El plano se arma en «Plano de mesas».">i</span></span>
+            <div id="pm-arbol"></div><p id="pm-error" class="msg-error" role="alert"></p></div>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Código rápido <span class="tip" tabindex="0" data-tip="Muestra el buscador de códigos (como «2 AH XQ») y su botón Agregar. Si lo desactivas, quienes toman pedidos solo ven las categorías y los platillos para tocar.">i</span></h3><p class="sec-sub">Buscador de códigos con botón Agregar.</p></div></div>
+        <div class="sec-cuerpo">
+          <label id="tp-general-fila" class="lote-op" hidden><input id="tp-general" type="checkbox"><span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal lo usa.">i</span></span></label>
+          <div id="tp-lista" class="lote-lista" data-sin-seltodo="1"></div>
+          <p id="tp-nota" class="ayuda" hidden>El dueño desactivó el código rápido en toda la empresa. Solo él puede volver a activarlo.</p>
+          <p id="tp-error" class="msg-error" role="alert"></p>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Cobrar desde Pedidos <span class="tip" tabindex="0" data-tip="Muestra el botón «Caja» en la pantalla de Pedidos para pasar a cobrar. Quién puede cobrar sigue dependiendo del rol de cada usuario (los que levantan pedidos necesitan el permiso de Ajustes de caja). Encendido por defecto.">i</span></h3><p class="sec-sub">Botón «Caja» para pasar a cobrar.</p></div></div>
+        <div class="sec-cuerpo">
+          <label id="ce-general-fila" class="lote-op" hidden><input id="ce-general" type="checkbox"><span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal lo usa.">i</span></span></label>
+          <div id="ce-lista" class="lote-lista" data-sin-seltodo="1"></div>
+          <p id="ce-nota" class="ayuda" hidden>El dueño apagó la caja en Pedidos para toda la empresa. Solo él puede volver a activarla.</p>
+          <p id="ce-error" class="msg-error" role="alert"></p>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Interfaz para levantar pedidos <span class="tip" tabindex="0" data-tip="Cómo se ve la pantalla de quien toma pedidos.">i</span></h3><p class="sec-sub">Cómo se ve la pantalla de quien toma pedidos.</p></div></div>
+        <div class="sec-cuerpo">
+          <div id="ui-ped" class="ui-opciones">
         <label class="ui-op"><input type="radio" name="ui-ped" value="clasica"><span class="ui-vista"><span class="ui-mini"><i class="ui-pill"></i><i class="ui-pill"></i><i class="ui-pill"></i></span><span class="ui-mini ui-lista"><i></i><i></i><i></i><i></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>Clásica</strong> <span class="info-i" title="Por defecto. Categorías en una tira arriba y la lista de platillos con la cuenta a un lado.">ⓘ</span></span></label>
         <label class="ui-op"><input type="radio" name="ui-ped" value="mosaico"><span class="ui-vista"><span class="ui-mini ui-rej"><i style="background:#F5C4B3"></i><i style="background:#B5D4F4"></i><i style="background:#F4C0D1"></i><i style="background:#FAC775"></i><i style="background:#C0DD97"></i><i style="background:#CECBF6"></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>Mosaico</strong> <span class="info-i" title="Categorías como botones grandes de colores (estilo Soft Restaurant). Al tocar una se abren sus platillos y «Categorías» regresa. Ideal para pantallas táctiles.">ⓘ</span></span></label>
         <label class="ui-op"><input type="radio" name="ui-ped" value="panel"><span class="ui-vista"><span class="ui-mini ui-col"><i style="background:#F5C4B3"></i><i style="background:#B5D4F4"></i><i style="background:#F4C0D1"></i><i style="background:#FAC775"></i></span><span class="ui-mini ui-lista"><i></i><i></i><i></i><i></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>Panel</strong> <span class="info-i" title="Categorías de colores fijas en una columna a la izquierda y los platillos siempre a la vista. Menos toques por platillo.">ⓘ</span></span></label>
       </div>
       <label class="switch"><input id="ui-igual" type="checkbox"><span class="slider"></span><span>Usar también esta interfaz en la pantalla del cliente <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, quien pide desde su celular (QR) ve la misma interfaz que elijas aquí, y la de Ajustes de cliente queda deshabilitada.">i</span></span></label>
-      <p id="ui-error" class="msg-error" role="alert"></p>
-      <h3 class="cp-sub">✅ Pedidos entregados</h3>
-      <label class="switch"><input id="te-activo" type="checkbox"><span class="slider"></span><span>Pantalla «Entregadas» <span class="info-i" title="Apagado por defecto. Encendido, quienes elijas abajo ven los pedidos entregados de las últimas 24 horas, en Cocina y en Tomar pedidos. Sirve para atender reclamos o corregir un pedido marcado entregado por error.">ⓘ</span></span></label>
-      <div id="te-bloques" class="ia-cocina-cuerpo" hidden></div>
-      <p id="te-error" class="msg-error" role="alert"></p>
-      <div class="acciones-dialogo">
-        <button id="tp-cerrar" class="btn" type="button">Cerrar</button>
-      </div>
+      
+          <p id="ui-error" class="msg-error" role="alert"></p>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Pantalla «Entregadas» <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, quienes elijas abajo ven los pedidos entregados de las últimas 24 horas, en Cocina y en Tomar pedidos. Sirve para atender reclamos o corregir un pedido marcado entregado por error.">i</span></h3><p class="sec-sub">Pedidos entregados de las últimas 24 horas.</p></div>
+          <label class="switch sec-switch"><input id="te-activo" type="checkbox" aria-label="Pantalla Entregadas"><span class="slider"></span></label></div>
+        <div class="sec-cuerpo"><div id="te-bloques" class="ia-cocina-cuerpo" hidden></div><p id="te-error" class="msg-error" role="alert"></p></div>
+      </section>
+      <div class="acciones-dialogo"><button id="tp-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1617,22 +1614,22 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251413"></script>
+  <script src="../js/comun.js?v=202612251622"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/tablero.js?v=202612251413"></script>
+  <script src="../js/tablero.js?v=202612251622"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251413"></script>
-  <script src="../js/ticketsVista.js?v=202612251413"></script>
+  <script src="../js/admin.js?v=202612251622"></script>
+  <script src="../js/ticketsVista.js?v=202612251622"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612251413"></script>
-  <script src="../js/recetas.js?v=202612251413"></script>
+  <script src="../js/jornada.js?v=202612251622"></script>
+  <script src="../js/recetas.js?v=202612251622"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612251413"></script>
+  <script src="../js/centro.js?v=202612251622"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>

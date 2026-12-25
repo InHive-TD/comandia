@@ -3114,7 +3114,7 @@ function filaRaizSel(contenedor, cajas, nombre = 'Todos') {
 // Las casillas que se marcan desde el código no avisan: las raíces se re-sincronizan solas mientras están en pantalla
 const RAICES_SEL = new Set();
 setInterval(() => { for (const f of RAICES_SEL) { if (!f.isConnected) RAICES_SEL.delete(f); else if (f.offsetParent) f._sync(); } }, 700);
-const selTodoJerarquico = (contenedor, cajas) => filaRaizSel(contenedor, cajas);
+const selTodoJerarquico = (contenedor, cajas, nombre) => filaRaizSel(contenedor, cajas, nombre);
 /**
  * Grupo colapsable de la cascada estándar: la fila del grupo (casilla del padre) y su bloque de hijos. Marcar el padre marca todos
  * los hijos, desmarcarlo los desmarca, y el padre queda parcial cuando solo algunos están marcados. Solo el nombre/flecha pliega.
@@ -3431,6 +3431,7 @@ function ctPintar() {
   $('ct-mixto').disabled = !(mods.includes('aqui') && mods.includes('llevar'));
   const heredado = suc && suc.propio.modalidades === null && suc.propio.mixto === null && suc.propio.mesa === null;
   $('ct-mesa').value = v === 'general' ? (cfgCliente.general.mesa || 'opcional') : (suc.efectivo.mesa || 'opcional');
+  if (typeof ctMesaPintar === 'function') ctMesaPintar();
   $('ct-nota').hidden = !heredado;
   $('ct-nota').textContent = heredado ? 'Esta sucursal usa la configuración de la empresa. Al guardar, tendrá la suya.' : '';
   ctBase = ctSnap(); ctAmbitoPrevio = v;
@@ -3445,6 +3446,16 @@ $('ct-ambitos').addEventListener('change', (ev) => {
   $('ct-ambito').dispatchEvent(new Event('change'));
 });
 for (const id of ['ct-mods', 'ct-mixto', 'ct-mesa']) $(id).addEventListener('change', acActualizar);
+/* Mesa en pedidos para comer aquí: botones segmentados que manejan el select oculto (fuente de verdad) */
+const ctMesaPintar = () => {
+  const v = $('ct-mesa').value;
+  for (const b of $('ct-mesa-seg').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === v);
+  $('ct-mesa-frase').textContent = { no: 'Solo se pide el nombre del cliente.', opcional: 'La mesa es opcional: el cliente o el mesero puede elegirla.', obligatoria: 'La mesa es obligatoria y el nombre pasa a ser opcional (si no lo escriben, el pedido se llama «Mesa N»).' }[v] || '';
+};
+$('ct-mesa-seg').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-v]'); if (!b) return; $('ct-mesa').value = b.dataset.v; $('ct-mesa').dispatchEvent(new Event('change', { bubbles: true })); });
+$('ct-mesa').addEventListener('change', ctMesaPintar);
+$('btn-toma-pedidos').addEventListener('click', () => setTimeout(ctMesaPintar, 300));
+$('ct-ambito').addEventListener('change', () => setTimeout(ctMesaPintar, 0));
 $('ct-envio').addEventListener('input', acActualizar); $('ct-envio-gratis').addEventListener('input', acActualizar); $('ct-ubicacion').addEventListener('change', acActualizar);
 /* Tipos de pedido jerárquico: «Seleccionar todo» arriba y «Para llevar» como grupo de Llevar / Recoger / A domicilio */
 {
@@ -3452,7 +3463,7 @@ $('ct-envio').addEventListener('input', acActualizar); $('ct-envio-gratis').addE
   const cajas = () => [...cont.querySelectorAll('input[data-mod]')];
   const grupo = cont.querySelector('input[data-grupo]');
   const hijos = () => cajas().filter((x) => x.dataset.mod !== 'aqui');
-  cont.insertBefore(selTodoJerarquico(cont, cajas()), cont.firstChild);
+  cont.insertBefore(selTodoJerarquico(cont, cajas(), 'Todos los tipos'), cont.firstChild);
   const aquiLabel = cont.querySelector('input[data-mod="aqui"]').closest('label'); // mismo sangrado que «Para llevar»
   aquiLabel.prepend(el('span', 'as-flecha', ''));
   const sincronizarPadre = grupoPlegable(grupo.closest('label'), cont.querySelector('.ct-sub'), hijos);
