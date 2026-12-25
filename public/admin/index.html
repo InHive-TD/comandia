@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241908">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241919">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -150,7 +150,7 @@
             <button id="btn-reparto-cfg" data-titulo="Ajustes de Repartidor" class="btn nav-ico i-pedidos" type="button">Ajustes<span class="info-i" title="Enciende o apaga el reparto a domicilio, elige quién asigna los pedidos y el mensaje de aviso al cliente. Los repartidores se dan de alta en Usuarios.">ⓘ</span></button>
           </div>
         </div>
-        <p class="menu-sub">Dónde</p>
+        <p class="menu-sub">Empresa</p>
         <div class="menu-desp" data-grupo="sucursales">
           <button class="nav-sum" type="button" aria-expanded="false"><span>Sucursales y mesas<span class="info-i" title="Tus sucursales, el plano de mesas y las reservaciones.">ⓘ</span></span></button>
           <div class="menu-desp-items">
@@ -162,9 +162,8 @@
         </div>
         <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios<span class="info-i" title="Las personas que usan el sistema, su rol (administrador, gerente, mesero, caja, cocina) y sus permisos adicionales.">ⓘ</span></button>
         <button id="btn-bitacora" data-titulo="Registros" class="btn nav-ico i-control" type="button">Registros<span class="info-i" title="Registros de consulta: cambios del sistema (quién, cuándo y qué cambió), movimientos de caja, agotados y apertura y cierre. No se pueden editar ni borrar.">ⓘ</span></button>
-        <button id="btn-facturacion" data-titulo="Detalles de facturación" class="btn nav-ico i-factura" type="button">Facturación<span class="info-i" title="Datos fiscales de la empresa para facturar.">ⓘ</span></button>
-        <button id="btn-apariencia" class="btn nav-ico i-apariencia" type="button">Apariencia<span class="info-i" title="Logo, colores y estilo de tu página de pedidos.">ⓘ</span></button>
         <button id="btn-carga-completa" data-titulo="Importación inicial" class="btn nav-ico i-control" type="button" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos">Importación inicial<span class="info-i" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos.">ⓘ</span></button>
+        <button id="btn-empresa-ajustes" data-titulo="Ajustes de empresa" class="btn nav-ico i-factura" type="button">Ajustes<span class="info-i" title="Datos fiscales de la empresa, facturación para clientes y apariencia (logo y colores).">ⓘ</span></button>
       </div>
         <div class="menu-usuario">
           <button id="usuario-ini" class="avatar avatar-btn" type="button" title="Cambiar mi foto" aria-label="Cambiar mi foto"></button>
@@ -718,34 +717,6 @@
     </div>
   </dialog>
 
-  <dialog id="dlg-facturacion" class="pagina">
-    <div class="formulario dialogo">
-      <h2>Detalles de facturación</h2>
-      <p class="ayuda">Los datos fiscales de la empresa. Se usan en el ticket (si lo activas en Ajustes de caja → Vista previa de tickets) y servirán para la facturación.</p>
-      <label>Razón social <input id="fa-razon" type="text" maxlength="120" autocomplete="off"></label>
-      <div class="cj-com-campos">
-        <label class="cj-campo"><span>RFC</span><input id="fa-rfc" type="text" maxlength="13" autocomplete="off" spellcheck="false"></label>
-        <label class="cj-campo"><span>Código postal fiscal</span><input id="fa-cp" type="text" maxlength="5" inputmode="numeric" autocomplete="off"></label>
-      </div>
-      <label>Régimen fiscal <input id="fa-regimen" type="text" maxlength="80" placeholder="Ej. 601 · General de Ley Personas Morales" autocomplete="off"></label>
-      <label>Dirección fiscal <input id="fa-direccion" type="text" maxlength="160" autocomplete="off"></label>
-      <div class="cj-com-campos">
-        <label class="cj-campo"><span>Teléfono</span><input id="fa-telefono" type="text" maxlength="20" autocomplete="off"></label>
-        <label class="cj-campo"><span>Correo</span><input id="fa-correo" type="email" maxlength="120" autocomplete="off"></label>
-      </div>
-      <h3 class="fa-sub">Facturación para clientes (CFDI)</h3>
-      <label><span class="fa-et">Enlace para que el cliente facture <span class="tip" tabindex="0" data-tip="La dirección de la página de autofacturación que te da tu proveedor de CFDI (Facturama, Factura.com, etc.). Comandia dibuja con ella el código QR del ticket y también imprime el enlace.">i</span></span>
-        <input id="fa-enlace" type="url" maxlength="300" placeholder="https://tuempresa.facturama.mx" autocomplete="off" spellcheck="false">
-      </label>
-      <div id="fa-qr-fila" class="fa-qr-fila" hidden>
-        <div id="fa-qr" class="su-qr-img" role="img" aria-label="Código QR de facturación"></div>
-        <p class="ayuda">Así se verá el QR en el ticket (actívalo en Ajustes de caja → Vista previa de tickets). Escanéalo con tu celular para comprobar que abre tu portal de facturación.</p>
-      </div>
-      <p id="fa-aviso" class="ayuda" hidden></p>
-      <p id="fa-error" class="msg-error" role="alert"></p>
-      <div class="acciones-dialogo"><button id="fa-cerrar" class="btn" type="button">Cerrar</button></div>
-    </div>
-  </dialog>
 
   <dialog id="dlg-inventario" class="pagina">
     <div class="formulario dialogo">
@@ -1021,12 +992,46 @@
   <!-- Editar persona (ventana) -->
 
   <!-- Apariencia: logo y colores de la empresa -->
-  <dialog id="dlg-apariencia" class="pagina">
+  <dialog id="dlg-empresa-ajustes" class="pagina">
     <div class="formulario dialogo">
-      <h2>Apariencia</h2>
-      <p class="ayuda">Personaliza cómo se ve tu negocio para tu equipo y tus clientes: logo y colores. Los cambios se ven al instante; pulsa <strong>Guardar</strong> para dejarlos.</p>
-
-      <section class="ap-logo">
+      <h2>Ajustes de empresa</h2>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Datos fiscales <span class="tip" tabindex="0" data-tip="Los datos de la empresa. Se usan en el ticket si lo activas en Ajustes de caja → Vista previa de tickets.">i</span></h3><p class="sec-sub">Razón social, RFC y dirección de la empresa.</p></div></div>
+        <div class="sec-cuerpo">
+          <div class="us-g3">
+            <label>Razón social <input id="fa-razon" type="text" maxlength="120" autocomplete="off"></label>
+            <label>RFC <input id="fa-rfc" type="text" maxlength="13" autocomplete="off" spellcheck="false"></label>
+            <label>Código postal fiscal <input id="fa-cp" type="text" maxlength="5" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <div class="us-g3">
+            <label>Régimen fiscal <input id="fa-regimen" type="text" maxlength="80" placeholder="Ej. 601 · General de Ley Personas Morales" autocomplete="off"></label>
+            <label>Teléfono <input id="fa-telefono" type="text" maxlength="20" autocomplete="off"></label>
+            <label>Correo <input id="fa-correo" type="email" maxlength="120" autocomplete="off"></label>
+          </div>
+          <label>Dirección fiscal <input id="fa-direccion" type="text" maxlength="160" autocomplete="off"></label>
+          <p id="fa-aviso" class="ayuda" hidden></p>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab">
+          <div class="sec-tit"><h3>Facturación para clientes <span class="tip" tabindex="0" data-tip="Para que tus clientes pidan su factura con un QR en el ticket. Apagado, no se imprime el QR ni el enlace.">i</span></h3><p class="sec-sub">Que el cliente pueda facturar escaneando el QR del ticket.</p></div>
+          <label class="switch sec-switch" title="Activar la facturación para clientes"><input id="fa-activo" type="checkbox" aria-label="Activar la facturación para clientes"><span class="slider"></span></label>
+        </div>
+        <div class="sec-cuerpo">
+          <label><span class="fa-et">Enlace para que el cliente facture <span class="tip" tabindex="0" data-tip="La dirección de la página de autofacturación que te da tu proveedor de CFDI (Facturama, Factura.com, etc.). Comandia dibuja con ella el código QR del ticket y también imprime el enlace.">i</span></span>
+            <input id="fa-enlace" type="url" maxlength="300" placeholder="https://tuempresa.facturama.mx" autocomplete="off" spellcheck="false">
+          </label>
+          <div id="fa-qr-fila" class="fa-qr-fila" hidden>
+            <div id="fa-qr" class="su-qr-img" role="img" aria-label="Código QR de facturación"></div>
+            <p class="ayuda">Así se verá el QR en el ticket (actívalo en Ajustes de caja → Vista previa de tickets). Escanéalo con tu celular para comprobar que abre tu portal de facturación.</p>
+          </div>
+          <p id="fa-error" class="msg-error" role="alert"></p>
+        </div>
+      </section>
+      <section id="em-apariencia" class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Apariencia <span class="tip" tabindex="0" data-tip="Cómo se ve tu negocio para tu equipo y tus clientes. Los cambios se ven al instante; pulsa Guardar para dejarlos.">i</span></h3><p class="sec-sub">Logo y colores de la empresa.</p></div></div>
+        <div class="sec-cuerpo">
+          <section class="ap-logo">
         <img id="ap-logo-img" class="ap-logo-img" src="../api/logo.php" alt="Logo actual" width="96" height="96">
         <div class="ap-logo-acc">
           <strong>Logo principal</strong>
@@ -1043,18 +1048,14 @@
           </div>
         </div>
       </section>
-
-      <h3>Estilos rápidos</h3>
+          <h3>Estilos rápidos</h3>
       <div id="ap-presets" class="ap-presets"></div>
-
-      <h3>Colores</h3>
-      <div id="ap-colores" class="ap-colores"></div>
-
-      <p id="ap-aviso" class="ayuda"></p>
-      <p id="ap-error" class="msg-error" role="alert"></p>
-      <div class="acciones-dialogo">
-        <button id="ap-cerrar" class="btn" type="button">Cerrar</button>
-      </div>
+          <details class="us-clave"><summary>Colores (personalizar)</summary><div id="ap-colores" class="ap-colores"></div></details>
+          <p id="ap-aviso" class="ayuda"></p>
+          <p id="ap-error" class="msg-error" role="alert"></p>
+        </div>
+      </section>
+      <div class="acciones-dialogo"><button id="em-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1553,7 +1554,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241908"></script>
+  <script src="../js/comun.js?v=202612241919"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1561,11 +1562,11 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241908"></script>
-  <script src="../js/ticketsVista.js?v=202612131100"></script>
+  <script src="../js/admin.js?v=202612241919"></script>
+  <script src="../js/ticketsVista.js?v=202612241919"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612241908"></script>
+  <script src="../js/jornada.js?v=202612241919"></script>
   <script src="../js/recetas.js?v=202612221724"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>

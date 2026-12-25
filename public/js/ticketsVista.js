@@ -14,7 +14,7 @@
     // Un combo sale como un solo renglón con su precio; lo que se eligió va debajo
     { n: 1, nombre: 'Combo 3 tacos + refresco', pu: 75, mods: ['Tacos: 2 pastor, 1 suadero', 'Refresco: cola'] },
   ];
-  let FAC = { razon: '', rfc: '', direccion: '', cp: '', telefono: '', enlace: '' };
+  let FAC = { razon: '', rfc: '', direccion: '', cp: '', telefono: '', enlace: '', activo: false };
   const enlaceOk = () => /^https?:\/\/\S+\.\S{2,}$/i.test(FAC.enlace || '');
   const qrSvg = (url) => { try { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch { return ''; } };
   const trozos = (t, c) => { const o = []; for (let i = 0; i < t.length; i += c) o.push(centrar(t.slice(i, i + c), c)); return o; };
@@ -88,7 +88,7 @@
       L.push(par('Últimos dígitos', '4821', c));
     }
     L.push(raya(c));
-    if (TK.qr.activo) {
+    if (TK.qr.activo && FAC.activo) {
       // Espacio reservado para el QR de facturación: un cuadro tenue (de puntos) con su leyenda
       L.push(QR);
       if (TK.qr.leyenda) L.push(...centrarTexto(TK.qr.leyenda, c));
@@ -137,9 +137,9 @@
     ui.msgCampos = el('div', 'tk-campos'); ui.msgCampos.append(campo('texto', 'Mensaje final', 120, '¡Gracias por tu visita!'));
     ui.qrCampos = el('div', 'tk-campos'); ui.qrCampos.append(campo('leyenda', 'Texto bajo el cuadro', 40, 'Escanea para facturar'));
     cont.append(
-      grupo(interruptor('fiscalOn', 'Datos fiscales en el encabezado', 'Razón social, RFC, dirección y teléfono, debajo del nombre del negocio. Se toman de «Facturación» en el menú.'), ui.fiscalCampos),
+      grupo(interruptor('fiscalOn', 'Datos fiscales en el encabezado', 'Razón social, RFC, dirección y teléfono, debajo del nombre del negocio. Se toman de Empresa → Ajustes → Datos fiscales.'), ui.fiscalCampos),
       grupo(interruptor('msgOn', 'Mensaje final', 'Una frase al pie del ticket (agradecimiento, redes sociales, Wi‑Fi…).'), ui.msgCampos),
-      grupo(interruptor('qrOn', 'Espacio para el QR de facturación', 'Cuadro con el QR para que el cliente facture. Usa el enlace de Facturación → «Facturación para clientes»; si todavía no hay enlace, queda un cuadro tenue vacío.'), ui.qrCampos));
+      grupo(interruptor('qrOn', 'Espacio para el QR de facturación', 'Cuadro con el QR para que el cliente facture. Se enciende en Empresa → Ajustes → «Facturación para clientes»; si todavía no hay enlace, queda un cuadro tenue vacío.'), ui.qrCampos));
     for (const x of Object.values(ui)) if (x instanceof HTMLElement && x.tagName === 'INPUT') x.addEventListener('input', () => { tkSincronizar(); pintar(); if (typeof acActualizar === 'function') acActualizar(); });
   }
   function tkSincronizar() {
@@ -152,9 +152,10 @@
   }
   function aFormulario() {
     construir();
-    ui.fiscalOn.checked = TK.fiscal.activo; ui.fiscalNota.textContent = FAC.rfc || FAC.razon ? 'Se usan los datos de Facturación (menú Negocio → Facturación).' : 'Todavía no hay datos: captúralos en Facturación (menú Negocio → Facturación).';
+    ui.fiscalOn.checked = TK.fiscal.activo; ui.fiscalNota.textContent = FAC.rfc || FAC.razon ? 'Se usan los datos de Facturación (Empresa → Ajustes → Datos fiscales).' : 'Todavía no hay datos: captúralos en Empresa → Ajustes → Datos fiscales.';
     ui.msgOn.checked = TK.mensaje.activo; ui.texto.value = TK.mensaje.texto;
     ui.qrOn.checked = TK.qr.activo; ui.leyenda.value = TK.qr.leyenda;
+    const facOn = !!FAC.activo; ui.qrOn.disabled = !puedeEditar || !facOn; if (ui.qrOn.closest('label')) ui.qrOn.closest('label').title = facOn ? '' : 'Primero enciende «Facturación para clientes» en Empresa → Ajustes.';
     for (const x of Object.values(ui)) if (x instanceof HTMLElement && x.tagName === 'INPUT') x.disabled = !puedeEditar;
     ui.fiscalCampos.hidden = !TK.fiscal.activo; ui.msgCampos.hidden = !TK.mensaje.activo; ui.qrCampos.hidden = !TK.qr.activo;
   }

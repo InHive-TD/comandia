@@ -82,7 +82,8 @@ async function entrar(usuario) {
   }
   esGerente = usuario.rol === 'gerente';
   pintarUsuario(usuario);
-  for (const id of ['btn-categorias', 'btn-apariencia', 'btn-parrillas', 'btn-carga-completa']) { const b = $(id); if (b) b.hidden = esGerente; }
+  for (const id of ['btn-categorias', 'btn-parrillas', 'btn-carga-completa']) { const b = $(id); if (b) b.hidden = esGerente; }
+  { const ap = $('em-apariencia'); if (ap) ap.hidden = esGerente; }   // el gerente ve los datos fiscales, pero no la apariencia de la empresa
   document.querySelector('.menu-desp[data-grupo="reparto"]').hidden = esGerente;   // el reparto se activa para toda la empresa: es del dueño
   $('btn-sucursales').firstChild.textContent = esGerente ? 'Mi sucursal' : 'Sucursales';
   document.querySelector('.menu-desp[data-grupo="sucursales"] .nav-sum').textContent = esGerente ? 'Mi sucursal y mesas' : 'Sucursales y mesas';
@@ -718,7 +719,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'menu-ajustes': 'btn-menu-ajustes', 'ofertas-ajustes': 'btn-ofertas-ajustes', 'sucursales-ajustes': 'btn-suc-ajustes', 'inventario-ajustes': 'btn-inv-ajustes', 'carga-masiva': 'btn-carga', 'importacion-inicial': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-facturacion', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', horarios: 'btn-horarios', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-reparto': 'btn-reparto-cfg', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-apariencia', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'menu-ajustes': 'btn-menu-ajustes', 'ofertas-ajustes': 'btn-ofertas-ajustes', 'sucursales-ajustes': 'btn-suc-ajustes', 'inventario-ajustes': 'btn-inv-ajustes', 'carga-masiva': 'btn-carga', 'importacion-inicial': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-empresa-ajustes', 'empresa-ajustes': 'btn-empresa-ajustes', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', horarios: 'btn-horarios', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-reparto': 'btn-reparto-cfg', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-empresa-ajustes', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -2342,7 +2343,7 @@ $('rp-actualizar').addEventListener('click', () => cargarReporte(rangoBase ? $('
 /*  Apariencia: logo y colores                                         */
 /* ------------------------------------------------------------------ */
 
-const dlgApariencia = $('dlg-apariencia');
+const dlgApariencia = $('dlg-empresa-ajustes');   // Ajustes de empresa: datos fiscales, facturación para clientes y apariencia
 let apDatos = null;           // { colores, defecto, nombres }
 let apColores = {};
 const AP_PRESETS = [
@@ -2431,13 +2432,7 @@ async function apCargar() {
   acActualizar();
 }
 
-$('btn-apariencia').addEventListener('click', async () => {
-  $('ap-error').textContent = '';
-  try { await apCargar(); } catch (err) { $('ap-error').textContent = err.message; }
-  abrirPagina(dlgApariencia, 'btn-apariencia');
-});
 dlgApariencia.addEventListener('close', apQuitarVistaPrevia);
-$('ap-cerrar').addEventListener('click', () => dlgApariencia.close());
 /** Guarda los colores (se ven al instante como vista previa). Devuelve true si salió bien; se queda en la misma página. */
 async function guardarApariencia() {
   $('ap-error').textContent = '';
@@ -2455,7 +2450,6 @@ async function restablecerApariencia() {
   try { await enviarJson(API + 'admin/marca.php', { accion: 'restablecer' }); apRecargarTema(); await apCargar(); avisar('Colores restablecidos'); }
   catch (err) { $('ap-error').textContent = err.message; }
 }
-PAG['dlg-apariencia'] = { sucio: () => !!apDatos && JSON.stringify(apColores) !== JSON.stringify(apDatos.colores), bloqueado: apMalo, guardar: guardarApariencia, extra: { texto: 'Restablecer', fn: restablecerApariencia } };
 $('ap-logo-archivo').addEventListener('change', async (ev) => {
   const archivo = ev.target.files[0];
   ev.target.value = '';
@@ -5703,39 +5697,53 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
 /* ------------------------------------------------------------------ */
 /*  Detalles de facturación: datos fiscales de la empresa              */
 /* ------------------------------------------------------------------ */
-const dlgFactura = $('dlg-facturacion');
 const FA_CAMPOS = ['razon', 'rfc', 'cp', 'regimen', 'direccion', 'telefono', 'correo', 'enlace'];
 let faBase = null, faPuede = true;
-const faLeer = () => Object.fromEntries(FA_CAMPOS.map((k) => [k, $('fa-' + k).value.trim()]));
+const faLeer = () => ({ ...Object.fromEntries(FA_CAMPOS.map((k) => [k, $('fa-' + k).value.trim()])), activo: $('fa-activo').checked });
 const faSnap = () => JSON.stringify(faLeer());
 function faQr() {
   const url = $('fa-enlace').value.trim(), fila = $('fa-qr-fila');
-  const ok = /^https?:\/\/\S+\.\S{2,}$/i.test(url);
+  const ok = /^https?:\/\/\S+\.\S{2,}$/i.test(url) && $('fa-activo').checked;
   fila.hidden = !ok;
   if (!ok) return;
   try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('fa-qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch { fila.hidden = true; }
 }
+/** Apagada, la facturación para clientes deja el enlace visible pero deshabilitado. */
+function faInterruptor() { $('fa-enlace').disabled = !faPuede || !$('fa-activo').checked; faQr(); }
 async function faCargar() {
   const r = await pedir(API + 'admin/facturacion-cfg.php');
   faPuede = r.puede_editar;
   for (const k of FA_CAMPOS) { $('fa-' + k).value = r.facturacion[k] || ''; $('fa-' + k).disabled = !faPuede; }
+  $('fa-activo').checked = !!r.facturacion.activo; $('fa-activo').disabled = !faPuede;
   $('fa-aviso').hidden = faPuede; $('fa-aviso').textContent = 'Solo el dueño puede cambiar estos datos.';
-  faBase = faSnap(); faQr();
+  faBase = faSnap(); faInterruptor();
 }
 async function guardarFactura() {
   $('fa-error').textContent = '';
   if (!faPuede) return true;
-  try { await enviarJson(API + 'admin/facturacion-cfg.php', { facturacion: faLeer() }); avisar('Datos de facturación guardados'); await faCargar(); acActualizar(); return true; }
+  try { await enviarJson(API + 'admin/facturacion-cfg.php', { facturacion: faLeer() }); await faCargar(); return true; }
   catch (err) { $('fa-error').textContent = err.message; return false; }
 }
-PAG['dlg-facturacion'] = { sucio: () => faBase !== null && faPuede && faSnap() !== faBase, guardar: guardarFactura };
+const faSucio = () => faBase !== null && faPuede && faSnap() !== faBase;
+const apSucio = () => !esGerente && !!apDatos && JSON.stringify(apColores) !== JSON.stringify(apDatos.colores);
+/** Un solo «Guardar» para toda la página de Ajustes de empresa: guarda lo que haya cambiado en cada tarjeta. */
+async function guardarEmpresa() {
+  let ok = true;
+  if (faSucio()) ok = (await guardarFactura()) && ok;
+  if (apSucio()) ok = (await guardarApariencia()) && ok;
+  if (ok) avisar('Ajustes de empresa guardados');
+  acActualizar();
+  return ok;
+}
+PAG['dlg-empresa-ajustes'] = { sucio: () => faSucio() || apSucio(), bloqueado: () => !esGerente && apMalo(), guardar: guardarEmpresa, extra: { texto: 'Restablecer colores', fn: restablecerApariencia } };
 for (const k of FA_CAMPOS) $('fa-' + k).addEventListener('input', () => { if (k === 'rfc') $('fa-rfc').value = $('fa-rfc').value.toUpperCase(); if (k === 'enlace') faQr(); $('fa-error').textContent = ''; acActualizar(); });
-$('btn-facturacion').addEventListener('click', async () => {
-  $('fa-error').textContent = '';
-  try { await faCargar(); } catch (err) { avisar(err.message, true); return; }
-  abrirPagina(dlgFactura, 'btn-facturacion');
+$('fa-activo').addEventListener('change', () => { faInterruptor(); $('fa-error').textContent = ''; acActualizar(); });
+$('btn-empresa-ajustes').addEventListener('click', async () => {
+  $('fa-error').textContent = ''; $('ap-error').textContent = '';
+  try { await faCargar(); if (!esGerente) await apCargar(); } catch (err) { avisar(err.message, true); return; }
+  abrirPagina(dlgApariencia, 'btn-empresa-ajustes');
 });
-$('fa-cerrar').addEventListener('click', () => dlgFactura.close());
+$('em-cerrar').addEventListener('click', () => dlgApariencia.close());
 
 
 /* ------------------------------------------------------------------ */

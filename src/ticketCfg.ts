@@ -36,12 +36,14 @@ export async function leerTicketCfg(negocioId: number): Promise<TicketCfg> {
 }
 
 /** Datos de facturación de la empresa (ajustes.facturacion_cfg): los usan el ticket y, después, la facturación. */
-export interface Facturacion { razon: string; rfc: string; regimen: string; cp: string; direccion: string; telefono: string; correo: string; enlace: string }
-export const FACTURACION_VACIA: Facturacion = { razon: '', rfc: '', regimen: '', cp: '', direccion: '', telefono: '', correo: '', enlace: '' };
+export interface Facturacion { razon: string; rfc: string; regimen: string; cp: string; direccion: string; telefono: string; correo: string; enlace: string; activo: boolean }
+export const FACTURACION_VACIA: Facturacion = { razon: '', rfc: '', regimen: '', cp: '', direccion: '', telefono: '', correo: '', enlace: '', activo: false };
 
 export function limpiarFacturacion(v: unknown, estricto = false): Facturacion {
   const o = obj(v);
-  const f: Facturacion = { razon: txt(o['razon'], 120), rfc: txt(o['rfc'], 13).toUpperCase().replace(/\s+/g, ''), regimen: txt(o['regimen'], 80), cp: txt(o['cp'], 5), direccion: txt(o['direccion'], 160), telefono: txt(o['telefono'], 20), correo: txt(o['correo'], 120), enlace: txt(o['enlace'], 300).replace(/\s+/g, '') };
+  const f: Facturacion = { razon: txt(o['razon'], 120), rfc: txt(o['rfc'], 13).toUpperCase().replace(/\s+/g, ''), regimen: txt(o['regimen'], 80), cp: txt(o['cp'], 5), direccion: txt(o['direccion'], 160), telefono: txt(o['telefono'], 20), correo: txt(o['correo'], 120), enlace: txt(o['enlace'], 300).replace(/\s+/g, ''), activo: false };
+  // Facturación para clientes: apagada por defecto; quien ya tenía enlace guardado antes de existir el interruptor lo conserva encendido.
+  f.activo = o['activo'] === undefined ? f.enlace !== '' : o['activo'] === true;
   if (estricto) {
     if (f.rfc !== '' && !/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(f.rfc)) throw fallo('El RFC no parece válido: son 12 caracteres (empresa) o 13 (persona), por ejemplo TAV010101AB1.');
     if (f.cp !== '' && !/^\d{5}$/.test(f.cp)) throw fallo('El código postal son 5 números.');
