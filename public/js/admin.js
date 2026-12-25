@@ -1334,13 +1334,13 @@ const porRol = (a, b) => (JERARQUIA.indexOf(a.rol) - JERARQUIA.indexOf(b.rol)) |
 /** ¿A qué grupo de la barra lateral pertenece esta persona? */
 const usGrupoDe = (u, r) => (u.rol === 'admin' ? 'dueno' : r.sucursales.some((s) => s.id === u.sucursal_id) ? 's' + u.sucursal_id : 'sin');
 
-/** Barra lateral (Todos / Administración / sucursales con su número de personas), filtros por puesto y lista de personas. */
+/** Barra lateral (Todos / sucursales con su número de personas), filtros por puesto y lista de personas. */
 function pintarUsuarios() {
   const { r } = usuariosCtx;
   const grupos = [['todos', 'Todos', r.usuarios.length]];
   const duenos = r.usuarios.filter((u) => u.rol === 'admin').length;
-  if (duenos) grupos.push(['dueno', '👑 Administración', duenos]);
-  for (const s of r.sucursales) grupos.push(['s' + s.id, '📍 ' + s.nombre, r.usuarios.filter((u) => usGrupoDe(u, r) === 's' + s.id).length]);
+  // El administrador no es una sucursal: aparece (y cuenta) en cada sucursal.
+  for (const s of r.sucursales) grupos.push(['s' + s.id, '📍 ' + s.nombre, duenos + r.usuarios.filter((u) => usGrupoDe(u, r) === 's' + s.id).length]);
   const sin = r.usuarios.filter((u) => usGrupoDe(u, r) === 'sin').length;
   if (sin) grupos.push(['sin', 'Sin sucursal', sin]);
   if (!grupos.some((g) => g[0] === usSel)) usSel = 'todos';
