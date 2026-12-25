@@ -4630,7 +4630,13 @@ function cjVista() {
   $('cc-desp').hidden = !$('cj-control').checked;
   $('cj-propia-fila').hidden = !$('cj-terminales').checked;
   $('cj-term-desp').hidden = !$('cj-terminales').checked;
+  // botones segmentados que reflejan los selects ocultos (fuente de verdad)
+  const mv = $('cj-modo').value;
+  for (const bt of $('cj-modo-seg').querySelectorAll('button')) bt.classList.toggle('on', bt.dataset.v === mv);
+  $('cj-modo-frase').textContent = { compartida: 'Todos los que cobran usan un solo cajón, con un fondo y un corte para toda la sucursal.', personal: 'Cada persona que levanta pedidos tiene su propia caja, su fondo y su corte.', cajas: 'Defines cajas con nombre (Caja 1, Caja 2…) y cada quien elige la suya al abrir turno.' }[mv] || '';
+  for (const bt of $('cj-ref-seg').querySelectorAll('button')) bt.classList.toggle('on', bt.dataset.v === $('cj-ref').value);
 }
+for (const [seg, sel] of [['cj-modo-seg', 'cj-modo'], ['cj-ref-seg', 'cj-ref']]) $(seg).addEventListener('click', (ev) => { const bt = ev.target.closest('button[data-v]'); if (!bt) return; $(sel).value = bt.dataset.v; $(sel).dispatchEvent(new Event('change', { bubbles: true })); });
 /** Con todas las sucursales marcadas (y siendo el dueño) se guarda para toda la empresa; con algunas, solo para esas. */
 const cjTodas = () => datosCaja.puede_general && cjSeleccion().length === datosCaja.sucursales.length;
 const cjDestinos = () => (cjTodas() ? ['general'] : cjSeleccion());

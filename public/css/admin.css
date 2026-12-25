@@ -2677,3 +2677,7 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ct-moneda b { padding: 0 10px; color: var(--texto-suave, #6b7280); font-weight: 600; background: #f3eee6; align-self: stretch; display: flex; align-items: center; }
 .ct-moneda input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0 10px; background: transparent; outline: none; font-size: .95rem; }
 .ct-moneda:focus-within { outline: 2px solid var(--color-vino); outline-offset: 1px; }
+
+/* Caja · Ajustes: el cuerpo de una tarjeta se oculta cuando lo único que contiene está oculto */
+.sec-cuerpo.sec-cuerpo-auto:has(> [hidden]:only-child) { display: none; }
+.sec-cab + .sec-cuerpo.sec-cuerpo-auto:has(> [hidden]:only-child) { display: none; }

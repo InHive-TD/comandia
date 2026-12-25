@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251709">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612251641">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251712">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612251712">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../api/tema.php">
@@ -559,36 +559,43 @@
   <dialog id="dlg-caja" class="pagina">
     <div class="formulario dialogo">
       <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="caja" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de caja ↗</a></div>
-      <h2>Ajustes de caja</h2>
-      <p class="ayuda">Los cobros y las propinas se hacen en la pantalla de caja. Aquí activas el control del efectivo: turnos, fondo, movimientos y corte. Si no lo activas, la caja funciona como siempre.</p>
-      <div id="cj-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
-      <label class="switch"><input id="cj-turnos" type="checkbox"><span class="slider"></span><span>⏱ Turnos y corte de caja <span class="tip" tabindex="0" data-tip="Cada turno se abre con un fondo, registra entradas y salidas de efectivo y se cierra contando lo que hay. El sistema compara contra lo que debería haber.">i</span></span></label>
-      <div id="cj-detalle">
-        <label>¿Cómo se maneja el dinero? <span class="tip" tabindex="0" data-tip="Caja compartida: todos los que cobran usan el mismo cajón (un conteo). Caja personal: quien levanta pedidos y cobra trae su propia caja y la entrega a la principal al cerrar. Cajas con nombre: «Caja 1», «Caja 2»… cada una con su turno y su conteo.">i</span>
-          <select id="cj-modo">
-            <option value="compartida">Caja compartida (un solo cajón)</option>
-            <option value="personal">Caja personal de quien levanta pedidos</option>
-            <option value="cajas">Cajas con nombre (Caja 1, Caja 2…)</option>
-          </select>
-        </label>
-        <label class="switch"><input id="cj-ciego" type="checkbox"><span class="slider"></span><span>Conteo ciego <span class="tip" tabindex="0" data-tip="Quien cierra cuenta el efectivo antes de ver cuánto debería haber. Solo el gerente y el dueño ven el esperado mientras el turno está abierto.">i</span></span></label>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Aplica a <span class="tip" tabindex="0" data-tip="Lo de abajo se guarda en las sucursales que marques.">i</span></h3><p class="sec-sub">Los cobros y las propinas se hacen en la pantalla de caja.</p></div></div>
+        <div class="sec-cuerpo"><div id="cj-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="Sucursales" data-vacio="Ninguna"></div>
+      </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Turnos y corte de caja <span class="tip" tabindex="0" data-tip="Cada turno se abre con un fondo, registra entradas y salidas de efectivo y se cierra contando lo que hay. El sistema compara contra lo que debería haber.">i</span></h3><p class="sec-sub">Control del efectivo: fondo, movimientos y corte. Apagado, la caja funciona como siempre.</p></div><label class="switch sec-switch"><input id="cj-turnos" type="checkbox" aria-label="Turnos y corte de caja"><span class="slider"></span></label></div>
+        <div id="cj-detalle" class="sec-cuerpo">
+          <div class="ja-bloque"><span class="fa-et">¿Cómo se maneja el dinero? <span class="tip" tabindex="0" data-tip="Caja compartida: todos los que cobran usan el mismo cajón (un conteo). Caja personal: quien levanta pedidos y cobra trae su propia caja y la entrega a la principal al cerrar. Cajas con nombre: «Caja 1», «Caja 2»… cada una con su turno y su conteo.">i</span></span>
+            <div class="ja-seg" id="cj-modo-seg" role="group" aria-label="¿Cómo se maneja el dinero?"><button type="button" data-v="compartida">Caja compartida</button><button type="button" data-v="personal">Caja personal</button><button type="button" data-v="cajas">Cajas con nombre</button></div>
+            <p id="cj-modo-frase" class="ia-pista"></p>
+            <select id="cj-modo" hidden><option value="compartida">Caja compartida (un solo cajón)</option><option value="personal">Caja personal de quien levanta pedidos</option><option value="cajas">Cajas con nombre (Caja 1, Caja 2…)</option></select></div>
+          <label class="switch"><input id="cj-ciego" type="checkbox"><span class="slider"></span><span>Conteo ciego <span class="tip" tabindex="0" data-tip="Quien cierra cuenta el efectivo antes de ver cuánto debería haber. Solo el gerente y el dueño ven el esperado mientras el turno está abierto.">i</span></span></label>
         <label class="switch"><input id="cj-fondo" type="checkbox"><span class="slider"></span><span>Pedir el fondo al abrir el turno <span class="tip" tabindex="0" data-tip="Apagado, el turno compartido o personal se abre solo con $0 al primer cobro en efectivo. Con cajas con nombre siempre se pide.">i</span></span></label>
         <label class="switch"><input id="cj-mesero" type="checkbox"><span class="slider"></span><span>Quien levanta pedidos (mesero) también cobra <span class="tip" tabindex="0" data-tip="Le permite entrar a la pantalla de Caja y cobrar. Con «Caja personal» lleva su propio efectivo.">i</span></span></label>
         <details id="cj-cajas-desp" class="desplegable" hidden>
           <summary><span class="desp-titulo">🗄 Cajas con nombre</span><span id="cj-cajas-resumen" class="desp-resumen ayuda"></span></summary>
           <div id="cj-cajas" class="desp-cuerpo"></div>
         </details>
-      </div>
-      <label class="switch"><input id="cj-terminales" type="checkbox"><span class="slider"></span><span>💳 Registrar la terminal en cada cobro con tarjeta <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta se elige con qué terminal. Así sabes desde qué terminal y quién hizo cada cobro, y el corte muestra la tarjeta por terminal para conciliar con cada aparato.">i</span></span></label>
-      <label id="cj-propia-fila" class="switch" hidden><input id="cj-propia" type="checkbox"><span class="slider"></span><span>Cada persona o caja solo ve sus terminales <span class="tip" tabindex="0" data-tip="Apagado, la terminal asignada solo viene preseleccionada y cualquiera puede elegir otra. Encendido, quien tiene una terminal asignada la usa; las terminales sin asignar (libres) las ven todos.">i</span></span></label>
-      <label class="switch"><input id="cj-propina" type="checkbox"><span class="slider"></span><span>💰 Ofrecer propina al cobrar <span class="tip" tabindex="0" data-tip="Apagado, el cobro no muestra propina. Encendido, quien cobra elige un porcentaje rápido, «Otra» (en % o en pesos) o ninguna.">i</span></span></label>
-      <label id="cj-pct-fila" class="cj-ref-fila">Porcentajes rápidos <span class="tip" tabindex="0" data-tip="Los botones que aparecen al cobrar, separados por comas (hasta 4). Ej. 5, 10, 15.">i</span>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Propinas <span class="tip" tabindex="0" data-tip="Apagado, el cobro no muestra propina. Encendido, quien cobra elige un porcentaje rápido, «Otra» (en % o en pesos) o ninguna.">i</span></h3><p class="sec-sub">Ofrecer propina al cobrar.</p></div><label class="switch sec-switch"><input id="cj-propina" type="checkbox" aria-label="Ofrecer propina al cobrar"><span class="slider"></span></label></div>
+        <label id="cj-pct-fila" class="sec-cuerpo cj-ref-fila">Porcentajes rápidos <span class="tip" tabindex="0" data-tip="Los botones que aparecen al cobrar, separados por comas (hasta 4). Ej. 5, 10, 15.">i</span>
         <input id="cj-pct" type="text" maxlength="20" placeholder="5, 10, 15" autocomplete="off">
       </label>
-      <label class="cj-ref-fila">💳 Últimos dígitos de la transacción con tarjeta <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta, quien cobra captura los últimos dígitos del folio o autorización que muestra el aparato (útil con terminales Bluetooth o sin conexión al sistema). Quedan en el pago y sirven para conciliar con el comprobante.">i</span>
-        <select id="cj-ref"><option value="no">No pedir</option><option value="opcional">Pedir (opcional)</option><option value="obligatorio">Pedir (obligatorio)</option></select>
-      </label>
-      <details id="cj-term-desp" class="desplegable" hidden>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Cobro con tarjeta <span class="tip" tabindex="0" data-tip="Terminales, comisiones y datos que se piden al cobrar con tarjeta.">i</span></h3><p class="sec-sub">Terminales, comisiones y registro por cobro.</p></div></div>
+        <div class="sec-cuerpo">
+          <label class="switch"><input id="cj-terminales" type="checkbox"><span class="slider"></span><span>Registrar la terminal en cada cobro con tarjeta <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta se elige con qué terminal. Así sabes desde qué terminal y quién hizo cada cobro, y el corte muestra la tarjeta por terminal para conciliar con cada aparato.">i</span></span></label>
+      <label id="cj-propia-fila" class="switch" hidden><input id="cj-propia" type="checkbox"><span class="slider"></span><span>Cada persona o caja solo ve sus terminales <span class="tip" tabindex="0" data-tip="Apagado, la terminal asignada solo viene preseleccionada y cualquiera puede elegir otra. Encendido, quien tiene una terminal asignada la usa; las terminales sin asignar (libres) las ven todos.">i</span></span></label>
+      
+          <div class="ja-bloque"><span class="fa-et">Últimos dígitos de la transacción <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta, quien cobra captura los últimos dígitos del folio o autorización que muestra el aparato (útil con terminales Bluetooth o sin conexión al sistema). Quedan en el pago y sirven para conciliar con el comprobante.">i</span></span>
+            <div class="ja-seg" id="cj-ref-seg" role="group" aria-label="Últimos dígitos de la transacción"><button type="button" data-v="no">No pedir</button><button type="button" data-v="opcional">Opcional</button><button type="button" data-v="obligatorio">Obligatorio</button></div>
+            <select id="cj-ref" hidden><option value="no">No pedir</option><option value="opcional">Pedir (opcional)</option><option value="obligatorio">Pedir (obligatorio)</option></select></div>
+          <details id="cj-term-desp" class="desplegable" hidden>
         <summary><span class="desp-titulo">💳 Terminales</span><span id="cj-term-resumen" class="desp-resumen ayuda"></span></summary>
         <div id="cj-terminales-lista" class="desp-cuerpo"></div>
       </details>
@@ -606,21 +613,30 @@
       </details>
         </div>
       </details>
-      <label class="switch"><input id="cj-control" type="checkbox"><span class="slider"></span><span>🛡️ Controlar descuentos, cortesías y cancelaciones <span class="tip" tabindex="0" data-tip="Apagado, todo funciona como siempre. Encendido, descontar, regalar o cancelar exige que el rol tenga permiso y un motivo, y todo queda en una bitácora con quién lo pidió, quién lo autorizó, el monto y el pedido.">i</span></span></label>
-      <details id="cc-desp" class="desplegable" hidden>
+      
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Autorizaciones <span class="tip" tabindex="0" data-tip="Apagado, todo funciona como siempre. Encendido, descontar, regalar o cancelar exige que el rol tenga permiso y un motivo, y todo queda en una bitácora con quién lo pidió, quién lo autorizó, el monto y el pedido.">i</span></h3><p class="sec-sub">Descuentos, cortesías y cancelaciones piden autorización.</p></div><label class="switch sec-switch"><input id="cj-control" type="checkbox" aria-label="Controlar descuentos, cortesías y cancelaciones"><span class="slider"></span></label></div>
+        <div class="sec-cuerpo sec-cuerpo-auto"><details id="cc-desp" class="desplegable" hidden>
         <summary><span class="desp-titulo">🛡️ Quién puede autorizar</span><span id="cc-resumen" class="desp-resumen ayuda"></span></summary>
         <div class="desp-cuerpo" id="cc-grupos"></div>
-      </details>
-      <details id="tk-desp" class="desplegable">
+      </details></div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Tickets <span class="tip" tabindex="0" data-tip="Así se imprimen el cobro, la cuenta, la comanda y el corte.">i</span></h3><p class="sec-sub">Cobro, cuenta, comanda y corte.</p></div></div>
+        <div class="sec-cuerpo"><details id="tk-desp" class="desplegable">
         <summary><span class="desp-titulo">🧾 Vista previa de tickets</span><span class="desp-resumen ayuda">Cobro, cuenta, comanda y corte</span></summary>
         <div class="desp-cuerpo"><div id="tk-config"></div><div id="tk-cont"></div></div>
-      </details>
+      </details></div>
+      </section>
       <p id="cj-nota" class="ayuda" hidden></p>
       <div class="ex-botones">
         <button id="cj-fabrica" class="btn" type="button">↺ Valores de fábrica</button>
         <button id="cj-quitar" class="btn peligro" type="button">Quitar los propios de lo marcado</button>
       </div>
       <p id="cj-error" class="msg-error" role="alert"></p>
+      
       <div class="acciones-dialogo"><button id="caja-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
@@ -1604,22 +1620,22 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251641"></script>
+  <script src="../js/comun.js?v=202612251712"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/tablero.js?v=202612251641"></script>
+  <script src="../js/tablero.js?v=202612251712"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251709"></script>
-  <script src="../js/ticketsVista.js?v=202612251641"></script>
+  <script src="../js/admin.js?v=202612251712"></script>
+  <script src="../js/ticketsVista.js?v=202612251712"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612251641"></script>
-  <script src="../js/recetas.js?v=202612251641"></script>
+  <script src="../js/jornada.js?v=202612251712"></script>
+  <script src="../js/recetas.js?v=202612251712"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612251641"></script>
+  <script src="../js/centro.js?v=202612251712"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>
