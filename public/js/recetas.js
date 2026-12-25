@@ -235,7 +235,7 @@ function selPermiso(d, st, clave, titulo, ayuda) {
     hijos: d.usuarios.filter((u) => u.rol_id === r.id).map((u) => ({ id: u.id, nombre: u.nombre, nota: u.sucursal || '', marcado: st.sel[clave].has(u.id) })),
   }));
   const a = arbolSel({
-    raiz: 'Todos los roles', grupos, abierto: true,
+    raiz: 'Todos los roles', grupos,
     alCambiar: () => {
       st.roles[clave] = new Set(grupos.filter((g) => g.marcado).map((g) => g.id));
       st.sel[clave] = new Set(grupos.flatMap((g) => g.hijos.filter((h) => h.marcado).map((h) => h.id)));

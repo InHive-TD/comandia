@@ -1740,13 +1740,17 @@ $('sf-mesas-ini').addEventListener('input', sfMesasResumen);
 
 /* ---- Tipos de pedido (cascada con sus ajustes) ---- */
 function sfTiposResumen() { $('sf-tipos-sum').textContent = Object.keys(TIPOS_TXT).filter((t) => sfTipos.has(t)).map((t) => TIPOS_TXT[t]).join(', '); }
+let sfRaizAbierta = false;
 function sfPintarTipos() {
   const caja = $('sf-tipos'); caja.replaceChildren();
   const cfg = sfTiposCfg;
   const raizCb = document.createElement('input'); raizCb.type = 'checkbox';
   const raiz = el('div', 'su-c-fila su-c-raiz'); const rcont = el('span', 'chip', '');
-  raiz.append(el('span', 'su-c-flecha', '▾'), raizCb, el('span', 'su-c-nom', 'Todos los tipos'), rcont); caja.append(raiz);
-  const cuerpo = el('div', 'su-c-hijos'); caja.append(cuerpo);
+  const flRaiz = el('span', 'su-c-flecha', sfRaizAbierta ? '▾' : '▸');
+  raiz.append(flRaiz, raizCb, el('span', 'su-c-nom', 'Todos los tipos'), rcont); caja.append(raiz);
+  const cuerpo = el('div', 'su-c-hijos'); cuerpo.hidden = !sfRaizAbierta; caja.append(cuerpo);
+  raiz.style.cursor = 'pointer';   // estándar: la jerarquía mayor arranca colapsada y se despliega con un clic en la fila
+  raiz.addEventListener('click', (ev) => { if (ev.target.closest('input')) return; sfRaizAbierta = !sfRaizAbierta; cuerpo.hidden = !sfRaizAbierta; flRaiz.textContent = sfRaizAbierta ? '▾' : '▸'; });
   const filas = [];
   const sync = () => { const n = sfTipos.size, tot = Object.keys(TIPOS_TXT).length; raizCb.checked = n === tot; raizCb.indeterminate = n > 0 && n < tot; rcont.textContent = n === tot ? 'Todos' : `${n} de ${tot}`; for (const f of filas) f.cb.checked = sfTipos.has(f.t); sfTiposResumen(); };
   raizCb.addEventListener('change', () => { if (raizCb.checked) for (const t of Object.keys(TIPOS_TXT)) sfTipos.add(t); else { sfTipos.clear(); sfTipos.add('aqui'); avisar('Deja al menos un tipo de pedido activo.', true); } sync(); });
@@ -2992,7 +2996,7 @@ function repPintarArboles() {
   const d = repDatos;
   // Dónde: «Toda la empresa» → sucursales
   const a1 = arbolSel({
-    raiz: 'Toda la empresa', abierto: true,
+    raiz: 'Toda la empresa',
     grupos: d.sucursales.map((x) => ({ id: x.id, nombre: x.nombre, propio: true, marcado: repSuc.has(x.id), hijos: [] })),
     alCambiar: () => {},
   });
@@ -7062,6 +7066,7 @@ for (const b of $('f-mods-det').querySelectorAll('summary button')) b.addEventLi
     fila.classList.add('casc-raiz'); lista.classList.add('casc-hijos');
     const fl = el('span', 'as-flecha', '▾'); const chip = el('span', 'as-chip', '');
     fila.prepend(fl); fila.append(chip);
+    lista.classList.add('casc-cerrada'); fl.textContent = '▸';   // estándar: la jerarquía mayor arranca colapsada
     const cajas = () => [...lista.querySelectorAll('input[type="checkbox"]')];
     const sync = () => {
       const c = cajas(), n = c.filter((x) => x.checked).length;

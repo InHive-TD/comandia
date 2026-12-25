@@ -43,7 +43,7 @@
         opI.append(rI, tI); opP.append(rP, tP);
         const zona = h('div', 'ga-insumos'); zona.hidden = true; const efecto = h('p', 'ga-efecto'); zona.append(efecto);
         const grupos = ins.map((i) => ({ id: i.id, nombre: i.nombre, propio: true, marcado: false, hijos: [] }));
-        const arbol = arbolSel({ raiz: 'Insumos de la receta', abierto: true, grupos, alCambiar: () => {
+        const arbol = arbolSel({ raiz: 'Insumos de la receta', grupos, alCambiar: () => {
           for (const g of grupos) sel.set(g.id, !!g.marcado);
           actualiza();
         } });
@@ -116,7 +116,7 @@
           }
           arbol.refrescar(); actualiza();
         };
-        arbol = arbolSel({ raiz: 'Platillos del combo', abierto: true, grupos, alCambiar });
+        arbol = arbolSel({ raiz: 'Platillos del combo', grupos, alCambiar });
         zona.append(arbol.nodo, efecto);
         const err = h('p', 'msg-error ga-err'); err.setAttribute('role', 'alert');
         const no = h('button', 'btn', 'Cancelar'); no.type = 'button'; const si = h('button', 'btn principal', 'Agotar'); si.type = 'button';

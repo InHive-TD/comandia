@@ -124,7 +124,7 @@ $('jr-cerrar').addEventListener('click', () => dlgJr.close());
 
 /* ------------------------------------------------------------------ Ajustes (un solo «Guardar» fijo) */
 // La configuración es por sucursal, pero se puede aplicar a varias a la vez: la cascada «Aplica a» decide dónde se guarda lo que se ve.
-const ja = { d: null, base: '', baseForm: '', sid: null, marcadas: new Set(), sucs: [], abierto: true };
+const ja = { d: null, base: '', baseForm: '', sid: null, marcadas: new Set(), sucs: [], abierto: false };
 const JA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const JA_PLURAL = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
 const JA_ORDEN = [1, 2, 3, 4, 5, 6, 0];                     // la semana empieza en lunes
