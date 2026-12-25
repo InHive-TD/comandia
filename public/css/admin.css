@@ -2552,3 +2552,35 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .us-clave[open] > summary::before { content: '▾'; }
 .us-clave .us-g2 { margin-top: 8px; }
 .us-ver { border: 0; background: none; cursor: pointer; font: inherit; font-weight: 400; color: var(--color-principal); padding: 0 0 0 6px; }
+
+/* Registros: barra lateral, filtros en chips y lista por día */
+#bt-cols .sm-item { display: block; }
+#bt-cols .bt-t { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.bt-ok { margin-left: auto; font-size: .8rem; background: #e1f5ee; color: #085041; border-radius: 999px; padding: 3px 10px; }
+.bt-ok.mal { background: #fcebeb; color: #791f1f; }
+.bt-bus { display: flex; align-items: center; gap: 8px; border: 1px solid var(--color-borde); border-radius: 999px; padding: 0 14px; background: #fff; margin: 0 0 8px; }
+.bt-bus input { flex: 1; border: 0; outline: 0; background: none; font: inherit; padding: .55rem 0; min-width: 0; }
+.bt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 8px; }
+.bt-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--color-borde); border-radius: 999px; padding: .3rem .8rem; background: #fff; font: inherit; font-size: .85rem; cursor: pointer; }
+.bt-chip.on { background: var(--color-principal); border-color: var(--color-principal); color: #fff; }
+.bt-chip.bt-sel { background: #f6f1ea; padding: 0 .3rem 0 .7rem; cursor: default; }
+.bt-chip.bt-sel select { border: 0; background: none; font: inherit; font-size: .85rem; padding: .3rem .2rem; cursor: pointer; max-width: 190px; }
+.bt-fechas { display: inline-flex; align-items: center; gap: 4px; }
+.bt-fechas input { font: inherit; font-size: .85rem; padding: .2rem .4rem; border: 1px solid var(--color-borde); border-radius: 8px; }
+.bt-lim { margin-left: auto; border: 0; background: none; color: var(--color-principal); font: inherit; font-size: .85rem; cursor: pointer; }
+.bt-dia { font-size: .78rem; font-weight: 700; color: #7a6a5a; text-transform: uppercase; letter-spacing: .03em; margin: 12px 0 2px; }
+.bt-r { display: grid; grid-template-columns: 64px 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-top: .5px solid var(--borde, #e5ddd2); }
+.bt-av { width: 30px; height: 30px; border-radius: 50%; background: #faece7; color: #712b13; display: flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 700; }
+.bt-cuerpo { min-width: 0; overflow-wrap: anywhere; }
+.bt-tag { font-size: .72rem; border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.bt-tag.cr { background: #eaf3de; color: #27500a; } .bt-tag.ed { background: #e6f1fb; color: #0c447c; }
+.bt-tag.el { background: #fcebeb; color: #791f1f; } .bt-tag.ot { background: #efefef; color: #444; }
+@media (max-width: 560px) { .bt-r { grid-template-columns: 52px 28px minmax(0, 1fr); } .bt-tag { display: none; } }
+/* Registros: los estilos genéricos de «.formulario label/select/input» no deben engordar los chips */
+.formulario label.bt-bus, .formulario label.bt-chip.bt-sel { display: flex; gap: 6px; flex-direction: row; align-items: center; font-weight: 400; margin-top: 0; }
+.formulario .bt-bus { margin-bottom: 8px; }
+.formulario .bt-bus input, .formulario .bt-chip.bt-sel select, .formulario .bt-fechas input { width: auto; margin: 0; min-height: 0; box-shadow: none; }
+.formulario .bt-bus input { flex: 1; width: 100%; padding: .55rem 0; border: 0; background: none; }
+.formulario .bt-chip.bt-sel select { border: 0; background-color: transparent; padding: .3rem 1.2rem .3rem .2rem; }
+.bt-r { grid-template-columns: 76px 30px minmax(0, 1fr) auto; }
+.bt-r > .ayuda { white-space: nowrap; }

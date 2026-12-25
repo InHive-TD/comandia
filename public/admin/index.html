@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241848">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241854">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -820,23 +820,31 @@
 
   <dialog id="dlg-bitacora" class="pagina">
     <div class="formulario dialogo">
-      <div id="bt-tabs" class="inv-tabs" role="tablist">
-        <button class="btn chico activo" data-bt="cambios" type="button">Cambios del sistema</button>
-        <button class="btn chico" data-bt="caja" type="button">Movimientos de caja</button>
-        <button class="btn chico" data-bt="agotados" type="button">Agotados</button>
-        <button class="btn chico" data-bt="jornada" type="button">Apertura y cierre</button>
+      <div id="bt-cols" class="sm-cols">
+        <aside class="sm-izq"><div id="bt-tabs" class="lista-sucursales" role="tablist">
+          <button class="sm-item sel" data-bt="cambios" type="button"><span class="bt-t">Cambios del sistema <span class="tip" tabindex="0" data-tip="Todo lo que hacen las personas en el sistema. Los registros no se pueden editar ni borrar.">i</span></span></button>
+          <button class="sm-item" data-bt="caja" type="button"><span class="bt-t">Movimientos de caja <span class="tip" tabindex="0" data-tip="Dinero que entra y sale de la caja: gastos, retiros, entregas y devoluciones, con quién lo hizo.">i</span></span></button>
+          <button class="sm-item" data-bt="agotados" type="button"><span class="bt-t">Agotados <span class="tip" tabindex="0" data-tip="Lo que se agotó, quién lo marcó y qué se acabó.">i</span></span></button>
+          <button class="sm-item" data-bt="jornada" type="button"><span class="bt-t">Apertura y cierre <span class="tip" tabindex="0" data-tip="Cuándo y quién abrió y cerró cada sucursal, y qué diferencias hubo en el conteo.">i</span></span></button>
+        </div></aside>
+        <section class="sm-der">
+          <div class="us-barra"><h3 id="bt-titulo">Cambios del sistema</h3><span id="bt-integridad" class="bt-ok" hidden></span></div>
+          <label id="bt-q-fila" class="bt-bus"><span aria-hidden="true">⌕</span><input id="bt-q" type="search" maxlength="60" placeholder="Buscar acción o texto…" autocomplete="off"></label>
+          <div class="bt-chips">
+            <label id="bt-usuario-fila" class="bt-chip bt-sel">👤 <select id="bt-usuario" aria-label="Persona"><option value="">Todas las personas</option></select></label>
+            <label id="bt-suc-fila" class="bt-chip bt-sel" hidden>📍 <select id="bt-sucursal" aria-label="Sucursal"><option value="">Todas las sucursales</option></select></label>
+            <button class="bt-chip" type="button" data-rango="0">Hoy</button>
+            <button class="bt-chip" type="button" data-rango="6">7 días</button>
+            <button class="bt-chip" type="button" data-rango="29">30 días</button>
+            <button id="bt-fechas-btn" class="bt-chip" type="button">📅 Fechas…</button>
+            <span id="bt-fechas" class="bt-fechas" hidden><input id="bt-desde" type="date" aria-label="Desde"> <span>–</span> <input id="bt-hasta" type="date" aria-label="Hasta"></span>
+            <button id="bt-limpiar" class="bt-lim" type="button" hidden>Limpiar filtros</button>
+          </div>
+          <div id="bt-lista" class="jr-lista"></div>
+          <div class="jr-acciones"><button id="bt-mas" class="btn chico" type="button" hidden>Ver más</button></div>
+          <p id="bt-error" class="msg-error" role="alert"></p>
+        </section>
       </div>
-      <p id="bt-ayuda" class="ayuda">Todo lo que hacen las personas en el sistema. Los registros no se pueden editar ni borrar. <span id="bt-integridad"></span></p>
-      <div class="jr-barra">
-        <label id="bt-usuario-fila">Persona <select id="bt-usuario"><option value="">Todas</option></select></label>
-        <label id="bt-suc-fila" hidden>Sucursal <select id="bt-sucursal"><option value="">Todas</option></select></label>
-        <label>Desde <input id="bt-desde" type="date"></label>
-        <label>Hasta <input id="bt-hasta" type="date"></label>
-        <label id="bt-q-fila">Buscar <input id="bt-q" type="search" maxlength="60" placeholder="acción o texto"></label>
-      </div>
-      <div id="bt-lista" class="jr-lista"></div>
-      <div class="jr-acciones"><button id="bt-mas" class="btn chico" type="button" hidden>Ver más</button></div>
-      <p id="bt-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="bt-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
@@ -1543,7 +1551,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241848"></script>
+  <script src="../js/comun.js?v=202612241854"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1551,11 +1559,11 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241848"></script>
+  <script src="../js/admin.js?v=202612241854"></script>
   <script src="../js/ticketsVista.js?v=202612131100"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612221724"></script>
+  <script src="../js/jornada.js?v=202612241854"></script>
   <script src="../js/recetas.js?v=202612221724"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
