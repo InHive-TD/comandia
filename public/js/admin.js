@@ -719,7 +719,7 @@ function marcarMenu(idBoton) {
 /** Muestra una sección como página: cierra la que estuviera abierta y oculta la lista de productos. */
 /* Cada sección tiene su propia dirección: /<empresa>/admin/usuarios, /extras… (Inicio es solo /<empresa>/admin/).
    Se puede recargar, guardar en favoritos y usar "atrás". Las direcciones no llevan "#". */
-const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'menu-ajustes': 'btn-menu-ajustes', 'ofertas-ajustes': 'btn-ofertas-ajustes', 'sucursales-ajustes': 'btn-suc-ajustes', 'inventario-ajustes': 'btn-inv-ajustes', 'carga-masiva': 'btn-carga', 'importacion-inicial': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-empresa-ajustes', 'empresa-ajustes': 'btn-empresa-ajustes', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', horarios: 'btn-horarios', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-reparto': 'btn-reparto-cfg', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-empresa-ajustes', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora' };
+const RUTAS = { inicio: 'btn-reportes', platillos: 'btn-productos', categorias: 'btn-categorias', extras: 'btn-extras', 'menu-ajustes': 'btn-menu-ajustes', 'ofertas-ajustes': 'btn-ofertas-ajustes', 'sucursales-ajustes': 'btn-suc-ajustes', 'inventario-ajustes': 'btn-inv-ajustes', 'carga-masiva': 'btn-carga', 'importacion-inicial': 'btn-carga-completa', inventario: 'btn-inv-existencias', insumos: 'btn-inv-insumos', recetas: 'btn-inv-recetas', proveedores: 'btn-inv-proveedores', mermas: 'btn-inv-mermas', sucursales: 'btn-sucursales', usuarios: 'btn-usuarios', 'ajustes-cocina': 'btn-prioridades', 'ajustes-pedidos': 'btn-pedidos-qr', 'ajustes-pago': 'btn-pago', 'ajustes-caja': 'btn-caja-cfg', facturacion: 'btn-empresa-ajustes', 'empresa-ajustes': 'btn-empresa-ajustes', control: 'btn-control', promociones: 'btn-promos', combos: 'btn-combos', conjuntos: 'btn-conjuntos', cupones: 'btn-cupones', reservas: 'btn-reservas', horarios: 'btn-horarios', 'ajustes-plano': 'btn-plano', 'ajustes-toma': 'btn-toma-pedidos', 'ajustes-reparto': 'btn-reparto-cfg', 'ajustes-carriles': 'btn-carriles', 'ajustes-parrillas': 'btn-parrillas', apariencia: 'btn-empresa-ajustes', 'apertura-cierre': 'btn-jornada', 'apertura-cierre-ajustes': 'btn-jornada-ajustes', 'registro-actividad': 'btn-bitacora', 'centro-ajustes': 'btn-centro-ajustes' };
 const BASE_ADMIN = location.pathname.replace(/\/admin(\/.*)?$/, '/admin/');   // "/lavale/admin/"
 const seccionDeLaDireccion = () => {
   const n = (location.pathname.startsWith(BASE_ADMIN) ? location.pathname.slice(BASE_ADMIN.length).replace(/\/+$/, '') : '') || 'inicio';
@@ -741,6 +741,7 @@ window.addEventListener('popstate', () => {
 });
 let volverA = 'inicio';   // a dónde regresa al cerrar una página: 'platillos' (formulario y categorías) o 'inicio' (reportes)
 function abrirPagina(dlg, idBoton) {
+  if (typeof centroMostrar === 'function' && centroMostrar(dlg, idBoton)) return;   // las páginas de «Ajustes» se ven dentro del Centro de ajustes
   volverA = (dlg === dlgProducto || dlg === dlgCategorias || dlg.id === 'dlg-carga') ? 'platillos' : 'inicio';
   for (const o of paginasPortal) if (o !== dlg && o.open) o.close();
   $('vista-platillos').hidden = true;
@@ -2722,7 +2723,7 @@ $('ac-guardar').addEventListener('click', async () => { const r = regAbierto(); 
 $('ac-extra').addEventListener('click', () => { const r = regAbierto(); if (r && r.extra) r.extra.fn(); });
 document.addEventListener('click', async (ev) => {
   if (acSaltar || !acSucio()) return;
-  const b = ev.target.closest('.menu-lateral .nav-ico, .barra-movil button, dialog.pagina [id$="-cerrar"], #bp-cerrar, #ct-ir-pago');
+  const b = ev.target.closest('.menu-lateral .nav-ico, .barra-movil button, dialog.pagina [id$="-cerrar"], #bp-cerrar, #ct-ir-pago, .ca-nav');
   if (!b || b.id === 'ac-guardar' || b.id === 'ac-extra') return;
   if (b.classList.contains('activo')) return;   // el botón de la misma página
   ev.preventDefault(); ev.stopImmediatePropagation();

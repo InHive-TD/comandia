@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612241925">
+  <link rel="stylesheet" href="../css/admin.css?v=202612241936">
   <link rel="stylesheet" href="../css/tablero.css?v=202612171556">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
@@ -164,6 +164,7 @@
         <button id="btn-bitacora" data-titulo="Registros" class="btn nav-ico i-control" type="button">Registros<span class="info-i" title="Registros de consulta: cambios del sistema (quién, cuándo y qué cambió), movimientos de caja, agotados y apertura y cierre. No se pueden editar ni borrar.">ⓘ</span></button>
         <button id="btn-carga-completa" data-titulo="Importación inicial" class="btn nav-ico i-control" type="button" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos">Importación inicial<span class="info-i" title="Carga todo tu restaurante de golpe: menú, modificadores, insumos y recetas en un solo libro de Excel, con fotos.">ⓘ</span></button>
         <button id="btn-empresa-ajustes" data-titulo="Ajustes de empresa" class="btn nav-ico i-factura" type="button">Ajustes<span class="info-i" title="Datos fiscales de la empresa, facturación para clientes y apariencia (logo y colores).">ⓘ</span></button>
+        <button id="btn-centro-ajustes" data-titulo="Centro de ajustes" class="btn nav-ico i-centro" type="button">Centro de ajustes<span class="info-i" title="Todos los ajustes del sistema en un solo lugar: busca uno por su nombre o entra por área (caja, cocina, cliente, empresa…).">ⓘ</span></button>
       </div>
         <div class="menu-usuario">
           <button id="usuario-ini" class="avatar avatar-btn" type="button" title="Cambiar mi foto" aria-label="Cambiar mi foto"></button>
@@ -992,6 +993,17 @@
   <!-- Editar persona (ventana) -->
 
   <!-- Apariencia: logo y colores de la empresa -->
+  <dialog id="dlg-centro" class="pagina">
+    <div class="formulario dialogo ca">
+      <h2>Centro de ajustes</h2>
+      <div class="ca-barra"><input id="ca-q" type="search" placeholder="Buscar un ajuste: propina, QR, tiempo de entrega…" autocomplete="off" aria-label="Buscar un ajuste"></div>
+      <div class="ca-cols">
+        <div class="ca-rail" id="ca-areas"></div>
+        <div class="ca-der"><div id="ca-lista"></div><div id="ca-slot" hidden></div></div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="dlg-empresa-ajustes" class="pagina">
     <div class="formulario dialogo">
       <h2>Ajustes de empresa</h2>
@@ -1554,7 +1566,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612241925"></script>
+  <script src="../js/comun.js?v=202612241936"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
   <script src="../js/tablero.js?v=202612171614"></script>
   <script src="../js/shell.js?v=1795841000"></script>
@@ -1562,13 +1574,14 @@
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612241925"></script>
-  <script src="../js/ticketsVista.js?v=202612241925"></script>
+  <script src="../js/admin.js?v=202612241936"></script>
+  <script src="../js/ticketsVista.js?v=202612241936"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612241925"></script>
+  <script src="../js/jornada.js?v=202612241936"></script>
   <script src="../js/recetas.js?v=202612221724"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
+  <script src="../js/centro.js?v=202612241936"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>
