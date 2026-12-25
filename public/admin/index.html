@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251408">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612251401">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251413">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612251413">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../api/tema.php">
@@ -1361,20 +1361,35 @@
   <!-- Menú · Ajustes: módulos de la carta que se pueden encender o apagar (apagado = su entrada desaparece del menú) -->
   <dialog id="dlg-ofertas-ajustes" class="pagina">
     <div class="formulario dialogo">
-      <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
-      <label class="switch"><input id="oa-combos" type="checkbox"><span class="slider"></span><span>Combos activados <span class="info-i" title="Apagado, ningún combo se vende aunque estén creados y la sección Combos desaparece del menú. Encendido, se ofrecen en la carta.">ⓘ</span></span></label>
-      <label class="switch"><input id="oa-promo" type="checkbox"><span class="slider"></span><span>Promociones activadas <span class="info-i" title="Apagado, ninguna promoción se aplica aunque estén creadas.">ⓘ</span></span></label>
-      <label class="promo-campo" id="oa-modo-fila"><span class="fa-et">Cuando varias promociones aplican <span class="info-i" title="Automática: pieza por pieza gana la promoción que más ahorra (las marcadas «Exclusiva» compiten solas). Una sola por pedido: se aplica solo la que más ahorra. Elige el personal o el cliente: si hay más de una opción, se escoge cuál aplicar (o ninguna); sin elegir se aplica la mejor.">ⓘ</span></span>
-        <select id="oa-modo"><option value="auto">Automática (la mejor pieza por pieza)</option><option value="una">Una sola por pedido (la que más ahorra)</option><option value="elegir">La elige el personal o el cliente</option></select></label>
-      <label class="switch"><input id="oa-cupon" type="checkbox"><span class="slider"></span><span>Cupones activados <span class="info-i" title="Apagado, ningún cupón se acepta aunque esté creado.">ⓘ</span></span></label>
+      <section class="sec" id="oa-combos-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Combos <span class="tip" tabindex="0" data-tip="Apagado, ningún combo se vende aunque estén creados y la sección Combos desaparece del menú. Encendido, se ofrecen en la carta.">i</span></h3><p class="sec-sub">Paquetes de platillos con precio especial.</p></div>
+          <label class="switch sec-switch"><input id="oa-combos" type="checkbox" aria-label="Combos"><span class="slider"></span></label></div>
+      </section>
+      <section class="sec" id="oa-promo-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Promociones <span class="tip" tabindex="0" data-tip="Apagado, ninguna promoción se aplica aunque estén creadas.">i</span></h3><p class="sec-sub">Descuentos automáticos en el pedido.</p></div>
+          <label class="switch sec-switch"><input id="oa-promo" type="checkbox" aria-label="Promociones"><span class="slider"></span></label></div>
+        <div class="sec-cuerpo" id="oa-cuerpo"><div class="ja-bloque"><span class="fa-et">Cuando varias promociones aplican <span class="tip" tabindex="0" data-tip="Automática: pieza por pieza gana la promoción que más ahorra (las marcadas «Exclusiva» compiten solas). Una sola por pedido: se aplica solo la que más ahorra. Elige el personal o el cliente: si hay más de una opción, se escoge cuál aplicar (o ninguna); sin elegir se aplica la mejor.">i</span></span>
+          <div class="ja-seg" id="oa-modo-seg" role="group" aria-label="Cuando varias promociones aplican"><button type="button" data-v="auto">Automática</button><button type="button" data-v="una">Una por pedido</button><button type="button" data-v="elegir">La elige el cliente o el personal</button></div></div>
+          <p id="oa-modo-frase" class="ia-pista"></p>
+          <select id="oa-modo" hidden><option value="auto">Automática</option><option value="una">Una sola por pedido</option><option value="elegir">La elige el personal o el cliente</option></select></div>
+      </section>
+      <section class="sec" id="oa-cupon-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Cupones <span class="tip" tabindex="0" data-tip="Apagado, ningún cupón se acepta aunque esté creado.">i</span></h3><p class="sec-sub">Códigos de descuento que el cliente captura.</p></div>
+          <label class="switch sec-switch"><input id="oa-cupon" type="checkbox" aria-label="Cupones"><span class="slider"></span></label></div>
+      </section>
       <p id="oa-error" class="error"></p>
     </div>
   </dialog>
   <dialog id="dlg-suc-ajustes" class="pagina">
     <div class="formulario dialogo">
-      <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
-      <label class="switch"><input id="sa-reserv" type="checkbox"><span class="slider"></span><span>Reservaciones activadas <span class="info-i" title="Interruptor general. Cada sucursal decide después si recibe reservaciones.">ⓘ</span></span></label>
-      <label class="switch"><input id="sa-plano" type="checkbox"><span class="slider"></span><span>Plano de mesas activado <span class="info-i" title="Apagado, se elige la mesa con la lista de siempre y desaparece la pantalla del plano.">ⓘ</span></span></label>
+      <section class="sec" id="sa-reserv-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Reservaciones <span class="tip" tabindex="0" data-tip="Interruptor general. Cada sucursal decide después si recibe reservaciones.">i</span></h3><p class="sec-sub">Permite apartar mesas con anticipación.</p></div>
+          <label class="switch sec-switch"><input id="sa-reserv" type="checkbox" aria-label="Reservaciones"><span class="slider"></span></label></div>
+      </section>
+      <section class="sec" id="sa-plano-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Plano de mesas <span class="tip" tabindex="0" data-tip="Apagado, se elige la mesa con la lista de siempre y desaparece la pantalla del plano.">i</span></h3><p class="sec-sub">Elegir y administrar mesas en un plano visual.</p></div>
+          <label class="switch sec-switch"><input id="sa-plano" type="checkbox" aria-label="Plano de mesas"><span class="slider"></span></label></div>
+      </section>
       <p id="sa-error" class="error"></p>
     </div>
   </dialog>
@@ -1426,9 +1441,14 @@
   </dialog>
   <dialog id="dlg-menu-ajustes" class="pagina">
     <div class="formulario dialogo">
-      <p class="ayuda">Enciende solo lo que uses: lo apagado desaparece del menú y vuelve a aparecer al encenderlo. No se borra nada.</p>
-      <label class="switch rc-activar"><input id="rc-activo" type="checkbox"><span class="slider"></span><span>Recetas activadas <span class="tip" tabindex="0" data-tip="Enciende el recetario de esta empresa. Apagado se conservan tus recetas y ajustes, pero se detiene el descuento de inventario, el costo por platillo, el aviso de qué platillos usar primero y todo lo de abajo. Lo que se venda mientras esté apagado no se descuenta después.">i</span></span></label>
-      <label class="switch"><input id="ma-horarios" type="checkbox"><span class="slider"></span><span>Horarios del menú activados <span class="tip" tabindex="0" data-tip="Permite que cada platillo o categoría se sirva solo en ciertos turnos del día (desayuno, comida, cena…). Apagado, todo se vende todo el día y la sección Horarios del menú desaparece del menú. No se borra nada.">i</span></span></label>
+      <section class="sec" id="rc-activo-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Recetas <span class="tip" tabindex="0" data-tip="Enciende el recetario de esta empresa. Apagado se conservan tus recetas y ajustes, pero se detiene el descuento de inventario, el costo por platillo, el aviso de qué platillos usar primero y todo lo de abajo. Lo que se venda mientras esté apagado no se descuenta después.">i</span></h3><p class="sec-sub">Costos y descuento de inventario por platillo.</p></div>
+          <label class="switch sec-switch"><input id="rc-activo" type="checkbox" aria-label="Recetas"><span class="slider"></span></label></div>
+      </section>
+      <section class="sec" id="ma-horarios-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Horarios del menú <span class="tip" tabindex="0" data-tip="Permite que cada platillo o categoría se sirva solo en ciertos turnos del día (desayuno, comida, cena…). Apagado, todo se vende todo el día y la sección Horarios del menú desaparece del menú. No se borra nada.">i</span></h3><p class="sec-sub">Mostrar platillos solo en ciertos turnos del día.</p></div>
+          <label class="switch sec-switch"><input id="ma-horarios" type="checkbox" aria-label="Horarios del menú"><span class="slider"></span></label></div>
+      </section>
       <p id="ma-error" class="msg-error" role="alert"></p>
       <div class="acciones-dialogo"><button id="ma-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
@@ -1562,55 +1582,57 @@
 
   <dialog id="dlg-pedidos-qr" class="pagina">
     <div class="formulario dialogo">
-            <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cliente" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cliente ↗</a></div>
-      <h2>Ajustes de cliente</h2>
-      <div>
-        <h3 class="cp-sub">📲 Pedidos por QR</h3>
-        <p class="ayuda">Si está <strong>activado</strong>, el cliente escanea el QR, arma y envía su propio pedido. Si está <strong>desactivado</strong>, solo puede ver el menú (y consultar sus pedidos) y pide en el mostrador.</p>
-        <label id="cp-general-fila" class="lote-op" hidden>
-          <input id="cp-general" type="checkbox">
-          <span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal puede recibir pedidos por QR.">i</span></span>
-        </label>
-        <div id="cp-lista" class="lote-lista" data-sin-seltodo="1"></div>
-        <p id="cp-nota" class="ayuda" hidden></p>
-        <h3 class="cp-sub">🗂 Pestañas que ve el cliente</h3>
-        <p class="ayuda">Elige cuáles aparecen: <strong>Menú</strong>, <strong>Mi pedido</strong> y <strong>Pagar</strong>. Debe quedar al menos una por sucursal. Si solo queda una, desaparece la barra de pestañas. Sin <strong>Menú</strong>, el cliente no puede armar pedidos.</p>
-        <div id="cp-pestanas"></div>
-        <h3 class="cp-sub">🖥 Interfaz de la pantalla del cliente</h3>
-        <p class="ayuda">Cómo ve el menú quien pide desde su celular. Solo cambia cómo se ve y cómo se toca; el pedido funciona igual.</p>
-        <div id="uc-ops" class="ui-opciones"></div>
-        <label class="switch"><input id="uc-igual" type="checkbox"><span class="slider"></span><span>Usar la misma interfaz que Tomar pedidos <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, el cliente ve la interfaz elegida en Tomar pedidos → Ajustes y estas opciones quedan deshabilitadas.">i</span></span></label>
-        <p id="uc-error" class="msg-error" role="alert"></p>
-        <h3 class="cp-sub">💳 Pago</h3>
-        <div class="ex-botones">
-          <button id="ct-ir-pago" class="btn" type="button">Datos de pago por transferencia…</button>
+      <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cliente" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cliente ↗</a></div>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Pedidos por QR <span class="tip" tabindex="0" data-tip="Activado: el cliente escanea el QR, arma y envía su propio pedido. Desactivado: solo puede ver el menú (y consultar sus pedidos) y pide en el mostrador.">i</span></h3><p class="sec-sub">Que el cliente arme y envíe su propio pedido desde el celular.</p></div></div>
+        <div class="sec-cuerpo">
+          <label id="cp-general-fila" class="lote-op" hidden>
+            <input id="cp-general" type="checkbox">
+            <span><strong>Toda la empresa</strong> <span class="tip" tabindex="0" data-tip="Si lo apagas aquí, ninguna sucursal puede recibir pedidos por QR.">i</span></span>
+          </label>
+          <div id="cp-lista" class="lote-lista" data-sin-seltodo="1"></div>
+          <p id="cp-nota" class="ayuda" hidden></p>
         </div>
-      </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Pestañas que ve el cliente <span class="tip" tabindex="0" data-tip="Elige cuáles aparecen: Menú, Mi pedido y Pagar. Debe quedar al menos una por sucursal. Si solo queda una, desaparece la barra de pestañas. Sin Menú, el cliente no puede armar pedidos.">i</span></h3><p class="sec-sub">Menú, Mi pedido y Pagar, por sucursal.</p></div></div>
+        <div class="sec-cuerpo"><div id="cp-pestanas"></div></div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Interfaz de la pantalla del cliente <span class="tip" tabindex="0" data-tip="Cómo ve el menú quien pide desde su celular. Solo cambia cómo se ve y cómo se toca; el pedido funciona igual.">i</span></h3><p class="sec-sub">Cómo se ve y se toca el menú en el celular.</p></div></div>
+        <div class="sec-cuerpo">
+          <div id="uc-ops" class="ui-opciones"></div>
+          <label class="switch"><input id="uc-igual" type="checkbox"><span class="slider"></span><span>Usar la misma interfaz que Tomar pedidos <span class="tip" tabindex="0" data-tip="Apagado por defecto. Encendido, el cliente ve la interfaz elegida en Tomar pedidos → Ajustes y estas opciones quedan deshabilitadas.">i</span></span></label>
+          <p id="uc-error" class="msg-error" role="alert"></p>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Pago <span class="tip" tabindex="0" data-tip="Datos de la cuenta para que el cliente pague por transferencia.">i</span></h3><p class="sec-sub">Datos para cobrar por transferencia.</p></div>
+          <button id="ct-ir-pago" class="btn chico" type="button">Configurar…</button></div>
+      </section>
       <p id="cp-error" class="msg-error" role="alert"></p>
-      <div class="acciones-dialogo">
-        <button id="cp-cerrar" class="btn" type="button">Cerrar</button>
-      </div>
+      <div class="acciones-dialogo"><button id="cp-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251408"></script>
+  <script src="../js/comun.js?v=202612251413"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/tablero.js?v=202612251401"></script>
+  <script src="../js/tablero.js?v=202612251413"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251408"></script>
-  <script src="../js/ticketsVista.js?v=202612251401"></script>
+  <script src="../js/admin.js?v=202612251413"></script>
+  <script src="../js/ticketsVista.js?v=202612251413"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612251401"></script>
-  <script src="../js/recetas.js?v=202612251408"></script>
+  <script src="../js/jornada.js?v=202612251413"></script>
+  <script src="../js/recetas.js?v=202612251413"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612251401"></script>
+  <script src="../js/centro.js?v=202612251413"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>
