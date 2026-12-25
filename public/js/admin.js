@@ -2787,13 +2787,20 @@ function ptMostrarDelPrimero() {
 function ptResumen() {
   const c = ptLeer();
   $('pt-resumen').textContent = c.urgentes ? `Prioridad a ${c.urgente_min} min · colores ${c.amarillo_min}/${c.naranja_min} min · lugares ${c.t1}-${c.t2}-${c.t3}-${c.t4} min` : 'Apagada';
-  const d = $('pt-desp'); d.classList.toggle('pt-off', !c.urgentes); if (!c.urgentes) d.open = false;
+  $('pt-cuerpo').classList.toggle('ja-apagado', !c.urgentes);
 }
-$('pt-desp').querySelector('summary').addEventListener('click', (ev) => {
-  const d = $('pt-desp');
-  if (ev.target.closest('.desp-sw')) { const abierto = d.open; setTimeout(() => { d.open = abierto && $('pt-urgentes').checked; }, 0); return; }   // el interruptor no abre ni cierra la sección
-  if (!$('pt-urgentes').checked) ev.preventDefault();
-});
+/* Campos numéricos de Cocina con − / + (misma pieza que el selector de días de Caducidad) */
+for (const id of ['pm-prep', 'pt-urgente-min', 'pt-amarillo-min', 'pt-naranja-min', 'pt-t1', 'pt-t2', 'pt-t3', 'pt-t4', 'pt-paso', 'pt-retraso']) {
+  const inp = $(id); const caja = el('span', 'ia-stepper');
+  const paso = (d) => () => {
+    const mn = inp.min === '' ? 0 : Number(inp.min), mx = inp.max === '' ? 9999 : Number(inp.max);
+    inp.value = Math.min(mx, Math.max(mn, (Number(inp.value) || 0) + d)); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const menos = el('button', '', '−'), mas = el('button', '', '+'); menos.type = mas.type = 'button';
+  menos.setAttribute('aria-label', 'Menos'); mas.setAttribute('aria-label', 'Más');
+  menos.addEventListener('click', (ev) => { ev.preventDefault(); paso(-1)(); }); mas.addEventListener('click', (ev) => { ev.preventDefault(); paso(1)(); });
+  inp.before(caja); caja.append(menos, inp, mas);
+}
 function ptPoblar() {
   const pt = datosPrio.prioridad_tiempos;
   const previas = ptSeleccion();

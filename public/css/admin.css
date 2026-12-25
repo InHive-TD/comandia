@@ -2681,3 +2681,14 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 /* Caja · Ajustes: el cuerpo de una tarjeta se oculta cuando lo único que contiene está oculto */
 .sec-cuerpo.sec-cuerpo-auto:has(> [hidden]:only-child) { display: none; }
 .sec-cab + .sec-cuerpo.sec-cuerpo-auto:has(> [hidden]:only-child) { display: none; }
+
+/* Cuerpo de tarjeta atenuado cuando su interruptor está apagado (el encabezado y su interruptor siguen activos) */
+.sec-cuerpo.ja-apagado { opacity: .45; pointer-events: none; }
+/* Cocina · Ajustes */
+.ia-res { margin-left: auto; font-size: .78rem; color: var(--texto-suave, #6b7280); max-width: 45%; text-align: right; }
+.ia-res:empty { display: none; }
+.pt-agenda { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+#dlg-prioridades .pt-tiempos { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+#pt-desp .pt-rejilla .ia-stepper input { width: 42px; height: 30px; padding: 0; border: 0; background: transparent; text-align: center; }
+#pt-desp .pt-rejilla { gap: 10px 22px; }
+#pt-desp .pt-rejilla > label { flex-wrap: nowrap; white-space: nowrap; }

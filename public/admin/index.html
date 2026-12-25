@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251712">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612251712">
+  <link rel="stylesheet" href="../css/admin.css?v=202612251723">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612251723">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../api/tema.php">
@@ -1205,10 +1205,8 @@
   <!-- Ajustes de cocina -->
   <dialog id="dlg-prioridades" class="pagina">
     <div class="formulario dialogo">
-            <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cocina" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cocina ↗</a></div>
-      <h2>Ajustes de cocina</h2>
-      <p class="ayuda">En cocina los pedidos <strong>para comer aquí</strong> se preparan primero, por orden de llegada; los <strong>para llevar</strong> y los de <strong>recoger</strong> van después, también por orden de llegada.</p>
-<div class="sec">
+      <div class="ver-pagina-fila"><a class="btn chico ver-pagina" data-pagina="cocina" href="#" target="_blank" rel="noopener" title="Se abre en otra pestaña para ver los cambios">👁 Ver interfaz de cocina ↗</a></div>
+      <section class="sec">
         <div class="sec-cab"><div class="sec-tit"><h3>Interfaz de cocina <span class="tip" tabindex="0" data-tip="Es la que ve la cocina al abrir. Cada dispositivo puede cambiarla desde el botón «Interfaz» de su pantalla y se queda recordada ahí. Solo el administrador de la empresa fija la de por defecto.">i</span></h3><p class="sec-sub">Cómo se ven los pedidos en la pantalla de Cocina.</p></div></div>
         <div class="sec-cuerpo">
           <div id="ui-coc" class="ui-opciones">
@@ -1217,17 +1215,24 @@
             <label class="ui-op"><input type="radio" name="ui-coc" value="tickets"><span class="ui-coc ui-coc-t"><i></i><i></i><i></i><i></i></span><span class="ui-nom"><strong>Tickets</strong> <span class="info-i" title="Una fila de comandas por orden de llegada, con letra grande y franja de color. Ideal para ver a distancia.">ⓘ</span></span></label>
           </div>
         </div>
-      </div>
-      <label class="switch"><input id="ca-parrillas" type="checkbox"><span class="slider"></span><span>Usar parrillas <span class="info-i" title="Apagado, la cocina se ve igual que siempre y Parrillas desaparece del menú. Tus parrillas se conservan.">ⓘ</span></span></label>
+      </section>
+      <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Pantallas y agenda <span class="tip" tabindex="0" data-tip="Qué pantallas usa la cocina y cuándo llegan a la comanda los pedidos agendados.">i</span></h3><p class="sec-sub">Qué pantallas se usan y cuándo llegan los pedidos agendados.</p></div></div>
+        <div class="sec-cuerpo">
+          <label class="switch"><input id="ca-parrillas" type="checkbox"><span class="slider"></span><span>Usar parrillas <span class="info-i" title="Apagado, la cocina se ve igual que siempre y Parrillas desaparece del menú. Tus parrillas se conservan.">ⓘ</span></span></label>
       <label class="switch"><input id="ca-pendiente" type="checkbox"><span class="slider"></span><span>Pantalla «Pendiente por preparar» <span class="info-i" title="Apagado por defecto. Encendido, todo el personal de Cocina ve en su menú el total por platillo de lo que falta preparar en las órdenes abiertas (con filtro por parrilla).">ⓘ</span></span></label>
-      <label>📅 Pedidos agendados: pasan a la comanda de cocina (min) antes de la hora
-        <input id="pm-prep" type="number" min="0" max="120" step="1" inputmode="numeric">
-      </label>
-      <details id="pt-desp" class="desplegable pt-desp">
-        <summary><span class="desp-titulo">⏱ Prioridad y tiempos</span><span id="pt-resumen" class="desp-resumen ayuda"></span><label class="switch desp-sw"><input id="pt-urgentes" type="checkbox"><span class="slider"></span><span>Sección de prioridad <span class="tip" tabindex="0" data-tip="Apagada, los pedidos nunca saltan a la sección de arriba: solo se ordenan en sus carriles. Los pedidos reabiertos siguen con su prioridad. Si la apagas, esta sección no se puede abrir.">i</span></span></label></summary>
-        <div class="desp-cuerpo">
+      
+          <label class="pt-agenda">Pedidos agendados: pasan a la comanda de cocina <input id="pm-prep" type="number" min="0" max="120" step="1" inputmode="numeric"> <span class="ayuda">min antes de la hora</span></label>
+        </div>
+      </section>
+      <section id="pt-desp" class="sec pt-desp">
+        <div class="sec-cab"><div class="sec-tit"><h3>Prioridad y tiempos <span class="tip" tabindex="0" data-tip="Apagada, los pedidos nunca saltan a la sección de arriba: solo se ordenan en sus carriles. Los pedidos reabiertos siguen con su prioridad. Si la apagas, esta sección no se puede abrir.">i</span></h3><p id="pt-resumen" class="sec-sub"></p></div>
+          <label class="switch sec-switch" title="Sección de prioridad"><input id="pt-urgentes" type="checkbox" aria-label="Sección de prioridad"><span class="slider"></span></label></div>
+        <div id="pt-cuerpo" class="sec-cuerpo">
           <div id="pt-ambitos" class="lote-lista" data-sin-seltodo="1" data-desplegable="¿Para quién?" data-vacio="Ninguna"></div>
-          <p class="ayuda"><strong>Cuándo cambia un pedido (minutos que faltan para la hora de entrega)</strong></p>
+          
+          <p class="ia-pista">Los pedidos <strong>para comer aquí</strong> se preparan primero, por orden de llegada; los <strong>para llevar</strong> y de <strong>recoger</strong> van después, también por llegada.</p>
+          <div class="ja-bloque"><span class="fa-et">Cuándo cambia un pedido <span class="ayuda">(minutos que faltan para la hora de entrega)</span></span>
           <div class="pt-rejilla">
             <label>Prioridad a <span class="tip" tabindex="0" data-tip="Cuando a un pedido le faltan estos minutos o menos (o ya va atrasado) sube a la sección de arriba.">i</span>
               <input id="pt-urgente-min" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
@@ -1235,8 +1240,8 @@
               <input id="pt-amarillo-min" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
             <label>Naranja a <span class="tip" tabindex="0" data-tip="Antes del amarillo el tiempo se ve verde. Cuando ya está atrasado se ve rojo.">i</span>
               <input id="pt-naranja-min" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
-          </div>
-          <p class="ayuda"><strong>Tiempo estimado por lugar en la fila (min)</strong> <span class="tip" tabindex="0" data-tip="Es lo que tarda un pedido según cuántos hay delante. También es lo que se le promete al cliente, así que cámbialo con cuidado.">i</span></p>
+          </div></div>
+          <div class="ja-bloque"><span class="fa-et">Tiempo estimado por lugar en la fila, en min <span class="tip" tabindex="0" data-tip="Es lo que tarda un pedido según cuántos hay delante. También es lo que se le promete al cliente, así que cámbialo con cuidado.">i</span></span>
           <div class="pt-rejilla pt-tiempos">
             <label>1.º<input id="pt-t1" type="number" min="1" max="120" step="1" inputmode="numeric"></label>
             <label>2.º<input id="pt-t2" type="number" min="1" max="120" step="1" inputmode="numeric"></label>
@@ -1244,40 +1249,30 @@
             <label>4.º<input id="pt-t4" type="number" min="1" max="120" step="1" inputmode="numeric"></label>
             <label>+ por lugar extra<input id="pt-paso" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
             <label>+ por pedido atrasado <span class="tip" tabindex="0" data-tip="Minutos que se suman al estimado de un pedido nuevo por cada pedido de adelante que ya va atrasado.">i</span><input id="pt-retraso" type="number" min="0" max="30" step="1" inputmode="numeric"></label>
-          </div>
+          </div></div>
           <p id="pt-nota" class="ayuda" hidden></p>
-          <div class="ex-botones">
-            <button id="pt-fabrica" class="btn" type="button">↺ Valores de fábrica</button>
-          </div>
+          <div class="ex-botones"><button id="pt-fabrica" class="btn chico" type="button">↺ Valores de fábrica</button></div>
         </div>
-      </details>
-      <details id="ch-desp" class="desplegable pt-desp" hidden>
-        <summary><span class="desp-titulo">↔️ Distribución de las comandas</span><span id="ch-resumen" class="desp-resumen ayuda"></span></summary>
-        <div class="desp-cuerpo">
-        <p class="ayuda">Elige cómo se acomodan las comandas en Cocina: <strong>apiladas</strong> hacia abajo, o en <strong>una sola fila</strong> con scroll de izquierda a derecha (los pedidos siguen ordenados por prioridad y llegada).</p>
-        <label id="ch-general-fila" class="lote-op" hidden>
+      </section>
+      <section id="ch-desp" class="sec" hidden>
+        <div class="sec-cab"><div class="sec-tit"><h3>Distribución de las comandas <span class="tip" tabindex="0" data-tip="Elige cómo se acomodan las comandas en Cocina: apiladas hacia abajo, o en una sola fila con scroll de izquierda a derecha. Los pedidos siguen ordenados por prioridad y llegada. Marcada = una fila con scroll lateral; sin marcar = apiladas hacia abajo.">i</span></h3><p class="sec-sub">Apiladas hacia abajo o en una sola fila con scroll lateral.</p></div><span id="ch-resumen" class="ia-res"></span></div>
+        <div class="sec-cuerpo"><label id="ch-general-fila" class="lote-op" hidden>
           <input id="ch-general" type="checkbox">
           <span><strong>Toda la empresa</strong>: una sola fila con scroll lateral</span>
         </label>
         <div id="ch-lista" class="lote-lista" data-sin-seltodo="1"></div>
-        <p class="ayuda">Marcada = una fila con scroll lateral · Sin marcar = apiladas hacia abajo.</p>
         </div>
-      </details>
-      <details id="lt-desp" class="desplegable pt-desp">
-        <summary><span class="desp-titulo">🍳 Preparar en lote</span><span id="lt-resumen" class="desp-resumen ayuda"></span></summary>
-        <div class="desp-cuerpo">
-        <p class="ayuda">En cocina, arriba del tablero, se juntan los platillos de estas categorías de todos los pedidos (por ejemplo 5 hamburguesas iguales) para marcarlos de un solo toque. Elige categorías completas, platillos concretos o solo ciertos modificadores de un platillo.</p>
-        <div id="lote-lista" class="lote-lista"></div>
-        </div>
-      </details>
-      <details id="ap-desp" class="desplegable pt-desp">
-        <summary><span class="desp-titulo">🎨 Código de colores para órdenes</span><span class="desp-resumen ayuda">Cómo se ve cada orden en Cocina</span></summary>
-        <div class="desp-cuerpo"><div id="ap-cocina" class="ap-cocina"></div></div>
-      </details>
+      </section>
+      <section id="lt-desp" class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Preparar en lote <span class="tip" tabindex="0" data-tip="En cocina, arriba del tablero, se juntan los platillos de estas categorías de todos los pedidos (por ejemplo 5 hamburguesas iguales) para marcarlos de un solo toque. Elige categorías completas, platillos concretos o solo ciertos modificadores de un platillo.">i</span></h3><p class="sec-sub">Junta platillos iguales de todos los pedidos para marcarlos de un toque.</p></div><span id="lt-resumen" class="ia-res"></span></div>
+        <div class="sec-cuerpo"><div id="lote-lista" class="lote-lista"></div></div>
+      </section>
+      <section id="ap-desp" class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Código de colores para órdenes <span class="tip" tabindex="0" data-tip="Cómo se ve cada orden en Cocina.">i</span></h3><p class="sec-sub">Cómo se ve cada orden en Cocina.</p></div></div>
+        <div class="sec-cuerpo"><div id="ap-cocina" class="ap-cocina"></div></div>
+      </section>
       <p id="pr-error" class="msg-error" role="alert"></p>
-      <div class="acciones-dialogo">
-        <button id="pr-cerrar" class="btn" type="button">Cerrar</button>
-      </div>
+      <div class="acciones-dialogo"><button id="pr-cerrar" class="btn" type="button">Cerrar</button></div>
     </div>
   </dialog>
 
@@ -1620,22 +1615,22 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251712"></script>
+  <script src="../js/comun.js?v=202612251723"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/tablero.js?v=202612251712"></script>
+  <script src="../js/tablero.js?v=202612251723"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251712"></script>
-  <script src="../js/ticketsVista.js?v=202612251712"></script>
+  <script src="../js/admin.js?v=202612251723"></script>
+  <script src="../js/ticketsVista.js?v=202612251723"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612251712"></script>
-  <script src="../js/recetas.js?v=202612251712"></script>
+  <script src="../js/jornada.js?v=202612251723"></script>
+  <script src="../js/recetas.js?v=202612251723"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612251712"></script>
+  <script src="../js/centro.js?v=202612251723"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>
