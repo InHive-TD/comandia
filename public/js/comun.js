@@ -53,6 +53,15 @@ async function pedir(ruta, opciones = {}) {
     const error = new Error(datos.mensaje || 'Error al comunicarse con el servidor.');
     error.estado = respuesta.status;
     error.codigo = datos.error;
+    // Pantalla que quedó abierta mucho tiempo: el código anti-CSRF de su sesión ya caducó. Se pide uno nuevo y se
+    // reintenta una vez, sin que la persona tenga que recargar (p. ej. al volver a iniciar sesión al día siguiente).
+    if (datos.error === 'csrf' && !opciones._reintento && typeof API !== 'undefined') {
+      try {
+        const s = await pedir(API + 'sesion.php');
+        fijarCsrf(s.csrf);
+        return await pedir(ruta, { ...opciones, _reintento: true });
+      } catch { /* si tampoco se pudo, se muestra el error original */ }
+    }
     throw error;
   }
   if (datos.negocio && datos.negocio.nombre) aplicarNegocio(datos.negocio.nombre);
