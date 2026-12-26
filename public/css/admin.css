@@ -2714,3 +2714,10 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #rv-int-seg { flex-wrap: nowrap; }
 .rs-campo > .fa-et, #rs-vista-nueva > .fa-et { font-weight: 600; font-size: .85rem; }
 .rs-campo input[type="date"], .rs-barra input[type="date"] { min-height: 40px; padding: 6px 10px; border: 1px solid var(--color-borde); border-radius: 10px; font: inherit; }
+.rv-def { margin-left: 8px; vertical-align: middle; } .rv-campo .ayuda { margin: 0; }
+.rs-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; margin: 12px 0; }
+.rs-rejilla .rs-campo { flex: none; min-width: 0; } .rs-rejilla .rs-campo > input:not([type="number"]), .rs-rejilla .rs-campo > select { width: 100%; box-sizing: border-box; min-height: 42px; }
+.rs-rejilla .rs-ancho { grid-column: 1 / -1; }
+.rs-rejilla .ia-stepper { width: 100%; justify-content: space-between; box-sizing: border-box; }
+@media (max-width: 480px) { .rs-rejilla { grid-template-columns: 1fr; } }
+.rv-av .rv-campo { margin-bottom: 14px; }

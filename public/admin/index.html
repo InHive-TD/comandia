@@ -17,8 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251743">
-  <link rel="stylesheet" href="../css/tablero.css?v=202612251743">
+  <link rel="stylesheet" href="../css/admin.css?v=202612252001">
+  <link rel="stylesheet" href="../css/tablero.css?v=202612252001">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../api/tema.php">
@@ -152,11 +152,11 @@
         </div>
         <p class="menu-sub">Empresa</p>
         <div class="menu-desp" data-grupo="sucursales">
-          <button class="nav-sum" type="button" aria-expanded="false"><span>Sucursales y mesas<span class="info-i" title="Tus sucursales, el plano de mesas y las reservaciones.">ⓘ</span></span></button>
+          <button class="nav-sum" type="button" aria-expanded="false"><span>Sucursales y mesas<span class="info-i" title="Tus sucursales, el plano de mesas y sus ajustes.">ⓘ</span></span></button>
           <div class="menu-desp-items">
             <button id="btn-sucursales" data-titulo="Sucursales y mesas" class="btn nav-ico i-sucursales" type="button">Sucursales<span class="info-i" title="Tus sucursales, sus mesas, horarios y datos. Con varias sucursales el cliente elige a cuál pide.">ⓘ</span></button>
             <button id="btn-plano" data-titulo="Plano de mesas" class="btn nav-ico i-plano plano-fuera" type="button">Plano de mesas<span class="info-i" title="Dibujo de tu salón con las mesas ubicadas, para elegirlas con un toque al tomar pedidos.">ⓘ</span></button>
-            <button id="btn-suc-ajustes" data-titulo="Sucursales y mesas · Ajustes" class="btn nav-ico i-sucursales" type="button">Ajustes<span class="info-i" title="Enciende o apaga Reservaciones y Plano de mesas. Lo apagado desaparece del menú y no se borra nada.">ⓘ</span></button>
+            <button id="btn-suc-ajustes" data-titulo="Sucursales y mesas · Ajustes" class="btn nav-ico i-sucursales" type="button">Ajustes<span class="info-i" title="Enciende o apaga el plano de mesas.">ⓘ</span></button>
           </div>
         </div>
         <button id="btn-usuarios" class="btn nav-ico i-usuarios" type="button">Usuarios<span class="info-i" title="Las personas que usan el sistema, su rol (administrador, gerente, mesero, caja, cocina) y sus permisos adicionales.">ⓘ</span></button>
@@ -545,6 +545,11 @@
                   </div>
                   <div class="pl-g"><label for="pl-ancho" id="pl-ancho-et">Lado</label><input id="pl-ancho" type="number" min="30" max="800" step="5" inputmode="numeric"><span>cm</span></div>
                   <div id="pl-alto-fila" class="pl-g" hidden><label for="pl-alto">Alto</label><input id="pl-alto" type="number" min="30" max="800" step="5" inputmode="numeric"><span>cm</span></div>
+                  <div class="pl-cap">
+                    <div class="pl-g"><label for="pl-cap-libre">Capacidad <span class="tip" tabindex="0" data-tip="Personas que caben en la mesa. «Sin límite» (por defecto) deja que quien reserva decida. Solo se usa si en Reservaciones → Avanzado eliges «Usar la de cada mesa».">i</span></label><label class="switch"><input id="pl-cap-libre" type="checkbox" aria-label="Sin límite de personas"><span class="slider"></span></label><span id="pl-cap-txt" class="ayuda">Sin límite</span></div>
+                    <div id="pl-cap-fila" class="pl-g" hidden><input id="pl-cap" type="number" min="1" max="60" step="1" inputmode="numeric" aria-label="Personas"><span>personas</span></div>
+                    <div class="pl-g2"><button id="pl-cap-todas" class="btn chico" type="button" title="Aplica esta capacidad a todas las mesas de la sucursal">A todas</button><button id="pl-cap-zona" class="btn chico" type="button" title="Aplica esta capacidad a las mesas de esta zona">A la zona</button></div>
+                  </div>
                   <button id="pl-girar" class="btn chico" type="button" hidden>↻ Girar · <span id="pl-giro">0°</span></button>
                   <div class="pl-g2"><button id="pl-menos" class="btn chico" type="button">− Chica</button><button id="pl-mas" class="btn chico" type="button">＋ Grande</button></div>
                   <button id="pl-quitar" class="btn chico" type="button">Quitar del plano</button>
@@ -1358,8 +1363,8 @@
           <div class="ja-seg" id="rv-modo-seg" role="group" aria-label="Cómo se reserva"><button type="button" data-v="zona">Capacidad y zona</button><button type="button" data-v="capacidad">Solo capacidad</button><button type="button" data-v="mesa">Mesa específica</button></div>
           <p id="rv-modo-frase" class="ia-pista"></p>
           <div class="rv-rejilla">
-            <label class="rv-campo"><span class="fa-et">Máx. personas por reservación <span class="tip" tabindex="0" data-tip="Más personas que esto: se debe llamar o hablar con la sucursal.">i</span></span><input id="rv-pmax" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
-            <label class="rv-campo"><span class="fa-et">Duración de la reservación <span class="tip" tabindex="0" data-tip="Cuánto tiempo se guarda la mesa por reservación.">i</span></span><span class="rv-min"><input id="rv-dur" type="number" min="30" max="360" step="5" inputmode="numeric"><small>min</small></span></label>
+            <div class="rv-campo"><span class="fa-et">Máx. personas por reservación <span class="tip" tabindex="0" data-tip="Sin definir (por defecto), la persona que reserva decide cuántos son. Defínelo si quieres un tope.">i</span><label class="switch rv-def"><input id="rv-pmax-def" type="checkbox" aria-label="Definir máximo de personas"><span class="slider"></span></label></span><span id="rv-pmax-caja"><input id="rv-pmax" type="number" min="1" max="60" step="1" inputmode="numeric"></span><span id="rv-pmax-sin" class="ayuda">Sin definir</span></div>
+            <div class="rv-campo"><span class="fa-et">Duración de la reservación <span class="tip" tabindex="0" data-tip="Cuánto tiempo se guarda la mesa. Sin definir, la mesa se aparta solo en su horario (un bloque del intervalo) y se libera sola.">i</span><label class="switch rv-def"><input id="rv-dur-def" type="checkbox" aria-label="Definir duración"><span class="slider"></span></label></span><span id="rv-dur-caja" class="rv-min"><input id="rv-dur" type="number" min="30" max="360" step="5" inputmode="numeric"><small>min</small></span><span id="rv-dur-sin" class="ayuda">Sin definir</span></div>
           </div>
         </div>
       </section>
@@ -1375,10 +1380,13 @@
             <label class="rv-campo"><span class="fa-et">Reservar con al menos <span class="tip" tabindex="0" data-tip="Con cuánta anticipación mínima puede reservar un cliente (60 = hasta una hora antes). El personal no tiene este límite.">i</span></span><span class="rv-min"><input id="rv-antic" type="number" min="0" max="10080" step="5" inputmode="numeric"><small>min de anticipación</small></span></label>
             <label class="rv-campo"><span class="fa-et">Se puede reservar hasta <span class="tip" tabindex="0" data-tip="Hasta cuántos días adelante se puede reservar.">i</span></span><span class="rv-min"><input id="rv-dias" type="number" min="1" max="365" step="1" inputmode="numeric"><small>días adelante</small></span></label>
           </div>
-          <details class="desplegable rv-av"><summary><span class="desp-titulo">Avanzado</span><span class="desp-resumen ayuda">Bloqueo previo y capacidad de las mesas</span></summary>
+          <details class="desplegable rv-av"><summary><span class="desp-titulo">Avanzado</span><span class="desp-resumen ayuda">Capacidad de las mesas y bloqueo previo</span></summary>
             <div class="desp-cuerpo">
               <label class="rv-campo"><span class="fa-et">Bloquear la mesa antes <span class="tip" tabindex="0" data-tip="Desde cuántos minutos antes de la hora la mesa aparece 🔒 reservada y no se asigna a otro pedido.">i</span></span><span class="rv-min"><input id="rv-antes" type="number" min="0" max="240" step="5" inputmode="numeric"><small>min</small></span></label>
-              <details class="desplegable"><summary><span class="desp-titulo">Capacidad de las mesas</span><span class="desp-resumen ayuda">Personas que caben en cada una</span></summary><div class="desp-cuerpo"><div id="rv-caps" class="rs-caps"></div></div></details>
+              <div class="rv-campo"><span class="fa-et">Capacidad de las mesas <span class="tip" tabindex="0" data-tip="Sin límite: cualquier mesa libre sirve para cualquier número de personas. Usar la de cada mesa: solo se ofrecen mesas donde caben las personas (las mesas sin capacidad definida siempre sirven).">i</span></span>
+                <div class="ja-seg" id="rv-cap-seg" role="group" aria-label="Capacidad de las mesas"><button type="button" data-v="libre">Sin límite</button><button type="button" data-v="mesa">Usar la de cada mesa</button></div>
+                <p id="rv-cap-resumen" class="ia-pista"></p>
+                <button id="rv-cap-link" class="btn chico" type="button">Configurar capacidad en Sucursales y mesas ↗</button></div>
             </div>
           </details>
           <p id="rv-error" class="msg-error" role="alert"></p>
@@ -1643,23 +1651,23 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251743"></script>
+  <script src="../js/comun.js?v=202612252001"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/tablero.js?v=202612251743"></script>
+  <script src="../js/tablero.js?v=202612252001"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/vendor/qrcode.js"></script>
   <script src="../js/maestro.js?v=202612171556"></script>
   <script src="../js/importador.js?v=202612131100"></script>
-  <script src="../js/admin.js?v=202612251743"></script>
-  <script src="../js/ticketsVista.js?v=202612251743"></script>
+  <script src="../js/admin.js?v=202612252001"></script>
+  <script src="../js/ticketsVista.js?v=202612252001"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/inventario.js?v=202612221724"></script>
-  <script src="../js/jornada.js?v=202612251743"></script>
-  <script src="../js/recetas.js?v=202612251743"></script>
-  <script src="../js/reservas.js?v=202612251743"></script>
+  <script src="../js/jornada.js?v=202612252001"></script>
+  <script src="../js/recetas.js?v=202612252001"></script>
+  <script src="../js/reservas.js?v=202612252001"></script>
   <script src="../js/cocina-apariencia.js?v=202612221724"></script>
-  <script src="../js/centro.js?v=202612251743"></script>
+  <script src="../js/centro.js?v=202612252001"></script>
   <script src="../js/cargaCompleta.js?v=202612131100"></script>
 </body>
 </html>

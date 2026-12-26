@@ -5052,7 +5052,7 @@ function plAplicar(r, conservar) {
   plMesas = r.mesas.map((m) => {
     const l = conservar && mismaSucursal ? locales.get(m.id) : null;
     // lo que el usuario movió y aún no guardó se conserva, salvo que su zona ya no exista
-    return l && plSucio && (l.zona_id === null || r.zonas.some((z) => z.id === l.zona_id)) ? { ...m, zona_id: l.zona_id, x: l.x, y: l.y, forma: l.forma, ancho_cm: l.ancho_cm, alto_cm: l.alto_cm, rotacion: l.rotacion || 0 } : { ...m };
+    return l && plSucio && (l.zona_id === null || r.zonas.some((z) => z.id === l.zona_id)) ? { ...m, zona_id: l.zona_id, x: l.x, y: l.y, forma: l.forma, ancho_cm: l.ancho_cm, alto_cm: l.alto_cm, rotacion: l.rotacion || 0, capacidad: l.capacidad || 0 } : { ...m };
   });
   if (!conservar || !mismaSucursal) plMarcarSucio(false);
   if (!r.zonas.some((z) => z.id === plZona)) plZona = r.zonas.length ? r.zonas[0].id : null;
@@ -5118,6 +5118,7 @@ function plPintarEditor() {
     $('pl-ancho').value = String(w);
     $('pl-alto-fila').hidden = m.forma !== 'rectangular';
     $('pl-alto').value = String(h);
+    plCapPintar(m);
   }
   $('pl-zona-ancho').value = plZona === null ? '' : String(plAncho.get(plZona) || 10);
   $('pl-zona-alto').value = plZona === null ? '' : String(plAlto.get(plZona) || Math.round((plAncho.get(plZona) || 10) * 6.25) / 10);
@@ -5215,7 +5216,7 @@ let plTmp = 0;
 const plRenumerar = () => { let n = 0; for (const z of pl.zonas) for (const m of plMesas.filter((x) => x.zona_id === z.id)) m.nombre = String(++n); };
 function plPonerMesas(zid, n) {
   const aqui = plMesas.filter((m) => m.zona_id === zid);
-  for (let k = aqui.length; k < n; k++) plMesas.push({ id: -(++plTmp), nombre: '', zona_id: zid, x: Math.min(94, 12 + (k % 5) * 17), y: Math.min(90, 20 + Math.floor(k / 5) * 24), forma: 'cuadrada', ancho_cm: null, alto_cm: null, rotacion: 0, activa: true });
+  for (let k = aqui.length; k < n; k++) plMesas.push({ id: -(++plTmp), nombre: '', zona_id: zid, x: Math.min(94, 12 + (k % 5) * 17), y: Math.min(90, 20 + Math.floor(k / 5) * 24), forma: 'cuadrada', ancho_cm: null, alto_cm: null, rotacion: 0, capacidad: 0, activa: true });
   for (let k = aqui.length; k > n; k--) { const i = plMesas.lastIndexOf(aqui[k - 1]); plMesas.splice(i, 1); }
   plRenumerar();
   if (plSel !== null && !plMesas.some((m) => m.id === plSel)) plSel = null;
@@ -5323,6 +5324,25 @@ document.querySelectorAll('#pl-edicion [data-forma]').forEach((b) => b.addEventL
   const m = plMesas.find((x) => x.id === plSel);
   if (m) { m.forma = b.dataset.forma; if (m.forma === 'redonda') m.rotacion = 0; if (m.forma === 'rectangular' && !m.alto_cm) m.alto_cm = 80; plMarcarSucio(); plPintar(); }
 }));
+/** Capacidad de la mesa elegida: «Sin límite» (0) o de 1 a 60 personas. */
+function plCapPintar(m) {
+  const libre = !m.capacidad;
+  $('pl-cap-libre').checked = libre; $('pl-cap-txt').textContent = libre ? 'Sin límite' : 'Límite de personas';
+  $('pl-cap-fila').hidden = libre; if (!libre) $('pl-cap').value = String(m.capacidad);
+}
+$('pl-cap-libre').addEventListener('change', () => {
+  const m = plMesas.find((x) => x.id === plSel); if (!m) return;
+  m.capacidad = $('pl-cap-libre').checked ? 0 : 4; plMarcarSucio(); plCapPintar(m);
+});
+$('pl-cap').addEventListener('change', () => {
+  const m = plMesas.find((x) => x.id === plSel); if (!m) return;
+  m.capacidad = Math.min(60, Math.max(1, Math.round(Number($('pl-cap').value)) || 1)); plMarcarSucio(); plCapPintar(m);
+});
+for (const [id, soloZona] of [['pl-cap-todas', false], ['pl-cap-zona', true]]) $(id).addEventListener('click', () => {
+  const m = plMesas.find((x) => x.id === plSel); if (!m) return;
+  for (const x of plMesas) if (!soloZona || x.zona_id === m.zona_id) x.capacidad = m.capacidad || 0;
+  plMarcarSucio(); avisar(soloZona ? 'Capacidad aplicada a las mesas de la zona. Pulsa Guardar.' : 'Capacidad aplicada a todas las mesas. Pulsa Guardar.');
+});
 const plMedida = (v) => Math.min(800, Math.max(30, Math.round(Number(v)) || 80));
 $('pl-ancho').addEventListener('change', () => {
   const m = plMesas.find((x) => x.id === plSel);
@@ -5365,7 +5385,7 @@ $('pl-quitar').addEventListener('click', () => {
 async function guardarPlano() {
   $('pl-error').textContent = '';
   try {
-    const r = await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: pl.sucursal, mesas: plMesas.map((m) => ({ id: m.id, zona_id: m.zona_id, x: m.x, y: m.y, forma: m.forma, rotacion: m.forma !== 'redonda' ? (m.rotacion || 0) : 0, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null })), zonas: pl.zonas.map((z) => ({ id: z.id, poligono: plPoli.get(z.id) || null, ancho_m: plAncho.get(z.id) || 10, alto_m: plAlto.get(z.id) || null })) });
+    const r = await enviarJson(API + 'admin/plano.php', { accion: 'guardar', sucursal_id: pl.sucursal, mesas: plMesas.map((m) => ({ id: m.id, zona_id: m.zona_id, x: m.x, y: m.y, forma: m.forma, rotacion: m.forma !== 'redonda' ? (m.rotacion || 0) : 0, ancho_cm: m.ancho_cm || null, alto_cm: m.forma === 'rectangular' ? (m.alto_cm || null) : null, capacidad: m.capacidad || 0 })), zonas: pl.zonas.map((z) => ({ id: z.id, poligono: plPoli.get(z.id) || null, ancho_m: plAncho.get(z.id) || 10, alto_m: plAlto.get(z.id) || null })) });
     plMarcarSucio(false);
     plAplicar(r, false);
     avisar('Plano guardado');

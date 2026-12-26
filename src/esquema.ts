@@ -398,7 +398,8 @@ async function actualizarV2(): Promise<void> {
     KEY ix_promo_negocio (negocio_id, activa)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   // Reservaciones de mesa (opcional, apagado por defecto): capacidad de cada mesa y las reservaciones
-  await asegurarColumna('mesas', 'capacidad', 'TINYINT UNSIGNED NOT NULL DEFAULT 4');
+  await asegurarColumna('mesas', 'capacidad', 'TINYINT UNSIGNED NOT NULL DEFAULT 4');   // (en desuso: ver cap_personas)
+  await asegurarColumna('mesas', 'cap_personas', 'TINYINT UNSIGNED NOT NULL DEFAULT 0');   // personas que caben; 0 = sin límite (por defecto)
   await ejecutar(`CREATE TABLE IF NOT EXISTS reservas (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

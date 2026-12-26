@@ -16,9 +16,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=202612222012">
-  <link rel="stylesheet" href="../css/admin.css?v=202612251743">
+  <link rel="stylesheet" href="../css/admin.css?v=202612252001">
   <link rel="stylesheet" href="../css/menu-barra.css?v=1795557467">
-  <link rel="stylesheet" href="../css/pedidos.css?v=202612251743">
+  <link rel="stylesheet" href="../css/pedidos.css?v=202612252001">
   <link rel="stylesheet" href="../css/shell.css?v=1795557467">
   <link rel="stylesheet" href="../css/acceso.css?v=202612131100">
   <link rel="stylesheet" href="../css/plano.css?v=202612241335">
@@ -327,15 +327,12 @@
       </div>
       <div id="rs-vista-nueva" hidden>
         <h2>Nueva reservación</h2>
-        <div class="rs-fila-campos">
+        <div class="rs-rejilla">
           <label class="rs-campo"><span class="fa-et">Fecha</span><input id="rs-fecha" type="date"></label>
+          <label class="rs-campo"><span class="fa-et">Hora</span><select id="rs-hora"></select></label>
           <div class="rs-campo"><span class="fa-et">Personas</span><span class="ia-stepper"><button id="rs-menos" type="button" aria-label="Menos">−</button><input id="rs-personas" type="number" min="1" max="60" value="2" inputmode="numeric"><button id="rs-mas" type="button" aria-label="Más">+</button></span></div>
-          <div id="rs-zona-campo" class="rs-campo" hidden><span class="fa-et">Zona</span><div id="rs-zonas" class="rs-chips"></div></div>
+          <label id="rs-zona-campo" class="rs-campo" hidden><span class="fa-et">Zona</span><select id="rs-zona"></select></label>
           <label id="rs-mesa-campo" class="rs-campo" hidden><span class="fa-et">Mesa</span><select id="rs-mesa"></select></label>
-        </div>
-        <span class="fa-et">Hora</span><span class="ayuda"> Solo se muestran las horas con mesa libre.</span>
-        <div id="rs-horas" class="rs-chips"></div>
-        <div class="rs-fila-campos">
           <label class="rs-campo"><span class="fa-et">Nombre</span><input id="rs-nombre" type="text" maxlength="80" placeholder="Nombre del cliente"></label>
           <label class="rs-campo"><span class="fa-et">Teléfono</span><input id="rs-tel" type="tel" maxlength="16" placeholder="Opcional"></label>
           <label class="rs-campo rs-ancho"><span class="fa-et">Notas</span><input id="rs-notas" type="text" maxlength="255" placeholder="Opcional"></label>
@@ -443,15 +440,15 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=202612251743"></script>
+  <script src="../js/comun.js?v=202612252001"></script>
   <script src="../js/shell.js?v=1795841000"></script>
   <script src="../js/login.js?v=202612131100"></script>
   <script src="../js/eventos.js?v=1795557467"></script>
   <script src="../js/codigos.js?v=1795813000"></script>
   <script src="../js/selectorMesa.js?v=202612241340"></script>
-  <script src="../js/pedidos.js?v=202612251947"></script>
+  <script src="../js/pedidos.js?v=202612252001"></script>
   <script src="../js/mermas.js?v=202612221724"></script>
   <script src="../js/cocina-equipo.js?v=202612221724"></script>
-  <script src="../js/cocina-pantallas.js?v=202612251743"></script>
+  <script src="../js/cocina-pantallas.js?v=202612252001"></script>
 </body>
 </html>

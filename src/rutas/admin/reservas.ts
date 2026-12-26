@@ -16,7 +16,7 @@ import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../../au
 import { ejecutar } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto, enTransaccion } from '../../ordenes.js';
-import { CFG_BASE, aMs, ahora, cfgEfectiva, cfgSucursal, deMs, horasDisponibles, limpiarCfg, mesasLibres, reservasCliente, reservasGlobal } from '../../reservas.js';
+import { CFG_BASE, aMs, ahora, cfgEfectiva, cfgSucursal, deMs, duracionDe, horasDisponibles, limpiarCfg, mesasLibres, reservasCliente, reservasGlobal } from '../../reservas.js';
 import type { CfgReservas } from '../../reservas.js';
 import type { Cx } from '../../ordenes.js';
 
@@ -28,7 +28,7 @@ const codigo = (): string => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; con
 /** Crea la reservación asignando la mesa libre más justa (o la pedida por el personal). `personal` salta la anticipación mínima y la cuadrícula de horas. */
 export async function crearReserva(c: Cx, sucursal: number, cfg: CfgReservas, d: { nombre: string; telefono: string | null; personas: number; fecha: string; hora: string; notas: string | null; origen: 'qr' | 'personal'; zonaId?: number; mesaId?: number }): Promise<{ id: number; codigo: string; mesa: string; inicio: string }> {
   const ini = aMs(`${d.fecha} ${d.hora}`);
-  const inicio = deMs(ini), fin = deMs(ini + cfg.duracion_min * 60000);
+  const inicio = deMs(ini), fin = deMs(ini + duracionDe(cfg) * 60000);
   const n = aMs(await ahora(c));
   if (d.origen === 'qr') {
     if (ini < n + cfg.anticipacion_min * 60000) throw fallo('Esa hora ya no está disponible. Elige otra.');
@@ -37,7 +37,7 @@ export async function crearReserva(c: Cx, sucursal: number, cfg: CfgReservas, d:
   const r = await enTransaccion(c, async (t) => {
     // Se bloquean las mesas de la sucursal mientras se decide, para que dos reservaciones simultáneas no tomen la misma
     await t.filas('SELECT id FROM mesas WHERE negocio_id = ? AND sucursal_id = ? FOR UPDATE', [c.nid, sucursal]);
-    const libres = await mesasLibres({ ...c, ejecutar: t.ejecutar, filas: t.filas }, sucursal, d.personas, inicio, fin, 0, d.zonaId ?? 0);
+    const libres = await mesasLibres({ ...c, ejecutar: t.ejecutar, filas: t.filas }, sucursal, d.personas, inicio, fin, 0, d.zonaId ?? 0, cfg.capacidad_modo === 'libre');
     const elegida = d.mesaId ? libres.find((x) => x.mesa_id === d.mesaId) : libres[0];
     if (!elegida) throw fallo(d.mesaId ? 'Esa mesa no está libre en ese horario (o no alcanza para tantas personas).' : 'Ya no hay mesa libre para ese horario. Prueba con otra hora.', 409);
     const cod = codigo();
@@ -74,7 +74,7 @@ export async function rutasAdminReservas(app: FastifyInstance): Promise<void> {
         const sucursales = [];
         for (const s of visibles) sucursales.push({ ...s, activo: (await cfgSucursal(c, s.id)).activo, mesas: Number((await c.filas('SELECT COUNT(*) AS n FROM mesas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1', [c.nid, s.id]))[0]?.['n'])});
         const zonas = (await c.filas('SELECT id, nombre FROM zonas WHERE negocio_id = ? AND sucursal_id = ? ORDER BY orden, id', [c.nid, sid])).map((z) => ({ id: Number(z['id']), nombre: String(z['nombre']) }));
-        const mesas = (await c.filas('SELECT m.id, m.nombre, m.capacidad, z.nombre AS zona FROM mesas m LEFT JOIN zonas z ON z.id = m.zona_id WHERE m.negocio_id = ? AND m.sucursal_id = ? AND m.activa = 1 ORDER BY m.orden, m.id', [c.nid, sid]))
+        const mesas = (await c.filas('SELECT m.id, m.nombre, m.cap_personas AS capacidad, z.nombre AS zona FROM mesas m LEFT JOIN zonas z ON z.id = m.zona_id WHERE m.negocio_id = ? AND m.sucursal_id = ? AND m.activa = 1 ORDER BY m.orden, m.id', [c.nid, sid]))
           .map((m) => ({ id: Number(m['id']), nombre: String(m['nombre']), zona: m['zona'] === null ? null : String(m['zona']), capacidad: Number(m['capacidad']) }));
         const reservas = (await c.filas(
           `SELECT r.id, r.codigo, r.nombre, r.telefono, r.personas, r.notas, r.estado, r.origen, r.mesa_id, m.nombre AS mesa, DATE_FORMAT(r.inicio, '%H:%i') AS hora, DATE_FORMAT(r.fin, '%H:%i') AS hasta
@@ -110,8 +110,8 @@ export async function rutasAdminReservas(app: FastifyInstance): Promise<void> {
         const sid = sucursalDe(d['sucursal_id']);
         for (const m of Array.isArray(d['mesas']) ? d['mesas'] : []) {
           const cap = Math.trunc(Number((m as Record<string, unknown>)['capacidad']));
-          if (!(cap >= 1 && cap <= 60)) throw fallo('La capacidad de una mesa debe ser de 1 a 60 personas.');
-          await ejecutar('UPDATE mesas SET capacidad = ? WHERE id = ? AND negocio_id = ? AND sucursal_id = ?', [cap, Math.trunc(Number((m as Record<string, unknown>)['id'])) || 0, c.nid, sid]);
+          if (!(cap >= 0 && cap <= 60)) throw fallo('La capacidad de una mesa debe ser de 1 a 60 personas, o 0 para sin límite.');
+          await ejecutar('UPDATE mesas SET cap_personas = ? WHERE id = ? AND negocio_id = ? AND sucursal_id = ?', [cap, Math.trunc(Number((m as Record<string, unknown>)['id'])) || 0, c.nid, sid]);
         }
         return { ok: true };
       }
@@ -168,7 +168,7 @@ export async function rutasReservasPersonal(app: FastifyInstance): Promise<void>
           return { ok: true, horas: await horasDisponibles(c, c.sid, { ...cfg, anticipacion_min: 0, dias_max: 365 }, q['fecha'], personas, cfg.modo === 'zona' ? zona : 0) };
         }
         const zonas = (await c.filas('SELECT id, nombre FROM zonas WHERE negocio_id = ? AND sucursal_id = ? ORDER BY orden, id', [c.nid, c.sid])).map((z) => ({ id: Number(z['id']), nombre: String(z['nombre']) }));
-        const mesas = (await c.filas('SELECT id, nombre, capacidad FROM mesas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid])).map((m) => ({ id: Number(m['id']), nombre: String(m['nombre']), capacidad: Number(m['capacidad']) }));
+        const mesas = (await c.filas('SELECT id, nombre, cap_personas AS capacidad FROM mesas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1 ORDER BY orden, id', [c.nid, c.sid])).map((m) => ({ id: Number(m['id']), nombre: String(m['nombre']), capacidad: Number(m['capacidad']) }));
         const reservas = (await c.filas(
           `SELECT r.id, r.nombre, r.telefono, r.personas, r.notas, r.estado, m.nombre AS mesa, DATE_FORMAT(r.inicio, '%H:%i') AS hora
              FROM reservas r LEFT JOIN mesas m ON m.id = r.mesa_id WHERE r.negocio_id = ? AND r.sucursal_id = ? AND DATE(r.inicio) = ? ORDER BY r.inicio, r.id`, [c.nid, c.sid, fecha]))

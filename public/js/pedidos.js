@@ -1880,35 +1880,27 @@ async function rsCargar(fecha) {
   }
 }
 function rsVista(nueva) { $('rs-vista-lista').hidden = nueva; $('rs-vista-nueva').hidden = !nueva; $('rs-pie').hidden = nueva; }
-/** Horas con mesa libre para la fecha, personas y zona elegidas. */
+/** Horas con mesa libre para la fecha, personas y zona elegidas (lista desplegable). */
 async function rsHoras() {
-  const cont = $('rs-horas'); rs.hora = '';
+  const sel = $('rs-hora'); rs.hora = '';
   const personas = Number($('rs-personas').value), fecha = $('rs-fecha').value;
-  if (!fecha || !(personas >= 1)) { cont.replaceChildren(el('p', 'ayuda', 'Elige la fecha y cuántas personas son.')); return; }
+  const vacio = (txt) => { sel.replaceChildren(new Option(txt, '')); sel.disabled = true; };
+  if (!fecha || !(personas >= 1)) { vacio('Elige fecha y personas'); return; }
   try {
     const r = await pedir(API + `reservas.php?horas=1&fecha=${encodeURIComponent(fecha)}&personas=${personas}&zona=${rs.zona || 0}`);
-    cont.replaceChildren();
-    if (!r.horas.length) { cont.append(el('p', 'ayuda', 'No hay mesa libre ese día para esa cantidad de personas. Prueba otra fecha o zona.')); return; }
-    for (const h of r.horas) {
-      const b = el('button', 'rs-chip', h); b.type = 'button';
-      b.addEventListener('click', () => { rs.hora = h; for (const x of cont.querySelectorAll('.rs-chip')) x.classList.toggle('on', x === b); });
-      cont.append(b);
-    }
-  } catch (err) { cont.replaceChildren(el('p', 'msg-error', err.message)); }
+    if (!r.horas.length) { vacio('Sin horarios libres'); return; }
+    sel.disabled = false; sel.replaceChildren(new Option('Elige la hora', ''), ...r.horas.map((h) => new Option(h, h)));
+  } catch (err) { vacio(err.message); }
 }
 function rsNueva() {
   const D = rs.datos; $('rs-error').textContent = ''; rs.zona = 0;
   $('rs-fecha').value = rs.fecha; $('rs-fecha').min = D.hoy;
-  const zc = $('rs-zonas'); zc.replaceChildren();
   const hayZonas = D.modo === 'zona' && D.zonas.length > 0;
   $('rs-zona-campo').hidden = !hayZonas;
-  if (hayZonas) for (const [id, nom] of [[0, 'Cualquiera'], ...D.zonas.map((z) => [z.id, z.nombre])]) {
-    const b = el('button', 'rs-chip' + (id === 0 ? ' on' : ''), nom); b.type = 'button';
-    b.addEventListener('click', () => { rs.zona = id; for (const x of zc.querySelectorAll('.rs-chip')) x.classList.toggle('on', x === b); rsHoras(); });
-    zc.append(b);
-  }
+  $('rs-zona').replaceChildren(new Option('Cualquiera', '0'), ...D.zonas.map((z) => new Option(z.nombre, String(z.id))));
+  $('rs-personas').max = D.personas_max || 60;
   $('rs-mesa-campo').hidden = D.modo !== 'mesa';
-  $('rs-mesa').replaceChildren(new Option('Asignar automáticamente', ''), ...D.mesas.map((m) => new Option(`Mesa ${m.nombre} (${m.capacidad} pers.)`, String(m.id))));
+  $('rs-mesa').replaceChildren(new Option('Asignar automáticamente', ''), ...D.mesas.map((m) => new Option(`Mesa ${m.nombre}${m.capacidad ? ` (${m.capacidad} pers.)` : ''}`, String(m.id))));
   rsVista(true); rsHoras();
 }
 $('btn-reservas').addEventListener('click', async () => {
@@ -1919,6 +1911,8 @@ $('rs-cerrar').addEventListener('click', () => { $('dlg-reservas').close(); rsRe
 $('rs-nueva').addEventListener('click', rsNueva);
 $('rs-volver').addEventListener('click', () => rsVista(false));
 $('rs-fecha').addEventListener('change', rsHoras);
+$('rs-zona').addEventListener('change', () => { rs.zona = Number($('rs-zona').value) || 0; rsHoras(); });
+$('rs-hora').addEventListener('change', () => { rs.hora = $('rs-hora').value; });
 $('rs-personas').addEventListener('change', rsHoras);
 for (const [id, d] of [['rs-menos', -1], ['rs-mas', 1]]) $(id).addEventListener('click', () => {
   const i = $('rs-personas'); i.value = Math.min(Number(i.max) || 60, Math.max(1, (Number(i.value) || 1) + d)); rsHoras();

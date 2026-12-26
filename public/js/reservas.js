@@ -27,43 +27,46 @@ function rvStepper(id) {
   inp.before(caja); caja.append(menos, inp, mas);
 }
 for (const id of ['rv-pmax', 'rv-dur', 'rv-antic', 'rv-dias', 'rv-antes']) rvStepper(id);
+/** «Definir»: apagado = sin definir (0). */
+function rvDef(base, valor, def) { const on = valor > 0; $(base + '-def').checked = on; $(base + '-caja').hidden = !on; $(base + '-sin').hidden = on; $(base).value = on ? valor : def; }
+for (const b of ['rv-pmax', 'rv-dur']) $(b + '-def').addEventListener('change', () => { const on = $(b + '-def').checked; $(b + '-caja').hidden = !on; $(b + '-sin').hidden = on; acActualizar(); });
 
 function rvSeg(segId, valor) { for (const b of $(segId).querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === String(valor)); }
 const rvSegVal = (segId) => ($(segId).querySelector('button.on') || {}).dataset?.v;
-for (const segId of ['rv-modo-seg', 'rv-int-seg']) {
+for (const segId of ['rv-modo-seg', 'rv-int-seg', 'rv-cap-seg']) {
   $(segId).addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-v]'); if (!b) return;
-    rvSeg(segId, b.dataset.v); if (segId === 'rv-modo-seg') $('rv-modo-frase').textContent = RV_FRASE[b.dataset.v]; acActualizar();
+    rvSeg(segId, b.dataset.v); if (segId === 'rv-modo-seg') $('rv-modo-frase').textContent = RV_FRASE[b.dataset.v]; if (segId === 'rv-cap-seg') rvCapResumen(); acActualizar();
   });
 }
 
 function rvLeerCfg() {
   return {
-    activo: false, modo: rvSegVal('rv-modo-seg') || 'zona', duracion_min: Number($('rv-dur').value), antes_min: Number($('rv-antes').value),
+    activo: false, modo: rvSegVal('rv-modo-seg') || 'zona', capacidad_modo: rvSegVal('rv-cap-seg') || 'libre', duracion_min: $('rv-dur-def').checked ? Number($('rv-dur').value) : 0, antes_min: Number($('rv-antes').value),
     anticipacion_min: Number($('rv-antic').value), dias_max: Number($('rv-dias').value), intervalo_min: Number(rvSegVal('rv-int-seg') || 30),
-    hora_ini: $('rv-hi').value, hora_fin: $('rv-hf').value, personas_max: Number($('rv-pmax').value),
+    hora_ini: $('rv-hi').value, hora_fin: $('rv-hf').value, personas_max: $('rv-pmax-def').checked ? Number($('rv-pmax').value) : 0,
   };
 }
 function rvPonerCfg(c) {
   rvSeg('rv-modo-seg', c.modo || 'zona'); $('rv-modo-frase').textContent = RV_FRASE[c.modo || 'zona']; rvSeg('rv-int-seg', c.intervalo_min);
-  $('rv-dur').value = c.duracion_min; $('rv-antes').value = c.antes_min; $('rv-antic').value = c.anticipacion_min; $('rv-dias').value = c.dias_max;
-  $('rv-hi').value = c.hora_ini; $('rv-hf').value = c.hora_fin; $('rv-pmax').value = c.personas_max;
+  rvDef('rv-dur', c.duracion_min, 90); rvSeg('rv-cap-seg', c.capacidad_modo || 'libre'); $('rv-antes').value = c.antes_min; $('rv-antic').value = c.anticipacion_min; $('rv-dias').value = c.dias_max;
+  $('rv-hi').value = c.hora_ini; $('rv-hf').value = c.hora_fin; rvDef('rv-pmax', c.personas_max, 10);
 }
 const rvSucs = () => Object.fromEntries([...$('rv-ambitos').querySelectorAll('input[data-rv]:not([data-rv="general"])')].map((x) => [x.dataset.rv, x.checked]));
-const rvCaps = () => rv.caps.map(([id, i]) => ({ id, capacidad: Number(i.value) }));
+const rvCaps = () => [];
 const rvSnap = () => JSON.stringify({ g: $('rv-global').checked, c: $('rv-cliente').checked, s: rvSucs(), cfg: rvLeerCfg(), caps: rvCaps() });
 const rvSucio = () => rv.base !== null && rvSnap() !== rv.base;
 
-function rvPintarMesas() {
-  const caps = $('rv-caps'); caps.replaceChildren(); rv.caps = [];
-  const D = rv.datos;
-  if (!D.mesas.length) { caps.append(el('p', 'ayuda', 'Esta sucursal no tiene mesas todavía.')); return; }
-  for (const m of D.mesas) {
-    const i = document.createElement('input'); i.type = 'number'; i.min = 1; i.max = 60; i.step = 1; i.inputMode = 'numeric'; i.value = m.capacidad;
-    i.addEventListener('input', () => acActualizar());
-    const l = el('label', '', ''); l.append(el('span', '', 'Mesa ' + m.nombre + (m.zona ? ' · ' + m.zona : '')), i); caps.append(l); rv.caps.push([m.id, i]);
-  }
+/** Resumen de lo que hay configurado en las mesas de la sucursal. */
+function rvCapResumen() {
+  const ms = rv.datos.mesas, def = ms.filter((m) => m.capacidad > 0);
+  const modo = rvSegVal('rv-cap-seg') || 'libre';
+  $('rv-cap-resumen').textContent = !ms.length ? 'Esta sucursal no tiene mesas todavía.'
+    : modo === 'libre' ? 'Cualquier mesa libre sirve para cualquier número de personas.'
+    : def.length ? `${ms.length} mesas · ${def.length} con capacidad definida (${Math.min(...def.map((m) => m.capacidad))} a ${Math.max(...def.map((m) => m.capacidad))} personas); el resto sirve para cualquier grupo.`
+    : `${ms.length} mesas, ninguna con capacidad definida todavía: todas sirven para cualquier grupo.`;
 }
+$('rv-cap-link').addEventListener('click', () => $('btn-sucursales').click());
 
 function rvPintar() {
   const D = rv.datos;
@@ -82,7 +85,7 @@ function rvPintar() {
   rv.cascada.refrescar();
   $('rv-suc-fila').hidden = D.sucursales.length < 2;
   const sel = $('rv-sucursal'); sel.replaceChildren(...D.sucursales.map((s) => new Option(s.nombre, String(s.id)))); sel.value = String(D.sucursal);
-  rvPonerCfg(D.cfg); rvPintarMesas(); rvApagado();
+  rvPonerCfg(D.cfg); rvCapResumen(); rvApagado();
   rv.base = rvSnap(); rv.baseCfg = rvLeerCfg(); rv.baseCaps = rvCaps();
 }
 function rvApagado() {
@@ -102,7 +105,7 @@ $('rv-sucursal').addEventListener('change', async () => {
   try {
     const D = await pedir(RV_URL + '?sucursal=' + nueva);
     rv.datos.sucursal = D.sucursal; rv.datos.cfg = D.cfg; rv.datos.mesas = D.mesas; rv.datos.zonas = D.zonas;
-    rvPonerCfg(D.cfg); rvPintarMesas();
+    rvPonerCfg(D.cfg); rvCapResumen();
     const base = JSON.parse(rv.base); rv.base = JSON.stringify({ g: base.g, c: base.c, s: base.s, cfg: rvLeerCfg(), caps: rvCaps() });
     rv.baseCfg = rvLeerCfg(); rv.baseCaps = rvCaps();
   } catch (e) { avisar(e.message, true); }
@@ -125,7 +128,6 @@ async function rvGuardar() {
     }
     const cfg = { ...a.cfg, activo: !!a.s[actual] };
     if (JSON.stringify(a.cfg) !== JSON.stringify(b.cfg) || a.s[actual] !== b.s[actual]) await enviarJson(RV_URL, { accion: 'config', sucursal_id: Number(actual), cfg });
-    if (JSON.stringify(a.caps) !== JSON.stringify(b.caps) && a.caps.length) await enviarJson(RV_URL, { accion: 'capacidad', sucursal_id: Number(actual), mesas: a.caps });
     await rvCargar(actual);
     return true;
   } catch (e) { $('rv-error').textContent = e.message; avisar(e.message, true); return false; }

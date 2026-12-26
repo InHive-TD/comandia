@@ -12,7 +12,7 @@ import { cuerpoJson, exigirMetodo, fijarSucursalPublica } from '../auth.js';
 import { ejecutar } from '../db.js';
 import { ErrorHttp, fallo } from '../errores.js';
 import { contexto } from '../ordenes.js';
-import { cfgEfectiva, horasDisponibles, reservasCliente } from '../reservas.js';
+import { cfgEfectiva, duracionDe, horasDisponibles, reservasCliente } from '../reservas.js';
 import { crearReserva } from './admin/reservas.js';
 
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
@@ -41,9 +41,9 @@ export async function rutasClienteReservas(app: FastifyInstance): Promise<void> 
 
       if (req.method === 'GET') {
         if (!cfg) return { ok: true, activo: false };
-        if (q['fecha'] === undefined) return { ok: true, activo: true, cfg: { personas_max: cfg.personas_max, dias_max: cfg.dias_max, duracion_min: cfg.duracion_min } };
+        if (q['fecha'] === undefined) return { ok: true, activo: true, cfg: { personas_max: cfg.personas_max, dias_max: cfg.dias_max, duracion_min: duracionDe(cfg) } };
         const personas = Math.trunc(Number(q['personas']));
-        if (!fechaOk(q['fecha']) || !(personas >= 1 && personas <= cfg.personas_max)) throw fallo(`Elige una fecha y de 1 a ${cfg.personas_max} personas.`);
+        if (!fechaOk(q['fecha']) || !(personas >= 1 && (!cfg.personas_max || personas <= cfg.personas_max))) throw fallo(cfg.personas_max ? `Elige una fecha y de 1 a ${cfg.personas_max} personas.` : 'Elige una fecha y cuántas personas son.');
         return { ok: true, activo: true, horas: await horasDisponibles(c, c.sid, cfg, q['fecha'], personas) };
       }
 
@@ -66,7 +66,7 @@ export async function rutasClienteReservas(app: FastifyInstance): Promise<void> 
       if (nombre === '') throw fallo('Escribe tu nombre.');
       const telefono = telefonoDe(d['telefono'], true);
       const personas = Math.trunc(Number(d['personas']));
-      if (!(personas >= 1 && personas <= cfg.personas_max)) throw fallo(`Para más de ${cfg.personas_max} personas llama a la sucursal.`);
+      if (!(personas >= 1 && (!cfg.personas_max || personas <= cfg.personas_max))) throw fallo(`Para más de ${cfg.personas_max} personas llama a la sucursal.`);
       if (!fechaOk(d['fecha']) || !horaOk(d['hora'])) throw fallo('Elige la fecha y la hora.');
       if (!(await horasDisponibles(c, c.sid, cfg, d['fecha'], personas)).includes(d['hora'])) throw fallo('Esa hora ya no está disponible. Elige otra.', 409);
       const notas = [...String(d['notas'] ?? '').trim()].slice(0, 255).join('') || null;

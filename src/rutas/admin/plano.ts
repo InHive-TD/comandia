@@ -4,7 +4,7 @@
  *   GET  /admin/plano?sucursal=ID → { puede_general, general_activo, sucursales, sucursal, activo, activo_propio, zonas, mesas }
  *   POST { accion: 'activar', ambito: 'general'|'sucursal', sucursal_id?, activo }   usar (o no) el plano al elegir mesa
  *        { accion: 'zona_crear', sucursal_id, nombre } · { accion: 'zona_renombrar', id, nombre } · { accion: 'zona_eliminar', id }
- *        { accion: 'guardar', sucursal_id, mesas: [{ id, zona_id|null, x, y, forma, ancho_cm, alto_cm, rotacion }], zonas?: [{ id, poligono|null, ancho_m, alto_m }] }
+ *        { accion: 'guardar', sucursal_id, mesas: [{ id, zona_id|null, x, y, forma, ancho_cm, alto_cm, rotacion, capacidad(0 = sin límite) }], zonas?: [{ id, poligono|null, ancho_m, alto_m }] }
  *
  * El dueño trabaja con cualquier sucursal; el gerente solo con la suya. Quitar una zona NO borra sus mesas: quedan «sin ubicar».
  */
@@ -133,7 +133,7 @@ export async function rutasAdminPlano(app: FastifyInstance): Promise<void> {
               const forma = formaMesa(m['forma']);
               const medida = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Math.min(800, Math.max(30, Math.round(Number(v)) || 0)) || null);
               const giro = forma !== 'redonda' ? ((Math.round(Number(m['rotacion']) || 0) % 360) + 360) % 360 : 0;
-              await t.ejecutar('UPDATE mesas SET zona_id = ?, pos_x = ?, pos_y = ?, forma = ?, ancho_cm = ?, alto_cm = ?, rotacion = ? WHERE id = ?', [zona, x.toFixed(2), y.toFixed(2), forma, medida(m['ancho_cm']), medida(m['alto_cm']), giro, id]);
+              await t.ejecutar('UPDATE mesas SET zona_id = ?, pos_x = ?, pos_y = ?, forma = ?, ancho_cm = ?, alto_cm = ?, rotacion = ?, cap_personas = ? WHERE id = ?', [zona, x.toFixed(2), y.toFixed(2), forma, medida(m['ancho_cm']), medida(m['alto_cm']), giro, Math.min(60, Math.max(0, Math.round(Number(m['capacidad'])) || 0)), id]);
             }
             // Forma de cada zona (puntos del contorno); sin puntos válidos = rectángulo
             for (const z of Array.isArray(d['zonas']) ? (d['zonas'] as Record<string, unknown>[]) : []) {
