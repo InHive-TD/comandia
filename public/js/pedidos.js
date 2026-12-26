@@ -1859,14 +1859,16 @@ async function rsRevisar() {
   let r = { activo: false };
   try { r = await pedir(API + 'reservas.php'); } catch { /* sin reservaciones */ }
   $('btn-reservas').hidden = !r.activo;
-  const n = r.activo ? rsPorLlegar(r) : 0; $('rs-cuenta-btn').textContent = n ? `${n} hoy` : ''; $('rs-cuenta-btn').hidden = !n;
+  rsContador(r.activo ? rsPorLlegar(r) : 0);
 }
+/** El menú lateral reconstruye los botones y puede quitar el contador: se pone solo si existe. */
+function rsContador(n) { const b = $('rs-cuenta-btn'); if (!b) return; b.textContent = n ? `${n} hoy` : ''; b.hidden = !n; }
 async function rsCargar(fecha) {
   const r = await pedir(API + 'reservas.php' + (fecha ? '?fecha=' + encodeURIComponent(fecha) : ''));
   if (!r.activo) { $('btn-reservas').hidden = true; $('dlg-reservas').close(); return; }
   rs.datos = r; rs.fecha = r.fecha; $('rs-dia').value = r.fecha;
   const n = rsPorLlegar(r); $('rs-cuenta').textContent = n ? `· ${n} por llegar` : '';
-  if (r.fecha === r.hoy) { $('rs-cuenta-btn').textContent = n ? `${n} hoy` : ''; $('rs-cuenta-btn').hidden = !n; }
+  if (r.fecha === r.hoy) rsContador(n);
   const lista = $('rs-lista'); lista.replaceChildren();
   if (!r.reservas.length) lista.append(el('p', 'ayuda', 'No hay reservaciones este día.'));
   for (const x of r.reservas) {
