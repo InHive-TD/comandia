@@ -2747,3 +2747,6 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .su-qrm-acc { display: flex; gap: 4px; }
 .su-wa-tipos { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .su-wa-tipo { display: inline-flex !important; grid-auto-flow: column; align-items: center; gap: 6px; font-weight: 400 !important; }
+#sf-enlace > .ja-seg, .su-qr-sep { justify-self: start; width: fit-content; }
+.su-qr-cuerpo { border-top: 1px solid var(--color-borde); padding-top: 14px; margin-top: 12px; }
+.su-qrm-lleno { display: grid; gap: 12px; }
