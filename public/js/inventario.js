@@ -511,6 +511,7 @@ function formInsumo(i, opts = {}) {
       const idIns = i ? i.id : r.id;
       if (lp.length || (i?.presentaciones || []).length) await enviarJson(API + 'admin/inventario.php', { accion: 'presentaciones_guardar', insumo_id: idIns, presentaciones: await Promise.all(lp.map(async (x) => ({ nombre: x.nombre, factor: x.factor, detalle: x.detalle, precio: x.precio, proveedor_id: await x.prov.resolver(), marca: x.marca, sku: x.sku, util_pct: x.util_pct }))) });
       if (recSec) await recSec.guardar(idIns);
+      if (i && i.prod && typeof f.existenciaPend === 'boolean' && f.existenciaPend !== !!i.prod.con_existencia) await enviarJson(API + 'admin/produccion.php', { accion: 'existencia', insumo_id: i.prod.id, activo: f.existenciaPend });
       if (opts.alGuardar) opts.alGuardar(idIns, cat.value);
       avisar(opts.preparado ? (i ? 'Preparado actualizado' : 'Preparado agregado') : (i ? 'Insumo actualizado' : 'Insumo agregado'));
       if (!opts.sinRepintar) await cargarInventario();
@@ -1273,7 +1274,7 @@ async function tabPreparados(c, d) {
     ed.replaceChildren(); S.sucio = false;
     const i = S.nuevo ? null : todos.find((x) => x.id === S.sel);
     if (!S.nuevo && !i) { ed.append(el('p', 'ayuda ins-vacio', 'Elige un preparado de la lista para editarlo, o crea uno con «＋ Preparado».' + (todos.length ? '' : ' Un preparado se hace con otros insumos (salsa macha, base de horchata…): aquí lo creas y su receta la armas en Recetas.'))); return; }
-    if (i && !i.propio) { ed.append(el('strong', 'ins-ed-tit', i.nombre), el('p', 'ayuda', 'Este preparado es general o de otra sucursal: solo lo edita el administrador de la empresa o su sucursal.')); if (i.prod) ed.append(bloqueProduccion(i)); return; }
+    if (i && !i.propio) { ed.append(el('strong', 'ins-ed-tit', i.nombre), el('p', 'ayuda', 'Este preparado es general o de otra sucursal: solo lo edita el administrador de la empresa o su sucursal.')); if (i.prod) ed.append(bloqueProduccion(i, null)); return; }
     const form = formInsumo(i, { externo: true, preparado: true, categoria: S.nuevo ? S.nuevo.cat : undefined, alGuardar: (id, cat) => { S.sucio = false; S.sel = id; S.nuevo = null; if (cat) S.ab[cat] = true; } });
     const cab = cabEditor({
       titulo: i ? i.nombre : 'Nuevo preparado',
@@ -1284,18 +1285,15 @@ async function tabPreparados(c, d) {
     const marcar = () => { S.sucio = true; cab.marcar(true); };
     form.addEventListener('input', marcar); form.addEventListener('change', marcar);
     ed.append(cab, form);
-    if (i && i.prod && form.filaRend) form.filaRend.append(bloqueProduccion(i));
+    if (i && i.prod && form.filaRend) form.filaRend.append(bloqueProduccion(i, form));
     if (!i) setTimeout(() => { const f = form.querySelector('input[type=text]'); if (f) f.focus(); }, 0);
   }
-  function bloqueProduccion(i) {
+  function bloqueProduccion(i, form) {
     const p = i.prod;
     const caja = el('span', 'ins-prod-fila-i'); 
-    const sw = el('label', 'switch'); const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = p.con_existencia; ck.disabled = !r.gestion;
+    const sw = el('label', 'switch'); const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = p.con_existencia; ck.disabled = !r.gestion || !form;   // sin formulario (preparado ajeno) solo se ve
     sw.append(ck, el('span', 'slider'));
-    ck.addEventListener('change', async () => {
-      try { await enviarJson(API + 'admin/produccion.php', { accion: 'existencia', insumo_id: p.id, activo: ck.checked }); avisar(ck.checked ? 'Existencia propia activada' : 'Existencia propia apagada'); await cargarInventario(); }
-      catch (err) { ck.checked = !ck.checked; invError(err.message); }
-    });
+    ck.addEventListener('change', () => { if (form) form.existenciaPend = ck.checked; });   // se aplica con el «Guardar» del preparado; el cambio del formulario lo marca como pendiente
     const fila = el('span', 'ins-prod-fila-i'); fila.append(sw, el('span', '', 'Tenerlo en existencia'), tipInv('Apagado: cada venta de un platillo con este preparado descuenta sus ingredientes en ese momento. Encendido: lo preparas por tandas con «Producir», queda guardado en tu inventario y los platillos descuentan de ahí.'));
     caja.append(fila);
     if (p.con_existencia) {

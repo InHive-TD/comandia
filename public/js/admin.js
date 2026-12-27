@@ -1614,7 +1614,7 @@ function sfEncabezado() {
 
 /** Muestra una sucursal (o el formulario de alta si s = null) en el panel derecho. */
 function seleccionarSuc(s, tab = 'datos') {
-  qrLimpiar();
+  qrLimpiar(); sfRenombres.clear();
   sucEdit = s; sfCreando = !s; sucZona = null;
   $('sf-error').textContent = '';
   $('sm-cols').classList.add('detalle');
@@ -1652,7 +1652,10 @@ async function irASuc(s, tab = 'datos') {
   seleccionarSuc(s, tab);
 }
 
+/** Nombres de mesa editados y aún sin guardar (id de mesa → nombre). Se guardan con el botón «Guardar» de arriba. */
+const sfRenombres = new Map();
 function sucSucio() {
+  if (sfRenombres.size > 0 && !sfCreando) return true;
   if (sfCreando) return !!($('sf-nombre').value.trim() || $('sf-direccion').value.trim() || $('sf-telefono').value.trim() || sfMesasTotal() > 0 || sfNuevos.length);
   if (plSucio && !plBorrador && sucEdit && pl && pl.sucursal === sucEdit.id) return true;
   if (qrSucio()) return true;
@@ -1672,6 +1675,7 @@ async function guardarSuc() {
   const datosCambiaron = nombre !== sucEdit.nombre || direccion !== (sucEdit.direccion || '') || $('sf-telefono').value.trim() !== (sucEdit.telefono || '');
   if (!(await sfGuardarTipos())) return false;
   if (!(await qrGuardar())) return false;
+  for (const [id, nom] of [...sfRenombres]) { if (!(await accionSucursal('admin/mesas.php', { accion: 'renombrar', id, nombre: nom }))) return false; sfRenombres.delete(id); }
   const ok = datosCambiaron ? await accionSucursal('admin/sucursales.php', { accion: 'editar', id: sucEdit.id, nombre, direccion, telefono: $('sf-telefono').value.trim(), activa: sucEdit.activa }, 'Sucursal actualizada') : (avisar('Cambios guardados'), true);
   if (ok) { sucEdit = sucDatos.find((x) => x.id === sucEdit.id) || sucEdit; sfEncabezado(); acActualizar(); }
   return ok;
@@ -2109,8 +2113,12 @@ async function pintarMesas(caja, s) {
   for (const m of visibles) {
     const chip = el('span', 'mesa-chip' + (m.activa ? '' : ' inactiva'));
     const nombre = document.createElement('input');
-    nombre.type = 'text'; nombre.value = m.nombre; nombre.maxLength = 30; nombre.setAttribute('aria-label', 'Nombre de la mesa');
-    nombre.addEventListener('change', () => accionSucursal('admin/mesas.php', { accion: 'renombrar', id: m.id, nombre: nombre.value.trim() }));
+    nombre.type = 'text'; nombre.value = sfRenombres.has(m.id) ? sfRenombres.get(m.id) : m.nombre; nombre.maxLength = 30; nombre.setAttribute('aria-label', 'Nombre de la mesa');
+    nombre.addEventListener('input', () => {   // el nuevo nombre queda pendiente hasta pulsar «Guardar»
+      const v = nombre.value.trim();
+      if (v === m.nombre || v === '') sfRenombres.delete(m.id); else sfRenombres.set(m.id, v);
+      acActualizar();
+    });
     if (conZonas) chip.title = m.zona ? 'Zona: ' + m.zona : 'Sin ubicar en el plano';
     const act = el('button', 'btn chico', m.activa ? 'Ocultar' : 'Mostrar');
     act.type = 'button';
@@ -3497,17 +3505,15 @@ function crPintar() {
     color.value = c.color;
     color.addEventListener('change', () => { c.color = color.value; });
     cab.append(el('span', 'cr-num', String(n + 1)), nombre, color);
-    if (suc) {   // en una sucursal: interruptor para mostrar u ocultar este carril solo ahí (se guarda al momento)
+    if (suc) {   // en una sucursal: interruptor para mostrar u ocultar este carril solo ahí (queda pendiente hasta «Guardar»)
       const interr = el('label', 'cr-activo');
       const sw = document.createElement('input'); sw.type = 'checkbox'; sw.checked = !suc.apagados.includes(c.id);
-      sw.addEventListener('change', async () => {
+      sw.addEventListener('change', () => {
         $('cr-error').textContent = '';
-        try {
-          const r = await enviarJson(API + 'admin/prioridades.php', { accion: 'carril_activo', sucursal_id: suc.id, carril_id: c.id, activo: sw.checked });
-          const nuevo = r.carriles.sucursales.find((x) => x.id === suc.id);
-          if (nuevo) suc.apagados = nuevo.apagados;
-          avisar(sw.checked ? 'Carril activado en esta sucursal' : 'Carril desactivado en esta sucursal');
-        } catch (err) { sw.checked = !sw.checked; $('cr-error').textContent = err.message; }
+        const apagados = new Set(suc.apagados); if (sw.checked) apagados.delete(c.id); else apagados.add(c.id);
+        if (crLista.length > 0 && crLista.every((k) => apagados.has(k.id))) { sw.checked = true; $('cr-error').textContent = 'Debe quedar al menos un carril activo.'; return; }
+        suc.apagados = [...apagados];
+        acActualizar();
       });
       interr.append(sw, el('span', '', 'Activo'));
       cab.append(interr);
@@ -3594,6 +3600,7 @@ function crPintar() {
 async function abrirCarriles() {
   $('cr-error').textContent = '';
   try { crEstado = (await pedir(API + 'admin/prioridades.php')).carriles; } catch (err) { avisar(err.message, true); return; }
+  crFijarBaseA();
   if (!crEstado) { avisar('No se pudieron cargar los carriles.', true); return; }
   const sel = $('cr-ambito');
   sel.replaceChildren();
@@ -3622,16 +3629,23 @@ $('cr-defecto').addEventListener('click', () => { crLista = copiaCarriles(crEsta
 for (const ev of ['input', 'change', 'click']) $('cr-lista').addEventListener(ev, () => setTimeout(acActualizar, 0));
 let crBase = null;
 const crSnap = () => JSON.stringify({ a: $('cr-ambito').value, h: $('cr-heredar').checked, l: crLista });
-const crSucio = () => !!crEstado && crEstado.puede_editar && crBase !== null && crSnap() !== crBase;
+let crBaseA = null, crBaseApag = new Map();
+const crFijarBaseA = () => { if (!crEstado) return; crBaseA = crSnapA(); crBaseApag = new Map(crEstado.sucursales.map((x) => [x.id, [...x.apagados]])); };
+const crSnapA = () => JSON.stringify(crEstado.sucursales.map((x) => [x.id, [...x.apagados].sort()]));
+const crSucio = () => !!crEstado && crBase !== null && ((crEstado.puede_editar && crSnap() !== crBase) || crSnapA() !== crBaseA);
 /** Guarda los carriles de lo seleccionado en «¿Para quién?». Devuelve true si salió bien. */
 async function guardarCarriles() {
   $('cr-error').textContent = '';
   const hereda = $('cr-heredar').checked;
   const cuerpo = { accion: 'carriles', ...crAmbito() };
   if (hereda) cuerpo.heredar = true; else cuerpo.carriles = crLista;
+  const interruptores = [];   // carriles encendidos o apagados por sucursal, pendientes de guardar
+  for (const x of crEstado.sucursales) { const antes = new Set(crBaseApag.get(x.id) || []); const ahora = new Set(x.apagados); for (const id of new Set([...antes, ...ahora])) if (antes.has(id) !== ahora.has(id)) interruptores.push({ sucursal_id: x.id, carril_id: id, activo: !ahora.has(id) }); }
   try {
-    const r = await enviarJson(API + 'admin/prioridades.php', cuerpo);
-    crEstado = r.carriles;
+    let r = null;
+    if (crEstado.puede_editar && crSnap() !== crBase) r = await enviarJson(API + 'admin/prioridades.php', cuerpo);
+    for (const i of interruptores) r = await enviarJson(API + 'admin/prioridades.php', { accion: 'carril_activo', ...i });
+    if (r) { crEstado = r.carriles; crFijarBaseA(); }
     crCargarAmbito();
     avisar('Carriles guardados');
     return true;
@@ -6110,6 +6124,7 @@ const dlgPromos = $('dlg-promos');
 const PROMO_DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
 const PROMO_MODS = [['aqui', 'Comer aquí'], ['llevar', 'Para llevar'], ['recoger', 'Recoger'], ['domicilio', 'A domicilio']];
 let promoDatos = null, promoTarjetas = [], promoBorrados = [], promoBase = null;
+const promoPendSuc = new Map();   // el gerente enciende o pausa una promoción en su sucursal: queda pendiente hasta «Guardar»
 
 /** Desplegable de casillas con «Seleccionar todo» y resumen. `vacio` es lo que significa no marcar nada ('Todas', 'Elige…'). */
 /**
@@ -6247,11 +6262,15 @@ function promoTarjeta(p) {
     const valores = el('span', 'cb-activa'); valores.append(vN, vM, vP, vV);
     fila.append(sw); if (dueno) fila.append(valores); cuS.append(fila);
     ajSuc.push({ id: s.id, on, vN, vM, vP, vV });
-    if (!dueno) on.addEventListener('change', async () => {
-      if (!p.id) return;
-      try { await enviarJson(API + 'admin/promociones.php', { accion: 'sucursal', promo_id: p.id, sucursal_id: s.id, activa: on.checked }); avisar(on.checked ? 'Promoción reactivada en tu sucursal' : 'Promoción pausada en tu sucursal'); }
-      catch (err) { on.checked = !on.checked; avisar(err.message, true); }
-    });
+    if (!dueno) {
+      const original = on.checked;
+      on.addEventListener('change', () => {
+        if (!p.id) return;
+        const k = p.id + ':' + s.id;
+        if (on.checked === original) promoPendSuc.delete(k); else promoPendSuc.set(k, { promo_id: p.id, sucursal_id: s.id, activa: on.checked });
+        acActualizar();
+      });
+    }
   }
   dsuc.append(cuS);
   const verValores = () => {
@@ -6307,7 +6326,7 @@ function promoTarjeta(p) {
   return t;
 }
 const promoSnap = () => JSON.stringify({ a: $('promo-activo').checked, p: promoTarjetas.map((t) => t.leer()), b: promoBorrados });
-const promoSucio = () => promoBase !== null && promoSnap() !== promoBase;
+const promoSucio = () => promoPendSuc.size > 0 || (promoBase !== null && promoSnap() !== promoBase);
 const promoBtnNueva = $('promo-nueva');
 let promoUI = null, promoActual = null;
 function promoSelec(t) {
@@ -6327,7 +6346,7 @@ function promoPintar() {
   const edita = promoDatos.puede_editar;
   for (const x of dlgPromos.querySelectorAll('input, select, button.peligro, button.promo-dia, #promo-nueva')) if (x.id !== 'promo-cerrar') x.disabled = !edita;
   for (const x of dlgPromos.querySelectorAll('.ps-gerente input')) x.disabled = false;
-  promoBase = promoSnap();
+  promoBase = promoSnap(); promoPendSuc.clear();
 }
 async function promoCargar() { promoDatos = await pedir(API + 'admin/promociones.php'); promoPintar(); }
 async function promoGuardar() {
@@ -6342,6 +6361,7 @@ async function promoGuardar() {
       if (!x.activa || (antes && antes.activa !== x.activa)) await enviarJson(API + 'admin/promociones.php', { accion: 'pausar', id: r.id, activa: x.activa });
     }
     if ($('promo-activo').checked !== base.a) await enviarJson(API + 'admin/promociones.php', { accion: 'activo', activo: $('promo-activo').checked });
+    for (const x of [...promoPendSuc.values()]) await enviarJson(API + 'admin/promociones.php', { accion: 'sucursal', ...x });
     avisar('Promociones guardadas');
     await promoCargar();
     return true;
@@ -6368,6 +6388,7 @@ $('promo-cerrar').addEventListener('click', () => dlgPromos.close());
 /* ------------------------------------------------------------------ */
 const dlgCombos = $('dlg-combos');
 let comboDatos = null, comboTarjetas = [], comboBorrados = [], comboBase = null;
+const comboPendSuc = new Map();   // pausar o reactivar un combo en la sucursal propia: queda pendiente hasta «Guardar»
 
 /** Espacio de un combo: nombre y piezas, y de dónde se elige (categorías y platillos en árbol, o conjuntos). El cargo extra por platillo es opcional. */
 function comboEspacio(e, cambio, quitar) {
@@ -6482,10 +6503,12 @@ function comboTarjeta(k) {
   filasS.forEach((f, ix) => {
     f.i = lpS.checks[ix].input; f.i.parentNode.classList.add('cb-suc');
     if (!edita) { f.i.disabled = true; f.pr.disabled = true; f.ac.disabled = !f.a; }
-    f.ac.addEventListener('change', async () => {   // el gerente (y el dueño) pausan o reactivan en su sucursal al momento
+    const originalAc = f.ac.checked;
+    f.ac.addEventListener('change', () => {   // pausar o reactivar el combo en la sucursal: queda pendiente hasta «Guardar»
       if (edita) return;
-      try { await enviarJson(API + 'admin/combos.php', { accion: 'sucursal', id: k.id, sucursal_id: f.s.id, activo: f.ac.checked }); avisar(f.ac.checked ? 'Combo activado en tu sucursal' : 'Combo pausado en tu sucursal'); }
-      catch (err) { f.ac.checked = !f.ac.checked; avisar(err.message, true); }
+      const clave = k.id + ':' + f.s.id;
+      if (f.ac.checked === originalAc) comboPendSuc.delete(clave); else comboPendSuc.set(clave, { id: k.id, sucursal_id: f.s.id, activo: f.ac.checked });
+      acActualizar();
     });
   });
   const ds = lpS.el;
@@ -6561,7 +6584,7 @@ function comboTarjeta(k) {
   return t;
 }
 const comboSnap = () => JSON.stringify({ a: $('cb-activo').checked, p: comboTarjetas.map((t) => t.leer()), b: comboBorrados });
-const comboSucio = () => comboBase !== null && comboDatos && comboDatos.puede_editar && comboSnap() !== comboBase;
+const comboSucio = () => comboPendSuc.size > 0 || (comboBase !== null && comboDatos && comboDatos.puede_editar && comboSnap() !== comboBase);
 const comboBtnNueva = $('cb-nuevo');
 let comboUI = null, comboActual = null;
 function comboSelec(t) {
@@ -6583,7 +6606,7 @@ function comboPintar() {
   const edita = comboDatos.puede_editar;
   $('cb-activo').disabled = !edita; comboBtnNueva.disabled = !edita;
   $('cb-activo').closest('label').hidden = true;   // el interruptor vive en Ofertas → Ajustes
-  comboBase = comboSnap();
+  comboBase = comboSnap(); comboPendSuc.clear();
 }
 async function comboCargar() { comboDatos = await pedir(API + 'admin/combos.php'); comboPintar(); }
 async function comboGuardar() {
@@ -6604,6 +6627,7 @@ async function comboGuardar() {
       }
     }
     if ($('cb-activo').checked !== base.a) await enviarJson(API + 'admin/combos.php', { accion: 'activo', activo: $('cb-activo').checked });
+    for (const x of [...comboPendSuc.values()]) await enviarJson(API + 'admin/combos.php', { accion: 'sucursal', ...x });
     avisar('Combos guardados');
     await comboCargar();
     return true;
