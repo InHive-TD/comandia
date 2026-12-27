@@ -76,6 +76,27 @@ function aplicarMesas(suc) {
   if (deLaDireccion && mesasSuc.some((m) => String(m.id) === deLaDireccion)) { $('mesa').value = deLaDireccion; campoMesa.refrescar(); }
   actualizarMesaCliente();
   iniciarReservas();
+  aplicarQrMesa();
+}
+/* QR de una mesa (/…?qm=CÓDIGO): el servidor dice a qué mesa pertenece y si la mesa/el tipo de pedido quedan fijos.
+   Si el código ya no sirve, se avisa y el menú sigue funcionando como siempre. */
+let mesaQr = null;
+async function aplicarQrMesa() {
+  const qm = new URLSearchParams(location.search).get('qm');
+  if (!qm) return;
+  let r = null;
+  try { r = await pedir(API + 'cliente/mesa.php?qm=' + encodeURIComponent(qm)); } catch { /* sin respuesta */ }
+  if (!r || !r.mesa) { mesaQr = null; avisar('Este QR de mesa ya no es válido. Elige tu mesa o pide ayuda al personal.'); return; }
+  mesaQr = { token: qm, id: r.mesa.id, nombre: r.mesa.nombre, fija: r.fija !== false, solo_aqui: r.solo_aqui !== false };
+  if (mesasSuc.some((m) => m.id === mesaQr.id)) { $('mesa').value = String(mesaQr.id); campoMesa.refrescar(); }
+  if (mesaQr.solo_aqui && modalidadesOk.includes('aqui')) fijarModalidad('aqui');
+  document.body.classList.toggle('qr-mesa-fija', mesaQr.fija);
+  document.body.classList.toggle('qr-mesa-solo', mesaQr.solo_aqui);
+  let chip = document.getElementById('chip-mesa-qr');
+  if (!chip) { chip = el('p', 'chip-mesa-qr'); chip.id = 'chip-mesa-qr'; $('datos-pedido').before(chip); }
+  chip.textContent = 'Estás en ' + mesaQr.nombre;
+  actualizarMesaCliente();
+  $('btn-levantar').textContent = destino ? 'Agregar a mi pedido' : 'Enviar pedido a ' + mesaQr.nombre;
 }
 const dirEntrega = campoDireccion($('dom-dir'));
 function aplicarTipos(suc) {
@@ -603,7 +624,7 @@ function pintarCarrito() {
   $('agregando').hidden = !destino;
   $('ver-mis').hidden = !!destino || ordenes.length === 0;
   $('ver-mis-n').textContent = String(ordenes.length);
-  $('btn-levantar').textContent = destino ? 'Agregar a mi pedido' : 'Enviar pedido';
+  $('btn-levantar').textContent = destino ? 'Agregar a mi pedido' : (mesaQr ? 'Enviar pedido a ' + mesaQr.nombre : 'Enviar pedido');
   if (destino) $('agregando-texto').textContent = `Agregando al pedido #${destino.numero} de ${destino.cliente}`;
 }
 
@@ -786,7 +807,7 @@ $('btn-levantar').addEventListener('click', async () => {
       // La clave se crea una sola vez: si el envío se repite por mala señal, el servidor devuelve el mismo pedido.
       if (!claveNueva) claveNueva = nuevaClave();
       const creado = await enviarJson(API + 'cliente/pedido.php', {
-        accion: 'crear', clave: claveNueva, nombre_cliente: nombre, modalidad, ...(modalidad === 'domicilio' ? dirEntrega.leer() : {}), referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined, mesa_id: mesaVisible() && $('mesa').value ? Number($('mesa').value) : undefined, ...cuando.datos(), telefono, acepta_promos: !!telefono && $('acepta-promos').checked, notas: $('notas-orden').value.trim(), web: $('web').value, items: itemsParaEnviar(), cupon: cuponInfo ? cuponCodigo : undefined, promo: promoElegida !== null ? promoElegida : undefined,
+        accion: 'crear', clave: claveNueva, nombre_cliente: nombre, modalidad, ...(modalidad === 'domicilio' ? dirEntrega.leer() : {}), referencias: modalidad === 'domicilio' ? $('dom-referencias').value.trim() : undefined, mesa_id: mesaVisible() && $('mesa').value ? Number($('mesa').value) : undefined, mesa_token: mesaQr ? mesaQr.token : undefined, ...cuando.datos(), telefono, acepta_promos: !!telefono && $('acepta-promos').checked, notas: $('notas-orden').value.trim(), web: $('web').value, items: itemsParaEnviar(), cupon: cuponInfo ? cuponCodigo : undefined, promo: promoElegida !== null ? promoElegida : undefined,
       });
       if (creado.cupon_aviso) avisar('Pedido enviado, pero el cupón no se aplicó: ' + creado.cupon_aviso);
       cuponCodigo = ''; cuponInfo = null; cuponError = ''; $('cupon-codigo').value = '';
@@ -807,7 +828,7 @@ $('btn-levantar').addEventListener('click', async () => {
   } finally {
     enviando = false;
     boton.disabled = false;
-    boton.textContent = destino ? 'Agregar a mi pedido' : 'Enviar pedido';
+    boton.textContent = destino ? 'Agregar a mi pedido' : (mesaQr ? 'Enviar pedido a ' + mesaQr.nombre : 'Enviar pedido');
   }
 });
 

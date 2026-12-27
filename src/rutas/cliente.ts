@@ -31,6 +31,7 @@ import {
   estimarNuevo, leerMesa, leerModalidad, minutosEstimados, quitarRenglon, sumarCombosAuto, textoTurno, validarLineas,
 } from '../ordenes.js';
 import { clientePuedePedir } from '../pedidosClientes.js';
+import { mesaDeQr } from '../qrMesas.js';
 import { entero, largo } from '../util.js';
 
 const MAX_PEDIDOS_POR_RATO = 6; // por dirección IP
@@ -240,7 +241,13 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
           if (!/^\d{10}$/.test(digitos)) throw fallo('El teléfono debe tener 10 dígitos (ej. 322 123 4567).');
           telefono = digitos;
         }
-        const modalidad = leerModalidad(datos['modalidad']);
+        await fijarSucursalPublica(req);
+        const c = contexto(req);
+        // QR de una mesa: si trae su código, el SERVIDOR decide la mesa (y el tipo de pedido); lo que mande la pantalla no manda
+        const tokenMesa = String(datos['mesa_token'] ?? '').trim();
+        const qrm = tokenMesa === '' ? null : await mesaDeQr(c, tokenMesa);
+        if (tokenMesa !== '' && !qrm) throw fallo('Este código QR de mesa ya no es válido. Pide ayuda al personal.', 400);
+        const modalidad = qrm?.solo_aqui ? 'aqui' : leerModalidad(datos['modalidad']);
         if (telefono === null && modalidad === 'recoger') throw fallo('Para recoger tu pedido escribe tu teléfono de 10 dígitos (te avisamos cuando esté listo).');
         if (telefono === null && modalidad === 'domicilio') throw fallo('Para el envío a domicilio escribe tu teléfono de 10 dígitos (el repartidor puede llamarte).');
         const dom = modalidad === 'domicilio' ? leerDomicilio(datos) : null;
@@ -250,15 +257,13 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         const aceptaPromos = telefono !== null && datos['acepta_promos'] === true;
 
         // Límites por dirección IP (por empresa)
-        await fijarSucursalPublica(req);
-        const c = contexto(req);
         await exigirPedidosActivos(c);
         const cfg = await configClienteDe(nid, c.sid);
         if (!cfg.modalidades.includes(modalidad)) throw fallo('Ese tipo de pedido no está disponible. Elige otro.');
         // Mesa: solo en «comer aquí», si la sucursal tiene mesas y el ajuste no es «no». Obligatoria = el nombre es opcional.
         const hayMesas = Number((await c.filas('SELECT COUNT(*) AS n FROM mesas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1', [nid, c.sid]))[0]?.['n']) > 0;
-        const pideMesa = modalidad === 'aqui' && hayMesas && cfg.mesa !== 'no';
-        const mesa = pideMesa ? await leerMesa(c, datos['mesa_id']) : null;
+        const pideMesa = modalidad === 'aqui' && hayMesas && (cfg.mesa !== 'no' || qrm !== null);
+        const mesa = pideMesa ? await leerMesa(c, qrm !== null && qrm.fija ? qrm.mesa_id : (datos['mesa_id'] ?? qrm?.mesa_id)) : null;
         if (pideMesa && cfg.mesa === 'obligatoria' && !mesa) throw fallo('Elige tu mesa.');
         if (nombre === '') {
           if (!(pideMesa && mesa)) throw fallo('Escribe tu nombre (máximo 80 caracteres) para entregarte tu pedido.');
@@ -340,6 +345,15 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
       const actual = await buscarOrden(c, clave);
       return { ok: true, orden: await vistaOrden(c, actual!) };
     },
+  });
+
+  // ------------------------------------------------------------------ /cliente/mesa
+  /** ¿Este código de QR de mesa es válido (y el QR por mesa está encendido en la sucursal)? Entrega solo el nombre de la mesa y las reglas. */
+  app.get('/cliente/mesa', async (req) => {
+    await fijarSucursalPublica(req);
+    const m = await mesaDeQr(contexto(req), (req.query as Record<string, unknown>)['qm']);
+    if (!m) return { ok: true, mesa: null };
+    return { ok: true, mesa: { id: m.mesa_id, nombre: m.nombre }, fija: m.fija, solo_aqui: m.solo_aqui };
   });
 
   // ------------------------------------------------------------------ /cliente/espera

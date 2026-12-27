@@ -400,6 +400,11 @@ async function actualizarV2(): Promise<void> {
   // Reservaciones de mesa (opcional, apagado por defecto): capacidad de cada mesa y las reservaciones
   await asegurarColumna('mesas', 'capacidad', 'TINYINT UNSIGNED NOT NULL DEFAULT 4');   // (en desuso: ver cap_personas)
   await asegurarColumna('mesas', 'cap_personas', 'TINYINT UNSIGNED NOT NULL DEFAULT 0');   // personas que caben; 0 = sin límite (por defecto)
+  // QR por mesa (opcional, apagado por defecto): código propio de cada mesa para su QR. NULL = aún sin código (se asigna al abrir QR mesas)
+  await asegurarColumna('mesas', 'qr_token', 'VARCHAR(16) NULL');
+  if (Number((await fila("SELECT COUNT(*) AS n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mesas' AND INDEX_NAME = 'uq_mesa_qr'"))?.['n']) === 0) {
+    await ejecutar('ALTER TABLE mesas ADD UNIQUE KEY uq_mesa_qr (qr_token)').catch(() => undefined);
+  }
   await ejecutar(`CREATE TABLE IF NOT EXISTS reservas (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT UNSIGNED NOT NULL,

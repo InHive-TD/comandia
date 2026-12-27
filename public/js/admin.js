@@ -2148,26 +2148,49 @@ async function pintarMesas(caja, s) {
 
 }
 
-/* ---- Pestaña «Enlace y QR» (el enlace solo se puede copiar, no editar) ---- */
+/* ---- Pestaña «Enlace y QR»: dos subsecciones, «QR sucursal» y «QR mesas» ---- */
+let subQrActual = 'sucursal';
+const enlaceDeSucursal = (s) => location.origin + location.pathname.replace(/admin(\/.*)?$/, '') + (s.slug || '') + '/';
+function infoTip(texto) { const t = el('span', 'tip', 'i'); t.tabIndex = 0; t.dataset.tip = texto; return t; }
+
 function pintarEnlace(caja, s) {
   caja.replaceChildren();
-  const enlace = location.origin + location.pathname.replace(/admin(\/.*)?$/, '') + (s.slug || '') + '/';
+  const seg = el('div', 'ja-seg');
+  const cuerpo = el('div', 'su-qr-cuerpo');
+  const botones = [['sucursal', 'QR sucursal'], ['mesas', 'QR mesas']].map(([v, tx]) => { const b = el('button', '', tx); b.type = 'button'; b.dataset.v = v; return b; });
+  const mostrar = (v) => {
+    subQrActual = v;
+    for (const b of botones) b.classList.toggle('on', b.dataset.v === v);
+    cuerpo.replaceChildren();
+    (v === 'mesas' ? pintarQrMesas : pintarQrSucursal)(cuerpo, s);
+  };
+  for (const b of botones) b.addEventListener('click', () => mostrar(b.dataset.v));
+  seg.append(...botones);
+  caja.append(seg, cuerpo);
+  mostrar(subQrActual);
+}
+
+function pintarQrSucursal(caja, s) {
+  const enlace = enlaceDeSucursal(s);
   const campo = document.createElement('input');
   campo.type = 'text'; campo.readOnly = true; campo.value = enlace; campo.setAttribute('aria-label', 'Enlace QR para menú de sucursal');
   campo.addEventListener('focus', () => campo.select());
   const copiar = el('button', 'btn chico', 'Copiar enlace'); copiar.type = 'button';
   copiar.addEventListener('click', async () => { try { await navigator.clipboard.writeText(enlace); avisar('Enlace copiado'); } catch { campo.select(); } });
   const fila = el('div', 'su-qr'); fila.append(campo, copiar);
-  const lq = el('div', 'su-campo');
-  lq.append(el('span', 'su-etq', 'Enlace para el menú de esta sucursal'), el('span', 'ayuda', 'El cliente lo escanea con su celular y ve el menú o levanta pedidos en esta sucursal. No cambia aunque cambies el nombre, así los QR ya impresos siguen sirviendo.'), fila);
+  const izq = el('div', 'su-campo');
+  const et0 = el('span', 'su-etq', 'Enlace para el menú de esta sucursal ');
+  et0.append(infoTip('El cliente lo escanea con su celular y ve el menú o levanta pedidos en esta sucursal. No cambia aunque cambies el nombre, así los QR ya impresos siguen sirviendo.'));
+  izq.append(et0, fila);
   const qr = qrcode(0, 'M'); qr.addData(enlace); qr.make();
   const cajaQr = el('div', 'su-qr-img');
   cajaQr.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
   cajaQr.setAttribute('role', 'img'); cajaQr.setAttribute('aria-label', 'Código QR de ' + s.nombre);
-  const bajar = el('button', 'btn chico', 'Descargar QR (PNG)'); bajar.type = 'button';
+  const bajar = el('button', 'btn chico', 'Descargar PNG'); bajar.type = 'button';
   bajar.addEventListener('click', () => descargarQr(qr, `qr-${s.slug || 'sucursal'}.png`));
-  lq.append(cajaQr, bajar);
-  caja.append(lq);
+  const der = el('div', 'su-campo'); der.append(cajaQr, bajar);
+  const dos = el('div', 'su-qr-dos'); dos.append(izq, der);
+  caja.append(dos);
 
   const pq = sucPedidosQr;
   const mapa = pq ? new Map(pq.sucursales.map((x) => [x.id, x.activo])) : new Map();
@@ -2188,9 +2211,191 @@ function pintarEnlace(caja, s) {
       chk.disabled = false;
     });
     const lp = el('div', 'su-campo');
-    lp.append(el('span', 'su-etq', 'Pedidos desde el QR'), sw, el('span', 'ayuda', bloqueado ? 'El dueño desactivó los pedidos de clientes en toda la empresa; aquí no se pueden activar.' : 'Activado: el cliente que escanea el QR puede levantar su pedido. Desactivado: solo ve el menú.'));
+    const et = el('span', 'su-etq', 'Pedidos desde el QR ');
+    et.append(infoTip(bloqueado ? 'El dueño desactivó los pedidos de clientes en toda la empresa; aquí no se pueden activar.' : 'Activado: el cliente que escanea el QR puede levantar su pedido. Desactivado: solo ve el menú.'));
+    lp.append(et, sw);
     caja.append(lp);
   }
+  pintarCompartirWa(caja, s, enlace);
+}
+
+/* «Compartir por WhatsApp»: mensaje con el enlace del menú para pegar en WhatsApp (el cliente lo usa desde el WhatsApp del negocio, no desde el del mesero). */
+function pintarCompartirWa(caja, s, enlace) {
+  const det = el('details', 'su-wa');
+  det.append(el('summary', '', 'Compartir por WhatsApp'));
+  const c = el('div', 'su-wa-cuerpo'); det.append(c);
+  let cargado = false;
+  det.addEventListener('toggle', async () => {
+    if (!det.open || cargado) return;
+    cargado = true;
+    let wa = { numero: '', mensaje: '¡Hola! Haz tu pedido en {negocio} aquí: {enlace}' };
+    try { const r = await pedir(API + 'admin/qr-mesas.php?sucursal=' + s.id); if (r.wa) wa = r.wa; } catch (err) { $('sf-error').textContent = err.message; }
+    const num = document.createElement('input'); num.type = 'tel'; num.maxLength = 20; num.placeholder = '322 123 4567'; num.value = wa.numero.startsWith('52') && wa.numero.length === 12 ? wa.numero.slice(2) : wa.numero;
+    num.setAttribute('aria-label', 'WhatsApp del negocio');
+    const msj = document.createElement('textarea'); msj.rows = 2; msj.maxLength = 300; msj.value = wa.mensaje; msj.setAttribute('aria-label', 'Mensaje');
+    const nombreNegocio = () => ($('menu-negocio') && $('menu-negocio').textContent.trim()) || s.nombre;
+    const armar = () => msj.value.replaceAll('{enlace}', enlace).replaceAll('{negocio}', nombreNegocio());
+    const guardar = async () => {
+      $('sf-error').textContent = '';
+      try { const r = await enviarJson(API + 'admin/qr-mesas.php', { accion: 'whatsapp', sucursal_id: s.id, numero: num.value, mensaje: msj.value }); wa = r.wa; avisar('WhatsApp guardado'); return true; }
+      catch (err) { $('sf-error').textContent = err.message; return false; }
+    };
+    num.addEventListener('change', guardar); msj.addEventListener('change', guardar);
+    const l1 = el('label', 'su-campo'); const e1 = el('span', 'su-etq', 'WhatsApp del negocio '); e1.append(infoTip('El número donde recibes a tus clientes. Se usa para el enlace «Pide por WhatsApp».')); l1.append(e1, num);
+    const l2 = el('label', 'su-campo'); const e2 = el('span', 'su-etq', 'Mensaje '); e2.append(infoTip('Puedes usar {enlace} (menú de esta sucursal) y {negocio} (nombre del negocio).')); l2.append(e2, msj);
+    const copiarMsj = el('button', 'btn chico principal', 'Copiar mensaje'); copiarMsj.type = 'button';
+    copiarMsj.addEventListener('click', async () => { try { await navigator.clipboard.writeText(armar()); avisar('Mensaje copiado'); } catch { msj.select(); } });
+    const enviar = el('button', 'btn chico', 'Enviar por WhatsApp'); enviar.type = 'button';
+    enviar.addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(armar()), '_blank', 'noopener'));
+    const copiarPide = el('button', 'btn chico', 'Copiar enlace «Pide por WhatsApp»'); copiarPide.type = 'button';
+    copiarPide.addEventListener('click', async () => {
+      if (!(await guardar())) return;
+      if (wa.numero === '') { $('sf-error').textContent = 'Escribe primero el WhatsApp del negocio.'; return; }
+      try { await navigator.clipboard.writeText('https://wa.me/' + wa.numero + '?text=' + encodeURIComponent('Hola, quiero hacer un pedido')); avisar('Enlace copiado'); } catch { /* sin portapapeles */ }
+    });
+    const fila = el('div', 'su-wa-botones'); fila.append(copiarMsj, enviar, infoTip('«Enviar por WhatsApp» abre el WhatsApp de ESTE dispositivo (puede ser el personal). Para el del negocio, usa «Copiar mensaje» y pégalo ahí.'), copiarPide);
+    c.append(l1, l2, fila);
+  });
+  caja.append(det);
+}
+
+/* ---- QR por mesa ---- */
+function qrACanvas(qr, rotulo) {
+  const n = qr.getModuleCount(), celda = 16, margen = 3 * celda, lado = n * celda + margen * 2, alto = lado + (rotulo ? 70 : 0);
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lado; lienzo.height = alto;
+  const c = lienzo.getContext('2d');
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, lado, alto);
+  c.fillStyle = '#000000';
+  for (let f = 0; f < n; f++) for (let col = 0; col < n; col++) if (qr.isDark(f, col)) c.fillRect(margen + col * celda, margen + f * celda, celda, celda);
+  if (rotulo) { c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(rotulo, lado / 2, lado + 28, lado - 20); }
+  return lienzo;
+}
+const qrDeTexto = (texto) => { const q = qrcode(0, 'M'); q.addData(texto); q.make(); return q; };
+const aBlobPng = (lienzo) => new Promise((ok) => lienzo.toBlob(ok, 'image/png'));
+const nombreSeguro = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'mesa';
+
+/** ZIP sin compresión (los PNG ya vienen comprimidos): sin dependencias. archivos = [{ nombre, datos: Uint8Array }] */
+function crearZip(archivos) {
+  const tabla = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
+  const crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = tabla[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const enc = new TextEncoder(), partes = [], central = [];
+  let pos = 0;
+  for (const a of archivos) {
+    const nom = enc.encode(a.nombre), c = crc(a.datos);
+    const loc = new DataView(new ArrayBuffer(30));
+    loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true); loc.setUint16(8, 0, true);
+    loc.setUint32(14, c, true); loc.setUint32(18, a.datos.length, true); loc.setUint32(22, a.datos.length, true); loc.setUint16(26, nom.length, true);
+    partes.push(new Uint8Array(loc.buffer), nom, a.datos);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+    cen.setUint32(16, c, true); cen.setUint32(20, a.datos.length, true); cen.setUint32(24, a.datos.length, true); cen.setUint16(28, nom.length, true); cen.setUint32(42, pos, true);
+    central.push(new Uint8Array(cen.buffer), nom);
+    pos += 30 + nom.length + a.datos.length;
+  }
+  const tamCentral = central.reduce((t, x) => t + x.length, 0);
+  const fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, archivos.length, true); fin.setUint16(10, archivos.length, true); fin.setUint32(12, tamCentral, true); fin.setUint32(16, pos, true);
+  return new Blob([...partes, ...central, new Uint8Array(fin.buffer)], { type: 'application/zip' });
+}
+function bajarBlob(blob, nombre) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function pintarQrMesas(caja, s) {
+  caja.append(el('p', 'ayuda', 'Cargando…'));
+  let r;
+  try { r = await pedir(API + 'admin/qr-mesas.php?sucursal=' + s.id); } catch (err) { caja.replaceChildren(el('p', 'error', err.message)); return; }
+  caja.replaceChildren();
+  const base = enlaceDeSucursal(s);
+  const cfg = r.cfg;
+  const pq = sucPedidosQr;
+  const pedidosOn = !pq || !pq.sucursales.some((x) => x.id === s.id) || pq.sucursales.find((x) => x.id === s.id).activo;
+
+  const guardarCfg = async (chk) => {
+    $('sf-error').textContent = '';
+    try { const x = await enviarJson(API + 'admin/qr-mesas.php', { accion: 'config', sucursal_id: s.id, activo: cfg.activo, fija: cfg.fija, solo_aqui: cfg.solo_aqui }); Object.assign(cfg, x.cfg); avisar('Guardado'); }
+    catch (err) { if (chk) chk.checked = !chk.checked; $('sf-error').textContent = err.message; return false; }
+    return true;
+  };
+  const interruptor = (texto, valor, bloqueado, onChange) => {
+    const sw = el('label', 'switch'); const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = valor; chk.disabled = bloqueado;
+    sw.append(chk, el('span', 'slider'), el('span', '', texto));
+    chk.addEventListener('change', async () => { chk.disabled = true; await onChange(chk); chk.disabled = bloqueado; });
+    return sw;
+  };
+
+  const cab = el('div', 'su-qrm-cab');
+  const sw = interruptor('QR por mesa', cfg.activo, !pedidosOn, async (chk) => { cfg.activo = chk.checked; if (await guardarCfg(chk)) refrescar(); else cfg.activo = !chk.checked; });
+  const tCab = infoTip(pedidosOn ? 'Cada mesa tiene su propio QR: al escanearlo, el pedido ya sabe de qué mesa es. Apagado por defecto.' : 'Primero activa «Pedidos desde el QR» en la subsección QR sucursal.');
+  cab.append(sw, tCab);
+  const opciones = el('div', 'su-qrm-ops');
+  const o1 = interruptor('Mesa fija', cfg.fija, false, async (chk) => { cfg.fija = chk.checked; if (!(await guardarCfg(chk))) cfg.fija = !chk.checked; });
+  o1.append(infoTip('El comensal no puede cambiar la mesa: la que trae el QR es la que se usa.'));
+  const o2 = interruptor('Solo comer aquí', cfg.solo_aqui, false, async (chk) => { cfg.solo_aqui = chk.checked; if (!(await guardarCfg(chk))) cfg.solo_aqui = !chk.checked; });
+  o2.append(infoTip('Desde estos QR solo se puede pedir para comer aquí (se ocultan llevar, recoger y domicilio).'));
+  opciones.append(o1, o2);
+
+  const zonaSel = document.createElement('select'); zonaSel.setAttribute('aria-label', 'Zona');
+  zonaSel.append(new Option('Todas las zonas', ''));
+  for (const z of r.zonas) zonaSel.append(new Option(z.nombre, String(z.id)));
+  const todos = el('button', 'btn chico principal', 'Descargar todos'); todos.type = 'button';
+  const barra = el('div', 'su-qrm-barra'); barra.append(zonaSel, todos);
+  const rejilla = el('div', 'su-qrm-zonas');
+  const pie = el('p', 'ayuda', 'Cambiar el nombre de una mesa no cambia su QR. Si regeneras un QR, el anterior deja de servir.');
+
+  const mesasVisibles = () => r.zonas.filter((z) => zonaSel.value === '' || String(z.id) === zonaSel.value);
+  const urlMesa = (m) => base + '?qm=' + encodeURIComponent(m.token);
+  const pintarRejilla = () => {
+    rejilla.replaceChildren();
+    if (r.zonas.length === 0) { rejilla.append(el('p', 'ayuda', 'Esta sucursal aún no tiene mesas activas.')); return; }
+    mesasVisibles().forEach((z, i) => {
+      const d = el('details', 'su-qrm-zona'); d.open = i === 0 && zonaSel.value === '' || zonaSel.value !== '';
+      d.append(el('summary', '', `${z.nombre} (${z.mesas.length})`));
+      const g = el('div', 'su-qrm-grid');
+      for (const m of z.mesas) {
+        const t = el('div', 'su-qrm-mesa');
+        const img = el('div', 'su-qrm-img'); img.innerHTML = qrDeTexto(urlMesa(m)).createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+        const nom = el('span', 'su-qrm-nom', m.nombre);
+        const bd = el('button', 'btn chico', '⬇'); bd.type = 'button'; bd.title = 'Descargar'; bd.setAttribute('aria-label', 'Descargar QR de ' + m.nombre);
+        bd.addEventListener('click', () => bajarBlob_(m));
+        const br = el('button', 'btn chico', '↻'); br.type = 'button'; br.title = 'Regenerar'; br.setAttribute('aria-label', 'Regenerar QR de ' + m.nombre);
+        br.addEventListener('click', async () => {
+          if (!confirm(`¿Regenerar el QR de ${m.nombre}? El QR impreso anterior dejará de servir.`)) return;
+          try { const x = await enviarJson(API + 'admin/qr-mesas.php', { accion: 'regenerar', mesa_id: m.id }); m.token = x.token; pintarRejilla(); avisar('QR regenerado'); } catch (err) { $('sf-error').textContent = err.message; }
+        });
+        const acc = el('div', 'su-qrm-acc'); acc.append(bd, br);
+        t.append(img, nom, acc); g.append(t);
+      }
+      d.append(g); rejilla.append(d);
+    });
+  };
+  const bajarBlob_ = async (m) => bajarBlob(await aBlobPng(qrACanvas(qrDeTexto(urlMesa(m)), m.nombre)), `qr-${nombreSeguro(m.nombre)}.png`);
+  todos.addEventListener('click', async () => {
+    const lista = mesasVisibles().flatMap((z) => z.mesas.map((m) => ({ z, m })));
+    if (lista.length === 0) return;
+    todos.disabled = true; const txt = todos.textContent; todos.textContent = 'Preparando…';
+    try {
+      const usados = new Set(), archivos = [];
+      for (const { z, m } of lista) {
+        const blob = await aBlobPng(qrACanvas(qrDeTexto(urlMesa(m)), m.nombre));
+        let nombre = `${nombreSeguro(z.nombre)}/${nombreSeguro(m.nombre)}.png`; let k = 2;
+        while (usados.has(nombre)) nombre = `${nombreSeguro(z.nombre)}/${nombreSeguro(m.nombre)}-${k++}.png`;
+        usados.add(nombre);
+        archivos.push({ nombre, datos: new Uint8Array(await blob.arrayBuffer()) });
+      }
+      bajarBlob(crearZip(archivos), `qr-mesas-${s.slug || 'sucursal'}.zip`);
+    } catch (err) { $('sf-error').textContent = err.message; }
+    todos.disabled = false; todos.textContent = txt;
+  });
+  zonaSel.addEventListener('change', pintarRejilla);
+
+  const panel = el('div', 'su-qrm-panel');
+  panel.append(barra, rejilla, pie);
+  const refrescar = () => { const on = cfg.activo && pedidosOn; panel.classList.toggle('apagado', !on); opciones.classList.toggle('apagado', !on); for (const i of panel.querySelectorAll('select,button')) i.disabled = !on; for (const i of opciones.querySelectorAll('input')) i.disabled = !on; };
+  caja.append(cab, opciones, panel);
+  pintarRejilla(); refrescar();
 }
 
 /** Dibuja el QR en un canvas grande (con margen blanco) y lo baja como PNG. */

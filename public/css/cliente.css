@@ -222,3 +222,8 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .transf-cuenta { display: grid; gap: 6px; padding: 10px 0; border-top: 1px dashed var(--color-borde); }
 .transf-cuenta:first-child { border-top: 0; padding-top: 0; }
 .transf-nombre { font-size: 1rem; }
+
+/* QR de una mesa: la mesa y el tipo de pedido vienen del QR */
+.chip-mesa-qr { margin: 0 0 8px; padding: 6px 12px; border-radius: 999px; background: #f3e3d6; font-weight: 700; justify-self: start; width: fit-content; }
+body.qr-mesa-fija #mesa-fila { display: none !important; }
+body.qr-mesa-solo #tipo-bloque { display: none !important; }
