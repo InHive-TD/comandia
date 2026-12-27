@@ -4,7 +4,7 @@
  *   GET  ?sucursal=ID                                    → { cfg, zonas: [{ id, nombre, mesas: [{ id, nombre, token }] }] }  («Sin ubicar» = id 0)
  *   POST { accion: 'config', sucursal_id, activo, fija, solo_aqui }
  *   POST { accion: 'regenerar', mesa_id }                → nuevo código (el QR anterior deja de servir)
- *   POST { accion: 'whatsapp', sucursal_id, numero, mensaje }   → «Compartir por WhatsApp» de la sucursal (`whatsapp_cfg@<suc>`; el GET lo devuelve en `wa`)
+ *   POST { accion: 'whatsapp', sucursal_id, numero, mensaje, tipos }   → «Compartir por WhatsApp» de la sucursal (`whatsapp_cfg@<suc>`; el GET lo devuelve en `wa`)
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
@@ -25,9 +25,12 @@ function leerNumeroWa(v: unknown): string {
   return d;
 }
 
-async function leerWa(c: Cx, sid: number): Promise<{ numero: string; mensaje: string }> {
+const TIPOS_WA = ['domicilio', 'recoger', 'llevar'];
+const TIPOS_WA_DEFECTO = ['domicilio', 'recoger'];
+
+async function leerWa(c: Cx, sid: number): Promise<{ numero: string; mensaje: string; tipos: string[] }> {
   const f = (await c.filas('SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = ?', [c.nid, `whatsapp_cfg@${sid}`]))[0];
-  try { const o = JSON.parse(String(f?.['valor'] ?? '{}')) as Record<string, unknown>; return { numero: String(o['numero'] ?? ''), mensaje: String(o['mensaje'] ?? '') || MENSAJE_WA }; } catch { return { numero: '', mensaje: MENSAJE_WA }; }
+  try { const o = JSON.parse(String(f?.['valor'] ?? '{}')) as Record<string, unknown>; const t = Array.isArray(o['tipos']) ? (o['tipos'] as unknown[]).map(String).filter((x) => TIPOS_WA.includes(x)) : TIPOS_WA_DEFECTO; return { numero: String(o['numero'] ?? ''), mensaje: String(o['mensaje'] ?? '') || MENSAJE_WA, tipos: t }; } catch { return { numero: '', mensaje: MENSAJE_WA, tipos: TIPOS_WA_DEFECTO }; }
 }
 
 export async function rutasAdminQrMesas(app: FastifyInstance): Promise<void> {
@@ -71,7 +74,9 @@ export async function rutasAdminQrMesas(app: FastifyInstance): Promise<void> {
         const sid = await sucursalPropia(entero(d['sucursal_id']));
         const mensaje = String(d['mensaje'] ?? '').trim() || MENSAJE_WA;
         if (largo(mensaje) > 300) throw fallo('El mensaje no puede pasar de 300 caracteres.');
-        const wa = { numero: leerNumeroWa(d['numero']), mensaje };
+        const tipos = Array.isArray(d['tipos']) ? (d['tipos'] as unknown[]).map(String).filter((x) => TIPOS_WA.includes(x)) : TIPOS_WA_DEFECTO;
+        if (tipos.length === 0) throw fallo('Elige al menos un tipo de pedido para el enlace.');
+        const wa = { numero: leerNumeroWa(d['numero']), mensaje, tipos };
         await ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [nid, `whatsapp_cfg@${sid}`, JSON.stringify(wa)]);
         return { ok: true, wa };
       }

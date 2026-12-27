@@ -20,7 +20,8 @@ let catElegida = false;     // solo en «mosaico»: false = se ven las categorí
 const PALETA_CAT = [['#F5C4B3', '#712B13'], ['#B5D4F4', '#0C447C'], ['#F4C0D1', '#72243E'], ['#FAC775', '#633806'], ['#C0DD97', '#27500A'], ['#CECBF6', '#3C3489'], ['#9FE1CB', '#085041'], ['#D1D1D1', '#2C2C2C']];
 function aplicarInterfaz() {
   const v = $('vista-pedido');
-  v.classList.remove('ui-mosaico', 'ui-panel');
+  v.classList.remove('ui-mosaico', 'ui-panel', 'ui-app');
+  document.body.classList.toggle('ui-app', interfaz === 'app');
   if (interfaz !== 'clasica') v.classList.add('ui-' + interfaz);
   v.dataset.vista = interfaz === 'mosaico' && !catElegida ? 'cats' : 'platos';
 }
@@ -96,11 +97,16 @@ async function aplicarQrMesa() {
   if (!chip) { chip = el('p', 'chip-mesa-qr'); chip.id = 'chip-mesa-qr'; $('datos-pedido').before(chip); }
   chip.textContent = 'Estás en ' + mesaQr.nombre;
   actualizarMesaCliente();
+  pintarTiposApp();
   $('btn-levantar').textContent = destino ? 'Agregar a mi pedido' : 'Enviar pedido a ' + mesaQr.nombre;
 }
 const dirEntrega = campoDireccion($('dom-dir'));
 function aplicarTipos(suc) {
   modalidadesOk = Array.isArray(suc.modalidades) && suc.modalidades.length ? suc.modalidades : ['aqui', 'llevar', 'recoger'];
+  // Enlace por canal (ej. el de WhatsApp): /…?tipos=domicilio,recoger muestra solo esos tipos, siempre dentro de lo que la sucursal ya permite
+  const delEnlace = (new URLSearchParams(location.search).get('tipos') || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const comunes = modalidadesOk.filter((m) => delEnlace.includes(m));
+  if (comunes.length) modalidadesOk = comunes;
   mixtoOk = suc.mixto === true;
   envioDom = Number(suc.envio) || 0; envioGratisDesde = Number(suc.envio_gratis) || 0;
   dirEntrega.mostrarUbicacion(suc.ubicacion === true);
@@ -138,6 +144,44 @@ function pintarNotaEnvio() {
   const gratis = envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde;
   n.textContent = gratis ? '¡Envío gratis!' : `Se suma ${dinero.format(envioDom)} de envío al total.` + (envioGratisDesde > 0 ? ` Gratis desde ${dinero.format(envioGratisDesde)}.` : '');
 }
+/* Interfaz «App»: tipo de pedido arriba del menú (comer aquí / recoger / a domicilio / para llevar), solo los que esta sucursal y este enlace permiten. */
+const ETQ_TIPO_APP = { aqui: 'Comer aquí', recoger: 'Recoger', domicilio: 'A domicilio', llevar: 'Para llevar' };
+function pintarTiposApp() {
+  let caja = document.getElementById('app-tipos');
+  const col = document.querySelector('#vista-pedido .menu-col');
+  if (!col) return;
+  if (!caja) {
+    caja = el('div', 'app-tipos'); caja.id = 'app-tipos';
+    const seg = el('div', 'app-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Tipo de pedido');
+    const info = el('p', 'app-info'); info.id = 'app-info';
+    caja.append(seg, info); col.insertBefore(caja, $('cats'));
+  }
+  document.body.classList.toggle('app-tipo-arriba', interfaz === 'app' && !mixtoOk && !destino);
+  const ver = interfaz === 'app' && !destino && modalidadesOk.length > 1 && !document.body.classList.contains('qr-mesa-solo');
+  caja.hidden = !(interfaz === 'app') || destino !== null || modalidadesOk.length < 1 || document.body.classList.contains('qr-mesa-solo');
+  const seg = caja.firstChild; seg.replaceChildren();
+  seg.hidden = !ver;
+  for (const m of ['aqui', 'recoger', 'domicilio', 'llevar']) {
+    if (!modalidadesOk.includes(m)) continue;
+    const b = el('button', 'app-seg-btn', ETQ_TIPO_APP[m]); b.type = 'button';
+    b.setAttribute('aria-pressed', String(m === modalidad));
+    b.addEventListener('click', () => elegirTipo(m));
+    seg.append(b);
+  }
+  const info = $('app-info');
+  info.textContent = modalidad === 'domicilio' ? (envioDom > 0 ? `Envío ${dinero.format(envioDom)}` + (envioGratisDesde > 0 ? ` · gratis desde ${dinero.format(envioGratisDesde)}` : '') : 'Envío gratis') : '';
+  info.hidden = info.textContent === '';
+}
+/* Interfaz «App»: la cantidad pedida de cada platillo se ve en su «＋» */
+function refrescarInsignias() {
+  if (interfaz !== 'app') return;
+  const por = new Map();
+  for (const l of carrito) if (!l.combo && l.producto) por.set(l.producto.id, (por.get(l.producto.id) || 0) + l.cantidad);
+  for (const b of document.querySelectorAll('#productos .pr-app')) {
+    const n = por.get(Number(b.dataset.id)) || 0, m = b.querySelector('.pr-plus');
+    if (m) { m.textContent = n ? String(n) : '+'; m.classList.toggle('on', n > 0); }
+  }
+}
 function fijarModalidad(m) {
   modalidad = m;
   $('tel-nota').textContent = m === 'recoger' ? '(obligatorio para recoger)' : m === 'domicilio' ? '(obligatorio para el envío)' : '(opcional)';
@@ -147,6 +191,7 @@ function fijarModalidad(m) {
   if (typeof actualizarEspera === 'function') actualizarEspera();
   if (typeof actualizarMesaCliente === 'function') actualizarMesaCliente();
   if (typeof pintarTipo === 'function') pintarTipo();
+  pintarTiposApp();
   if (typeof refrescarCombos === 'function') refrescarCombos();
 }
 
@@ -371,19 +416,21 @@ function irANuevoPedido() {
 async function cargarMenu() {
   const r = await pedir(API + 'productos.php');
   menu = r.menu;
-  interfaz = ['mosaico', 'panel'].includes(r.interfaz_cliente) ? r.interfaz_cliente : 'clasica';
+  interfaz = ['app', 'mosaico', 'panel'].includes(r.interfaz_cliente) ? r.interfaz_cliente : 'clasica';
   aplicarInterfaz();
   combosMenu = r.combos || [];
   porIdCmb = new Map(menu.flatMap((c) => c.productos.map((p) => [p.id, p])));
   if (categoriaActiva > menu.length || (categoriaActiva === menu.length && !combosVisibles().length)) categoriaActiva = 0;
   pintarCategorias();
   pintarProductos();
+  pintarTiposApp();
+  refrescarInsignias();
 }
 
 function pintarCategorias() {
   const caja = $('cats');
   caja.replaceChildren();
-  const color = (b, i) => { if (interfaz !== 'clasica') { const [f, t] = PALETA_CAT[i % PALETA_CAT.length]; b.style.setProperty('--cc', f); b.style.setProperty('--cf', t); } };
+  const color = (b, i) => { if (interfaz === 'mosaico' || interfaz === 'panel') { const [f, t] = PALETA_CAT[i % PALETA_CAT.length]; b.style.setProperty('--cc', f); b.style.setProperty('--cf', t); } };
   menu.forEach((c, i) => {
     const b = el('button', 'cat', c.categoria);
     b.type = 'button'; color(b, i);
@@ -438,10 +485,19 @@ function pintarProductos() {
     if (p.agotado) info.append(el('span', 'pr-agotado', 'Agotado por hoy'));
     else if (p.extras.length) info.append(el('span', 'pr-mas', 'con opciones ›'));
     b.append(foto, info);
+    if (interfaz === 'app') {
+      b.classList.add('pr-app'); b.dataset.id = String(p.id);
+      if (!p.foto) foto.hidden = true;
+      if (!p.agotado) { const mas = el('span', 'pr-plus', '+'); mas.setAttribute('role', 'button'); mas.setAttribute('aria-label', 'Agregar ' + p.nombre); b.append(mas); }
+    }
     mantenerPresionado(b, () => abrirDetalle(p));   // mantener presionado = ver el platillo en grande (foto y descripción)
     b.addEventListener('click', (ev) => {
       if (ignorarClic) return;   // venía de un presionado largo: ya se abrió el detalle, no se agrega
       if (!pedidosActivos) { abrirDetalle(p); return; }     // solo se puede ver el menú: un toque muestra el detalle del platillo
+      if (interfaz === 'app') {   // un toque en la tarjeta abre el platillo (cantidad, opciones y notas); el «＋» agrega rápido si no tiene opciones
+        if (ev.target.closest('.pr-plus') && !p.extras.length) { agregarLinea(p, extrasPorDefecto(p), 1, ''); avisar(`${p.nombre} agregado`); } else abrirOpciones(p);
+        return;
+      }
       const desdeFoto = !!ev.target.closest('.pr-foto');
       if (p.extras.length && (!desdeFoto || p.pedir_opciones)) abrirOpciones(p);
       else { agregarLinea(p, extrasPorDefecto(p), 1, ''); avisar(`${p.nombre} agregado`); }
@@ -684,6 +740,7 @@ function pintarTotales() {
   $('total').textContent = total;
   $('barra-total').textContent = total;
   $('barra-texto').textContent = piezas ? `Ver tu pedido (${piezas})` : 'Ver tu pedido';
+  refrescarInsignias();
   const pl = $('promo-lineas'); pl.replaceChildren();
   for (const p of promoCarrito.promos) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🎁 ' + p.nombre), el('strong', '', '−' + dinero.format(p.ahorro))); pl.append(f); }
   if (cuponInfo && !destino) { const f = el('div', 'promo-linea'); f.append(el('span', '', '🏷️ Cupón ' + cuponInfo.codigo), el('strong', '', '≈ −' + dinero.format(cuponInfo.monto))); pl.append(f); }

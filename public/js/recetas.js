@@ -1006,9 +1006,12 @@ $('ui-coc').addEventListener('change', () => acActualizar());
   $('btn-prioridades').addEventListener('click', icCargar);
 }
 // Interfaz de la pantalla del cliente: propia, o la misma de Tomar pedidos (interruptor en las dos pantallas, mismo valor)
-const uc = { baseIgual: false, baseInterfaz: 'clasica', puede: true };
+const uc = { baseIgual: false, baseInterfaz: 'app', puede: true };
 {
   const ops = $('uc-ops');
+  const app = document.createElement('label'); app.className = 'ui-op';
+  app.innerHTML = '<input type="radio" name="ui-cli" value="app"><span class="ui-vista"><span class="ui-mini ui-lista"><i></i><i></i><i></i><i></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>App</strong> <span class="info-i" title="Por defecto. Estilo de las apps de comida: tipo de pedido arriba, categorías en una tira, tarjetas con foto a la derecha y barra «Ver pedido» abajo.">ⓘ</span></span>';
+  ops.append(app);
   for (const l of $('ui-ped').querySelectorAll('label.ui-op')) {
     const c = l.cloneNode(true);
     c.querySelector('input').name = 'ui-cli';
@@ -1016,7 +1019,7 @@ const uc = { baseIgual: false, baseInterfaz: 'clasica', puede: true };
   }
 }
 const ucIgual = () => $('uc-igual').checked;
-const ucActual = () => (document.querySelector('input[name="ui-cli"]:checked') || {}).value || 'clasica';
+const ucActual = () => (document.querySelector('input[name="ui-cli"]:checked') || {}).value || 'app';
 const ucSucio = () => uc.puede && (ucIgual() !== uc.baseIgual || (!ucIgual() && ucActual() !== uc.baseInterfaz));
 function ucPintar() {
   const igual = ucIgual();

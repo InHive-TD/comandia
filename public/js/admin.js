@@ -2228,16 +2228,18 @@ function pintarCompartirWa(caja, s, enlace) {
   det.addEventListener('toggle', async () => {
     if (!det.open || cargado) return;
     cargado = true;
-    let wa = { numero: '', mensaje: '¡Hola! Haz tu pedido en {negocio} aquí: {enlace}' };
+    let wa = { numero: '', mensaje: '¡Hola! Haz tu pedido en {negocio} aquí: {enlace}', tipos: ['domicilio', 'recoger'] };
     try { const r = await pedir(API + 'admin/qr-mesas.php?sucursal=' + s.id); if (r.wa) wa = r.wa; } catch (err) { $('sf-error').textContent = err.message; }
     const num = document.createElement('input'); num.type = 'tel'; num.maxLength = 20; num.placeholder = '322 123 4567'; num.value = wa.numero.startsWith('52') && wa.numero.length === 12 ? wa.numero.slice(2) : wa.numero;
     num.setAttribute('aria-label', 'WhatsApp del negocio');
     const msj = document.createElement('textarea'); msj.rows = 2; msj.maxLength = 300; msj.value = wa.mensaje; msj.setAttribute('aria-label', 'Mensaje');
     const nombreNegocio = () => ($('menu-negocio') && $('menu-negocio').textContent.trim()) || s.nombre;
-    const armar = () => msj.value.replaceAll('{enlace}', enlace).replaceAll('{negocio}', nombreNegocio());
+    const tiposSel = () => [...c.querySelectorAll('.su-wa-tipos input:checked')].map((i) => i.value);
+    const enlaceWa = () => enlace + '?tipos=' + tiposSel().join(',');
+    const armar = () => msj.value.replaceAll('{enlace}', enlaceWa()).replaceAll('{negocio}', nombreNegocio());
     const guardar = async () => {
       $('sf-error').textContent = '';
-      try { const r = await enviarJson(API + 'admin/qr-mesas.php', { accion: 'whatsapp', sucursal_id: s.id, numero: num.value, mensaje: msj.value }); wa = r.wa; avisar('WhatsApp guardado'); return true; }
+      try { const r = await enviarJson(API + 'admin/qr-mesas.php', { accion: 'whatsapp', sucursal_id: s.id, numero: num.value, mensaje: msj.value, tipos: tiposSel() }); wa = r.wa; avisar('WhatsApp guardado'); return true; }
       catch (err) { $('sf-error').textContent = err.message; return false; }
     };
     num.addEventListener('change', guardar); msj.addEventListener('change', guardar);
@@ -2254,7 +2256,15 @@ function pintarCompartirWa(caja, s, enlace) {
       try { await navigator.clipboard.writeText('https://wa.me/' + wa.numero + '?text=' + encodeURIComponent('Hola, quiero hacer un pedido')); avisar('Enlace copiado'); } catch { /* sin portapapeles */ }
     });
     const fila = el('div', 'su-wa-botones'); fila.append(copiarMsj, enviar, infoTip('«Enviar por WhatsApp» abre el WhatsApp de ESTE dispositivo (puede ser el personal). Para el del negocio, usa «Copiar mensaje» y pégalo ahí.'), copiarPide);
-    c.append(l1, l2, fila);
+    const lt = el('div', 'su-campo'); const et = el('span', 'su-etq', 'Tipos de pedido para este enlace '); et.append(infoTip('Es lo que verá quien entre por este enlace. Solo aparecen los que la sucursal tiene habilitados en «Tipos de pedido». Para comer aquí se usa el QR de mesa.'));
+    const cajas = el('div', 'su-wa-tipos');
+    for (const [v, tx] of [['domicilio', 'A domicilio'], ['recoger', 'Recoger'], ['llevar', 'Para llevar']]) {
+      const l = el('label', 'su-wa-tipo'); const i = document.createElement('input'); i.type = 'checkbox'; i.value = v; i.checked = (wa.tipos || []).includes(v);
+      i.addEventListener('change', () => { if (tiposSel().length === 0) { i.checked = true; $('sf-error').textContent = 'Deja al menos un tipo de pedido.'; return; } guardar(); });
+      l.append(i, el('span', '', tx)); cajas.append(l);
+    }
+    lt.append(et, cajas);
+    c.append(l1, lt, l2, fila);
   });
   caja.append(det);
 }

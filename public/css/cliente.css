@@ -227,3 +227,35 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 .chip-mesa-qr { margin: 0 0 8px; padding: 6px 12px; border-radius: 999px; background: #f3e3d6; font-weight: 700; justify-self: start; width: fit-content; }
 body.qr-mesa-fija #mesa-fila { display: none !important; }
 body.qr-mesa-solo #tipo-bloque { display: none !important; }
+
+/* ===== Interfaz «App» (predeterminada): estilo de las apps de comida ===== */
+.app-tipos { display: grid; gap: 6px; margin: 2px 0 6px; }
+.app-tipos[hidden], .app-seg[hidden], .app-info[hidden] { display: none; }
+.app-seg { display: flex; gap: 2px; padding: 3px; background: var(--color-suave); border-radius: 999px; }
+.app-seg-btn { flex: 1 1 0; min-height: 40px; padding: 6px 8px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-weight: 600; font-size: .92rem; color: var(--color-oscuro); cursor: pointer; white-space: nowrap; }
+.app-seg-btn[aria-pressed="true"] { background: var(--color-tarjeta); color: var(--color-vino); font-weight: 800; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.app-info { margin: 0; font-size: .85rem; color: #4d6157; padding-left: 6px; }
+body.app-tipo-arriba #tipo-bloque { display: none; }
+
+#vista-pedido.ui-app .tip-toque { display: none; }
+#vista-pedido.ui-app .cats { gap: 6px; padding: 8px 0; }
+#vista-pedido.ui-app .cat { border-radius: 999px; padding: 7px 16px; font-size: .92rem; font-weight: 600; background: var(--color-tarjeta); border: 1px solid var(--color-borde); color: var(--color-oscuro); white-space: nowrap; min-height: 38px; }
+#vista-pedido.ui-app .cat[aria-pressed="true"] { background: var(--color-oscuro); border-color: var(--color-oscuro); color: #fff; }
+
+#vista-pedido.ui-app .productos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+.pr.pr-app { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 12px; padding: 12px 12px 14px; min-height: 108px; border-radius: 16px; overflow: visible; }
+.pr-app .pr-info { grid-column: 1; grid-row: 1; padding: 0; gap: 3px; padding-right: 4px; align-content: start; }
+.pr-app .pr-foto { grid-column: 2; grid-row: 1; width: 100px; aspect-ratio: 1; border-radius: 12px; overflow: hidden; }
+.pr-app .pr-foto.vacia { aspect-ratio: 1; }
+.pr-app .pr-nombre { font-size: 1.02rem; }
+.pr-app .pr-desc { font-size: .84rem; -webkit-line-clamp: 3; line-clamp: 3; }
+.pr-app .pr-precio { font-size: 1rem; margin-top: 2px; }
+.pr-app .pr-mas { font-size: .78rem; color: var(--color-principal); font-weight: 600; }
+.pr-app:not(:has(.pr-foto:not([hidden]))) .pr-info { grid-column: 1 / -1; padding-right: 46px; }
+.pr-plus { position: absolute; right: 10px; bottom: 10px; min-width: 36px; height: 36px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-tarjeta); border: 1px solid var(--color-borde); box-shadow: 0 2px 6px rgba(0, 0, 0, .18); font-size: 1.3rem; font-weight: 700; line-height: 1; color: var(--color-oscuro); }
+.pr-plus.on { background: var(--color-principal); border-color: var(--color-principal); color: #fff; font-size: 1rem; }
+.pr-app.agotado .pr-plus { display: none; }
+
+@media (max-width: 899px) {
+  body.ui-app .barra-carrito { left: 12px; right: 12px; bottom: 12px; width: auto; border-radius: 16px; min-height: 54px; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
+}

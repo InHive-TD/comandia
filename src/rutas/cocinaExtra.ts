@@ -38,11 +38,14 @@ export async function interfazCocina(nid: number): Promise<string> {
   return INTERFACES_COCINA.includes(v) ? v : 'clasica';
 }
 
-/** Interfaz de la pantalla del cliente: la suya, o la misma de Tomar pedidos si el administrador así lo indicó (apagado por defecto). */
+/** Interfaces posibles para la pantalla del cliente: «app» (estilo apps de comida, la predeterminada) y las de Tomar pedidos. */
+export const INTERFACES_CLIENTE = ['app', ...INTERFACES_PEDIDOS];
+
+/** Interfaz de la pantalla del cliente: la suya («app» si el dueño no ha elegido otra), o la misma de Tomar pedidos si el administrador así lo indicó (apagado por defecto). */
 export async function interfazCliente(nid: number): Promise<{ interfaz: string; igual: boolean; efectiva: string }> {
   const igual = (await ajuste(nid, 'interfaz_cliente_igual')) === '1';
   const v = String((await ajuste(nid, 'interfaz_cliente')) ?? '');
-  const propia = INTERFACES_PEDIDOS.includes(v) ? v : 'clasica';
+  const propia = INTERFACES_CLIENTE.includes(v) ? v : 'app';
   return { interfaz: propia, igual, efectiva: igual ? await interfazPedidos(nid) : propia };
 }
 
@@ -173,7 +176,7 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
     const guardar = (clave: string, valor: string) => ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [nid, clave, valor]);
     if (b['interfaz'] !== undefined) {
       const v = String(b['interfaz']);
-      if (!INTERFACES_PEDIDOS.includes(v)) throw fallo('Esa interfaz no existe.');
+      if (!INTERFACES_CLIENTE.includes(v)) throw fallo('Esa interfaz no existe.');
       await guardar('interfaz_cliente', v);
       req.resumenBitacora = `Cambió la interfaz del cliente a «${v}»`;
     }

@@ -2745,3 +2745,5 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .su-qrm-img svg { width: 100%; height: 100%; display: block; }
 .su-qrm-nom { font-size: .85rem; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
 .su-qrm-acc { display: flex; gap: 4px; }
+.su-wa-tipos { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.su-wa-tipo { display: inline-flex !important; grid-auto-flow: column; align-items: center; gap: 6px; font-weight: 400 !important; }
