@@ -549,15 +549,6 @@ function propinaPcts() {
   return Array.isArray(l) && l.length ? l : [5, 10, 15];
 }
 /** Propina en pesos según lo elegido: un porcentaje rápido, o «Otra» en % o en pesos. Se calcula sobre lo que se paga ahora (sin la comisión de tarjeta). */
-function propinaActual() {
-  if (!propinaOn()) return 0;
-  const p = cobro.prop;
-  if (typeof p.sel === 'number') return redondear(montoActual() * p.sel / 100);
-  if (p.sel !== 'otra') return 0;
-  const v = parseFloat($('cb-propina').value);
-  if (!Number.isFinite(v) || v <= 0) return 0;
-  return p.tipo === 'pct' ? redondear(montoActual() * v / 100) : redondear(v);
-}
 function pintarPropina() {
   $('cb-propina-grupo').hidden = !propinaOn();
   if (!propinaOn()) return;
@@ -855,25 +846,7 @@ async function cargarTurno() {
   pintarTurno();
 }
 
-function campoTurno(texto, tipo, attrs = {}) {
-  const f = el('label', '', texto);
-  const i = el('input'); i.type = tipo;
-  for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v);
-  f.append(i);
-  return { fila: f, input: i };
-}
-
 let accionTurno = null;
-function dialogoTurno(titulo, nodos, textoOk, enviar) {
-  $('tn-titulo').textContent = titulo;
-  $('tn-cuerpo').replaceChildren(...nodos);
-  $('tn-error').textContent = '';
-  $('tn-ok').textContent = textoOk;
-  $('tn-ok').disabled = false;
-  $('tn-cancelar').hidden = false;
-  accionTurno = enviar;
-  if (!$('dlg-turno').open) $('dlg-turno').showModal();
-}
 $('tn-cancelar').addEventListener('click', () => $('dlg-turno').close());
 $('form-turno').addEventListener('submit', async (ev) => {
   ev.preventDefault();

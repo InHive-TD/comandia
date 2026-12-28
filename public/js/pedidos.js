@@ -872,21 +872,7 @@ let opProducto = null;
 let opCantidad = 1;
 
 /** Secciones de la opción obligatoria (varias separadas por «|»; vacío = cualquier opción). */
-function gruposObligatorios(p) { return String(p.grupo_obligatorio || '').split('|').filter(Boolean); }
 /** Platillos con opción obligatoria (ej. burrito): texto de lo que falta elegir ('' si ya está completo). */
-function faltaOpcion(p, ids) {
-  if (!p.obligatorias || !p.extras.length) return '';
-  const gs = gruposObligatorios(p);
-  const validas = gs.length ? p.extras.filter((x) => gs.includes(x.grupo || 'Otros')) : p.extras;
-  if (!validas.length || ids.some((id) => validas.some((x) => x.id === id))) return '';
-  return gs.length ? `Elige una opción de ${gs.map((g) => `«${g}»`).join(' o ')}.` : 'Elige una opción.';
-}
-function pintarRequisito(p) {
-  const r = $('op-requisito');
-  r.textContent = p.obligatorias && p.extras.length ? (gruposObligatorios(p).length ? `Obligatorio: elige una opción de ${gruposObligatorios(p).map((g) => `«${g}»`).join(' o ')}.` : 'Obligatorio: elige una opción.') : '';
-  r.hidden = !r.textContent;
-  $('op-error').textContent = '';
-}
 $('op-extras').addEventListener('change', () => { $('op-error').textContent = ''; });
 let opEditando = null;   // línea del carrito que se está editando (null = se agrega una nueva)
 
@@ -986,12 +972,6 @@ $('cupon-aplicar').addEventListener('click', () => {
   cotizarPromos();
 });
 $('cupon-codigo').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('cupon-aplicar').click(); } });
-function aplicarRespuestaCupon(r) {
-  cuponesActivos = !!r.cupones;
-  cuponInfo = r.cupon || null;
-  cuponError = r.cupon_error || '';
-  if (r.cupon_error) cuponCodigo = '';   // un código que no sirve no se manda con el pedido
-}
 const totalCarrito = () => subtotalCarrito() - promoCarrito.ahorro - (ordenDestino ? 0 : cuponMonto()) + (modalidad === 'domicilio' && !ordenDestino ? envioAplicado() : 0);
 
 let modalidad = 'aqui';
@@ -1009,12 +989,6 @@ const actualizarEspera = montarEspera($('espera-previa'), API + 'cliente/espera.
 cuando.onChange = actualizarEspera;
 const textoModalidad = (m) => infoMod(m).corto;
 const chipModalidad = (m) => el('span', 'chip-mod ' + infoMod(m).clase, textoModalidad(m));
-function pintarNotaEnvio() {
-  const n = $('dom-envio');
-  n.hidden = modalidad !== 'domicilio' || !(envioDom > 0);
-  const gratis = envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde;
-  n.textContent = gratis ? '¡Envío gratis!' : `Se suma ${dinero.format(envioDom)} de envío al total.` + (envioGratisDesde > 0 ? ` Gratis desde ${dinero.format(envioGratisDesde)}.` : '');
-}
 function fijarModalidad(m) {
   modalidad = m;
   $('tel-fila').hidden = !esTodo(m);

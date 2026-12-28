@@ -1381,3 +1381,68 @@ function enlaceMapa(o) {
   window.addEventListener('scroll', ocultar, true);
   window.addEventListener('resize', ocultar);
 })();
+
+/* ===== Carrito: compartido por la pantalla del cliente (cliente.js) y la de tomar pedidos (pedidos.js). Un arreglo aquí se refleja en las dos pantallas. ===== */
+
+function gruposObligatorios(p) { return String(p.grupo_obligatorio || '').split('|').filter(Boolean); }
+
+function faltaOpcion(p, ids) {
+  if (!p.obligatorias || !p.extras.length) return '';
+  const gs = gruposObligatorios(p);
+  const validas = gs.length ? p.extras.filter((x) => gs.includes(x.grupo || 'Otros')) : p.extras;
+  if (!validas.length || ids.some((id) => validas.some((x) => x.id === id))) return '';
+  return gs.length ? `Elige una opción de ${gs.map((g) => `«${g}»`).join(' o ')}.` : 'Elige una opción.';
+}
+
+function pintarRequisito(p) {
+  const r = $('op-requisito');
+  r.textContent = p.obligatorias && p.extras.length ? (gruposObligatorios(p).length ? `Obligatorio: elige una opción de ${gruposObligatorios(p).map((g) => `«${g}»`).join(' o ')}.` : 'Obligatorio: elige una opción.') : '';
+  r.hidden = !r.textContent;
+  $('op-error').textContent = '';
+}
+
+function aplicarRespuestaCupon(r) {
+  cuponesActivos = !!r.cupones;
+  cuponInfo = r.cupon || null;
+  cuponError = r.cupon_error || '';
+  if (r.cupon_error) cuponCodigo = '';   // un código que no sirve no se manda con el pedido
+}
+
+function pintarNotaEnvio() {
+  const n = $('dom-envio');
+  n.hidden = modalidad !== 'domicilio' || !(envioDom > 0);
+  const gratis = envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde;
+  n.textContent = gratis ? '¡Envío gratis!' : `Se suma ${dinero.format(envioDom)} de envío al total.` + (envioGratisDesde > 0 ? ` Gratis desde ${dinero.format(envioGratisDesde)}.` : '');
+}
+
+
+/* ===== Caja y reparto: diálogos de turno y propina (compartido por caja.js y reparto.js). Un arreglo aquí se refleja en las dos pantallas. ===== */
+
+function campoTurno(texto, tipo, attrs = {}) {
+  const f = el('label', '', texto);
+  const i = el('input'); i.type = tipo;
+  for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v);
+  f.append(i);
+  return { fila: f, input: i };
+}
+
+function dialogoTurno(titulo, nodos, textoOk, enviar) {
+  $('tn-titulo').textContent = titulo;
+  $('tn-cuerpo').replaceChildren(...nodos);
+  $('tn-error').textContent = '';
+  $('tn-ok').textContent = textoOk;
+  $('tn-ok').disabled = false;
+  $('tn-cancelar').hidden = false;
+  accionTurno = enviar;
+  if (!$('dlg-turno').open) $('dlg-turno').showModal();
+}
+
+function propinaActual() {
+  if (!propinaOn()) return 0;
+  const p = cobro.prop;
+  if (typeof p.sel === 'number') return redondear(montoActual() * p.sel / 100);
+  if (p.sel !== 'otra') return 0;
+  const v = parseFloat($('cb-propina').value);
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  return p.tipo === 'pct' ? redondear(montoActual() * v / 100) : redondear(v);
+}

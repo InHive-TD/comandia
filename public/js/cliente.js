@@ -138,12 +138,6 @@ function aplicarPago(suc) {
 }
 const subtotalCarrito = () => carrito.reduce((s, l) => s + precioLinea(l), 0);
 const envioAplicado = () => (envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde ? 0 : envioDom);
-function pintarNotaEnvio() {
-  const n = $('dom-envio');
-  n.hidden = modalidad !== 'domicilio' || !(envioDom > 0);
-  const gratis = envioGratisDesde > 0 && subtotalCarrito() >= envioGratisDesde;
-  n.textContent = gratis ? '¡Envío gratis!' : `Se suma ${dinero.format(envioDom)} de envío al total.` + (envioGratisDesde > 0 ? ` Gratis desde ${dinero.format(envioGratisDesde)}.` : '');
-}
 /* Interfaz «App»: tipo de pedido arriba del menú (comer aquí / recoger / a domicilio / para llevar), solo los que esta sucursal y este enlace permiten. */
 const ETQ_TIPO_APP = { aqui: 'Comer aquí', recoger: 'Recoger', domicilio: 'A domicilio', llevar: 'Para llevar' };
 function pintarTiposApp() {
@@ -534,21 +528,7 @@ const dlgOpciones = $('dlg-opciones');
 let opProducto = null, opCantidad = 1;
 
 /** Secciones de la opción obligatoria (varias separadas por «|»; vacío = cualquier opción). */
-function gruposObligatorios(p) { return String(p.grupo_obligatorio || '').split('|').filter(Boolean); }
 /** Platillos con opción obligatoria (ej. burrito): texto de lo que falta elegir ('' si ya está completo). */
-function faltaOpcion(p, ids) {
-  if (!p.obligatorias || !p.extras.length) return '';
-  const gs = gruposObligatorios(p);
-  const validas = gs.length ? p.extras.filter((x) => gs.includes(x.grupo || 'Otros')) : p.extras;
-  if (!validas.length || ids.some((id) => validas.some((x) => x.id === id))) return '';
-  return gs.length ? `Elige una opción de ${gs.map((g) => `«${g}»`).join(' o ')}.` : 'Elige una opción.';
-}
-function pintarRequisito(p) {
-  const r = $('op-requisito');
-  r.textContent = p.obligatorias && p.extras.length ? (gruposObligatorios(p).length ? `Obligatorio: elige una opción de ${gruposObligatorios(p).map((g) => `«${g}»`).join(' o ')}.` : 'Obligatorio: elige una opción.') : '';
-  r.hidden = !r.textContent;
-  $('op-error').textContent = '';
-}
 $('op-extras').addEventListener('change', () => { $('op-error').textContent = ''; });
 
 function abrirOpciones(p) {
@@ -727,12 +707,6 @@ $('cupon-aplicar').addEventListener('click', () => {
   cotizarPromos();
 });
 $('cupon-codigo').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('cupon-aplicar').click(); } });
-function aplicarRespuestaCupon(r) {
-  cuponesActivos = !!r.cupones;
-  cuponInfo = r.cupon || null;
-  cuponError = r.cupon_error || '';
-  if (r.cupon_error) cuponCodigo = '';   // un código que no sirve no se manda con el pedido
-}
 function pintarTotales() {
   pintarNotaEnvio();
   const total = dinero.format(subtotalCarrito() - promoCarrito.ahorro - (destino ? 0 : cuponMonto()) + (!destino && modalidad === 'domicilio' ? envioAplicado() : 0));
