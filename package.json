@@ -16,7 +16,8 @@
     "crear-plataforma": "tsx --env-file=.env src/herramientas/crearPlataforma.ts",
     "plantilla": "tsx src/herramientas/plantilla.ts",
     "versionar": "node deploy/versionar.mjs",
-    "versiones": "node deploy/versionar.mjs --revisar"
+    "versiones": "node deploy/versionar.mjs --revisar",
+    "humo": "tsx pruebas/humo.mts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
