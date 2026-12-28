@@ -72,7 +72,8 @@ export async function crearApp(): Promise<FastifyInstance> {
   await app.register(cookie);
   // Formularios con foto (FormData). El límite de tamaño de la foto se aplica en formulario.ts.
   await app.register(multipart);
-  await app.register(estatico, { root: RAIZ_PUBLICA, serve: false, cacheControl: true, maxAge: 0 });
+  // cacheControl: false → el plugin no impone «max-age=0»; cada respuesta decide (los .js/.css con ?v= y las fotos la fijan abajo).
+  await app.register(estatico, { root: RAIZ_PUBLICA, serve: false, cacheControl: false });
 
   // JSON tolerante: un cuerpo vacío o inválido se lee como {} (igual que la versión PHP).
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, cuerpo, hecho) => {
@@ -200,6 +201,8 @@ export async function crearApp(): Promise<FastifyInstance> {
     if (relativa.startsWith('uploads/')) {
       const foto = relativa.slice('uploads/'.length);
       if (!/^(?:\d+\/)?p_[a-f0-9]{16}\.jpg$/.test(foto)) return reply.code(404).send('No encontrado');
+      // El nombre de la foto es único (se genera al subirla): si la cambian, cambia el nombre. Se puede guardar 30 días.
+      reply.header('Cache-Control', 'public, max-age=2592000');
       return reply.sendFile(foto, config.carpetaFotos);
     }
 
@@ -208,6 +211,10 @@ export async function crearApp(): Promise<FastifyInstance> {
     if (existsSync(archivo) && statSync(archivo).isDirectory()) archivo = join(archivo, 'index.html');
     if (!existsSync(archivo) || !statSync(archivo).isFile()) return reply.code(404).send('No encontrado');
     // sendFile espera rutas con "/" aunque en Windows las rutas del sistema usen "\".
+    // Los .js/.css se piden con «?v=<versión>» (cambia en cada publicación): con versión se guardan un año sin volver a
+    // preguntar al servidor; sin versión (páginas, imágenes sueltas) se revalidan con ETag (304 si no cambiaron).
+    const versionado = /\.(?:js|css)$/i.test(archivo) && /^[0-9a-z._-]+$/i.test(String((req.query as Record<string, unknown>)['v'] ?? ''));
+    if (versionado) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
     return reply.sendFile(archivo.slice(RAIZ_PUBLICA.length + 1).split(sep).join('/'));
   });
 
