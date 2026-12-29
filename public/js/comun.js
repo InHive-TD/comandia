@@ -23,10 +23,26 @@ function fijarCsrf(token) {
  * Pide datos a un archivo PHP y devuelve el JSON.
  * Lanza un Error con mensaje legible si algo falla.
  */
+/**
+ * «Ver como»: el administrador general puede ver todo el panel como lo vería el gerente de una sucursal. La sucursal elegida se guarda en
+ * esta pestaña (al cerrarla vuelve a «Todas las sucursales») y se manda en cada petición; el servidor hace el resto.
+ */
+const VISTA_CLAVE = 'cmd_vista:' + (location.pathname.split('/')[1] || '');
+function vistaSucursal() { try { return Number(sessionStorage.getItem(VISTA_CLAVE)) || 0; } catch { return 0; } }
+function vistaPoner(id) { try { if (id) sessionStorage.setItem(VISTA_CLAVE, String(id)); else sessionStorage.removeItem(VISTA_CLAVE); } catch { /* sin almacenamiento: vale solo en esta carga */ } }
+/** Encabezados de toda petición del panel (CSRF + sucursal de la vista), para los `fetch` que no pasan por pedir(). */
+function encabezadosPanel(extra = {}) {
+  const h = { ...extra };
+  if (typeof tokenCsrf !== 'undefined' && tokenCsrf) h['X-CSRF-Token'] = tokenCsrf;
+  const v = vistaSucursal(); if (v) h['X-Vista-Sucursal'] = String(v);
+  return h;
+}
+
 async function pedir(ruta, opciones = {}) {
   const metodo = (opciones.method || 'GET').toUpperCase();
   const encabezados = { ...(opciones.headers || {}) };
   if (sucursalPublica) encabezados['X-Sucursal'] = String(sucursalPublica);
+  { const v = vistaSucursal(); if (v) encabezados['X-Vista-Sucursal'] = String(v); }
   if (metodo !== 'GET' && tokenCsrf) {
     encabezados['X-CSRF-Token'] = tokenCsrf;
   }

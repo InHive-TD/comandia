@@ -20,6 +20,19 @@ export interface Usuario {
   sucursalActiva: number;
   /** null = dueño (toda la empresa); id = gerente (solo su sucursal). */
   alcance: number | null;
+  /** El administrador general está «viendo como» el gerente de una sucursal: `rol` ya es 'gerente' para toda la petición; aquí queda quién es en realidad. */
+  vista?: { sucursalId: number; rolReal: Rol };
+}
+
+/**
+ * «Ver como»: el administrador general puede ver y trabajar la aplicación como lo haría el gerente de una sucursal. La pantalla manda la
+ * sucursal en el encabezado X-Vista-Sucursal (o ?vista= en descargas). Devuelve su id si es válida (activa en esta empresa); si no, null.
+ * Solo vale para el administrador: a cualquier otro rol se ignora.
+ */
+export function sucursalDeVista(rol: Rol, pedida: unknown, activas: number[]): number | null {
+  if (rol !== 'admin') return null;
+  const id = Math.trunc(Number(pedida));
+  return Number.isFinite(id) && id > 0 && activas.includes(id) ? id : null;
 }
 
 export function contextoNegocio(req: FastifyRequest): ContextoSesion {
@@ -59,6 +72,17 @@ export function cuerpoJson(req: FastifyRequest): Record<string, unknown> {
 
 /** Usuario con sesión iniciada (y activo) en esta empresa, o null. */
 export async function usuarioActual(req: FastifyRequest): Promise<Omit<Usuario, 'sucursalActiva' | 'alcance'> | null> {
+  const u = await usuarioReal(req);
+  if (!u || u.rol !== 'admin') return u;
+  // «Ver como»: toda la petición se atiende como si la hiciera el gerente de esa sucursal (mismos permisos, mismos datos, misma pantalla)
+  const cab = req.headers['x-vista-sucursal'] ?? (req.query as Record<string, unknown> | undefined)?.['vista'];
+  if (cab === undefined || cab === null || cab === '') return u;
+  const v = sucursalDeVista(u.rol, Array.isArray(cab) ? cab[0] : cab, (await sucursalesActivas(req.negocio.id)).map((x) => x.id));
+  return v === null ? u : { ...u, rol: 'gerente', sucursalId: v, sucursalesPermitidas: [v], vista: { sucursalId: v, rolReal: 'admin' } };
+}
+
+/** El usuario tal cual es en la base de datos, sin «ver como». */
+export async function usuarioReal(req: FastifyRequest): Promise<Omit<Usuario, 'sucursalActiva' | 'alcance'> | null> {
   const ses = await sesionDeNegocio(req);
   const id = ses.obtener<number>('usuario_id');
   if (!id) return null;
@@ -108,7 +132,7 @@ export async function requerirRol(req: FastifyRequest, ...roles: Rol[]): Promise
     throw new ErrorHttp(403, 'sin_sucursal', 'Tu usuario no tiene una sucursal activa asignada. Pide al administrador que la configure.');
   }
   req.sucursalId = suc;
-  req.actor = { id: u.id, nombre: u.nombre, rol: u.rol };
+  req.actor = { id: u.id, nombre: u.nombre, rol: u.vista?.rolReal ?? u.rol };   // en la bitácora queda quien de verdad hizo el cambio
   // El gerente administra la sucursal en la que está trabajando ahora (si tiene varias, la que eligió en el selector).
   return { ...u, sucursalActiva: suc, alcance: u.rol === 'gerente' ? suc : null };
 }

@@ -135,7 +135,7 @@
       const a = imp.archivos();
       const d = new FormData();
       d.append('planilla', a.planilla); d.append('fotos', a.fotos);
-      const resp = await fetch(API + 'admin/carga-completa-fotos-corregir.php', { method: 'POST', body: d, credentials: 'same-origin', headers: { 'X-CSRF-Token': tokenCsrf || '' } });
+      const resp = await fetch(API + 'admin/carga-completa-fotos-corregir.php', { method: 'POST', body: d, credentials: 'same-origin', headers: encabezadosPanel() });
       if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).mensaje || 'No se pudo corregir el ZIP.');
       const url = URL.createObjectURL(await resp.blob());
       const x = document.createElement('a'); x.href = url; x.download = 'fotos_con_nombres_corregidos.zip'; x.click();

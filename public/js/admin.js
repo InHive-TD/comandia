@@ -131,7 +131,46 @@ function pintarUsuario(usuario) {
     const propia = usuario.rol === 'gerente' && (s.sucursales || []).find((x) => x.id === s.sucursal);
     chip.textContent = propia ? propia.nombre : (s.sucursales && s.sucursales.length > 1 ? 'Todas las sucursales' : ((s.sucursales || [])[0] || {}).nombre || '');
     chip.hidden = !chip.textContent;
+    pintarSelectorVista(chip, s.vista);
   }).catch(() => { /* la barra funciona igual sin el nombre de la sucursal */ });
+}
+
+/**
+ * Selector de sucursal del encabezado (solo el administrador general con más de una sucursal): «Todas las sucursales» o ver TODO el panel
+ * como el gerente de una sucursal. La elección se guarda en la pestaña y recarga la pantalla para que todo se cargue con esa vista.
+ */
+function pintarSelectorVista(chip, vista) {
+  const aviso = $('vista-franja');
+  aviso.hidden = true; chip.classList.remove('chip-sel', 'chip-vista'); chip.replaceChildren(chip.textContent);
+  chip.onclick = null; chip.removeAttribute('role'); chip.removeAttribute('tabindex'); document.getElementById('vista-menu')?.remove();
+  if (!vista || !vista.puede_cambiar) { if (vistaSucursal()) vistaPoner(0); return; }
+  const actual = vista.sucursales.find((x) => x.id === vista.actual) || null;
+  if (!actual && vistaSucursal()) vistaPoner(0);   // la sucursal elegida ya no existe o está apagada
+  chip.textContent = actual ? actual.nombre : 'Todas las sucursales';
+  chip.append(el('span', 'chip-flecha', '▾'));
+  chip.classList.add('chip-sel'); chip.classList.toggle('chip-vista', !!actual); chip.hidden = false;
+  chip.setAttribute('role', 'button'); chip.tabIndex = 0; chip.setAttribute('aria-haspopup', 'true');
+  if (actual) { $('vista-txt').textContent = `Estás viendo todo el panel como gerente de ${actual.nombre}: solo ves y cambias lo de esa sucursal.`; aviso.hidden = false; }
+  const elegir = (id) => { vistaPoner(id); location.reload(); };
+  $('vista-volver').onclick = () => elegir(0);
+  const abrir = () => {
+    const previo = document.getElementById('vista-menu'); if (previo) { previo.remove(); return; }
+    const m = el('div', 'vista-menu'); m.id = 'vista-menu'; m.setAttribute('role', 'menu');
+    const item = (id, titulo, sub, icono) => {
+      const b = el('button', 'vista-op' + (id === vista.actual ? ' on' : '')); b.type = 'button'; b.setAttribute('role', 'menuitem');
+      const t = el('span', 'vista-op-t'); t.append(el('b', '', titulo), el('small', '', sub));
+      b.append(el('span', 'vista-op-i', icono), t, el('span', 'vista-op-ok', id === vista.actual ? '✓' : ''));
+      b.addEventListener('click', () => { if (id === vista.actual) m.remove(); else elegir(id); });
+      return b;
+    };
+    m.append(item(0, 'Todas las sucursales', 'Vista de administrador general', '▦'), el('div', 'vista-sep'));
+    for (const x of vista.sucursales) m.append(item(x.id, x.nombre + (x.principal ? ' · principal' : ''), 'Verlo como su gerente', '⌖'));
+    chip.after(m); m.style.left = chip.offsetLeft + 'px'; m.style.top = (chip.offsetTop + chip.offsetHeight + 6) + 'px';
+    const cerrar = (e) => { if (!m.contains(e.target) && !chip.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', cerrar, true); } };
+    document.addEventListener('mousedown', cerrar, true);
+  };
+  chip.onclick = abrir;
+  chip.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } };
 }
 
 /* Mi perfil: cualquier usuario cambia o quita su propia foto tocando su avatar */
@@ -4141,7 +4180,7 @@ function pintarFotosSolo(r, cuerpo, imp) {
       imp.error(''); b.disabled = true;
       try {
         const d = new FormData(); d.append('fotos', imp.archivos().fotos); d.append('corregir', '1');
-        const resp = await fetch(API + 'admin/fotos-platillos.php', { method: 'POST', body: d, credentials: 'same-origin', headers: { 'X-CSRF-Token': tokenCsrf || '' } });
+        const resp = await fetch(API + 'admin/fotos-platillos.php', { method: 'POST', body: d, credentials: 'same-origin', headers: encabezadosPanel() });
         if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).mensaje || 'No se pudo corregir el ZIP.');
         const url = URL.createObjectURL(await resp.blob()); const x = el('a'); x.href = url; x.download = 'fotos_con_nombres_corregidos.zip'; x.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
         avisar('ZIP corregido descargado: súbelo en lugar del original');

@@ -3,7 +3,7 @@ import { avisarAlGuardar, rutasEventos } from '../eventos.js';
 import { sincronizarTrasPeticion } from '../recetario.js';
 import bcrypt from 'bcryptjs';
 import type { FastifyInstance } from 'fastify';
-import { contextoNegocio, csrfToken, cuerpoJson, requerirRol, resolverSucursal, sesionDeNegocio, usuarioActual, verificarCsrf } from '../auth.js';
+import { contextoNegocio, csrfToken, cuerpoJson, requerirRol, resolverSucursal, sesionDeNegocio, usuarioActual, usuarioReal, verificarCsrf } from '../auth.js';
 import { config } from '../config.js';
 import { anotarFallo, bloqueoActual } from '../bloqueos.js';
 import { ejecutar, fila, filas } from '../db.js';
@@ -103,9 +103,13 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
     const usuario = await usuarioActual(req);
     const suc = usuario ? await resolverSucursal(req, usuario) : 0;
     const lista = await sucursalesActivas(req.negocio.id);
+    const principalId = Number((await fila('SELECT id FROM sucursales WHERE negocio_id = ? AND activa = 1 AND principal = 1 ORDER BY id LIMIT 1', [req.negocio.id]))?.['id'] ?? 0);
+    const real = usuario?.vista ? await usuarioReal(req) : usuario;   // quien es de verdad (aunque esté «viendo como» un gerente)
     return {
       ok: true,
       autenticado: usuario !== null,
+      // Selector de sucursal del encabezado: solo el administrador general (con más de una sucursal) puede cambiar la vista
+      vista: real && real.rol === 'admin' ? { puede_cambiar: lista.length > 1, actual: usuario?.vista?.sucursalId ?? 0, sucursales: lista.map((s) => ({ id: s.id, nombre: s.nombre, principal: s.id === principalId })) } : null,
       usuario: usuario ? { nombre: usuario.nombre, rol: usuario.rol, foto: ((await fila('SELECT foto FROM usuarios WHERE id = ? AND negocio_id = ?', [usuario.id, req.negocio.id]))?.['foto'] as string | null) ?? null } : null,
       negocio: { nombre: req.negocio.nombre, slug: req.negocio.slug },
       sucursal: suc || null,

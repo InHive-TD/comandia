@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { crearApp } from '../src/app.ts';
+import { sucursalDeVista } from '../src/auth.ts';
 
 let fallos = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? '  ✔' : '  ✘'} ${m}`); if (!c) fallos++; };
@@ -51,6 +52,11 @@ for (const u of ['/api/', '/api/inexistente']) {
 const api = await pedir('/api/inexistente');
 ok(api.headers['cache-control'] === 'no-store', 'la API nunca se guarda en caché');
 
+// «Ver como»: solo el administrador, y solo con una sucursal activa de la empresa
+ok(sucursalDeVista('admin', '2', [1, 2]) === 2, 'vista: el administrador puede ver como una sucursal activa');
+ok(sucursalDeVista('admin', '9', [1, 2]) === null, 'vista: una sucursal que no existe se ignora');
+ok(sucursalDeVista('admin', '', [1, 2]) === null && sucursalDeVista('admin', undefined, [1, 2]) === null, 'vista: sin sucursal = todas');
+ok(sucursalDeVista('gerente', '2', [1, 2]) === null && sucursalDeVista('caja', '1', [1, 2]) === null, 'vista: otros roles no pueden cambiar de vista');
 await app.close();
 console.log(fallos ? `\n${fallos} fallo(s)` : '\nTodo en orden.');
 process.exit(fallos ? 1 : 0);

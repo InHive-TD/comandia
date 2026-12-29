@@ -2793,3 +2793,22 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
   width: auto; min-height: 36px; height: 36px; padding: 0 28px 0 14px; font-size: .9rem; font-weight: 600; line-height: 1.2;
   border: 1px solid var(--color-borde); border-radius: 10px; background-color: #fff; cursor: pointer;
 }
+
+/* Selector de sucursal del encabezado («ver como») */
+.chip-sucursal.chip-sel { cursor: pointer; user-select: none; }
+.chip-sucursal.chip-sel:hover { border-color: #b9b1a4; }
+.chip-flecha { font-size: .75rem; margin-left: 2px; color: #7a7468; }
+.chip-sucursal.chip-vista { background: #FAEEDA; border-color: #BA7517; color: #633806; }
+.chip-sucursal.chip-vista::before { background: #BA7517; }
+.chip-sucursal.chip-vista .chip-flecha { color: #633806; }
+.vista-aviso { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; background: #FAEEDA; color: #633806; border: 1px solid #EF9F27; border-radius: 10px; padding: 6px 12px; font-size: .88rem; }
+.vista-aviso[hidden] { display: none; }
+.vista-aviso .btn { margin-left: auto; min-height: 30px; }
+.vista-menu { position: absolute; z-index: 20; min-width: 17rem; background: #fff; border: 1px solid #cfc8bb; border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+.vista-op { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: none; background: transparent; border-radius: 8px; padding: 8px 10px; font: inherit; cursor: pointer; }
+.vista-op:hover { background: #f4efe8; }
+.vista-op.on { background: #e6f2ee; }
+.vista-op-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.vista-op-t small { color: #7a7468; font-size: .78rem; }
+.vista-op-ok { color: #0f6e56; font-weight: 700; }
+.vista-sep { border-top: 1px solid #ece6dc; margin: 4px 0; }
