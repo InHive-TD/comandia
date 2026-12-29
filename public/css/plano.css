@@ -44,6 +44,8 @@
 .plano-medio { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 2px dashed var(--color-principal, #0a6b4e); color: var(--color-principal, #0a6b4e); font-weight: 900; font-size: 13px; line-height: 1; padding: 0; cursor: copy; z-index: 2; display: grid; place-items: center; opacity: .85; }
 .plano-forma-barra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border: 1px solid var(--color-borde); border-radius: 10px; background: #fff; margin: 8px 0; }
 .plano-forma-barra[hidden] { display: none; }
+.plano-forma-barra .pl-forma-fin { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+#pl-forma-ok { background: #0F6E56; border-color: #0F6E56; color: #fff; font-weight: 600; padding: 8px 16px; }
 
 .pl-med { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 600; }
 .pl-med input { width: 84px; min-height: 36px; padding: 4px 8px; }

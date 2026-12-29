@@ -5717,12 +5717,18 @@ function plPuntos(lienzo) {
   });
   $('pl-punto-quitar').disabled = plPunto === null || poli.length <= 3;
 }
+let plFormaAntes = null;   // forma de la zona (y si había cambios) al empezar a darle forma; «Cancelar» vuelve a eso
+$('pl-forma-cancelar').addEventListener('click', () => {
+  if (plFormaAntes && plFormaAntes.zona === plZona) { plPoli.set(plZona, plFormaAntes.poli); plMarcarSucio(plFormaAntes.sucio); }
+  plFormaAntes = null; plForma = false; plPunto = null; plPintar();
+});
 $('pl-forma-btn').addEventListener('click', () => {
   if (plZona === null) return;
+  plFormaAntes = { zona: plZona, poli: plPoli.get(plZona) ? JSON.parse(JSON.stringify(plPoli.get(plZona))) : null, sucio: plSucio };
   if (!plPoli.get(plZona)) { plPoli.set(plZona, PL_RECT()); plMarcarSucio(); }
   plForma = true; plPunto = null; plSel = null; plPintar();
 });
-$('pl-forma-ok').addEventListener('click', () => { plForma = false; plPunto = null; plPintar(); });
+$('pl-forma-ok').addEventListener('click', () => { plFormaAntes = null; plForma = false; plPunto = null; plPintar(); avisar('Forma aplicada. Pulsa «Guardar» para conservarla.'); });
 $('pl-forma-rect').addEventListener('click', () => { plPoli.set(plZona, null); plForma = false; plPunto = null; plMarcarSucio(); plPintar(); });
 $('pl-punto-quitar').addEventListener('click', () => {
   const poli = plPoli.get(plZona);

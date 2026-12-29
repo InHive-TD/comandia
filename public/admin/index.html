@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=bcba96f357">
-  <link rel="stylesheet" href="../css/plano.css?v=a4acde0053">
+  <link rel="stylesheet" href="../css/plano.css?v=d130d4889f">
   <link rel="stylesheet" href="../css/admin.css?v=bd07296583">
   <link rel="stylesheet" href="../css/tablero.css?v=fe145df87f">
   <link rel="stylesheet" href="../css/shell.css?v=1f5989a2fb">
@@ -525,10 +525,13 @@
               <button id="pl-zona-eliminar" class="btn chico peligro pl-derecha" type="button">🗑 Quitar zona</button>
             </div>
             <div id="pl-forma-barra" class="plano-forma-barra" hidden>
-              <span class="ayuda"><strong>Dando forma:</strong> arrastra los puntos verdes; toca un <b>＋</b> entre dos puntos para agregar otro.</span>
+              <span class="ayuda"><strong>Dando forma:</strong> arrastra los puntos verdes; toca un <b>＋</b> entre dos puntos para agregar otro. <span class="tip" tabindex="0" data-tip="«Aplicar forma» deja la forma en el plano; para que quede guardada pulsa «Guardar» arriba a la derecha. «Cancelar» descarta los cambios de forma que hiciste ahora.">i</span></span>
               <button id="pl-punto-quitar" class="btn chico" type="button" disabled>Quitar punto elegido</button>
               <button id="pl-forma-rect" class="btn chico" type="button">▭ Volver a rectángulo</button>
-              <button id="pl-forma-ok" class="btn chico principal" type="button">Listo</button>
+              <span class="pl-forma-fin">
+                <button id="pl-forma-cancelar" class="btn chico" type="button">Cancelar</button>
+                <button id="pl-forma-ok" class="btn principal" type="button">✓ Aplicar forma</button>
+              </span>
             </div>
             <div id="pl-sin" class="pl-bandeja"></div>
             <div id="pl-cols2" class="pl-cols2">
@@ -1659,7 +1662,7 @@
   <script src="../js/vendor/qrcode.js?v=e84be42f24"></script>
   <script src="../js/maestro.js?v=61df4d93b1"></script>
   <script src="../js/importador.js?v=2823508228"></script>
-  <script src="../js/admin.js?v=09c94a55fb"></script>
+  <script src="../js/admin.js?v=a13726a021"></script>
   <script src="../js/ticketsVista.js?v=8ae790ffe1"></script>
   <script src="../js/mermas.js?v=10a94f248c"></script>
   <script src="../js/inventario.js?v=79c663eee3"></script>
