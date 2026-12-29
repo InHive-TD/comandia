@@ -2786,3 +2786,10 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 #dlg-horarios .hr-grupo > .promo-item .promo-item-nombre { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; overflow-wrap: anywhere; }
 #dlg-horarios .hr-grupo > .promo-item .promo-item-sub { white-space: normal; flex: none; }
 @media (max-width: 760px) { #dlg-horarios #hr-lista.promo-maestro { grid-template-columns: minmax(0, 1fr); } }
+
+/* «Receta de [selector]»: el selector mide y se ve igual que el botón «Importar» (misma altura, borde, esquinas y letra) */
+.rc-suc { gap: .5rem; font-size: .9rem; font-weight: 600; }
+.rc-suc select, #rc-barra .rc-suc select, .ins-barra .rc-suc select {
+  width: auto; min-height: 36px; height: 36px; padding: 0 28px 0 14px; font-size: .9rem; font-weight: 600; line-height: 1.2;
+  border: 1px solid var(--color-borde); border-radius: 10px; background-color: #fff; cursor: pointer;
+}
