@@ -57,6 +57,15 @@ function rcCosto(lineas, nivel = 0) {
 const rcCosteable = (x) => x.lineas.length > 0;
 
 async function rcCargar() { rc.datos = await pedir(API + 'admin/recetas.php'); rcCfgPintar(); }
+/** Igual que rcCargar, pero si Recetas no está incluido en esta empresa (lo habilita la plataforma) no es un error: se esconde su sección y el resto de Ajustes sigue funcionando. Devuelve si hay recetas. */
+async function rcCargarSeguro() {
+  const sec = $('rc-activo-sec');
+  try { await rcCargar(); if (sec) sec.hidden = false; return true; }
+  catch (e) {
+    if (e && e.codigo === 'modulo_apagado') { rc.datos = null; rc.base = null; if (sec) sec.hidden = true; return false; }
+    throw e;
+  }
+}
 $('btn-recetas').addEventListener('click', () => $('btn-inv-recetas').click());   // atajo: misma pantalla que Inventario → Recetas
 $('btn-inv-recetas').addEventListener('click', async () => {
   $('rc-error').textContent = '';
@@ -157,7 +166,7 @@ async function maGuardar() {
   $('ma-error').textContent = ''; $('ia-error').textContent = '';
   const err = (m) => { $('ma-error').textContent = m; $('ia-error').textContent = m; };
   try {
-    if (!esGerente && rcCfgSnap() !== rc.base) {
+    if (!esGerente && rc.datos && rcCfgSnap() !== rc.base) {
       if (rc.datos.cfg.activo && !$('rc-activo').checked && !(await confirmar('¿Apagar Recetas? Se detiene el descuento automático de inventario, el frenar la venta sin existencias, las recetas obligatorias, el costo por platillo y el aviso de qué platillos usar primero. Tus recetas se conservan y Recetas desaparece del menú hasta que lo vuelvas a encender.'))) return false;
       await enviarJson(API + 'admin/recetas.php', { accion: 'config', activo: $('rc-activo').checked, cuando: $('rc-cuando').value, sin_stock: $('rc-sinstock').value, obligatorias: $('rc-oblig').checked, dias_aviso: Number($('rc-dias').value) || 3 });
     }
@@ -165,7 +174,7 @@ async function maGuardar() {
     if (modSucio(MA) && !(await modGuardar(MA, 'ma-error'))) return false;
     if (!(await iaCocinaGuardar())) return false;
     avisar('Ajustes guardados');
-    await rcCargar();
+    await rcCargarSeguro();
     await modulosRefrescar();
     return true;
   } catch (e) { err(e.message); return false; }
@@ -174,7 +183,7 @@ PAG['dlg-menu-ajustes'] = { sucio: maSucio, guardar: maGuardar };
 PAG['dlg-inv-ajustes'] = { sucio: maSucio, guardar: maGuardar };
 async function abrirAjustesMod(dlg, idBoton) {
   try {
-    if (!esGerente || dlg.id !== 'dlg-inv-ajustes') await rcCargar();
+    if (!esGerente || dlg.id !== 'dlg-inv-ajustes') await rcCargarSeguro();
   } catch (e) { avisar(e.message, true); return; }
   if (dlg.id === 'dlg-inv-ajustes') { await iaCocinaCargar(); if (esGerente) { $('rc-aviso-off').hidden = true; $('rc-vista-ajustes').hidden = true; } else $('rc-vista-ajustes').hidden = false; }
   if (typeof modulosCargar === 'function') { await modulosCargar(); modPintar(MA); }
