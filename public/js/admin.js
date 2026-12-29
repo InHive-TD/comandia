@@ -6791,10 +6791,10 @@ function hrTarjeta(h) {
     const refrescar = () => {
       titulo.textContent = `${nombre.value.trim() || 'Nuevo turno'} · ${su.nombre}`;
       inc.checked = e.inc; igual.checked = !e.custom;
-      igualTxt.textContent = `Igual que el turno (${ini.value || '--:--'} – ${fin.value || '--:--'})`;
+      igualTxt.textContent = `Heredar el horario del turno (${horaTexto(ini.value) || '--:--'} – ${horaTexto(fin.value) || '--:--'})`;
       si.value = e.ini; sf.value = e.fin; hrs.hidden = !e.custom;
       propM.checked = !e.menu; dq2.hidden = !e.menu;
-      propTxt.textContent = `Igual que el turno (${resumenTurno()}) `;
+      propTxt.textContent = `Heredar la misma lista de platillos del turno (${resumenTurno()}) `;
       bloqueH.hidden = bloqueP.hidden = pieS.hidden = !e.inc;
     };
     inc.addEventListener('change', () => { e.inc = inc.checked; refrescar(); pintaHijos(); cambio(); });
