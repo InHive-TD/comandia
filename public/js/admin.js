@@ -6692,8 +6692,8 @@ function hrTarjeta(h) {
   const tip = (txt) => { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = txt; return i; };
   const campo = (txt, nodo, ayuda) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (ayuda) t.append(tip(ayuda)); l.append(t, nodo); return l; };
   const nombre = document.createElement('input'); nombre.type = 'text'; nombre.maxLength = 40; nombre.value = h.nombre || ''; nombre.placeholder = 'Ej. Desayuno, Comida, Cena';
-  const ini = document.createElement('input'); ini.type = 'time'; ini.value = h.hora_ini || '';
-  const fin = document.createElement('input'); fin.type = 'time'; fin.value = h.hora_fin || '';
+  const ini = horaSel(h.hora_ini || '');
+  const fin = horaSel(h.hora_fin || '');
   const horas = el('div', 'cj-com-campos'); horas.append(campo('Desde', ini), campo('Hasta', fin, 'La hora final ya no cuenta: un turno de 07:00 a 12:00 termina a las 11:59. Si la hora final es menor que la de inicio, el turno cruza la medianoche.'));
   const diasSel = new Set((h.dias || []).length ? h.dias : PROMO_DIAS.map(([v]) => v));
   const dias = el('div', 'promo-dias'); const diaBtns = [];
@@ -6771,7 +6771,7 @@ function hrTarjeta(h) {
     const incSw = el('label', 'switch'); incSw.append(inc, el('span', 'slider'), el('span', '', `Este turno aplica en ${su.nombre}`));
     const igual = document.createElement('input'); igual.type = 'checkbox';
     const igualSw = el('label', 'switch'); const igualTxt = el('span', '', ''); igualSw.append(igual, el('span', 'slider'), igualTxt);
-    const si = document.createElement('input'); si.type = 'time'; const sf = document.createElement('input'); sf.type = 'time';
+    const si = horaSel(''), sf = horaSel('');
     const hrs = el('div', 'cj-com-campos'); hrs.append(campo('Desde', si), campo('Hasta', sf));
     const propM = document.createElement('input'); propM.type = 'checkbox';
     const propSw = el('label', 'switch'); const propTxt = el('span', '', `${su.nombre} usa su propia lista de platillos `); propTxt.append(tip('Apagado: se sirve lo mismo que en el turno. Encendido: esta sucursal tiene su propia lista (platillos, categorías y modificadores) y solo ahí sustituye a la del turno.'));

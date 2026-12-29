@@ -1446,3 +1446,79 @@ function propinaActual() {
   if (!Number.isFinite(v) || v <= 0) return 0;
   return p.tipo === 'pct' ? redondear(montoActual() * v / 100) : redondear(v);
 }
+
+/* ------------------------------------------------------------------ */
+/*  Selector de hora: botón que se abre con tres columnas (hora, min, a. m./p. m.) y «Otra hora…» para escribirla  */
+/* ------------------------------------------------------------------ */
+const horaTexto = (v) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); if (!m) return '';
+  const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+};
+/** Entiende «7», «7:30», «19:30», «7pm», «7:20 p. m.»… y devuelve «HH:MM» (o null si no se entiende). */
+function horaLeer(txt) {
+  const s = String(txt || '').trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, '');
+  const r = /^(\d{1,2})(?::?(\d{2}))?(am|pm|a|p)?m?$/.exec(s); if (!r) return null;
+  let h = Number(r[1]); const n = Number(r[2] || 0), ap = r[3];
+  if (n > 59 || h > 24) return null;
+  if (ap) { if (h > 12 || h === 0) return null; if (ap[0] === 'p' && h < 12) h += 12; if (ap[0] === 'a' && h === 12) h = 0; }
+  return `${String(h % 24).padStart(2, '0')}:${String(n).padStart(2, '0')}`;
+}
+let horaAbierta = null;   // el selector que está abierto (solo uno a la vez)
+/**
+ * Devuelve un botón que se comporta como un campo de hora: `.value` es «HH:MM» (24 h) o «», dispara «input» y «change» al cambiar
+ * y respeta `.disabled`. Se usa en lugar de <input type="time">.
+ */
+function horaSel(valor = '', { titulo = '' } = {}) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'hora-sel'; if (titulo) b.title = titulo;
+  let v = /^\d{2}:\d{2}$/.test(valor) ? valor : '';
+  const pinta = () => { b.textContent = horaTexto(v) || '--:--'; b.classList.toggle('vacio', !v); };
+  Object.defineProperty(b, 'value', { get: () => v, set: (x) => { v = /^\d{2}:\d{2}/.test(String(x || '')) ? String(x).slice(0, 5) : ''; pinta(); } });
+  const poner = (x) => { if (x === v) return; v = x; pinta(); b.dispatchEvent(new Event('input', { bubbles: true })); b.dispatchEvent(new Event('change', { bubbles: true })); };
+  pinta();
+  b.addEventListener('click', () => {
+    if (b.disabled) return;
+    if (horaAbierta) { const era = horaAbierta.dueno; horaAbierta.cerrar(); if (era === b) return; }
+    const pop = el('div', 'hora-pop');
+    const hh = v ? Number(v.slice(0, 2)) : 8, mm = v ? Number(v.slice(3, 5)) : 0;
+    let h12 = hh % 12 || 12, min = mm, pm = hh >= 12 ? 1 : 0;
+    const col = (cab) => { const c = el('div', 'hora-col'); const w = el('div', 'hora-colw'); w.append(el('div', 'hora-cab', cab), c); return [w, c]; };
+    const [wh, ch] = col('Hora'), [wm, cm] = col('Min'), [wp, cp] = col('');
+    for (let i = 1; i <= 12; i++) { const x = el('button', '', String(i)); x.type = 'button'; x.dataset.v = String(i); ch.append(x); }
+    for (let i = 0; i < 60; i += 5) { const x = el('button', '', String(i).padStart(2, '0')); x.type = 'button'; x.dataset.v = String(i); cm.append(x); }
+    for (const [i, t] of [[0, 'a. m.'], [1, 'p. m.']]) { const x = el('button', '', t); x.type = 'button'; x.dataset.v = String(i); cp.append(x); }
+    const cols = el('div', 'hora-cols'); cols.append(wh, wm, wp);
+    const pie = el('div', 'hora-pie'); const otra = el('button', 'btn chico', 'Otra hora…'); otra.type = 'button'; const listo = el('button', 'btn chico principal', 'Listo'); listo.type = 'button';
+    const limpiar = el('button', 'btn chico', 'Borrar'); limpiar.type = 'button'; limpiar.hidden = !v;
+    pie.append(otra, limpiar, el('span', 'hora-sp'), listo);
+    const libre = el('div', 'hora-libre'); libre.hidden = true;
+    const campo = document.createElement('input'); campo.type = 'text'; campo.placeholder = 'Ej. 7:20 pm o 19:20'; campo.setAttribute('aria-label', 'Escribe la hora');
+    const err = el('span', 'campo-msg', 'No entendí esa hora.'); err.hidden = true;
+    libre.append(campo, err);
+    pop.append(cols, libre, pie);
+    const aplicar = () => poner(`${String((h12 % 12) + (pm ? 12 : 0)).padStart(2, '0')}:${String(min).padStart(2, '0')}`);
+    const pintaSel = () => {
+      for (const [c, val] of [[ch, h12], [cm, min], [cp, pm]]) for (const x of c.children) x.classList.toggle('on', Number(x.dataset.v) === val);
+    };
+    pintaSel();
+    for (const [c, set] of [[ch, (n) => { h12 = n; }], [cm, (n) => { min = n; }], [cp, (n) => { pm = n; }]]) c.addEventListener('click', (e) => { const x = e.target.closest('button'); if (!x) return; set(Number(x.dataset.v)); pintaSel(); aplicar(); });
+    otra.addEventListener('click', () => { libre.hidden = !libre.hidden; if (!libre.hidden) { campo.value = horaTexto(v); campo.focus(); campo.select(); } });
+    const aceptaLibre = () => { const r = horaLeer(campo.value); if (!r) { err.hidden = false; return false; } err.hidden = true; poner(r); return true; };
+    campo.addEventListener('input', () => { err.hidden = true; });
+    campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (aceptaLibre()) cerrar(); } });
+    limpiar.addEventListener('click', () => { poner(''); cerrar(); });
+    listo.addEventListener('click', () => { if (!libre.hidden && campo.value.trim() && !aceptaLibre()) return; cerrar(); });
+    const dentro = b.closest('dialog') || document.body;
+    dentro.append(pop);
+    const r = b.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+    const abajo = r.bottom + 6; pop.style.top = (abajo + pop.offsetHeight > window.innerHeight ? Math.max(8, r.top - pop.offsetHeight - 6) : abajo) + 'px';
+    for (const c of [ch, cm]) { const on = c.querySelector('.on'); if (on) c.scrollTop = on.offsetTop - c.clientHeight / 2 + 16; }
+    b.classList.add('abierto');
+    const fuera = (e) => { if (!pop.contains(e.target) && e.target !== b) cerrar(); };
+    const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(); b.focus(); } };
+    function cerrar() { document.removeEventListener('mousedown', fuera, true); document.removeEventListener('keydown', tecla, true); pop.remove(); b.classList.remove('abierto'); if (horaAbierta && horaAbierta.dueno === b) horaAbierta = null; }
+    document.addEventListener('mousedown', fuera, true); document.addEventListener('keydown', tecla, true);
+    horaAbierta = { dueno: b, cerrar };
+  });
+  return b;
+}

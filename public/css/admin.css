@@ -2760,3 +2760,22 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .hr-vista[hidden] { display: none; }
 .hr-chip { border: 1px solid #ddd; border-radius: 999px; background: #fff; padding: 2px 10px; font-size: .8rem; cursor: pointer; }
 .hr-chip.on { background: var(--color-principal, #0f6e56); color: #fff; border-color: var(--color-principal, #0f6e56); }
+
+/* Selector de hora (horaSel): botón con aspecto de campo + ventana con hora, minutos y a. m./p. m. */
+.hora-sel { min-width: 7.6rem; height: 2.2rem; padding: 0 .6rem; border: 1px solid #d8d2c8; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; text-align: center; }
+.hora-sel:hover { border-color: #b9b1a4; }
+.hora-sel.abierto { border-color: var(--color-principal, #0f6e56); box-shadow: 0 0 0 2px rgba(15,110,86,.15); }
+.hora-sel.vacio { color: #8a8478; }
+.hora-sel:disabled { opacity: .6; cursor: default; }
+.hora-pop { position: fixed; z-index: 3000; width: 17rem; background: #fff; border: 1px solid #cfc8bb; border-radius: 12px; padding: .5rem; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+.hora-cols { display: flex; gap: .4rem; }
+.hora-colw { flex: 1; min-width: 0; }
+.hora-cab { font-size: .7rem; color: #8a8478; text-align: center; height: 1rem; margin-bottom: 2px; }
+.hora-col { max-height: 12rem; overflow-y: auto; background: #f4efe8; border-radius: 8px; padding: 3px; scroll-snap-type: y proximity; }
+.hora-col button { display: block; width: 100%; height: 2rem; border: none; background: transparent; border-radius: 6px; font: inherit; cursor: pointer; scroll-snap-align: center; }
+.hora-col button:hover:not(.on) { background: rgba(0,0,0,.06); }
+.hora-col button.on { background: #1f2a24; color: #fff; }
+.hora-pie { display: flex; gap: .4rem; align-items: center; margin-top: .5rem; }
+.hora-sp { flex: 1; }
+.hora-libre { margin-top: .5rem; display: flex; flex-direction: column; gap: 2px; }
+.hora-libre[hidden], .hora-pie [hidden] { display: none; }
