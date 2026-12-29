@@ -6214,9 +6214,7 @@ function promoTarjeta(p) {
   const cambio = () => { resumen(); acActualizar(); };
   // Editor de la derecha (d) y su entrada en la lista lateral (item)
   const d = el('div', 'promo-editor');
-  const item = el('div', 'hr-grupo');   // en la lista lateral: el turno y, debajo, sus sucursales cuando se configura una por una
-  const btn = el('button', 'promo-item'); btn.type = 'button'; const tt = el('span', 'promo-item-nombre'); const rs = el('span', 'promo-item-sub'); btn.append(tt, rs);
-  const hijos = el('div', 'hr-hijos'); item.append(btn, hijos);
+  const item = el('button', 'promo-item'); item.type = 'button'; const tt = el('span', 'promo-item-nombre'); const rs = el('span', 'promo-item-sub'); item.append(tt, rs);
   const cuerpo = el('div', 'promo-cuerpo');
   const tip = (txt) => { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = txt; return i; };
   const campo = (txt, nodo, ayuda) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (ayuda) t.append(tip(ayuda)); l.append(t, nodo); return l; };
@@ -6687,7 +6685,9 @@ function hrTarjeta(h) {
   const edita = hrDatos.puede_editar;
   const cambio = () => { resumen(); hrBarra(); acActualizar(); };
   const d = el('div', 'promo-editor');
-  const item = el('button', 'promo-item'); item.type = 'button'; const tt = el('span', 'promo-item-nombre'); const rs = el('span', 'promo-item-sub'); item.append(tt, rs);
+  const item = el('div', 'hr-grupo');   // en la lista lateral: el turno y, debajo, sus sucursales cuando se configura una por una
+  const btn = el('button', 'promo-item'); btn.type = 'button'; const tt = el('span', 'promo-item-nombre'); const rs = el('span', 'promo-item-sub'); btn.append(tt, rs);
+  const hijos = el('div', 'hr-hijos'); item.append(btn, hijos);
   const cuerpo = el('div', 'promo-cuerpo');
   const tip = (txt) => { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = txt; return i; };
   const campo = (txt, nodo, ayuda) => { const l = el('label', 'promo-campo'); const t = el('span', 'fa-et', txt); if (ayuda) t.append(tip(ayuda)); l.append(t, nodo); return l; };
