@@ -2779,3 +2779,10 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .hora-sp { flex: 1; }
 .hora-libre { margin-top: .5rem; display: flex; flex-direction: column; gap: 2px; }
 .hora-libre[hidden], .hora-pie [hidden] { display: none; }
+
+/* Horarios del menú: el turno ocupa dos líneas (nombre completo arriba; horario, días y «por sucursal» abajo) y la lista lateral es más ancha */
+#dlg-horarios #hr-lista.promo-maestro { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+#dlg-horarios .hr-grupo > .promo-item { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; padding: .4rem .6rem; }
+#dlg-horarios .hr-grupo > .promo-item .promo-item-nombre { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; overflow-wrap: anywhere; }
+#dlg-horarios .hr-grupo > .promo-item .promo-item-sub { white-space: normal; flex: none; }
+@media (max-width: 760px) { #dlg-horarios #hr-lista.promo-maestro { grid-template-columns: minmax(0, 1fr); } }
