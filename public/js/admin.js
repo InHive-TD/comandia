@@ -2018,21 +2018,20 @@ const planoDisponible = () => { const b = $('btn-plano'); return !!b && !b.hidde
 async function pintarMesas(caja, s) {
   const [r, pl2] = await Promise.all([
     pedir(API + 'admin/mesas.php?sucursal=' + s.id),
-    planoDisponible() ? pedir(API + 'admin/plano.php?sucursal=' + s.id).catch(() => null) : Promise.resolve(null),
+    planoDisponible() || (s.zonas || 0) > 0 ? pedir(API + 'admin/plano.php?sucursal=' + s.id).catch(() => null) : Promise.resolve(null),   // con zonas ya creadas el editor se ve siempre, para poder acomodarlas
   ]);
   if (!sucEdit || sucEdit.id !== s.id) return;
   plParkear();
   caja.replaceChildren();
-  // Hay zonas pero el módulo del plano está apagado: se explica en vez de cambiar de pantalla sin avisar
-  if (!pl2 && !planoDisponible() && (s.zonas || 0) > 0) {
-    const aviso = el('div', 'ayuda aviso-plano', `Esta sucursal tiene ${s.zonas} ${s.zonas === 1 ? 'zona' : 'zonas'}, pero el plano de mesas está apagado, por eso no se ve. Enciéndelo en Sucursales → Ajustes → «Plano de mesas» y pulsa Guardar. No se perdió nada.`);
-    aviso.style.cssText = 'padding:10px 12px;margin:0 0 10px;border:1px solid var(--border-warning, #d9a441);border-radius:10px;background:var(--bg-warning, #fff6e0)';
-    caja.append(aviso);
-  }
   // Con el plano disponible y al menos una zona, todo se edita en el editor de zonas y plano
   if (pl2 && (pl2.zonas || []).length) {
     plBorrador = false;
     plAplicar(pl2, plSucio && !!pl && pl.sucursal === s.id);
+    if (!planoDisponible() || !pl2.activo) {   // el editor se ve, pero al tomar pedidos solo se usa con el plano encendido
+      const aviso = el('div', 'ayuda aviso-plano', 'Estas zonas ya se pueden acomodar, pero al tomar pedidos todavía no se usan: el plano de mesas está apagado. Enciéndelo en Sucursales → Ajustes → «Plano de mesas» y pulsa Guardar.');
+      aviso.style.cssText = 'padding:10px 12px;margin:0 0 10px;border:1px solid var(--border-warning, #d9a441);border-radius:10px;background:var(--bg-warning, #fff6e0)';
+      caja.append(aviso);
+    }
     caja.append(plPanel); plPanel.hidden = false;
     return;
   }
