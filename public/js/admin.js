@@ -6773,9 +6773,10 @@ function hrTarjeta(h) {
     const igualSw = el('label', 'switch'); const igualTxt = el('span', '', ''); igualSw.append(igual, el('span', 'slider'), igualTxt);
     const si = horaSel(''), sf = horaSel('');
     const hrs = el('div', 'cj-com-campos'); hrs.append(campo('Desde', si), campo('Hasta', sf));
-    const propM = document.createElement('input'); propM.type = 'checkbox';
-    const propSw = el('label', 'switch'); const propTxt = el('span', '', `${su.nombre} usa su propia lista de platillos `); propTxt.append(tip('Apagado: se sirve lo mismo que en el turno. Encendido: esta sucursal tiene su propia lista (platillos, categorías y modificadores) y solo ahí sustituye a la del turno.'));
-    propSw.append(propM, el('span', 'slider'), propTxt);
+    const propM = document.createElement('input'); propM.type = 'checkbox';   // encendido = misma lista que el turno
+    const propSw = el('label', 'switch'); const propTxt = el('span', '', ''); const propTip = tip('Encendido: aquí se sirve lo mismo que en el turno. Apagado: esta sucursal tiene su propia lista (platillos, categorías y modificadores) y solo ahí sustituye a la del turno.');
+    propSw.append(propM, el('span', 'slider'), propTxt, propTip);
+    const resumenTurno = () => { const v = arbol.leer(), nc = v.categorias.length, np = v.productos.length; return [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'nada elegido'; };
     const base0 = e.menu || { productos: h.productos || [], categorias: h.categorias || [], modificadores: h.modificadores || {} };
     const a2 = cnArbol(hrDatos.categorias, hrDatos.productos, base0.categorias, base0.productos, base0.modificadores, () => { resumenA2(); cambio(); });
     e.arbol = a2;
@@ -6792,17 +6793,18 @@ function hrTarjeta(h) {
       inc.checked = e.inc; igual.checked = !e.custom;
       igualTxt.textContent = `Igual que el turno (${ini.value || '--:--'} – ${fin.value || '--:--'})`;
       si.value = e.ini; sf.value = e.fin; hrs.hidden = !e.custom;
-      propM.checked = !!e.menu; dq2.hidden = !e.menu;
+      propM.checked = !e.menu; dq2.hidden = !e.menu;
+      propTxt.textContent = `Igual que el turno (${resumenTurno()}) `;
       bloqueH.hidden = bloqueP.hidden = pieS.hidden = !e.inc;
     };
     inc.addEventListener('change', () => { e.inc = inc.checked; refrescar(); pintaHijos(); cambio(); });
     igual.addEventListener('change', () => { e.custom = !igual.checked; if (e.custom && !e.ini) { e.ini = ini.value; e.fin = fin.value; } refrescar(); pintaHijos(); cambio(); });
-    propM.addEventListener('change', () => { e.menu = propM.checked ? (e.menu || a2.leer()) : null; dq2.hidden = !propM.checked; pintaHijos(); cambio(); });
+    propM.addEventListener('change', () => { e.menu = propM.checked ? null : (e.menu || a2.leer()); dq2.hidden = propM.checked; pintaHijos(); cambio(); });
     si.addEventListener('input', () => { e.ini = si.value; pintaHijos(); cambio(); });
     sf.addEventListener('input', () => { e.fin = sf.value; pintaHijos(); cambio(); });
     copiar.addEventListener('click', () => copiarA(su));
     if (!edita) for (const x of P.querySelectorAll('input, button')) x.disabled = true;
-    return { el: P, refrescar, leerMenu: () => (propM.checked ? a2.leer() : null) };
+    return { el: P, refrescar, leerMenu: () => (propM.checked ? null : a2.leer()) };
   };
   const leerMenuSuc = (sid) => { const f = panelesS.get(sid); return f ? f.leerMenu() : null; };
   const bloqueDonde = variasS ? el('div', 'promo-blq') : null;
