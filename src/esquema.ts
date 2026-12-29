@@ -523,6 +523,12 @@ async function actualizarV2(): Promise<void> {
     hora_fin CHAR(5) NULL,
     PRIMARY KEY (horario_id, sucursal_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Horarios del menú: modificadores que limitan a un platillo ({platilloId: [modificadorId]}) y lista propia por sucursal (menu_propio = 1: sustituye a la del turno solo ahí)
+  await asegurarColumna('menu_horarios', 'modificadores', 'TEXT NULL');
+  await asegurarColumna('menu_horario_sucursales', 'menu_propio', 'TINYINT(1) NOT NULL DEFAULT 0');
+  await asegurarColumna('menu_horario_sucursales', 'productos', 'TEXT NULL');
+  await asegurarColumna('menu_horario_sucursales', 'categorias', 'TEXT NULL');
+  await asegurarColumna('menu_horario_sucursales', 'modificadores', 'TEXT NULL');
   await ejecutar(`CREATE TABLE IF NOT EXISTS orden_promos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     orden_id INT UNSIGNED NOT NULL,

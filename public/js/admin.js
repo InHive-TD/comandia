@@ -6705,9 +6705,9 @@ function hrTarjeta(h) {
   const leerDias = () => (diasSel.size === 7 ? [] : PROMO_DIAS.map(([v]) => v).filter((v) => diasSel.has(v)));
 
   // Qué se sirve: el mismo árbol de Conjuntos y Promociones (sin modificadores)
-  const arbol = cnArbol(hrDatos.categorias, hrDatos.productos, h.categorias || [], h.productos || [], {}, () => { resumenQ(); cambio(); });
+  const arbol = cnArbol(hrDatos.categorias, hrDatos.productos, h.categorias || [], h.productos || [], h.modificadores || {}, () => { resumenQ(); cambio(); });
   const dq = el('details', 'desplegable promo-entra'); const sq = el('summary'); const rq = el('span', 'desp-resumen ayuda');
-  const tq = el('span', 'desp-titulo', 'Categorías y platillos'); tq.append(tip('Lo que marques solo se sirve en este turno. Un platillo suelto manda sobre su categoría: si lo marcas en otro turno, vale solo en los turnos donde esté marcado.')); sq.append(tq, rq); dq.append(sq);
+  const tq = el('span', 'desp-titulo', 'Todo el menú'); tq.append(tip('Lo que marques solo se sirve en este turno. Un platillo suelto manda sobre su categoría: si lo marcas en otro turno, vale solo en los turnos donde esté marcado. Dentro de un platillo puedes limitar sus modificadores a esta hora (por ejemplo, sin «extra queso» en el desayuno).')); sq.append(tq, rq); dq.append(sq);
   const cq = el('div', 'desp-cuerpo'); cq.append(arbol.el); dq.append(cq);
   const resumenQ = () => { const v = arbol.leer(), nc = v.categorias.length, np = v.productos.length; rq.textContent = [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Ninguno'; };
   resumenQ();
@@ -6718,9 +6718,9 @@ function hrTarjeta(h) {
   const estS = new Map(sucs.map((su) => {
     const a = (h.sucursales || []).find((x) => x.sucursal_id === su.id);
     const propio = !!(a && a.hora_ini && a.hora_fin);
-    return [su.id, { inc: h.id ? !!a : true, custom: propio, ini: propio ? a.hora_ini : '', fin: propio ? a.hora_fin : '' }];
+    return [su.id, { inc: h.id ? !!a : true, custom: propio, ini: propio ? a.hora_ini : '', fin: propio ? a.hora_fin : '', menu: a && a.menu ? a.menu : null, arbol: null }];
   }));
-  let esGlobal = !variasS || !h.id || [...estS.values()].every((e) => e.inc && !e.custom);
+  let esGlobal = !variasS || !h.id || [...estS.values()].every((e) => e.inc && !e.custom && !e.menu);
   let sucSel = null;
   const gl = document.createElement('input'); gl.type = 'checkbox'; gl.checked = esGlobal;
   const glTxt = el('span', '', 'Aplicar a todas las sucursales ');
@@ -6734,7 +6734,7 @@ function hrTarjeta(h) {
     if (!e || !e.inc) return null;
     return e.custom && e.ini && e.fin ? { ini: e.ini, fin: e.fin } : base;
   };
-  const subSuc = (su) => { const e = estS.get(su.id); if (!e.inc) return 'no aplica'; return e.custom && e.ini && e.fin ? `${e.ini} – ${e.fin}` : 'igual'; };
+  const subSuc = (su) => { const e = estS.get(su.id); if (!e.inc) return 'no aplica'; const hs = e.custom && e.ini && e.fin ? `${e.ini} – ${e.fin}` : 'igual'; return e.menu ? `${hs} · menú propio` : hs; };
   const pintaHijos = () => {
     hijos.replaceChildren(); hijos.hidden = esGlobal || !variasS;
     if (hijos.hidden) return;
@@ -6749,12 +6749,12 @@ function hrTarjeta(h) {
     const grupos = sucs.filter((x) => x.id !== origen.id).map((x) => ({ id: String(x.id), nombre: x.nombre, propio: true, marcado: false, hijos: [] }));
     const d2 = document.createElement('dialog'); d2.className = 'dlg-confirmar';
     const arbol2 = arbolSel({ raiz: 'Todas las demás', grupos, abierto: false });
-    const aviso = el('p', 'ayuda', 'Se copia el horario de esta sucursal (o «igual que el turno») y si el turno aplica o no. Reemplaza lo que esas sucursales tenían en este turno; se guarda al pulsar «Guardar».');
+    const aviso = el('p', 'ayuda', 'Se copia el horario de esta sucursal (o «igual que el turno»), lo que se sirve y si el turno aplica o no. Reemplaza lo que esas sucursales tenían en este turno; se guarda al pulsar «Guardar».');
     const bt = el('div', 'confirmar-botones'); const cancelar = el('button', 'btn', 'Cancelar'); cancelar.type = 'button'; const ok = el('button', 'btn principal', 'Copiar'); ok.type = 'button';
     cancelar.addEventListener('click', () => d2.close());
     ok.addEventListener('click', () => {
       const o = estS.get(origen.id);
-      for (const g of grupos) if (g.marcado) Object.assign(estS.get(Number(g.id)), { inc: o.inc, custom: o.custom, ini: o.ini, fin: o.fin });
+      for (const g of grupos) if (g.marcado) Object.assign(estS.get(Number(g.id)), { inc: o.inc, custom: o.custom, ini: o.ini, fin: o.fin, menu: leerMenuSuc(origen.id) });
       for (const f of panelesS.values()) f.refrescar();
       pintaHijos(); cambio(); d2.close();
     });
@@ -6773,7 +6773,17 @@ function hrTarjeta(h) {
     const igualSw = el('label', 'switch'); const igualTxt = el('span', '', ''); igualSw.append(igual, el('span', 'slider'), igualTxt);
     const si = document.createElement('input'); si.type = 'time'; const sf = document.createElement('input'); sf.type = 'time';
     const hrs = el('div', 'cj-com-campos'); hrs.append(campo('Desde', si), campo('Hasta', sf));
-    const platillos = el('p', 'ayuda', 'Igual que el turno. '); platillos.append(tip('Por ahora los platillos de un turno son los mismos en todas las sucursales; lo que cambia por sucursal es si aplica y su horario.'));
+    const propM = document.createElement('input'); propM.type = 'checkbox';
+    const propSw = el('label', 'switch'); const propTxt = el('span', '', `${su.nombre} usa su propia lista de platillos `); propTxt.append(tip('Apagado: se sirve lo mismo que en el turno. Encendido: esta sucursal tiene su propia lista (platillos, categorías y modificadores) y solo ahí sustituye a la del turno.'));
+    propSw.append(propM, el('span', 'slider'), propTxt);
+    const base0 = e.menu || { productos: h.productos || [], categorias: h.categorias || [], modificadores: h.modificadores || {} };
+    const a2 = cnArbol(hrDatos.categorias, hrDatos.productos, base0.categorias, base0.productos, base0.modificadores, () => { resumenA2(); cambio(); });
+    e.arbol = a2;
+    const dq2 = el('details', 'desplegable promo-entra'); const sq2 = el('summary'); const rq2 = el('span', 'desp-resumen ayuda');
+    sq2.append(el('span', 'desp-titulo', 'Todo el menú'), rq2); dq2.append(sq2); const cq2 = el('div', 'desp-cuerpo'); cq2.append(a2.el); dq2.append(cq2);
+    const resumenA2 = () => { const v = a2.leer(), nc = v.categorias.length, np = v.productos.length; rq2.textContent = [nc ? `${nc} categoría${nc === 1 ? '' : 's'}` : '', np ? `${np} platillo${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Ninguno'; };
+    resumenA2();
+    const platillos = el('div', 'hr-menu-suc'); platillos.append(propSw, dq2);
     const copiar = el('button', 'btn chico', 'Copiar a otras sucursales…'); copiar.type = 'button';
     const bloqueH = blq('Horario', igualSw, hrs), bloqueP = blq('Qué se sirve', platillos), pieS = el('div', 'promo-pie'); pieS.append(copiar);
     P.append(titulo, blq('Dónde', incSw), bloqueH, bloqueP, pieS);
@@ -6782,16 +6792,19 @@ function hrTarjeta(h) {
       inc.checked = e.inc; igual.checked = !e.custom;
       igualTxt.textContent = `Igual que el turno (${ini.value || '--:--'} – ${fin.value || '--:--'})`;
       si.value = e.ini; sf.value = e.fin; hrs.hidden = !e.custom;
+      propM.checked = !!e.menu; dq2.hidden = !e.menu;
       bloqueH.hidden = bloqueP.hidden = pieS.hidden = !e.inc;
     };
     inc.addEventListener('change', () => { e.inc = inc.checked; refrescar(); pintaHijos(); cambio(); });
     igual.addEventListener('change', () => { e.custom = !igual.checked; if (e.custom && !e.ini) { e.ini = ini.value; e.fin = fin.value; } refrescar(); pintaHijos(); cambio(); });
+    propM.addEventListener('change', () => { e.menu = propM.checked ? (e.menu || a2.leer()) : null; dq2.hidden = !propM.checked; pintaHijos(); cambio(); });
     si.addEventListener('input', () => { e.ini = si.value; pintaHijos(); cambio(); });
     sf.addEventListener('input', () => { e.fin = sf.value; pintaHijos(); cambio(); });
     copiar.addEventListener('click', () => copiarA(su));
     if (!edita) for (const x of P.querySelectorAll('input, button')) x.disabled = true;
-    return { el: P, refrescar };
+    return { el: P, refrescar, leerMenu: () => (propM.checked ? a2.leer() : null) };
   };
+  const leerMenuSuc = (sid) => { const f = panelesS.get(sid); return f ? f.leerMenu() : null; };
   const bloqueDonde = variasS ? el('div', 'promo-blq') : null;
   if (bloqueDonde) bloqueDonde.append(el('p', 'promo-sec', 'Dónde'), glSw);
   gl.addEventListener('change', () => { esGlobal = gl.checked; if (esGlobal) sucSel = null; pintaHijos(); hrSelec(t); cambio(); });
@@ -6821,10 +6834,10 @@ function hrTarjeta(h) {
       for (const [id, f] of panelesS) f.el.hidden = !(on && sid === id);
       pintaHijos();
     },
-    leer: () => { const v = arbol.leer(); return { id: t.id, nombre: nombre.value.trim(), hora_ini: ini.value, hora_fin: fin.value, dias: leerDias(), productos: v.productos, categorias: v.categorias,
+    leer: () => { const v = arbol.leer(); return { id: t.id, nombre: nombre.value.trim(), hora_ini: ini.value, hora_fin: fin.value, dias: leerDias(), productos: v.productos, categorias: v.categorias, modificadores: v.modificadores,
       sucursales: (variasS && esGlobal)
-        ? sucs.map((su) => ({ sucursal_id: su.id, hora_ini: null, hora_fin: null }))
-        : sucs.filter((su) => !variasS || estS.get(su.id).inc).map((su) => { const e = estS.get(su.id), c = e.custom && e.ini && e.fin; return { sucursal_id: su.id, hora_ini: c ? e.ini : null, hora_fin: c ? e.fin : null }; }), activo: activo.checked }; },
+        ? sucs.map((su) => ({ sucursal_id: su.id, hora_ini: null, hora_fin: null, menu: null }))
+        : sucs.filter((su) => !variasS || estS.get(su.id).inc).map((su) => { const e = estS.get(su.id), c = e.custom && e.ini && e.fin; return { sucursal_id: su.id, hora_ini: c ? e.ini : null, hora_fin: c ? e.fin : null, menu: leerMenuSuc(su.id) }; }), activo: activo.checked }; },
   };
   borrar.addEventListener('click', async () => {
     if (!(await confirmar(`¿Eliminar el turno «${nombre.value.trim() || 'sin nombre'}»? Sus platillos dejan de tener este horario.`, { si: 'Eliminar', peligro: true }))) return;

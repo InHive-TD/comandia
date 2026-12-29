@@ -17,7 +17,7 @@ import { comisionPredeterminada } from '../cajaTurnos.js';
 import { configClienteDe } from '../clienteConfig.js';
 import { contexto } from '../ordenes.js';
 import { combosVigentes, precioEnSucursal } from '../combos.js';
-import { productosFueraDeHorario } from '../horarios.js';
+import { productosFueraDeHorario, modificadoresDeHorario } from '../horarios.js';
 import { interfazCliente, interfazPedidos } from './cocinaExtra.js';
 import { cajaEnPedidosEn, codigoRapidoEn, pedirPorMesaEn } from './admin/prioridades.js';
 
@@ -40,6 +40,7 @@ export async function rutasMenu(app: FastifyInstance): Promise<void> {
     // Horarios del menú: lo que no se sirve a esta hora no aparece
     const fueraHorario = await productosFueraDeHorario(contexto(req), suc);
     const prods = fueraHorario.size ? prodsTodos.filter((f) => !fueraHorario.has(Number(f['id']))) : prodsTodos;
+    const modsHorario = await modificadoresDeHorario(contexto(req), suc);   // platillo → modificadores permitidos a esta hora
 
     // Extras activos de cada producto: producto_id → [{id, nombre, precio, codigo, grupo}]
     const extras = new Map<number, unknown[]>();
@@ -62,6 +63,8 @@ export async function rutasMenu(app: FastifyInstance): Promise<void> {
     }
     for (const x of filasExtras) {
       const k = Number(x['producto_id']);
+      const lim = modsHorario.get(k);
+      if (lim && !lim.has(Number(x['id'])) && !Number(x['defecto'])) continue;   // Horarios del menú: a esta hora el platillo no ofrece este modificador
       extras.set(k, [...(extras.get(k) ?? []), { id: Number(x['id']), nombre: x['nombre'], precio: Number(x['precio']), codigo: x['codigo'], grupo: x['grupo'], grupo_codigo: x['grupo_codigo'] ?? null, defecto: Boolean(Number(x['defecto'])) }]);
     }
     // ... o el de su categoría de platillos

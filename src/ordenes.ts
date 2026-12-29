@@ -17,7 +17,7 @@ import { mesasBloqueadas } from './reservas.js';
 import type { FastifyRequest } from 'fastify';
 import { aplicarPromos, cotizarPromos, promosEncendidas } from './promos.js';
 import { combosVigentes, precioEnSucursal } from './combos.js';
-import { productosFueraDeHorario } from './horarios.js';
+import { productosFueraDeHorario, modificadoresDeHorario } from './horarios.js';
 import { type Fila, type Tx, ejecutar, filas, transaccion } from './db.js';
 import { ErrorHttp, fallo } from './errores.js';
 import { CARTA_AGOTADO, CARTA_PRECIO, cartaUnir, cartaVisible, extraVisible } from './carta.js';
@@ -440,6 +440,8 @@ async function leerExtrasDe(c: Cx, p: Fila, productoId: number, listaExtras: unk
       [extraId, productoId],
     );
     if (!x) throw fallo(`Ese extra no está disponible para “${p['nombre']}”.`);
+    const limHorario = c.sid > 0 ? (await modificadoresDeHorario(c, c.sid)).get(productoId) : undefined;   // Horarios del menú: a esta hora el platillo se ofrece solo con ciertos modificadores
+    if (limHorario && !limHorario.has(extraId) && !(await esDefecto(c, productoId, extraId))) throw fallo(`«${x['nombre']}» no se ofrece con “${p['nombre']}” a esta hora.`);
     if (!n(x['activo'])) throw fallo(`El extra “${x['nombre']}” ya no está activo.`);
     // Lectura completa: "Sin" + "cebolla" = "Sin cebolla" (siempre se lee junto a su sección); la cocina ve la combinación de códigos ("S CEB").
     const leeJunto = !!x['grupo'] && !String(x['nombre']).toLowerCase().startsWith(String(x['grupo']).toLowerCase() + ' ');   // siempre junto a su sección (salvo que el nombre ya la incluya)
