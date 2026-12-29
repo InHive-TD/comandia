@@ -2015,10 +2015,28 @@ async function sfPersonalEdicion() {
 /* ---- Pestaña «Mesas y zonas» ---- */
 const planoDisponible = () => { const b = $('btn-plano'); return !!b && !b.hidden && !b.classList.contains('mod-off') && !b.closest('[hidden]'); };
 
+/** Con el módulo del plano apagado solo se ve la lista de mesas, con un aviso y un atajo a donde se enciende. */
 async function pintarMesas(caja, s) {
+  await pintarMesasBase(caja, s);
+  if (!sucEdit || sucEdit.id !== s.id || planoDisponible()) return;
+  const aviso = el('div', 'aviso-plano');
+  aviso.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;border:1px solid var(--border-strong, #ccc);border-radius:10px;padding:9px 12px;margin:0 0 10px;font-size:13px;color:var(--text-secondary, #555);background:var(--surface-1, #fafafa)';
+  aviso.append(el('span', '', 'ⓘ'));
+  const texto = el('span', '', 'Para acomodar tus mesas por zonas en un plano, enciende «Plano de mesas» en ');
+  if (esGerente) texto.append('Centro de ajustes → Sucursales y mesas (pídeselo al administrador).');
+  else {
+    const a = el('a', '', 'Centro de ajustes → Sucursales y mesas'); a.href = '#'; a.style.cssText = 'color:#0F6E56;font-weight:600;text-decoration:underline;cursor:pointer';
+    a.addEventListener('click', (ev) => { ev.preventDefault(); $('btn-suc-ajustes').click(); });
+    texto.append(a, '.');
+  }
+  aviso.append(texto);
+  caja.prepend(aviso);
+}
+
+async function pintarMesasBase(caja, s) {
   const [r, pl2] = await Promise.all([
     pedir(API + 'admin/mesas.php?sucursal=' + s.id),
-    planoDisponible() || (s.zonas || 0) > 0 ? pedir(API + 'admin/plano.php?sucursal=' + s.id).catch(() => null) : Promise.resolve(null),   // con zonas ya creadas el editor se ve siempre, para poder acomodarlas
+    planoDisponible() ? pedir(API + 'admin/plano.php?sucursal=' + s.id).catch(() => null) : Promise.resolve(null),
   ]);
   if (!sucEdit || sucEdit.id !== s.id) return;
   plParkear();
@@ -2027,11 +2045,6 @@ async function pintarMesas(caja, s) {
   if (pl2 && (pl2.zonas || []).length) {
     plBorrador = false;
     plAplicar(pl2, plSucio && !!pl && pl.sucursal === s.id);
-    if (!planoDisponible() || !pl2.activo) {   // el editor se ve, pero al tomar pedidos solo se usa con el plano encendido
-      const aviso = el('div', 'ayuda aviso-plano', 'Estas zonas ya se pueden acomodar, pero al tomar pedidos todavía no se usan: el plano de mesas está apagado. Enciéndelo en Sucursales → Ajustes → «Plano de mesas» y pulsa Guardar.');
-      aviso.style.cssText = 'padding:10px 12px;margin:0 0 10px;border:1px solid var(--border-warning, #d9a441);border-radius:10px;background:var(--bg-warning, #fff6e0)';
-      caja.append(aviso);
-    }
     caja.append(plPanel); plPanel.hidden = false;
     return;
   }
