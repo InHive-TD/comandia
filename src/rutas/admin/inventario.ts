@@ -10,7 +10,7 @@
  *   POST { accion: 'insumo_toggle', id, sucursal_id?, habilitado }                    (habilitar/deshabilitar en una sucursal)
  *   POST { accion: 'proveedor_crear' | 'proveedor_editar' | 'proveedor_archivar', ... }   (solo el dueño)
  *   POST { accion: 'compra', sucursal_id, proveedor_id?, referencia?, nota?, recibir, items: [{ insumo_id, cantidad, costo }] }
- *   POST { accion: 'compra_recibir' | 'compra_cancelar', id }
+ *   POST { accion: 'compra_enviar', id, canal } · { accion: 'compra_confirmar', id, llegada_estimada? } · { accion: 'compra_recibir' | 'compra_cancelar', id }
  *   POST { accion: 'merma', sucursal_id, insumo_id, cantidad, motivo, nota? }
  *   POST { accion: 'conteo', sucursal_id, conteos: [{ insumo_id, contado }] }
  *   POST { accion: 'traspaso', desde, hacia, insumo_id, cantidad }                   (solo el dueño)
@@ -55,6 +55,12 @@ function fueraDeTemporada(ini: number | null, fin: number | null): boolean {
   if (ini === null || fin === null) return false;
   const m = new Date().getMonth() + 1;
   return ini <= fin ? m < ini || m > fin : m < ini && m > fin;
+}
+
+/** Canal por el que se mandó un pedido a un proveedor (null = todavía no se manda). */
+function canalPedido(v: unknown): string | null {
+  const t = String(v ?? '').trim().toLowerCase();
+  return ['whatsapp', 'pdf', 'correo', 'otro'].includes(t) ? t : null;
 }
 
 /** Costo del insumo tras recibir una compra: último precio, o promedio ponderado con lo que ya hay (todas las sucursales). Se llama ANTES de mover las existencias. */
@@ -298,13 +304,16 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
         );
         const proveedores = await filas('SELECT id, nombre, contacto, telefono, correo, dias_entrega, minimo_compra, notas FROM inv_proveedores WHERE negocio_id = ? AND activo = 1 ORDER BY nombre', [nid]);
         const compras = await filas(
-          `SELECT c.id, c.estado, c.referencia, c.nota, c.total, c.creado_en, c.recibida_en, c.proveedor_id, c.flete, c.descuento, c.iva_pct, p.nombre AS proveedor
+          `SELECT c.id, c.estado, c.referencia, c.nota, c.total, c.creado_en, c.recibida_en, c.proveedor_id, c.flete, c.descuento, c.iva_pct, c.canal, c.enviada_en, c.confirmada_en, c.llegada_estimada, p.nombre AS proveedor
              FROM inv_compras c LEFT JOIN inv_proveedores p ON p.id = c.proveedor_id
-            WHERE c.negocio_id = ? AND c.sucursal_id = ? ORDER BY c.id DESC LIMIT 60`,
+            WHERE c.negocio_id = ? AND c.sucursal_id = ? ORDER BY c.id DESC LIMIT 400`,
           [nid, sid],
         );
         const itemsCompra = compras.length
           ? await filas(`SELECT compra_id, insumo_id, cantidad, costo, costo_real, caduca FROM inv_compra_items WHERE compra_id IN (${compras.map(() => '?').join(',')}) ORDER BY id`, compras.map((c) => Number(c['id'])))
+          : [];
+        const eventosCompra = compras.length
+          ? await filas(`SELECT compra_id, tipo, detalle, creado_en FROM inv_compra_eventos WHERE compra_id IN (${compras.map(() => '?').join(',')}) ORDER BY id`, compras.map((c) => Number(c['id'])))
           : [];
         // Lo que cada proveedor te ha vendido: último precio, cambio frente al anterior y cuánto se le compró en 30 días
         const histPrecios = await filas(
@@ -366,7 +375,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           insumos: lista,
           catalogo: todos.filter((i) => i.sucursal_id === null || sids.includes(i.sucursal_id) || yo.alcance === null),
           proveedores: proveedores.map((p) => ({ id: Number(p['id']), nombre: p['nombre'], contacto: p['contacto'], telefono: p['telefono'], correo: p['correo'], dias_entrega: Number(p['dias_entrega']), minimo_compra: Number(p['minimo_compra']), notas: p['notas'] })),
-          compras: compras.map((c) => ({ id: Number(c['id']), estado: c['estado'], referencia: c['referencia'], nota: c['nota'], total: Number(c['total']), fecha: c['creado_en'], recibida: c['recibida_en'], proveedor: c['proveedor'] ?? null, proveedor_id: c['proveedor_id'] === null ? null : Number(c['proveedor_id']), flete: Number(c['flete'] ?? 0), descuento: Number(c['descuento'] ?? 0), iva_pct: Number(c['iva_pct'] ?? 0), items: itemsCompra.filter((x) => Number(x['compra_id']) === Number(c['id'])).map((x) => ({ insumo_id: Number(x['insumo_id']), cantidad: Number(x['cantidad']), costo: Number(x['costo']), costo_real: x['costo_real'] === null ? null : Number(x['costo_real']), caduca: x['caduca'] === null ? null : String(x['caduca']).slice(0, 10) })) })),
+          compras: compras.map((c) => ({ id: Number(c['id']), estado: c['estado'], referencia: c['referencia'], nota: c['nota'], total: Number(c['total']), fecha: c['creado_en'], recibida: c['recibida_en'], proveedor: c['proveedor'] ?? null, proveedor_id: c['proveedor_id'] === null ? null : Number(c['proveedor_id']), flete: Number(c['flete'] ?? 0), descuento: Number(c['descuento'] ?? 0), iva_pct: Number(c['iva_pct'] ?? 0), canal: c['canal'] ?? null, enviada: c['enviada_en'] ?? null, confirmada: c['confirmada_en'] ?? null, llegada_estimada: c['llegada_estimada'] === null || c['llegada_estimada'] === undefined ? null : String(c['llegada_estimada']).slice(0, 10), eventos: eventosCompra.filter((e) => Number(e['compra_id']) === Number(c['id'])).map((e) => ({ tipo: e['tipo'], detalle: e['detalle'] ?? null, fecha: e['creado_en'] })), items: itemsCompra.filter((x) => Number(x['compra_id']) === Number(c['id'])).map((x) => ({ insumo_id: Number(x['insumo_id']), cantidad: Number(x['cantidad']), costo: Number(x['costo']), costo_real: x['costo_real'] === null ? null : Number(x['costo_real']), caduca: x['caduca'] === null ? null : String(x['caduca']).slice(0, 10) })) })),
           avisos: (await filas(`SELECT a.insumo_id, a.sucursal_id, a.nivel, a.creado_en, a.motivo, u.nombre AS por FROM inv_avisos a LEFT JOIN usuarios u ON u.id = a.usuario_id WHERE a.negocio_id = ? AND a.estado = 'abierto'${yo.alcance !== null ? ' AND a.sucursal_id = ?' : ''} ORDER BY a.creado_en DESC`, yo.alcance !== null ? [nid, yo.alcance] : [nid])).map((a) => ({ insumo_id: Number(a['insumo_id']), sucursal_id: Number(a['sucursal_id']), nivel: String(a['nivel']), fecha: a['creado_en'], por: a['por'] ?? null, motivo: a['motivo'] ?? null })),
           proveedor_precios: [...precios.values()].map((e) => ({ ...e, fecha: e.fecha })),
           proveedor_gasto: [...gasto.entries()].map(([id, g]) => ({ proveedor_id: id, compras: g.compras.size, gastado_30d: redondo(g.gastado, 2) })),
@@ -667,8 +676,11 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           }
           const total = redondo(subtotal + ajusteTotal, 2);
           const recibir = d['recibir'] !== false && d['recibir'] !== 0 && d['recibir'] !== '0';
+          const canal = !recibir ? canalPedido(d['canal']) : null;   // si ya se manda al crearlo, nace «Enviado»
           const id = await transaccion(async (tx) => {
-            const c = await tx.ejecutar('INSERT INTO inv_compras (negocio_id, sucursal_id, proveedor_id, estado, referencia, nota, total, usuario_id, recibida_en, flete, descuento, iva_pct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, sid, prov, recibir ? 'recibida' : 'pedida', texto(d['referencia'], 'La referencia', 60), texto(d['nota'], 'La nota', 255), total, yo.id, recibir ? new Date() : null, flete, descuento, ivaPct]);
+            const c = await tx.ejecutar('INSERT INTO inv_compras (negocio_id, sucursal_id, proveedor_id, estado, referencia, nota, total, usuario_id, recibida_en, flete, descuento, iva_pct, canal, enviada_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, sid, prov, recibir ? 'recibida' : canal ? 'enviada' : 'pedida', texto(d['referencia'], 'La referencia', 60), texto(d['nota'], 'La nota', 255), total, yo.id, recibir ? new Date() : null, flete, descuento, ivaPct, canal, canal ? new Date() : null]);
+            await tx.ejecutar('INSERT INTO inv_compra_eventos (compra_id, tipo, detalle, usuario_id) VALUES (?, ?, ?, ?)', [c.insertId, recibir ? 'recibida' : 'creada', null, yo.id]);
+            if (canal) await tx.ejecutar('INSERT INTO inv_compra_eventos (compra_id, tipo, detalle, usuario_id) VALUES (?, ?, ?, ?)', [c.insertId, 'enviada', canal, yo.id]);
             for (const l of lineas) {
               await tx.ejecutar('INSERT INTO inv_compra_items (compra_id, insumo_id, cantidad, costo, caduca, presentacion_id, costo_real) VALUES (?, ?, ?, ?, ?, ?, ?)', [c.insertId, l.insumo, l.cantidad, l.costo, l.caduca, l.pres, l.real]);
               if (recibir) {
@@ -685,13 +697,31 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           return { ok: true, id };
         }
         case 'compra_recibir':
-        case 'compra_cancelar': {
+        case 'compra_cancelar':
+        case 'compra_enviar':
+        case 'compra_confirmar': {
           const id = entero(d['id']);
           const c = await fila('SELECT id, sucursal_id, estado FROM inv_compras WHERE id = ? AND negocio_id = ?', [id, nid]);
           if (!c || (yo.alcance !== null && Number(c['sucursal_id']) !== yo.alcance)) throw new ErrorHttp(404, 'validacion', 'Esa compra no existe.');
-          if (String(c['estado']) !== 'pedida') throw new ErrorHttp(409, 'validacion', 'Esa compra ya no está pendiente.');
+          if (!['pedida', 'enviada', 'confirmada'].includes(String(c['estado']))) throw new ErrorHttp(409, 'validacion', 'Ese pedido ya no está abierto.');
+          const evento = (tx: { ejecutar: typeof ejecutar }, tipo: string, detalle: string | null) => tx.ejecutar('INSERT INTO inv_compra_eventos (compra_id, tipo, detalle, usuario_id) VALUES (?, ?, ?, ?)', [id, tipo, detalle, yo.id]);
           if (accion === 'compra_cancelar') {
             await ejecutar("UPDATE inv_compras SET estado = 'cancelada' WHERE id = ?", [id]);
+            await evento({ ejecutar }, 'cancelada', null);
+            return { ok: true };
+          }
+          if (accion === 'compra_enviar') {
+            // Se puede reenviar (otro canal) mientras no llegue; un pedido confirmado no vuelve a «Enviado».
+            if (String(c['estado']) === 'confirmada') throw new ErrorHttp(409, 'validacion', 'Ese pedido ya está confirmado.');
+            const canal = canalPedido(d['canal']) ?? 'otro';
+            await ejecutar("UPDATE inv_compras SET estado = 'enviada', canal = ?, enviada_en = NOW() WHERE id = ?", [canal, id]);
+            await evento({ ejecutar }, 'enviada', canal);
+            return { ok: true };
+          }
+          if (accion === 'compra_confirmar') {
+            const llegada = fechaOpcional(d['llegada_estimada'], 'La fecha de llegada');
+            await ejecutar("UPDATE inv_compras SET estado = 'confirmada', confirmada_en = NOW(), llegada_estimada = ? WHERE id = ?", [llegada, id]);
+            await evento({ ejecutar }, 'confirmada', llegada);
             return { ok: true };
           }
           await transaccion(async (tx) => {
@@ -703,6 +733,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
               if (nuevo > 0) await tx.ejecutar('UPDATE inv_insumos SET costo = ? WHERE id = ? AND negocio_id = ?', [nuevo, Number(l['insumo_id']), nid]);
             }
             await tx.ejecutar("UPDATE inv_compras SET estado = 'recibida', recibida_en = NOW() WHERE id = ?", [id]);
+            await evento(tx, 'recibida', null);
             await tx.ejecutar(`UPDATE inv_avisos SET estado = 'atendido', cerrado_en = NOW() WHERE negocio_id = ? AND sucursal_id = ? AND estado = 'abierto' AND insumo_id IN (SELECT insumo_id FROM inv_compra_items WHERE compra_id = ?)`, [nid, Number(c['sucursal_id']), id]);
           });
           return { ok: true };

@@ -62,15 +62,16 @@ function listaMaestra(o) {
   const fila = el('div', 'ins-fila-busca'); fila.append(busca);
   if (o.nuevo) { const b = boton(o.nuevo.texto, () => o.nuevo.fn(null), 'principal chico'); if (o.nuevo.tit) b.title = o.nuevo.tit; fila.append(b); }
   let bFil = null;
-  const fx = o.filtroExtra || null;   // segundo filtro (una opción de varias): { titulo, opciones: [[valor, texto]], valor(), poner(v), def }
-  if (filtros || fx) {
+  const fxs = [].concat(o.filtroExtra || []).filter(Boolean);   // filtros extra (uno o varios) (una opción de varias): { titulo, opciones: [[valor, texto]], valor(), poner(v), def }
+  if (filtros || fxs.length) {
     bFil = boton('', () => {}, 'chico ins-fbtn'); bFil.innerHTML = MAESTRO_EMBUDO; bFil.title = 'Filtrar'; bFil.setAttribute('aria-label', 'Filtrar');
     fila.append(menuFlotante(bFil, () => {
       const todos = o.grupos().flatMap((g) => g.items);
       const base = (filtros || []).map(([k, t]) => ({ texto: t, marcado: S.f === k, extra: todos.filter((i) => o.pasa(i, k)).length, fn: () => { S.f = k; pintar(); } }));
-      if (!fx) return base;
-      const sucs = [{ cabecera: fx.titulo }, ...fx.opciones.map(([v, t]) => ({ texto: t, sangria: true, marcado: fx.valor() === v, fn: () => fx.poner(v) }))];
-      return filtros ? [...sucs, 'sep', { cabecera: 'Estado' }, ...base.map((b) => ({ ...b, sangria: true }))] : sucs;
+      if (!fxs.length) return base;
+      const secciones = fxs.map((fx) => [{ cabecera: fx.titulo }, ...fx.opciones.map(([v, t]) => ({ texto: t, sangria: true, marcado: fx.valor() === v, fn: () => fx.poner(v) }))]);
+      if (filtros) secciones.push([{ cabecera: 'Estado' }, ...base.map((b) => ({ ...b, sangria: true }))]);
+      return secciones.flatMap((sec, n) => (n ? ['sep', ...sec] : sec));
     }));
   }
   const sub = el('div', 'ins-sub'); const etq = el('span'); const relleno = el('span', 'ins-sp');
@@ -88,19 +89,20 @@ function listaMaestra(o) {
     const agrupado = grupos.some((g) => g.k !== null);
     const q = sinAcentos(S.q.trim());
     const filtrando = q !== '' || S.f !== 'todos';
-    if (bFil) bFil.classList.toggle('act', S.f !== 'todos' || (!!fx && fx.valor() !== fx.def));
+    if (bFil) bFil.classList.toggle('act', S.f !== 'todos' || fxs.some((fx) => fx.valor() !== fx.def));
     etq.replaceChildren();
     if (filtros && S.f !== 'todos') {
       const t = el('button', 'ins-etq'); t.type = 'button'; t.title = 'Quitar el filtro';
       t.append(filtros.find((x) => x[0] === S.f)[1] + ' ×'); t.addEventListener('click', () => { S.f = 'todos'; pintar(); });
       etq.append(t);
     }
-    if (fx && (fx.siempre || fx.valor() !== fx.def)) {
-      const t = el('button', 'ins-etq'); t.type = 'button'; t.title = fx.siempre ? 'Cambia la sucursal desde el filtro' : 'Quitar el filtro';
+    for (const fx of fxs) {
+      if (!(fx.siempre || fx.valor() !== fx.def)) continue;
+      const t = el('button', 'ins-etq'); t.type = 'button'; t.title = fx.siempre ? 'Cámbialo desde el icono de filtros' : 'Quitar el filtro';
       t.append(fx.etiqueta + ': ' + (fx.opciones.find((x) => x[0] === fx.valor()) || ['', ''])[1] + (fx.siempre ? '' : ' ×')); if (!fx.siempre) t.addEventListener('click', () => fx.poner(fx.def)); else t.style.cursor = 'default';
       etq.append(t);
     }
-    sub.hidden = !agrupado && !(filtros && S.f !== 'todos') && !(fx && (fx.siempre || fx.valor() !== fx.def));
+    sub.hidden = !agrupado && !(filtros && S.f !== 'todos') && !fxs.some((fx) => fx.siempre || fx.valor() !== fx.def);
     bExp.hidden = bCol.hidden = !agrupado || filtrando;
     if (agrupado) { const ks = claves(); bExp.disabled = ks.every((k) => S.ab[k]); bCol.disabled = !ks.some((k) => S.ab[k]); }
     arbol.replaceChildren();

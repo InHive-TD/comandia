@@ -916,6 +916,24 @@ async function actualizarV2(): Promise<void> {
   await asegurarColumna('inv_compras', 'flete', 'DECIMAL(12,2) NOT NULL DEFAULT 0');
   await asegurarColumna('inv_compras', 'descuento', 'DECIMAL(12,2) NOT NULL DEFAULT 0');
   await asegurarColumna('inv_compras', 'iva_pct', 'DECIMAL(5,2) NOT NULL DEFAULT 0');  // IVA acreditable incluido en los precios capturados
+  // Seguimiento del pedido a proveedor: Por enviar (pedida) → Enviado → Confirmado → Recibido (o Cancelado), con su bitácora
+  const tipoEstadoCompra = await tipoColumna('inv_compras', 'estado');
+  if (tipoEstadoCompra !== null && !tipoEstadoCompra.includes('enviada')) {
+    await ejecutar("ALTER TABLE inv_compras MODIFY estado ENUM('pedida','enviada','confirmada','recibida','cancelada') NOT NULL DEFAULT 'recibida'");
+  }
+  await asegurarColumna('inv_compras', 'canal', 'VARCHAR(20) NULL');                 // whatsapp · pdf · correo · otro
+  await asegurarColumna('inv_compras', 'enviada_en', 'DATETIME NULL');
+  await asegurarColumna('inv_compras', 'confirmada_en', 'DATETIME NULL');
+  await asegurarColumna('inv_compras', 'llegada_estimada', 'DATE NULL');
+  await ejecutar(`CREATE TABLE IF NOT EXISTS inv_compra_eventos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    compra_id INT UNSIGNED NOT NULL,
+    tipo VARCHAR(20) NOT NULL,
+    detalle VARCHAR(120) NULL,
+    usuario_id INT UNSIGNED NULL,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_invce_compra (compra_id, id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await asegurarColumna('inv_compra_items', 'presentacion_id', 'INT UNSIGNED NULL');
   await asegurarColumna('inv_compra_items', 'costo_real', 'DECIMAL(12,4) NULL');      // costo por unidad ya con flete, descuento e IVA
   await ejecutar(`CREATE TABLE IF NOT EXISTS inv_ubicaciones (

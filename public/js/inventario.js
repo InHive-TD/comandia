@@ -1070,13 +1070,18 @@ function montarImportarExistencias(sitio, cerrar) {
 /** Categorías de insumos (carnes, abarrotes…): se usan al filtrar existencias, compras, mermas y proveedores. */
 /* ───────── Proveedores y compras: Por comprar · Compras · Proveedores ───────── */
 const fechaCorta = (f) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
-const ETQ_COMPRA = { pedida: 'Pendiente', recibida: 'Recibida', cancelada: 'Cancelada' };
+const ETQ_COMPRA = { pedida: 'Por enviar', enviada: 'Enviado', confirmada: 'Confirmado', recibida: 'Recibido', cancelada: 'Cancelado' };
+const ETQ_CANAL = { whatsapp: 'WhatsApp', pdf: 'PDF', correo: 'correo', otro: 'otro medio' };
+const COMPRA_ABIERTA = ['pedida', 'enviada', 'confirmada'];
 
 /** «Por comprar»: lo que ya bajó de su mínimo, agrupado por proveedor, con cuánto pedir y cuánto costaría. */
 function tabPorComprar(c, d) {
   const avisoDe = (i) => (d.avisos || []).find((a) => a.insumo_id === i.id && (!inv.sucursal || Number(a.sucursal_id) === Number(inv.sucursal)));
   const bajos = d.insumos.filter((i) => (i.bajo || avisoDe(i)) && !i.preparacion);
-  c.append(el('p', 'ayuda', 'Lo que ya bajó de su mínimo, agrupado por proveedor. Ajusta cuánto pedir, mándaselo al proveedor y crea el pedido: queda pendiente hasta que llegue.'));
+  // Lo que ya va en un pedido abierto (por enviar, enviado o confirmado): para no pedirlo dos veces
+  const abiertos = d.compras.filter((x) => COMPRA_ABIERTA.includes(x.estado));
+  const yaPedido = (i) => { let q = 0, ult = null; for (const x of abiertos) for (const l of x.items) if (l.insumo_id === i.id) { q += l.cantidad; if (!ult || x.id > ult.id) ult = x; } return q > 0 ? { q, x: ult } : null; };
+  c.append(el('p', 'ayuda', 'Lo que ya bajó de su mínimo, agrupado por proveedor. Ajusta cuánto pedir, mándaselo al proveedor con «Enviar pedido» y síguelo en Pedidos hasta que llegue.'));
   if (!bajos.length) { c.append(el('p', 'ayuda ins-vacio', 'Nada por resurtir: ningún insumo está por debajo de su mínimo. El mínimo se define en cada insumo («Avísame cuando queden menos de…»).')); return; }
   const grupos = new Map();
   for (const i of bajos) { const k = i.proveedor_id ? Number(i.proveedor_id) : 0; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); }
@@ -1093,7 +1098,7 @@ function tabPorComprar(c, d) {
     cab.append(acc); caja.append(cab);
     const th = el('div', 'pc-fila pc-th'); for (const t of ['Insumo', 'Proveedor', 'Hay', 'Mínimo', 'Pedir', 'Costo']) th.append(el('span', '', t)); caja.append(th);
     const filas = [];
-    const total = el('b', '', ''); const btn = boton('Crear pedido', () => {}, 'principal chico');
+    const total = el('b', '', ''); const btn = boton(prov ? 'Enviar pedido ▾' : 'Guardar pedido', () => {}, 'principal chico');
     const calcula = () => {
       let t = 0, n = 0;
       for (const f of filas) { const q = Number(f.cant.value) || 0; const m = f.on.checked ? q * (f.i.costo || 0) : 0; if (f.on.checked && q > 0) n++; t += m; f.costo.textContent = f.on.checked && q > 0 ? dinero.format(q * (f.i.costo || 0)) : '—'; }
@@ -1104,12 +1109,14 @@ function tabPorComprar(c, d) {
     };
     for (const i of lista) {
       const sug = Math.max(0, r6(Math.max((i.minimo || 0) * 2 - i.existencia, i.minimo || 0)));
-      const on = entrada('checkbox', ''); on.checked = true;
+      const yp = yaPedido(i);
+      const on = entrada('checkbox', ''); on.checked = !yp;   // lo que ya está pedido no se vuelve a marcar solo
       const cant = entrada('number', sug, { min: 0, step: 'any' }); cant.className = 'pc-cant';
       const costo = el('span', 'pc-costo');
       const f = el('div', 'pc-fila');
       const n1 = el('label', 'pc-ins'); n1.append(on, document.createTextNode(' ' + i.nombre));
       const av = avisoDe(i);
+      if (yp) { const py = el('span', 'ins-pill ya-pedido', ' Ya pedido: ' + num(yp.q) + ' ' + UNIDAD_TXT[i.unidad] + ' · ' + ETQ_COMPRA[yp.x.estado].toLowerCase()); py.title = 'Está en un pedido abierto del ' + fechaCorta(yp.x.fecha) + ' (' + ETQ_COMPRA[yp.x.estado] + '). Márcalo si quieres pedir más.'; n1.append(py); }
       if (av) { const pa = el('span', 'ins-pill aviso', ' ' + (av.por ? av.por + ': ' : 'Aviso: ') + (av.nivel === 'agotado' ? 'se acabó' : 'poco') + (av.motivo ? ' · por ' + av.motivo : '')); n1.append(pa); }
       const pedir = el('span', 'pc-pedir'); pedir.append(cant, el('small', '', ' ' + UNIDAD_TXT[i.unidad]));
       const asignar = (pid) => invEnviar({ accion: 'insumos_proveedor', ids: [i.id], proveedor_id: pid }, 'Proveedor asignado a ' + i.nombre);
@@ -1129,23 +1136,34 @@ function tabPorComprar(c, d) {
       filas.push({ i, on, cant, costo }); caja.append(f);
     }
     const lineasPedido = () => filas.filter((f) => f.on.checked && Number(f.cant.value) > 0).map((f) => ({ i: f.i, cantidad: Number(f.cant.value) }));
-    if (prov) acc.append(menuFlotante(boton('Enviar ▾', () => {}, 'chico'), () => enviarPedidoMenu(prov, lineasPedido())));
-    const pie = el('div', 'pc-pie'); pie.append(el('span', 'ayuda', 'Total estimado'), total, btn);
-    btn.addEventListener('click', () => {
+    const crearPedido = (canal) => {
       const items = filas.filter((f) => f.on.checked && Number(f.cant.value) > 0).map((f) => ({ insumo_id: f.i.id, cantidad: Number(f.cant.value), costo: f.i.costo || 0 }));
       if (!items.length) return;
-      inv.tab = 'compras';
-      invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: k || '', recibir: false, referencia: '', items }, 'Pedido creado: quedó en Pedidos como pendiente');
-    });
+      inv.tab = 'compras'; if (inv.comp) { inv.comp.sel = null; inv.comp.nuevo = false; }
+      invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: k || '', recibir: false, canal: canal || '', referencia: '', items },
+        canal ? 'Pedido creado y enviado por ' + ETQ_CANAL[canal] + ': síguelo en Pedidos' : 'Pedido guardado en Pedidos como «Por enviar»');
+    };
+    if (prov) {
+      acc.append(menuFlotante(btn, () => [
+        ...enviarPedidoMenu(prov, lineasPedido(), crearPedido, true),
+        'sep',
+        { texto: 'Solo guardar (enviar después)', titulo: 'Queda en Pedidos como «Por enviar»', fn: () => crearPedido(null) },
+      ]));
+    } else { btn.addEventListener('click', () => crearPedido(null)); btn.title = 'Sin proveedor no hay a quién enviarlo: queda en Pedidos como «Por enviar»'; acc.append(btn); }
+    const pie = el('div', 'pc-pie'); pie.append(el('span', 'ayuda', 'Total estimado'), total);
     caja.append(pie); calcula(); c.append(caja);
   }
 }
 
-/** Menú «Enviar» de un grupo de Por resurtir: WhatsApp, PDF, copiar el mensaje o correo, con lo que esté marcado en ese momento. */
-function enviarPedidoMenu(prov, lineas) {
+/**
+ * Menú de envío de un pedido: WhatsApp, PDF, copiar el mensaje o correo, con lo que esté marcado en ese momento.
+ * `hecho(canal)` se llama al mandarlo: en Por resurtir crea el pedido ya «Enviado» (`crear`), en Pedidos lo marca como enviado.
+ */
+function enviarPedidoMenu(prov, lineas, hecho, crear) {
   const sucNom = (inv.sucursales.find((x) => String(x.id) === String(inv.sucursal)) || {}).nombre || '';
   const empresa = ($('menu-negocio') && $('menu-negocio').textContent.trim()) || 'Mi negocio';
   const hay = lineas.length > 0;
+  const fin = (canal) => { if (hecho) hecho(canal); };
   const texto = () => {
     const f = new Date(Date.now() + (prov.dias_entrega || 0) * 86400000).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
     return `Hola${prov.contacto ? ' ' + prov.contacto : ''}, buen día. Pedido de ${empresa}${sucNom ? ' · ' + sucNom : ''}:\n` +
@@ -1158,23 +1176,26 @@ function enviarPedidoMenu(prov, lineas) {
     return d.length === 10 ? '52' + d : d;   // 10 dígitos = México
   };
   return [
-    { texto: 'Enviar por WhatsApp', titulo: 'Abre WhatsApp con el mensaje ya escrito', fn: () => {
+    { texto: crear ? 'Crear y enviar por WhatsApp' : 'Enviar por WhatsApp', titulo: 'Abre WhatsApp con el mensaje ya escrito', fn: () => {
       if (!hay) return aviso();
       const t = telefono();
       if (!t) avisar('Este proveedor no tiene teléfono guardado: elige el contacto en WhatsApp (o agrégalo en Proveedores).', true);
       window.open(`https://wa.me/${t}?text=${encodeURIComponent(texto())}`, '_blank', 'noopener');
+      fin('whatsapp');
     } },
-    { texto: 'Descargar PDF', titulo: 'Pedido con las cantidades, para adjuntarlo donde quieras', fn: () => {
+    { texto: crear ? 'Crear y descargar PDF' : 'Descargar PDF', titulo: 'Pedido con las cantidades, para adjuntarlo donde quieras', fn: () => {
       if (!hay) return aviso();
       const a = el('a'); a.href = API + `admin/inventario/pedido-pdf.php?proveedor=${prov.id}&sucursal=${encodeURIComponent(inv.sucursal)}&items=` + lineas.map((l) => `${l.i.id}:${l.cantidad}`).join(','); a.download = '';
       document.body.append(a); a.click(); a.remove();
+      fin('pdf');
     } },
-    { texto: 'Copiar mensaje', fn: async () => { if (!hay) return aviso(); try { await navigator.clipboard.writeText(texto()); avisar('Mensaje copiado'); } catch { avisar('No se pudo copiar: usa WhatsApp o el PDF.', true); } } },
-    { texto: 'Enviar por correo', fn: () => {
+    { texto: crear ? 'Crear y enviar por correo' : 'Enviar por correo', fn: () => {
       if (!hay) return aviso();
       if (!prov.correo) { avisar('Este proveedor no tiene correo guardado: agrégalo en Proveedores.', true); return; }
+      fin('correo');
       location.href = `mailto:${prov.correo}?subject=${encodeURIComponent('Pedido ' + empresa + (sucNom ? ' · ' + sucNom : ''))}&body=${encodeURIComponent(texto())}`;
     } },
+    { texto: crear ? 'Crear y copiar mensaje' : 'Copiar mensaje', titulo: 'Para pegarlo donde tú quieras (llamada, otra app…)', fn: async () => { if (!hay) return aviso(); try { await navigator.clipboard.writeText(texto()); avisar('Mensaje copiado'); fin('otro'); } catch { avisar('No se pudo copiar: usa WhatsApp o el PDF.', true); } } },
   ];
 }
 
@@ -1228,7 +1249,7 @@ function formCompra(d) {
   });
   const fila1 = el('div', 'ins-fila'); const c1 = el('label', 'ins-c', 'Proveedor'); c1.append(prov); const c2 = el('label', 'ins-c', 'Folio o nota'); c2.append(ref); fila1.append(c1, c2);
   const pie = el('div', 'ins-fila'); pie.append(cx('Flete', 'Lo que pagaste por traerlo. Se reparte entre las líneas para que el costo real de cada insumo lo incluya.', flete), cx('Descuento', 'Descuento total de la compra. Baja el costo real de las líneas.', desc), cx('IVA %', 'Si los precios ya incluyen IVA acreditable, escribe el porcentaje: el costo real del insumo se calcula sin IVA.', iva));
-  const ya = el('label', 'pc-ya'); ya.append(rec, document.createTextNode(' Ya llegó (sumar al inventario ahora) '), tipInv('Si lo desmarcas, la compra queda como pendiente y la recibes después con «Marcar como recibida».'));
+  const ya = el('label', 'pc-ya'); ya.append(rec, document.createTextNode(' Ya llegó (sumar al inventario ahora) '), tipInv('Si lo desmarcas, la compra queda en Pedidos como «Por enviar» y la recibes después con «Recibir».'));
   f.append(fila1, sku, th, lineas, boton('＋ Insumo', () => { agregarLinea(); }, 'chico'), pie, ya);
   if (d.insumos.length) agregarLinea(); else f.append(el('p', 'ayuda', 'Primero agrega insumos en Insumos.'));
   f.guardar = async () => {
@@ -1242,19 +1263,35 @@ function formCompra(d) {
 
 /** «Compras»: lista a la izquierda (pendientes, recibidas, canceladas) y el detalle o la compra nueva a la derecha. */
 function tabCompras(c, d) {
-  const S = inv.comp || (inv.comp = { sel: null, nuevo: false, q: '', f: 'todos', ab: { pedida: true, recibida: true } }); S.sucio = false;
+  const S = inv.comp || (inv.comp = { sel: null, nuevo: false, q: '', f: 'todos', ab: { pedida: true, enviada: true, confirmada: true } }); S.sucio = false;
   const insNom = new Map(d.insumos.map((i) => [i.id, i]));
   if (S.sel !== null && !d.compras.some((x) => x.id === S.sel)) S.sel = null;
-  if (S.sel === null && !S.nuevo) { const p = d.compras.find((x) => x.estado === 'pedida') || d.compras[0]; if (p) S.sel = p.id; else S.nuevo = true; }
+  if (S.sel === null && !S.nuevo) { const p = d.compras.find((x) => COMPRA_ABIERTA.includes(x.estado)) || d.compras[0]; if (p) S.sel = p.id; else S.nuevo = true; }
+  // Periodo (por fecha de creación): semanas empiezan en lunes
+  S.per = S.per || 'todo';
+  const rangoPeriodo = (k) => {
+    const h = new Date(); h.setHours(0, 0, 0, 0);
+    const dia = (dt, n) => { const r = new Date(dt); r.setDate(r.getDate() + n); return r; };
+    const lun = dia(h, -((h.getDay() + 6) % 7));
+    const mes = (m) => [new Date(h.getFullYear(), m, 1), new Date(h.getFullYear(), m + 1, 1)];
+    const q0 = Math.floor(h.getMonth() / 3) * 3;
+    return { hoy: [h, dia(h, 1)], semana: [lun, dia(lun, 7)], semanaant: [dia(lun, -7), lun], mes: mes(h.getMonth()), mesant: mes(h.getMonth() - 1), trim: [new Date(h.getFullYear(), q0, 1), new Date(h.getFullYear(), q0 + 3, 1)] }[k] || null;
+  };
+  const enPeriodo = (x) => { const r = rangoPeriodo(S.per); if (!r) return true; const t = new Date(x.fecha).getTime(); return t >= r[0].getTime() && t < r[1].getTime(); };
+  const filtroPeriodo = {
+    titulo: 'Periodo', etiqueta: 'Periodo', def: 'todo',
+    opciones: [['todo', 'Todo el tiempo'], ['hoy', 'Hoy'], ['semana', 'Esta semana'], ['semanaant', 'Semana pasada'], ['mes', 'Este mes'], ['mesant', 'Mes pasado'], ['trim', 'Este trimestre']],
+    valor: () => S.per, poner: (v) => { S.per = v; lista.pintar(); },
+  };
   const irA = async (fn) => { if (S.sucio && !(await confirmar('Tienes una compra sin guardar. ¿Descartarla?', { si: 'Descartar', peligro: true }))) return; S.sucio = false; fn(); };
   const lista = listaMaestra({
-    S, placeholder: 'Buscar…', titBusca: 'Busca por proveedor o folio', filtroExtra: invFiltroSucursal(),
-    grupos: () => ['pedida', 'recibida', 'cancelada'].map((k) => ({ k, nombre: { pedida: 'Pendientes', recibida: 'Recibidas', cancelada: 'Canceladas' }[k], items: d.compras.filter((x) => x.estado === k) })).filter((g) => g.items.length || g.k === 'pedida'),
+    S, placeholder: 'Buscar…', titBusca: 'Busca por proveedor o folio', filtroExtra: [invFiltroSucursal(), filtroPeriodo],
+    grupos: () => ['pedida', 'enviada', 'confirmada', 'recibida', 'cancelada'].map((k) => ({ k, nombre: { pedida: 'Por enviar', enviada: 'Enviados', confirmada: 'Confirmados', recibida: 'Recibidos', cancelada: 'Cancelados' }[k], items: d.compras.filter((x) => x.estado === k && enPeriodo(x)) })).filter((g) => g.items.length || g.k === 'pedida'),
     busqueda: (x) => `${x.proveedor || ''} ${x.referencia || ''}`,
-    fila: (x) => ({ n: fechaCorta(x.fecha) + ' · ' + (x.proveedor || 'Sin proveedor'), c: dinero.format(x.total) }),
+    fila: (x) => ({ n: fechaCorta(x.fecha) + ' · ' + (x.proveedor || 'Sin proveedor'), c: dinero.format(x.total) + (x.estado === 'confirmada' && x.llegada_estimada ? ' · llega ' + fechaCorta(x.llegada_estimada + 'T12:00') : '') }),
     sel: (x) => S.sel === x.id && !S.nuevo,
     elegir: (x) => irA(() => { S.sel = x.id; S.nuevo = false; lista.pintar(); pintaEditor(); }),
-    vacio: 'Aún no hay compras. Crea la primera con «＋ Compra».', vacioGrupo: 'Sin compras pendientes.',
+    vacio: 'Aún no hay compras. Crea la primera con «＋ Compra».', vacioGrupo: 'Nada por enviar.',
     nuevo: { texto: '＋ Compra', tit: 'Registrar una compra', fn: () => irA(() => { S.nuevo = true; S.sel = null; lista.pintar(); pintaEditor(); }) },
   });
   const ed = el('div', 'ins-der'); const der = el('div', 'ins-der-col'); der.append(el('div', 'ins-barra'), ed);
@@ -1269,15 +1306,34 @@ function tabCompras(c, d) {
     }
     const x = d.compras.find((k) => k.id === S.sel);
     if (!x) { ed.append(el('p', 'ayuda ins-vacio', 'Elige una compra de la lista o crea una con «＋ Compra».')); return; }
-    const pend = x.estado === 'pedida';
+    const abierta = COMPRA_ABIERTA.includes(x.estado);
     const cab = cabEditor({
       titulo: (x.proveedor || 'Sin proveedor') + ' · ' + fechaCorta(x.fecha),
       extra: el('span', 'cm-est cm-' + x.estado, ETQ_COMPRA[x.estado]),
-      menu: pend ? [{ texto: 'Cancelar compra', fn: async () => { if (await confirmar('¿Cancelar esta compra? No suma nada al inventario.', { si: 'Cancelar compra', peligro: true })) invEnviar({ accion: 'compra_cancelar', id: x.id }, 'Compra cancelada'); } }] : null,
-      guardar: pend ? () => invEnviar({ accion: 'compra_recibir', id: x.id }, 'Compra recibida: sumada al inventario') : null, txtGuardar: 'Marcar como recibida',
+      menu: abierta ? [{ texto: 'Cancelar pedido', fn: async () => { if (await confirmar('¿Cancelar este pedido? No suma nada al inventario.', { si: 'Cancelar pedido', peligro: true })) invEnviar({ accion: 'compra_cancelar', id: x.id }, 'Pedido cancelado'); } }] : null,
     });
     ed.append(cab);
-    const info = el('p', 'ayuda', [x.referencia ? 'Folio: ' + x.referencia : '', x.recibida ? 'Recibida el ' + new Date(x.recibida).toLocaleDateString('es-MX') : '', x.nota || ''].filter(Boolean).join(' · ') || 'Sin folio.');
+    // Lo que sigue según el estado: enviar → confirmar → recibir
+    const prov = x.proveedor_id ? d.proveedores.find((p) => p.id === x.proveedor_id) : null;
+    const lineasDe = () => x.items.map((l) => ({ i: insNom.get(l.insumo_id) || { id: l.insumo_id, nombre: 'Insumo #' + l.insumo_id, unidad: '' }, cantidad: l.cantidad }));
+    const marcarEnviado = (canal) => invEnviar({ accion: 'compra_enviar', id: x.id, canal: canal || 'otro' }, 'Pedido marcado como enviado por ' + ETQ_CANAL[canal || 'otro']);
+    const recibir = (txt) => boton(txt, () => invEnviar({ accion: 'compra_recibir', id: x.id }, 'Pedido recibido: sumado al inventario'), 'principal chico');
+    const acc = el('div', 'cm-acc');
+    if (x.estado === 'pedida' || x.estado === 'enviada') {
+      const b = boton((x.estado === 'pedida' ? 'Enviar' : 'Reenviar') + ' ▾', () => {}, (x.estado === 'pedida' ? 'principal ' : '') + 'chico');
+      if (prov) acc.append(menuFlotante(b, () => enviarPedidoMenu(prov, lineasDe(), marcarEnviado, false)));
+      else { b.disabled = true; b.title = 'Este pedido no tiene proveedor'; acc.append(b); }
+    }
+    if (x.estado === 'pedida') acc.append(boton('Ya lo envié', () => marcarEnviado('otro'), 'chico'));
+    if (x.estado === 'enviada' || x.estado === 'pedida') {
+      const fe = entrada('date', '', { title: 'Cuándo te dijo el proveedor que llega (opcional)' }); fe.setAttribute('aria-label', 'Fecha de llegada'); fe.className = 'cm-llegada';
+      const bc = boton('Marcar confirmado', () => invEnviar({ accion: 'compra_confirmar', id: x.id, llegada_estimada: fe.value }, 'Pedido confirmado por el proveedor'), 'chico' + (x.estado === 'enviada' ? ' principal' : ''));
+      acc.append(el('span', 'cm-llegada-et', 'Llega el'), fe, bc);
+    }
+    if (abierta) acc.append(recibir(x.estado === 'confirmada' ? 'Recibir' : 'Ya llegó'));
+    if (acc.childNodes.length) ed.append(acc);
+    const canalTxt = x.canal ? 'enviado por ' + ETQ_CANAL[x.canal] : '';
+    const info = el('p', 'ayuda', [x.referencia ? 'Folio: ' + x.referencia : '', canalTxt, x.llegada_estimada && x.estado !== 'recibida' ? 'llega el ' + fechaCorta(x.llegada_estimada + 'T12:00') : '', x.recibida ? 'Recibido el ' + new Date(x.recibida).toLocaleDateString('es-MX') : '', x.nota || ''].filter(Boolean).join(' · ') || 'Sin folio.');
     ed.append(info);
     const sub = x.items.reduce((a, l) => a + l.cantidad * l.costo, 0);
     ed.append(tabla(['Insumo', 'Cantidad', 'Costo', 'Caduca', 'Importe'], x.items.map((l) => { const i = insNom.get(l.insumo_id); const u = i ? ' ' + UNIDAD_TXT[i.unidad] : ''; return [i ? i.nombre : 'Insumo #' + l.insumo_id, num(l.cantidad) + u, dinero.format(l.costo) + (u ? '/' + u.trim() : ''), l.caduca ? new Date(l.caduca + 'T12:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—', dinero.format(l.cantidad * l.costo)]; })));
@@ -1285,6 +1341,14 @@ function tabCompras(c, d) {
     if (x.flete || x.descuento || x.iva_pct) t.append(el('span', 'ayuda', ['Subtotal ' + dinero.format(sub), x.flete ? 'Flete ' + dinero.format(x.flete) : '', x.descuento ? 'Descuento −' + dinero.format(x.descuento) : '', x.iva_pct ? 'IVA incluido ' + x.iva_pct + ' %' : ''].filter(Boolean).join(' · ')));
     t.append(el('span', 'ayuda', 'Total'), el('b', '', dinero.format(x.total)));
     ed.append(t);
+    // Bitácora: cada paso con su hora (los pedidos anteriores a este seguimiento solo traen lo que se sabe)
+    const hora = (f) => new Date(f).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const TXT_EV = { creada: () => 'Creado', enviada: (e) => 'Enviado' + (e.detalle ? ' por ' + (ETQ_CANAL[e.detalle] || e.detalle) : ''), confirmada: (e) => 'Confirmado por el proveedor' + (e.detalle ? ' · llega el ' + fechaCorta(e.detalle + 'T12:00') : ''), recibida: () => 'Recibido: sumado al inventario', cancelada: () => 'Cancelado' };
+    const evs = x.eventos.length ? x.eventos : [{ tipo: 'creada', fecha: x.fecha }, ...(x.recibida ? [{ tipo: 'recibida', fecha: x.recibida }] : [])];
+    const bit = el('div', 'cm-bit'); bit.append(el('div', 'cm-bit-tit', 'Bitácora'));
+    for (const e of evs) { const f = el('div', 'cm-bit-fila'); f.append(el('span', 'cm-bit-hora', hora(e.fecha)), el('span', '', (TXT_EV[e.tipo] || (() => e.tipo))(e))); bit.append(f); }
+    if (abierta) bit.append(el('div', 'cm-bit-fila ayuda', x.estado === 'pedida' ? 'Falta enviarlo al proveedor…' : x.estado === 'enviada' ? 'Esperando confirmación del proveedor…' : 'Esperando que llegue…'));
+    ed.append(bit);
   }
   const raiz = el('div', 'ins-cols'); raiz.append(lista.el, der); c.append(raiz);
   lista.pintar(); pintaEditor();

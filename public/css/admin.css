@@ -1867,6 +1867,8 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .pc-pie { display: flex; align-items: center; justify-content: flex-end; gap: .8rem; padding-top: .5rem; }
 .cm-est { font-size: .75rem; padding: 1px 8px; border-radius: 10px; }
 .cm-pedida { background: #faeeda; color: #633806; }
+.cm-enviada { background: #e6f1fb; color: #0c447c; }
+.cm-confirmada { background: #eeedfe; color: #3c3489; }
 .cm-recibida { background: #e1f5ee; color: #085041; }
 .cm-cancelada { background: #fcebeb; color: #791f1f; }
 .cm-tot { display: flex; justify-content: flex-end; align-items: baseline; gap: .8rem; padding-top: .5rem; flex-wrap: wrap; }
@@ -2841,3 +2843,13 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .pc-prov-sel .btn.pc-sin { background: #fff4dd; border-color: #e9c46a; color: #7a5a00; }
 
 .inv-suc-btn { border-radius: 999px; background: #e8f3ef; border-color: #bcdacf; color: #0f5e49; font-weight: 600; }
+
+/* Pedidos a proveedor: acciones según el estado y bitácora */
+.cm-acc { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .4rem; }
+.cm-llegada-et { font-size: .78rem; color: var(--tinta-suave, #6f5f52); margin-left: .4rem; }
+.cm-llegada { padding: 2px 6px; font-size: .82rem; width: auto; }
+.cm-bit { margin-top: .8rem; padding-top: .5rem; border-top: 1px solid #e8e0d6; font-size: .85rem; }
+.cm-bit-tit { font-weight: 700; margin-bottom: .25rem; }
+.cm-bit-fila { display: flex; gap: .6rem; padding: 2px 0; }
+.cm-bit-hora { color: #6f5f52; min-width: 8.5rem; }
+.ins-pill.ya-pedido { background: #e6f1fb; color: #0c447c; }
