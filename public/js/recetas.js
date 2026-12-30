@@ -385,15 +385,11 @@ function rcDescargarPlantilla() {
   const sucs = rc.datos.sucursales;
   if (sucs.length < 2) { bajar(0); return; }
   const d = el('dialog', 'dlg-confirmar'); const caja = el('div', 'formulario dialogo'); d.append(caja);
-  const mk = (v, t, marcado) => { const l = el('label', 'inv-check'); const r = el('input'); r.type = 'radio'; r.name = 'rc-pl-suc'; r.value = v; r.checked = marcado; l.append(r, document.createTextNode(' ' + t)); return [l, r]; };
-  const [lT, rT] = mk('todas', 'Todas las sucursales', true); const [lU, rU] = mk('una', 'Solo una sucursal', false);
-  const sel = el('select'); sel.append(new Option('Elige la sucursal…', ''), ...sucs.map((x) => new Option(x.nombre, String(x.id)))); sel.hidden = true;
-  const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
-  for (const r of [rT, rU]) r.addEventListener('change', () => { sel.hidden = !rU.checked; err.textContent = ''; });
-  const info = el('p', 'ayuda'); info.textContent = 'Trae tus platillos con sus recetas. «Todas»: la receta general y las propias de cada sucursal. «Una»: solo las recetas propias de esa sucursal.';
+  const sel = el('select'); sel.append(new Option('Todas las sucursales', ''), ...sucs.map((x) => new Option('Solo ' + x.nombre, String(x.id)))); sel.value = '';
+  const info = el('p', 'ayuda'); info.textContent = 'Trae tus platillos con sus recetas. «Todas las sucursales»: la receta general y las propias de cada sucursal. «Solo una»: únicamente las recetas propias de esa sucursal.';
   const f = el('div', 'acciones-dialogo');
-  f.append(boton('Cancelar', () => d.close(), 'btn'), boton('Descargar', () => { if (rU.checked && !sel.value) { err.textContent = 'Elige una sucursal para continuar.'; return; } bajar(rU.checked ? sel.value : 0); d.close(); }, 'btn principal'));
-  caja.append(el('h3', '', 'Descargar plantilla de recetas'), el('p', 'ayuda', '¿De qué sucursal?'), lT, lU, sel, info, err, f);
+  f.append(boton('Cancelar', () => d.close(), 'btn'), boton('Descargar', () => { bajar(sel.value ? Number(sel.value) : 0); d.close(); }, 'btn principal'));
+  caja.append(el('h3', '', 'Descargar plantilla de recetas'), campo('Sucursal', sel), info, f);
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 /** Crear desde Recetas, sin salir: platillo, preparado o modificador (según la pestaña). `grupo` = categoría/tipo donde se creó con el ＋ del grupo. */
