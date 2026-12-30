@@ -151,7 +151,7 @@ function montarImportador(cont, cfg) {
   }
   function reiniciar() { est.fase = 'inicio'; est.files = {}; est.datos = null; est.extraBtn = []; est.resumen = null; error(''); pintarTodo(); }
 
-  const api = { reiniciar, revalidar: () => validar(), error, archivos: () => ({ ...est.files }), setArchivo: (k, f) => poner(k, f), invalidar: () => { if (est.fase === 'validado') { est.fase = 'listo'; est.datos = null; pintarTodo(); } } };
+  const api = { fase: () => est.fase, reiniciar, revalidar: () => validar(), error, archivos: () => ({ ...est.files }), setArchivo: (k, f) => poner(k, f), invalidar: () => { if (est.fase === 'validado') { est.fase = 'listo'; est.datos = null; pintarTodo(); } } };
   pintarTodo();
   return api;
 }

@@ -902,17 +902,40 @@ async function abrirDuplicados() {
 }
 
 /** Importar insumos desde Excel con el importador estándar (la plantilla y sus columnas las define el servidor). */
-function abrirImportarInsumos() {
-  const dlg = el('dialog', 'dlg-ancho');
-  const caja = el('div', 'formulario dialogo');
+/**
+ * Importar desde Excel como PANTALLA (igual que la de platillos), no como ventana. Arriba a la izquierda lleva una «✕»:
+ * si ya hay archivos o resultados sin importar pregunta si se descartan; al salir regresa a la pantalla de Inventario.
+ * `montar(sitio, cerrar)` arma el importador y devuelve su api.
+ */
+function abrirPantallaImportar(dlg, idBoton, montar) {
+  const caja = dlg.querySelector('.dialogo'); caja.replaceChildren();
   const sitio = el('div');
-  const cerrar = () => { dlg.close(); dlg.remove(); };
+  let imp = null;
+  const salir = () => { const pag = inv.pagina || 'existencias'; abrirInventario(pag); };   // abrir Inventario cierra esta pantalla
+  const x = boton('✕', async () => {
+    const f = imp && imp.fase ? imp.fase() : 'inicio';
+    if (f === 'importando') return;
+    if (f !== 'inicio' && f !== 'hecho' && !(await confirmar('Hay información cargada sin importar. ¿Quieres descartarla y salir?', { si: 'Descartar' }))) return;
+    salir();
+  }, 'btn chico imp-x');
+  x.title = 'Cerrar'; x.setAttribute('aria-label', 'Cerrar');
+  const barra = el('div', 'imp-barra-x'); barra.append(x);
+  caja.append(barra, sitio);
+  imp = montar(sitio, salir);
+  abrirPagina(dlg, idBoton);
+  return imp;
+}
+
+function abrirImportarInsumos() {
+  abrirPantallaImportar($('dlg-imp-insumos'), INV_PAGINAS.insumos.boton, (sitio, cerrar) => montarImportarInsumos(sitio, cerrar));
+}
+function montarImportarInsumos(sitio, cerrar) {
   const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
   const enviar = (a, confirmar) => {
     const datos = new FormData(); datos.append('planilla', a.planilla); datos.append('confirmar', confirmar ? '1' : '0');
     return pedir(API + 'admin/insumos-importar.php', { method: 'POST', body: datos });
   };
-  const imp = montarImportador(sitio, {
+  return montarImportador(sitio, {
     titulo: 'Importar insumos desde Excel',
     subtitulo: 'Si el insumo ya existe se actualiza solo en lo que escribas; si no, se crea. Verás una vista previa antes de guardar.',
     plantillas: [
@@ -952,9 +975,6 @@ function abrirImportarInsumos() {
     },
     alImportar: async (r) => { await cargarInventario(); avisar(`Listo: ${r.creados} creado${r.creados === 1 ? '' : 's'}, ${r.actualizados} actualizado${r.actualizados === 1 ? '' : 's'}${r.omitidos ? ` · ${r.omitidos} fila(s) omitida(s)` : ''}`); },
   });
-  const acc = el('div', 'acciones-dialogo'); acc.append(boton('Cerrar', cerrar, 'btn'));
-  caja.append(sitio, acc);
-  dlg.append(caja); document.body.append(dlg); dlg.showModal();
 }
 
 /**
@@ -963,10 +983,9 @@ function abrirImportarInsumos() {
  */
 async function abrirImportarExistencias() {
   try { if (!inv.sucursales.length) inv.sucursales = (await pedir(API + 'admin/sucursales.php')).sucursales.filter((s) => s.activa); } catch (e) { avisar(e.message, true); return; }
-  const dlg = el('dialog', 'dlg-ancho');
-  const caja = el('div', 'formulario dialogo');
-  const sitio = el('div');
-  const cerrar = () => { dlg.close(); dlg.remove(); };
+  abrirPantallaImportar($('dlg-imp-existencias'), INV_PAGINAS.existencias.boton, (sitio, cerrar) => montarImportarExistencias(sitio, cerrar));
+}
+function montarImportarExistencias(sitio, cerrar) {
   const plural = (n, s1, p) => `${n} ${n === 1 ? s1 : p}`;
   const unaSola = inv.sucursales.length < 2;
   const fija = unaSola ? inv.sucursales[0] : null;
@@ -1047,9 +1066,7 @@ async function abrirImportarExistencias() {
   for (const r of Object.values(radios)) r.addEventListener('change', () => { if (r.checked) { modo = r.value; imp.invalidar(); actualizar(); } });
   actualizar();
 
-  const acc = el('div', 'acciones-dialogo'); acc.append(boton('Cerrar', cerrar, 'btn'));
-  caja.append(sitio, acc);
-  dlg.append(caja); document.body.append(dlg); dlg.showModal();
+  return imp;
 }
 
 /** Categorías de insumos (carnes, abarrotes…): se usan al filtrar existencias, compras, mermas y proveedores. */

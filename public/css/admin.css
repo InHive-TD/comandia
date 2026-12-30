@@ -2823,3 +2823,7 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .inv-modo-op span { display: grid; }
 .inv-modo-op small { font-weight: 400; opacity: .75; }
 .imp-sin-sucursal { opacity: .55; }
+
+/* Importar desde Excel como pantalla: «✕» arriba a la izquierda */
+.imp-barra-x { display: flex; justify-content: flex-start; margin: -6px 0 6px; }
+.imp-x { min-width: 34px; font-size: 1rem; line-height: 1; padding: 4px 10px; }
