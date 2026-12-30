@@ -355,6 +355,12 @@ function rcMontar() {
   const raiz = $('rc-lista'); raiz.className = 'ins-cols plat-cols';
   rcUI.lista = listaMaestra({
     S: rc, placeholder: 'Buscar…', titBusca: 'Busca por nombre o categoría',
+    filtroExtra: (rc.tab === 'platillos' && rc.datos.sucursales.length > 1) ? {
+      titulo: 'Receta de sucursal', etiqueta: 'Receta de', def: 0,
+      opciones: [[0, 'General (todas)'], ...rc.datos.sucursales.map((x) => [x.id, x.nombre])],
+      valor: () => rc.suc,
+      poner: (v) => rcIrA(() => { rc.suc = Number(v) || 0; rc.sel = null; rcEditorVacio(); rcPintar(); }),
+    } : null,
     filtros: RC_FILTROS, pasa: (x, f) => (f === 'sin' ? !x.lineas.length : f === 'con' ? x.lineas.length > 0 : true),
     grupos: rcGrupos,
     busqueda: (x) => `${x.nombre} ${x.grupo || ''}`,
@@ -365,13 +371,30 @@ function rcMontar() {
     nuevo: { texto: '＋ Platillo', tit: 'Crear uno nuevo sin salir de Recetas', fn: () => rcNuevo(null) },
   });
   const barra = el('div', 'ins-barra');
-  barra.append($('rc-suc-caja'), menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [
-    { texto: 'Recetas desde Excel', fn: () => $('rc-importar').click() },
-    { texto: 'Excel de recetas', href: API + 'admin/recetas-plantilla.php?platillos=1', titulo: 'Descarga un Excel con todos tus platillos (y las recetas que ya tienen) para completarlo y subirlo' },
+  barra.append(menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [
+    { texto: 'Subir Excel', fn: () => $('rc-importar').click() },
+    { texto: 'Descargar plantilla', fn: rcDescargarPlantilla, titulo: 'Excel con tus platillos y sus recetas actuales, más una hoja «Ejemplo» de cómo llenarlo (el ejemplo no se importa)' },
   ]));
   rcUI.ed = el('div', 'ins-der');
   const der = el('div', 'ins-der-col'); der.append(barra, rcUI.ed);
   raiz.replaceChildren(rcUI.lista.el, der);
+}
+/** Descargar la plantilla (siempre con los platillos y sus recetas; la hoja «Ejemplo» no se importa). Con varias sucursales pregunta: todas o solo una. */
+function rcDescargarPlantilla() {
+  const bajar = (suc) => { const a = el('a'); a.href = API + 'admin/recetas-plantilla.php' + (suc ? '?sucursal=' + encodeURIComponent(suc) : ''); a.download = ''; document.body.append(a); a.click(); a.remove(); };
+  const sucs = rc.datos.sucursales;
+  if (sucs.length < 2) { bajar(0); return; }
+  const d = el('dialog', 'dlg-confirmar'); const caja = el('div', 'formulario dialogo'); d.append(caja);
+  const mk = (v, t, marcado) => { const l = el('label', 'inv-check'); const r = el('input'); r.type = 'radio'; r.name = 'rc-pl-suc'; r.value = v; r.checked = marcado; l.append(r, document.createTextNode(' ' + t)); return [l, r]; };
+  const [lT, rT] = mk('todas', 'Todas las sucursales', true); const [lU, rU] = mk('una', 'Solo una sucursal', false);
+  const sel = el('select'); sel.append(new Option('Elige la sucursal…', ''), ...sucs.map((x) => new Option(x.nombre, String(x.id)))); sel.hidden = true;
+  const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+  for (const r of [rT, rU]) r.addEventListener('change', () => { sel.hidden = !rU.checked; err.textContent = ''; });
+  const info = el('p', 'ayuda'); info.textContent = 'Trae tus platillos con sus recetas. «Todas»: la receta general y las propias de cada sucursal. «Una»: solo las recetas propias de esa sucursal.';
+  const f = el('div', 'acciones-dialogo');
+  f.append(boton('Cancelar', () => d.close(), 'btn'), boton('Descargar', () => { if (rU.checked && !sel.value) { err.textContent = 'Elige una sucursal para continuar.'; return; } bajar(rU.checked ? sel.value : 0); d.close(); }, 'btn principal'));
+  caja.append(el('h3', '', 'Descargar plantilla de recetas'), el('p', 'ayuda', '¿De qué sucursal?'), lT, lU, sel, info, err, f);
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 /** Crear desde Recetas, sin salir: platillo, preparado o modificador (según la pestaña). `grupo` = categoría/tipo donde se creó con el ＋ del grupo. */
 function rcNuevo(grupo) {
@@ -541,7 +564,7 @@ function rcPintar() {
     $(id).disabled = false; $(id).title = $(id).dataset.ayuda || $(id).title;
   }
   const esP = rc.tab === 'platillos';
-  const sc = $('rc-suc-caja'); sc.hidden = !esP || d.sucursales.length < 2;
+  const sc = $('rc-suc-caja'); sc.hidden = true;   // el selector «Receta de» ahora vive dentro del filtro (embudo)
   const sel = $('rc-sucursal');
   if (!sc.hidden && sel.options.length !== d.sucursales.length + 1) { sel.replaceChildren(new Option('General (todas)', '0'), ...d.sucursales.map((s) => new Option('Solo ' + s.nombre, String(s.id)))); }
   sel.value = String(rc.suc);
@@ -749,7 +772,7 @@ const rcImp = montarImportador($('imp-recetas'), {
   titulo: 'Importar recetas desde Excel',
   subtitulo: 'Una fila por ingrediente. Verás una vista previa antes de guardar; la receta que subas reemplaza a la que ya tenía el platillo.',
   plantillas: [
-    { texto: 'Plantilla en blanco', href: '../api/admin/recetas-plantilla.php' },
+    { texto: 'Plantilla en blanco', href: '../api/admin/recetas-plantilla.php?blanco=1' },
     { texto: 'Plantilla con mis platillos', href: '../api/admin/recetas-plantilla.php?platillos=1', titulo: 'Trae todos tus platillos y las recetas que ya tienen, para completarlas o corregirlas' },
   ],
   archivos: [{ clave: 'planilla', etiqueta: 'tu planilla (.xlsx)', aceptar: '.xlsx' }],

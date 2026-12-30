@@ -72,7 +72,7 @@ function parecidos<T extends { nombre: string }>(clave: string, catalogo: T[], m
 
 /* ---------------- Plantilla ---------------- */
 /** precargar = true: la hoja «Recetas» sale con TODOS los platillos (y las recetas que ya tienen) lista para completar y volver a subir. */
-export async function plantillaRecetas(nid: number, precargar = false): Promise<Buffer> {
+export async function plantillaRecetas(nid: number, precargar = false, sucursalId = 0): Promise<Buffer> {
   const { default: ExcelJSLib } = await import('exceljs');
   const libro = new ExcelJSLib.Workbook();
   libro.creator = 'Comandia';
@@ -102,8 +102,9 @@ export async function plantillaRecetas(nid: number, precargar = false): Promise<
   const hr = libro.addWorksheet('Recetas'); encabezado(hr);
   if (precargar) {
     const gen = await filas('SELECT r.producto_id, i.nombre AS insumo, r.cantidad, COALESCE(r.unidad, i.unidad) AS unidad, r.merma FROM inv_recetas r JOIN inv_insumos i ON i.id = r.insumo_id WHERE i.negocio_id = ? ORDER BY i.nombre', [nid]);
-    const suc = await filas('SELECT r.producto_id, s.nombre AS sucursal, i.nombre AS insumo, r.cantidad, COALESCE(r.unidad, i.unidad) AS unidad, r.merma FROM inv_receta_sucursal r JOIN inv_insumos i ON i.id = r.insumo_id JOIN sucursales s ON s.id = r.sucursal_id WHERE i.negocio_id = ? ORDER BY s.id, i.nombre', [nid]);
+    const suc = await filas('SELECT r.producto_id, r.sucursal_id, s.nombre AS sucursal, i.nombre AS insumo, r.cantidad, COALESCE(r.unidad, i.unidad) AS unidad, r.merma FROM inv_receta_sucursal r JOIN inv_insumos i ON i.id = r.insumo_id JOIN sucursales s ON s.id = r.sucursal_id WHERE i.negocio_id = ? ORDER BY s.id, i.nombre', [nid]);
     const prods = await filas('SELECT id, nombre FROM productos WHERE negocio_id = ? ORDER BY nombre', [nid]);
+    const nombreSuc = sucursalId ? String((await filas('SELECT nombre FROM sucursales WHERE id = ? AND negocio_id = ?', [sucursalId, nid]))[0]?.['nombre'] ?? '') : '';
     let r = 2;
     const poner = (nombre: string, f: Record<string, unknown> | null, sucursal: string): void => {
       hr.getCell(r, 1).value = nombre;
@@ -113,6 +114,11 @@ export async function plantillaRecetas(nid: number, precargar = false): Promise<
     };
     for (const p of prods) {
       const id = Number(p['id']), nombre = String(p['nombre']);
+      if (sucursalId) {   // solo una sucursal: sus recetas propias; el platillo sin receta propia sale vacío con la sucursal ya puesta
+        const propias = suc.filter((x) => Number(x['producto_id']) === id && Number(x['sucursal_id']) === sucursalId);
+        if (propias.length) propias.forEach((x) => poner(nombre, x, String(x['sucursal']))); else poner(nombre, null, nombreSuc);
+        continue;
+      }
       const g = gen.filter((x) => Number(x['producto_id']) === id);
       if (g.length) g.forEach((x) => poner(nombre, x, '')); else poner(nombre, null, '');
       suc.filter((x) => Number(x['producto_id']) === id).forEach((x) => poner(nombre, x, String(x['sucursal'])));

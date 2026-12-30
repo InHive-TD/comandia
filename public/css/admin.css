@@ -2824,3 +2824,5 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .inv-modo-op small { font-weight: 400; opacity: .75; }
 .imp-sin-sucursal { opacity: .55; }
 
+
+.ins-menu-cab { font-size: .72rem; color: var(--color-texto-suave, #8a6d5b); padding: 6px 10px 2px; }
