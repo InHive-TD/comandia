@@ -3029,6 +3029,18 @@ $('ac-guardar').addEventListener('click', guardarClientePedidos);
 let acSaltar = false;
 $('ac-guardar').addEventListener('click', async () => { const r = regAbierto(); if (r) { $('ac-guardar').disabled = true; await r.guardar(); acActualizar(); } });
 $('ac-extra').addEventListener('click', () => { const r = regAbierto(); if (r && r.extra) r.extra.fn(); });
+/* Importaciones de toda la app: si hay archivos o una vista previa sin importar, antes de cambiar de sección se pregunta si se descartan */
+document.addEventListener('click', async (ev) => {
+  if (acSaltar || typeof importadorPendiente !== 'function') return;
+  const b = ev.target.closest('.menu-lateral .nav-ico, .barra-movil button, #ct-ir-pago, .ca-nav');
+  if (!b || b.classList.contains('activo')) return;
+  const pend = importadorPendiente(); if (!pend) return;
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  if (pend.api.fase() === 'importando') { avisar('Espera a que termine la importación.', true); return; }
+  if (!(await confirmar('Hay información cargada sin importar. ¿Quieres descartarla y salir?', { si: 'Descartar' }))) return;
+  pend.api.reiniciar();
+  acSaltar = true; b.click(); acSaltar = false;
+}, true);
 document.addEventListener('click', async (ev) => {
   if (acSaltar || !acSucio()) return;
   const b = ev.target.closest('.menu-lateral .nav-ico, .barra-movil button, dialog.pagina [id$="-cerrar"], #bp-cerrar, #ct-ir-pago, .ca-nav');

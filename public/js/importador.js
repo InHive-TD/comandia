@@ -14,6 +14,12 @@
  *     alImportar: (datos) => …                                     // ya importado (refrescar catálogos, avisar…)
  *   });
  * Devuelve { reiniciar(), error(txt), archivos(), setArchivo(clave, File) }. */
+/* Importaciones montadas en la app: sirven para avisar antes de salir de una pantalla con información sin importar. */
+const IMPORTADORES = [];
+/** La importación visible que tiene archivos o resultados sin importar (o null). */
+function importadorPendiente() {
+  return IMPORTADORES.find((i) => i.cont.isConnected && i.cont.getClientRects().length && ['listo', 'revisando', 'validado', 'importando'].includes(i.api.fase())) || null;
+}
 function montarImportador(cont, cfg) {
   const ET = ['Plantilla', 'Archivos', 'Revisión', 'Importar'];
   const est = { fase: 'inicio', files: {}, datos: null, extraBtn: [] };
@@ -153,6 +159,8 @@ function montarImportador(cont, cfg) {
 
   const api = { fase: () => est.fase, reiniciar, revalidar: () => validar(), error, archivos: () => ({ ...est.files }), setArchivo: (k, f) => poner(k, f), invalidar: () => { if (est.fase === 'validado') { est.fase = 'listo'; est.datos = null; pintarTodo(); } } };
   pintarTodo();
+  const prev = IMPORTADORES.findIndex((i) => i.cont === cont); if (prev >= 0) IMPORTADORES.splice(prev, 1);
+  IMPORTADORES.push({ cont, api });
   return api;
 }
 
