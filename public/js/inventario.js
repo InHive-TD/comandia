@@ -714,7 +714,12 @@ function tabInsumos(c, d) {
   const bNuevo = boton('＋ Insumo', () => irA(() => { S.nuevo = { cat: 'Otros' }; S.sel = null; pintaArbol(); pintaEditor(); }), 'principal chico');
   const bFil = boton('', () => {}, 'chico ins-fbtn'); bFil.innerHTML = INS_EMBUDO; bFil.title = 'Filtrar'; bFil.setAttribute('aria-label', 'Filtrar');
   const fila = el('div', 'ins-fila-busca');
-  fila.append(busca, bNuevo, menuFlotante(bFil, () => INS_FILTROS.map(([k, t]) => ({ texto: t, marcado: S.f === k, extra: todos.filter((i) => pasa(i, k)).length, fn: () => { S.f = k; pintaIzq(); } }))));
+  const fxIns = invFiltroSucursal();
+  fila.append(busca, bNuevo, menuFlotante(bFil, () => {
+    const estados = INS_FILTROS.map(([k, t]) => ({ texto: t, marcado: S.f === k, extra: todos.filter((i) => pasa(i, k)).length, fn: () => { S.f = k; pintaIzq(); } }));
+    if (!fxIns) return estados;
+    return [{ cabecera: 'Sucursal' }, ...fxIns.opciones.map(([v, t]) => ({ texto: t, sangria: true, marcado: fxIns.valor() === v, fn: () => fxIns.poner(v) })), 'sep', { cabecera: 'Estado' }, ...estados.map((e) => ({ ...e, sangria: true }))];
+  }));
   const sub = el('div', 'ins-sub'); const etq = el('span'); const relleno = el('span', 'ins-sp');
   const dobleFlecha = (arriba) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${arriba ? 'M4 7l4-4 4 4M4 13l4-4 4 4' : 'M4 3l4 4 4-4M4 9l4 4 4-4'}"/></svg>`;
   const bExp = el('button', 'ins-mini2'); bExp.type = 'button'; bExp.innerHTML = dobleFlecha(false); bExp.title = 'Expandir todo'; bExp.setAttribute('aria-label', 'Expandir todo');
@@ -729,6 +734,7 @@ function tabInsumos(c, d) {
     const filtrando = S.q.trim() !== '' || S.f !== 'todos';
     bFil.classList.toggle('act', S.f !== 'todos');
     etq.replaceChildren();
+    if (fxIns) { const ts = el('button', 'ins-etq'); ts.type = 'button'; ts.style.cursor = 'default'; ts.title = 'Cambia la sucursal desde el filtro'; ts.append('Sucursal: ' + fxIns.opciones.find((x) => x[0] === fxIns.valor())[1]); etq.append(ts); }
     if (S.f !== 'todos') {
       const t = el('button', 'ins-etq'); t.type = 'button'; t.title = 'Quitar el filtro';
       t.append(INS_FILTROS.find((x) => x[0] === S.f)[1] + ' ×'); t.addEventListener('click', () => { S.f = 'todos'; pintaIzq(); });
@@ -1188,7 +1194,7 @@ function tabCompras(c, d) {
   if (S.sel === null && !S.nuevo) { const p = d.compras.find((x) => x.estado === 'pedida') || d.compras[0]; if (p) S.sel = p.id; else S.nuevo = true; }
   const irA = async (fn) => { if (S.sucio && !(await confirmar('Tienes una compra sin guardar. ¿Descartarla?', { si: 'Descartar', peligro: true }))) return; S.sucio = false; fn(); };
   const lista = listaMaestra({
-    S, placeholder: 'Buscar…', titBusca: 'Busca por proveedor o folio',
+    S, placeholder: 'Buscar…', titBusca: 'Busca por proveedor o folio', filtroExtra: invFiltroSucursal(),
     grupos: () => ['pedida', 'recibida', 'cancelada'].map((k) => ({ k, nombre: { pedida: 'Pendientes', recibida: 'Recibidas', cancelada: 'Canceladas' }[k], items: d.compras.filter((x) => x.estado === k) })).filter((g) => g.items.length || g.k === 'pedida'),
     busqueda: (x) => `${x.proveedor || ''} ${x.referencia || ''}`,
     fila: (x) => ({ n: fechaCorta(x.fecha) + ' · ' + (x.proveedor || 'Sin proveedor'), c: dinero.format(x.total) }),
@@ -1355,7 +1361,7 @@ async function tabPreparados(c, d) {
   };
   const nuevoEn = (cat) => irA(() => { S.nuevo = { cat }; S.sel = null; S.ab[cat] = true; lista.pintar(); pintaEditor(); });
   const lista = listaMaestra({
-    S, placeholder: 'Buscar…', titBusca: 'Busca por nombre o categoría',
+    S, placeholder: 'Buscar…', titBusca: 'Busca por nombre o categoría', filtroExtra: invFiltroSucursal(),
     filtros: FILTROS, pasa: (i, f) => (f === 'prod' ? !!(i.prod && i.prod.con_existencia) : f === 'sinrec' ? !(i.prod && i.prod.tiene_receta) : true),
     grupos: () => {
       const mapa = new Map();
@@ -1451,6 +1457,17 @@ async function tabMovimientos(c) {
   c.append(r.movimientos.length ? tabla(['Fecha', 'Insumo', 'Tipo', 'Cantidad', 'Detalle', 'Quién'], r.movimientos.map((m) => [new Date(m.fecha).toLocaleString('es-MX'), m.insumo, T[m.tipo] || m.tipo, (m.cantidad > 0 ? '+' : '') + num(m.cantidad) + ' ' + UNIDAD_TXT[m.unidad], m.motivo_texto || m.nota || '', m.usuario || ''])) : el('p', 'ayuda', 'Sin movimientos todavía.'));
 }
 
+/** Filtro «Sucursal» para el embudo de las listas de Inventario (una sola sucursal a la vez). null si la empresa solo tiene una. */
+function invFiltroSucursal() {
+  if (inv.sucursales.length < 2) return null;
+  const pr = String((inv.sucursales.find((x) => x.principal) || inv.sucursales[0]).id);
+  return {
+    titulo: 'Sucursal', etiqueta: 'Sucursal', siempre: true, def: pr,
+    opciones: inv.sucursales.map((x) => [String(x.id), x.nombre + (x.principal ? ' (principal)' : '')]),
+    valor: () => String(inv.trabajo),
+    poner: (v) => { inv.trabajo = String(v); aplicarAlcance(); cargarInventario().catch((x) => invError(x.message)); },
+  };
+}
 /** Qué pantallas ven varias sucursales a la vez (columnas por sucursal): Existencias y Por caducar. El resto trabaja con UNA. */
 const VISTA_MULTIPLE = ['existencias', 'caducidad'];
 /** Decide qué sucursales carga la pantalla actual: todas en Existencias/Por caducar; una sola (la de trabajo) en lo que registra algo. */
@@ -1461,15 +1478,18 @@ function aplicarAlcance() {
   inv.sucs = multi ? ids : [String(inv.trabajo)];
   inv.sucursal = String(inv.trabajo);
 }
-/** Selector único «Sucursal» (sin «Viendo»): solo aparece donde la pantalla trabaja con una sucursal y hay más de una. */
+/** Pantallas con su propio embudo (lista a la izquierda): ahí «Sucursal» va dentro del filtro. Proveedores es de toda la empresa: sin sucursal. */
+const CON_EMBUDO = ['insumos', 'preparados', 'compras'];
+/** «Sucursal» para las pantallas sin lista (Por comprar, Mermas, Movimientos): un botón de filtro compacto con la sucursal elegida a su lado. */
 function pintarSelectorSucursales() {
   const fila = $('inv-suc-fila'); fila.replaceChildren();
-  fila.hidden = inv.sucursales.length < 2 || VISTA_MULTIPLE.includes(inv.tab) || !!inv.corrTemporal;
+  const fx = invFiltroSucursal();
+  fila.hidden = !fx || VISTA_MULTIPLE.includes(inv.tab) || CON_EMBUDO.includes(inv.tab) || inv.tab === 'proveedores' || !!inv.corrTemporal;
   if (fila.hidden) return;
-  const sel = selector(inv.sucursales.map((s) => [s.id, s.nombre + (s.principal ? ' (principal)' : '')]), inv.trabajo);
-  sel.setAttribute('aria-label', 'Sucursal');
-  sel.addEventListener('change', () => { inv.trabajo = sel.value; aplicarAlcance(); cargarInventario().catch((x) => invError(x.message)); });
-  fila.append(el('span', 'inv-viendo', 'Sucursal'), sel, tipInv('Esta pantalla registra o corrige datos, y siempre es de una sola sucursal. En Existencias y Por caducar ves todas juntas.'));
+  const bF = boton('', () => {}, 'chico ins-fbtn'); bF.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  bF.title = 'Filtrar'; bF.setAttribute('aria-label', 'Filtrar');
+  const etq = el('span', 'ins-etq'); etq.style.cursor = 'default'; etq.textContent = 'Sucursal: ' + fx.opciones.find((x) => x[0] === fx.valor())[1];
+  fila.append(menuFlotante(bF, () => [{ cabecera: 'Sucursal' }, ...fx.opciones.map(([v, t]) => ({ texto: t, sangria: true, marcado: fx.valor() === v, fn: () => fx.poner(v) }))]), etq);
 }
 /** Las pantallas que registran algo (compras, mermas, movimientos, producción) trabajan con una sola sucursal. */
 const SOLO_UNA = ['porcomprar', 'compras', 'mermas', 'movimientos', 'preparados'];

@@ -2826,3 +2826,6 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 
 
 .ins-menu-cab { font-size: .72rem; color: var(--color-texto-suave, #8a6d5b); padding: 6px 10px 2px; }
+.ins-menu-it.ins-menu-sub { padding-left: 24px; }
+
+#inv-suc-fila.inv-suc-fila { border: 0; padding: 0; margin: 0 0 .5rem; justify-content: flex-start; gap: .5rem; }
