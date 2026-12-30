@@ -182,6 +182,10 @@ export async function rutasAdminImportar(app: FastifyInstance): Promise<void> {
       seccion, errores: A.errores, avisos: A.avisos, fotos: A.fotos,
       menu: A.menu.map((p) => ({ fila: p.fila, nombre: p.nombre, categoria: p.categoria, precio: p.precio, accion: p.idExistente ? 'actualizar' : 'crear', foto: p.foto ?? (p.fotoActual ? 'conserva' : 'ninguna') })),
       categorias_nuevas: A.categoriasNuevas,
+      modificadores_detalle: A.extras.map((x) => ({
+        seccion: x.grupo, nombre: x.nombre, accion: x.idExistente ? 'actualizar' : 'crear', precio: x.precio, codigo: x.codigo,
+        platillos: A.vinculos.filter((v) => v.extra === x.clave).length, recetas: A.recExtras.filter((v) => v.extra === x.clave).length,
+      })),
       modificadores: { total: A.extras.length, nuevos: A.extras.filter((x) => !x.idExistente).length, vinculos: A.vinculos.length, recetas: A.recExtras.length },
       insumos: A.insumosVista ? { crear: A.insumosVista.crear, actualizar: A.insumosVista.actualizar, categorias_nuevas: A.insumosVista.categorias_nuevas, proveedores_nuevos: A.insumosVista.proveedores_nuevos } : null,
       insumos_auto: A.insumosAuto,

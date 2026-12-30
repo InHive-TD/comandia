@@ -2812,3 +2812,6 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .vista-op-t small { color: #7a7468; font-size: .78rem; }
 .vista-op-ok { color: #0f6e56; font-weight: 700; }
 .vista-sep { border-top: 1px solid #ece6dc; margin: 4px 0; }
+
+/* Importación inicial: título de cada bloque de resultado (Platillos / Modificadores) */
+.res-bloque-titulo { margin: 18px 0 8px; font-size: 15px; font-weight: 700; color: #1d2b24; }

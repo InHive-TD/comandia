@@ -70,6 +70,7 @@
     if (!r.confirmado && r.insumos_auto && r.insumos_auto.length) cuerpo.append(impBloque(`${r.insumos_auto.length} insumo(s) que las recetas usan y no existían (se crean solo con nombre y unidad)`, 'aviso', r.insumos_auto.map((i) => `${i.nombre} (${i.unidad})`)));
     if (!r.confirmado && r.categorias_nuevas.length) cuerpo.append(impBloque('Categorías que se crearán', 'aviso', [r.categorias_nuevas.join(', ')]));
     if (r.menu.length && r.confirmado) {
+      if ((r.modificadores_detalle || []).length) cuerpo.append(el('h3', 'res-bloque-titulo', 'Platillos'));
       impResultadoFinal(cuerpo, {
         unidad: ['platillo', 'platillos'], sub: 'platillos del menú importados',
         acciones: { crear: { etq: 'Nuevo', chip: 'ok', kpi: 'Platillos creados', leyenda: 'creados' }, actualizar: { etq: 'Actualizado', chip: 'info', kpi: 'Platillos actualizados', leyenda: 'actualizados' } },
@@ -86,6 +87,33 @@
         const res = el('span', ''); res.append(impChip(m.accion === 'crear' ? 'Nuevo' : 'Se actualiza', m.accion === 'crear' ? 'ok' : ''));
         return [String(m.fila), m.nombre, m.categoria || '—', dinero.format(m.precio), m.foto === 'ninguna' ? 'Sin foto' : m.foto === 'conserva' ? 'Conserva su foto' : String(m.foto), res];
       }), 200));
+    }
+    const mods = r.modificadores_detalle || [];
+    if (mods.length) {
+      const pesos = (v) => (v === null || v === undefined ? 'Sin cargo' : dinero.format(v));
+      const meta = (m) => [m.precio ? '+' + dinero.format(m.precio) : 'Sin cargo', m.platillos ? `en ${m.platillos} platillo${m.platillos === 1 ? '' : 's'}` : 'sin platillo ligado', m.recetas ? `${m.recetas} insumo${m.recetas === 1 ? '' : 's'} en su receta` : '', m.codigo ? 'código ' + m.codigo : ''].filter(Boolean).join(' · ');
+      if (r.confirmado) {
+        if (r.menu.length) cuerpo.append(el('h3', 'res-bloque-titulo', 'Modificadores'));
+        const porSeccion = new Map();
+        for (const m of mods) porSeccion.set(m.seccion, [...(porSeccion.get(m.seccion) || []), m]);
+        const seccionesNuevas = [...porSeccion].filter(([, l]) => l.every((m) => m.accion === 'crear')).map(([s]) => s);
+        impResultadoFinal(cuerpo, {
+          unidad: ['modificador', 'modificadores'], sub: 'modificadores importados',
+          acciones: { crear: { etq: 'Nuevo', chip: 'ok', kpi: 'Modificadores creados', leyenda: 'creados' }, actualizar: { etq: 'Actualizado', chip: 'info', kpi: 'Modificadores actualizados', leyenda: 'actualizados' } },
+          items: mods.map((m) => ({ nombre: m.nombre, grupo: m.seccion || 'Sin sección', accion: m.accion, meta: meta(m), _m: m })),
+          tab2: { titulo: 'Creados', secciones: [
+            { titulo: 'Modificadores creados', nombres: mods.filter((m) => m.accion === 'crear').map((m) => m.nombre), chip: 'ok' },
+            { titulo: 'Secciones creadas', nombres: seccionesNuevas },
+          ], vacio: 'No se creó nada nuevo: solo se actualizó lo que ya existía.' },
+          csv: { nombre: 'reporte-modificadores.csv', cabecera: ['Sección', 'Modificador', 'Precio extra', 'Código', 'Platillos ligados', 'Insumos en receta', 'Resultado'], fila: (i) => [i.grupo, i.nombre, i._m.precio ?? 0, i._m.codigo, i._m.platillos, i._m.recetas, i.accion] },
+        });
+      } else {
+        cuerpo.append(el('h3', 'res-bloque-titulo', 'Modificadores'));
+        cuerpo.append(impTabla(['Sección', 'Modificador', 'Precio extra', 'Platillos', 'Receta', 'Resultado'], mods.map((m) => {
+          const res = el('span', ''); res.append(impChip(m.accion === 'crear' ? 'Nuevo' : 'Se actualiza', m.accion === 'crear' ? 'ok' : ''));
+          return [m.seccion || '—', m.nombre, pesos(m.precio), String(m.platillos), m.recetas ? m.recetas + ' insumo(s)' : '—', res];
+        }), 200));
+      }
     }
     const botones = [];
     if (!r.confirmado && imp.archivos().fotos && (f.sugeridas.length > 0 || f.casadas > 0)) {
