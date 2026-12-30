@@ -1857,7 +1857,7 @@ button.enlace { background: none; border: 0; padding: 0; color: #1a56b0; cursor:
 .pc-aviso:empty { display: none; }
 .pc-aviso.ok { background: #e1f5ee; color: #085041; }
 .pc-aviso.w { background: #faeeda; color: #633806; }
-.pc-fila { display: grid; grid-template-columns: minmax(0, 2.2fr) 1fr 1fr 1.6fr .9fr; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid #f0ebe3; font-size: .92rem; }
+.pc-fila { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.5fr) .9fr .9fr 1.5fr .9fr; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid #f0ebe3; font-size: .92rem; }
 .pc-th { font-size: .75rem; color: #6b6b6b; }
 .pc-ins { display: flex; align-items: center; gap: 6px; font-weight: 500; }
 .pc-ins input { width: 1rem; height: 1rem; margin: 0; }
@@ -2834,3 +2834,8 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ins-it.plano { padding: .5rem .7rem .5rem 1.9rem; border-radius: 0; border-bottom: 1px solid #efe8de; }
 .ins-it.plano:last-child { border-bottom: 0; }
 .ins-it.plano.on { border-radius: 8px; border-bottom-color: transparent; }
+
+/* Resurtir: proveedor por insumo; la lista se abre por encima (no empuja las demás filas) */
+.pc-prov-sel .ins-menu { left: 0; right: auto; min-width: 230px; }
+.pc-prov-sel .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-prov-sel .btn.pc-sin { background: #fff4dd; border-color: #e9c46a; color: #7a5a00; }

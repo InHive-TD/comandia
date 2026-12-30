@@ -1086,12 +1086,12 @@ function tabPorComprar(c, d) {
     const lista = grupos.get(k);
     const caja = el('div', 'pc-prov');
     const cab = el('div', 'pc-cab'); const tit = el('b', '', prov ? prov.nombre : 'Sin proveedor asignado');
-    const dat = el('span', 'ayuda', prov ? [prov.dias_entrega ? 'entrega en ' + prov.dias_entrega + ' día(s)' : 'entrega el mismo día', prov.minimo_compra > 0 ? 'compra mínima ' + dinero.format(prov.minimo_compra) : ''].filter(Boolean).join(' · ') : 'Asígnales uno en Insumos (campo «Proveedor habitual») o crea el pedido sin proveedor.');
+    const dat = el('span', 'ayuda', prov ? [prov.dias_entrega ? 'entrega en ' + prov.dias_entrega + ' día(s)' : 'entrega el mismo día', prov.minimo_compra > 0 ? 'compra mínima ' + dinero.format(prov.minimo_compra) : ''].filter(Boolean).join(' · ') : 'Elige su proveedor en la columna «Proveedor» o crea el pedido sin proveedor.');
     const aviso = el('span', 'pc-aviso');
     cab.append(tit, dat, aviso);
     const acc = el('span', 'pc-acc'); acc.style.cssText = 'margin-left:auto;display:inline-flex;gap:.4rem';
     cab.append(acc); caja.append(cab);
-    const th = el('div', 'pc-fila pc-th'); for (const t of ['Insumo', 'Hay', 'Mínimo', 'Pedir', 'Costo']) th.append(el('span', '', t)); caja.append(th);
+    const th = el('div', 'pc-fila pc-th'); for (const t of ['Insumo', 'Proveedor', 'Hay', 'Mínimo', 'Pedir', 'Costo']) th.append(el('span', '', t)); caja.append(th);
     const filas = [];
     const total = el('b', '', ''); const btn = boton('Crear pedido', () => {}, 'principal chico');
     const calcula = () => {
@@ -1112,19 +1112,24 @@ function tabPorComprar(c, d) {
       const av = avisoDe(i);
       if (av) { const pa = el('span', 'ins-pill aviso', ' ' + (av.por ? av.por + ': ' : 'Aviso: ') + (av.nivel === 'agotado' ? 'se acabó' : 'poco') + (av.motivo ? ' · por ' + av.motivo : '')); n1.append(pa); }
       const pedir = el('span', 'pc-pedir'); pedir.append(cant, el('small', '', ' ' + UNIDAD_TXT[i.unidad]));
-      f.append(n1, el('span', '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]), el('span', '', num(i.minimo) + ' ' + UNIDAD_TXT[i.unidad]), pedir, costo);
+      const asignar = (pid) => invEnviar({ accion: 'insumos_proveedor', ids: [i.id], proveedor_id: pid }, 'Proveedor asignado a ' + i.nombre);
+      const cp = el('span', 'pc-prov-sel');
+      const bp = boton((prov ? prov.nombre : 'Sin proveedor') + (d.puede_editar_catalogo ? ' ▾' : ''), () => {}, 'chico' + (prov ? '' : ' pc-sin'));
+      if (d.puede_editar_catalogo) {
+        bp.title = prov ? 'Cambiar el proveedor de este insumo' : 'Elegir el proveedor de este insumo';
+        cp.append(menuFlotante(bp, () => [
+          { cabecera: 'Proveedor de ' + i.nombre },
+          ...d.proveedores.map((p) => ({ texto: p.nombre, sangria: true, marcado: prov && prov.id === p.id, fn: () => { if (!prov || prov.id !== p.id) asignar(p.id); } })),
+          'sep',
+          { texto: '＋ Agregar proveedor…', fn: async () => { const np = await abrirAlta('proveedor', {}); if (np) asignar(np.id); } },
+        ]));
+      } else { cp.append(el('span', prov ? '' : 'ayuda', prov ? prov.nombre : 'Sin proveedor')); }
+      f.append(n1, cp, el('span', '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]), el('span', '', num(i.minimo) + ' ' + UNIDAD_TXT[i.unidad]), pedir, costo);
       on.addEventListener('change', calcula); cant.addEventListener('input', calcula);
       filas.push({ i, on, cant, costo }); caja.append(f);
     }
     const lineasPedido = () => filas.filter((f) => f.on.checked && Number(f.cant.value) > 0).map((f) => ({ i: f.i, cantidad: Number(f.cant.value) }));
     if (prov) acc.append(menuFlotante(boton('Enviar ▾', () => {}, 'chico'), () => enviarPedidoMenu(prov, lineasPedido())));
-    else if (d.puede_editar_catalogo) acc.append(menuFlotante(boton('Asignar proveedor ▾', () => {}, 'principal chico'), () => [
-      { cabecera: 'Proveedor para los ' + lista.length + ' insumos' },
-      ...d.proveedores.map((p) => ({ texto: p.nombre, sangria: true, fn: () => invEnviar({ accion: 'insumos_proveedor', ids: lista.map((i) => i.id), proveedor_id: p.id }, 'Proveedor asignado a ' + lista.length + (lista.length === 1 ? ' insumo' : ' insumos')) })),
-      'sep',
-      { texto: '＋ Agregar proveedor…', fn: async () => { const np = await abrirAlta('proveedor', {}); if (np) invEnviar({ accion: 'insumos_proveedor', ids: lista.map((i) => i.id), proveedor_id: np.id }, 'Proveedor creado y asignado'); } },
-    ]));
-    else acc.append(el('span', 'ayuda', 'El administrador asigna el proveedor'));
     const pie = el('div', 'pc-pie'); pie.append(el('span', 'ayuda', 'Total estimado'), total, btn);
     btn.addEventListener('click', () => {
       const items = filas.filter((f) => f.on.checked && Number(f.cant.value) > 0).map((f) => ({ insumo_id: f.i.id, cantidad: Number(f.cant.value), costo: f.i.costo || 0 }));
