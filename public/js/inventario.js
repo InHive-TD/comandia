@@ -1534,16 +1534,19 @@ function aplicarAlcance() {
 }
 /** Pantallas con su propio embudo (lista a la izquierda): ahí «Sucursal» va dentro del filtro. Proveedores es de toda la empresa: sin sucursal. */
 const CON_EMBUDO = ['insumos', 'preparados', 'compras'];
-/** «Sucursal» para las pantallas sin lista (Por comprar, Mermas, Movimientos): un botón de filtro compacto con la sucursal elegida a su lado. */
+/** «Sucursal» para las pantallas sin lista (Por resurtir, Mermas, Movimientos): un botón compacto «Sucursal: Centro ▾» a la derecha de las pestañas. */
 function pintarSelectorSucursales() {
-  const fila = $('inv-suc-fila'); fila.replaceChildren();
+  $('inv-suc-fila').hidden = true;
+  const der = document.querySelector('#inv-tabs .inv-acc-der-g'); if (!der) return;
+  let caja = $('inv-suc-caja');
+  if (!caja) { caja = el('span', 'inv-suc-caja'); caja.id = 'inv-suc-caja'; der.prepend(caja); }
+  caja.replaceChildren();
   const fx = invFiltroSucursal();
-  fila.hidden = !fx || VISTA_MULTIPLE.includes(inv.tab) || CON_EMBUDO.includes(inv.tab) || inv.tab === 'proveedores' || !!inv.corrTemporal;
-  if (fila.hidden) return;
-  const bF = boton('', () => {}, 'chico ins-fbtn'); bF.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-  bF.title = 'Filtrar'; bF.setAttribute('aria-label', 'Filtrar');
-  const etq = el('span', 'ins-etq'); etq.style.cursor = 'default'; etq.textContent = 'Sucursal: ' + fx.opciones.find((x) => x[0] === fx.valor())[1];
-  fila.append(menuFlotante(bF, () => [{ cabecera: 'Sucursal' }, ...fx.opciones.map(([v, t]) => ({ texto: t, sangria: true, marcado: fx.valor() === v, fn: () => fx.poner(v) }))]), etq);
+  caja.hidden = !fx || VISTA_MULTIPLE.includes(inv.tab) || CON_EMBUDO.includes(inv.tab) || inv.tab === 'proveedores' || !!inv.corrTemporal;
+  if (caja.hidden) return;
+  const nombre = fx.opciones.find((x) => x[0] === fx.valor())[1];
+  const b = boton('Sucursal: ' + nombre + ' ▾', () => {}, 'chico inv-suc-btn'); b.title = 'Cambiar de sucursal'; b.setAttribute('aria-label', 'Cambiar de sucursal');
+  caja.append(menuFlotante(b, () => [{ cabecera: 'Sucursal' }, ...fx.opciones.map(([v, t]) => ({ texto: t, sangria: true, marcado: fx.valor() === v, fn: () => fx.poner(v) }))]));
 }
 /** Las pantallas que registran algo (compras, mermas, movimientos, producción) trabajan con una sola sucursal. */
 const SOLO_UNA = ['porcomprar', 'compras', 'mermas', 'movimientos', 'preparados'];

@@ -2839,3 +2839,5 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .pc-prov-sel .ins-menu { left: 0; right: auto; min-width: 230px; }
 .pc-prov-sel .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-prov-sel .btn.pc-sin { background: #fff4dd; border-color: #e9c46a; color: #7a5a00; }
+
+.inv-suc-btn { border-radius: 999px; background: #e8f3ef; border-color: #bcdacf; color: #0f5e49; font-weight: 600; }
