@@ -1,6 +1,6 @@
 /* Inventario y proveedores (módulo opcional, solo aparece si la plataforma lo activó para la empresa). Se carga después de admin.js. */
 const dlgInventario = $('dlg-inventario');
-const inv = { datos: null, sucursal: null, sucs: [], q: '', tab: 'existencias', pagina: 'existencias', sucursales: [] };
+const inv = { datos: null, sucursal: null, sucs: [], q: '', tab: 'existencias', pagina: 'existencias', sucursales: [], trabajo: '', corrTemporal: false };
 /* Cada página del grupo «Inventario» del menú muestra sus propias pestañas (si son más de una). */
 const INV_PAGINAS = {
   existencias: { titulo: 'Existencias', boton: 'btn-inv-existencias', tabs: ['existencias', 'caducidad'], kpi: true },
@@ -178,15 +178,20 @@ function pintarInventario() {
   const d = inv.datos; const c = $('inv-contenido'); c.replaceChildren();
   const pg = INV_PAGINAS[inv.pagina];
   $('inv-titulo').textContent = 'Inventario · ' + pg.titulo;
-  $('inv-titulo').hidden = inv.tab === 'insumos';   // en Insumos el título ya está arriba: se ahorra la línea
+  $('inv-titulo').hidden = true;   // el título ya está en la barra superior: se ahorra la línea
   if (!pg.tabs.includes(inv.tab)) inv.tab = pg.tabs[0];
   $('inv-tabs').hidden = pg.tabs.length < 2;
   for (const b of document.querySelectorAll('#inv-tabs [data-tab]')) { b.hidden = !pg.tabs.includes(b.dataset.tab); b.classList.toggle('activo', b.dataset.tab === inv.tab); }
   $('inv-catalogo-aviso').hidden = d.puede_editar_catalogo || inv.tab !== 'proveedores';
+  if (inv.corrTemporal && !inv.corr) {   // terminó (o se canceló) una corrección hecha desde «Todas las sucursales»: se vuelve a la vista de todas
+    inv.corrTemporal = false; aplicarAlcance();
+    if (inv.sucs.length > 1) { cargarInventario().catch((x) => invError(x.message)); return; }
+  }
   const varias = inv.sucs.length > 1;
   if (inv.tab !== 'existencias' || varias) inv.corr = null;
   $('inv-corregir').hidden = inv.tab !== 'existencias' || !!inv.corr;
-  if (varias && SOLO_UNA.includes(inv.tab)) { c.append(el('p', 'ayuda', 'Esta pantalla trabaja con una sola sucursal: deja marcada solo una arriba.')); return; }
+  if ($('inv-importar-caja')) $('inv-importar-caja').hidden = inv.tab !== 'existencias' || !!inv.corr;
+  pintarSelectorSucursales();
   const r = d.resumen;
   const res = el('div', 'inv-resumen');
   for (const [t, v] of [['Valor del inventario', dinero.format(r.valor_inventario)], ['Insumos por debajo del mínimo', String(r.bajo_minimo)], ['Mermas (30 días)', dinero.format(r.mermas_30d)]]) {
@@ -553,14 +558,15 @@ function tabExistencias(c, d) {
   const nomI = (i) => { const n = el('span'); n.append(i.nombre); if (i.fuera_temporada) n.append(el('small', 'inv-temp', ' · fuera de temporada')); if (i.sku) n.append(el('small', 'inv-est', ' · ' + i.sku)); return n; };
   const varias = inv.sucs.length > 1;
   const sucs = inv.sucursales.filter((x) => inv.sucs.includes(String(x.id)));
+  const columnas = varias && sucs.length <= 4;   // con más sucursales solo el Total (el desglose sale al pasar el cursor)
   const fcad = (i) => (i.proxima_caducidad ? new Date(i.proxima_caducidad + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—');
   const filas = d.insumos.map((i) => [
     nomI(i), i.ubicacion || '—',
-    ...(varias ? sucs.map((x) => num((i.por_sucursal || {})[String(x.id)] ?? 0)) : []),
-    el('strong', i.bajo ? 'inv-bajo' : '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]),
+    ...(columnas ? sucs.map((x) => { const q = (i.por_sucursal || {})[String(x.id)] ?? 0; return el('span', i.minimo && q < i.minimo ? 'inv-bajo' : '', num(q)); }) : []),
+    (() => { const t = el('strong', i.bajo ? 'inv-bajo' : '', num(i.existencia) + ' ' + UNIDAD_TXT[i.unidad]); if (varias && !columnas) t.title = sucs.map((x) => x.nombre + ': ' + num((i.por_sucursal || {})[String(x.id)] ?? 0)).join(' · '); return t; })(),
     i.minimo ? num(i.minimo * (varias ? sucs.length : 1)) : '—', dinero.format(i.costo), dinero.format(Math.max(i.existencia, 0) * i.costo), fcad(i),
   ]);
-  if (!inv.corr) c.append(filas.length ? tabla(['Insumo', 'Ubicación', ...(varias ? sucs.map((x) => x.nombre) : []), varias ? 'Total' : 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
+  if (!inv.corr) c.append(filas.length ? tabla(['Insumo', 'Ubicación', ...(columnas ? sucs.map((x) => x.nombre) : []), varias ? 'Total' : 'Existencia', 'Mínimo', 'Costo', 'Valor', 'Caduca'], filas) : el('p', 'ayuda', d.puede_editar_catalogo ? 'Aún no hay insumos. Créalos en Inventario → Insumos.' : 'Aún no hay insumos. El administrador los crea en Inventario → Insumos.'));
   if (inv.corr) c.append(...panelCorreccion(d));
 }
 
@@ -946,6 +952,101 @@ function abrirImportarInsumos() {
     },
     alImportar: async (r) => { await cargarInventario(); avisar(`Listo: ${r.creados} creado${r.creados === 1 ? '' : 's'}, ${r.actualizados} actualizado${r.actualizados === 1 ? '' : 's'}${r.omitidos ? ` · ${r.omitidos} fila(s) omitida(s)` : ''}`); },
   });
+  const acc = el('div', 'acciones-dialogo'); acc.append(boton('Cerrar', cerrar, 'btn'));
+  caja.append(sitio, acc);
+  dlg.append(caja); document.body.append(dlg); dlg.showModal();
+}
+
+/**
+ * Importar existencias desde Excel con el importador estándar. Siempre es de UNA sucursal: el dueño la elige (obligatoria) y el
+ * gerente (o una empresa con una sola sucursal) la trae ya fija. «Conteo» reemplaza la existencia; «Entrada» la suma.
+ */
+async function abrirImportarExistencias() {
+  try { if (!inv.sucursales.length) inv.sucursales = (await pedir(API + 'admin/sucursales.php')).sucursales.filter((s) => s.activa); } catch (e) { avisar(e.message, true); return; }
+  const dlg = el('dialog', 'dlg-ancho');
+  const caja = el('div', 'formulario dialogo');
+  const sitio = el('div');
+  const cerrar = () => { dlg.close(); dlg.remove(); };
+  const plural = (n, s1, p) => `${n} ${n === 1 ? s1 : p}`;
+  const unaSola = inv.sucursales.length < 2;
+  const fija = unaSola ? inv.sucursales[0] : null;
+  let sucursal = fija ? String(fija.id) : '';
+  let modo = 'conteo';
+  const nomSuc = () => (inv.sucursales.find((x) => String(x.id) === String(sucursal)) || {}).nombre || '';
+  const signo = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Math.abs(n));
+  const pesos = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + dinero.format(Math.abs(n));
+
+  // Controles extra sobre la zona de archivos: sucursal (obligatoria) y qué hacer
+  const selSuc = selector([['', 'Elige la sucursal…'], ...inv.sucursales.map((s) => [s.id, s.nombre + (s.principal ? ' (principal)' : '')])], sucursal);
+  const bloqueSuc = el('div', 'imp-opc-campo');
+  const etqSuc = el('label', '', 'Sucursal donde se cargan '); etqSuc.append(tipInv('Las existencias son de una sola sucursal, así que cada carga va a una. Un gerente solo puede cargar la suya.'));
+  if (fija) bloqueSuc.append(etqSuc, el('strong', '', fija.nombre));
+  else { etqSuc.append(selSuc); bloqueSuc.append(etqSuc); }
+  const bloqueModo = el('div', 'imp-opc-campo');
+  const opModo = el('div', 'inv-modo');
+  const radios = {};
+  for (const [v, t, ayuda] of [['conteo', 'Conteo', 'La cantidad reemplaza la existencia'], ['entrada', 'Entrada', 'La cantidad se suma a la existencia']]) {
+    const l = el('label', 'inv-modo-op'); const r = el('input'); r.type = 'radio'; r.name = 'inv-imp-modo'; r.value = v; r.checked = v === modo; radios[v] = r;
+    const tx = el('span'); tx.append(el('b', '', t), el('small', '', ayuda)); l.append(r, tx); opModo.append(l);
+  }
+  bloqueModo.append(el('label', '', '¿Qué quieres hacer?'), opModo);
+
+  const enviar = (a, confirmar) => {
+    const datos = new FormData();
+    datos.append('planilla', a.planilla); datos.append('confirmar', confirmar ? '1' : '0'); datos.append('sucursal', sucursal); datos.append('modo', modo);
+    return pedir(API + 'admin/existencias-importar.php', { method: 'POST', body: datos });
+  };
+  const imp = montarImportador(sitio, {
+    titulo: 'Importar existencias desde Excel',
+    subtitulo: 'Descarga la plantilla con tus insumos y su existencia actual, llena la cantidad y súbela. Verás la vista previa (antes → después) antes de guardar.',
+    plantillas: [{ texto: 'Plantilla con mis insumos', href: '#', titulo: 'Excel con los insumos de la sucursal y su existencia actual; solo llenas la cantidad' }],
+    archivos: [{ clave: 'planilla', etiqueta: 'tu archivo (.xlsx)', aceptar: '.xlsx' }],
+    opciones: [bloqueSuc, bloqueModo],
+    ayuda: ['<b>Conteo</b>: lo que escribas <b>reemplaza</b> la existencia (inventario físico, apertura).', '<b>Entrada</b>: lo que escribas <b>se suma</b> (surtido o compra).', 'Una cantidad vacía no cambia ese insumo.'],
+    textoValidar: 'Validar archivo',
+    validar: async (a) => { if (!sucursal) throw new Error('Elige la sucursal donde se cargarán las existencias.'); return enviar(a, false); },
+    pintar: (v, c) => {
+      const t = v.totales;
+      c.append(impResumen([[`${v.modo === 'conteo' ? 'Conteo' : 'Entrada'} en ${v.sucursal.nombre}`, 'info'], [plural(t.cambian, 'insumo cambia', 'insumos cambian'), 'ok'], [`${t.iguales} sin cambio`, ''], ...(t.omitidos ? [[plural(t.omitidos, 'omitido', 'omitidos'), 'warn']] : []), ...(t.errores ? [[plural(t.errores, 'error', 'errores'), 'err']] : []), [`Valor del cambio: ${pesos(t.valor)}`, t.valor < 0 ? 'warn' : 'info']]));
+      if (v.avisos.length) c.append(impBloque('Avisos', 'aviso', v.avisos));
+      if (v.errores.length) c.append(impBloque(`${plural(v.errores.length, 'error', 'errores')} por corregir (no se guarda nada hasta corregirlos)`, 'error', v.errores.slice(0, 15).map((x) => `Fila ${x.fila}: ${x.mensaje}`)));
+      const omit = v.items.filter((i) => i.accion === 'omitido');
+      if (omit.length) c.append(impBloque(`${plural(omit.length, 'fila omitida', 'filas omitidas')} (no se importan)`, 'aviso', omit.slice(0, 15).map((i) => `Fila ${i.fila} · ${i.insumo}: ${i.mensaje}`)));
+      const orden = { cambia: 0, error: 1, omitido: 2, igual: 3 };
+      const filas = [...v.items].sort((a, b) => orden[a.accion] - orden[b.accion]).map((i) => {
+        const r = el('span'); r.append(i.accion === 'cambia' ? impChip('Cambia', 'ok') : i.accion === 'igual' ? impChip('Igual', '') : i.accion === 'omitido' ? impChip('Omitido', 'warn') : impChip('Error', 'err'));
+        const u = i.unidad ? ' ' + (UNIDAD_TXT[i.unidad] || i.unidad) : '';
+        const dif = el('span', i.diferencia > 0 ? 'inv-dif-mas' : i.diferencia < 0 ? 'inv-dif-menos' : 'inv-dif-0'); dif.textContent = i.accion === 'cambia' ? signo(i.diferencia) + u : '—';
+        return [i.insumo, i.accion === 'error' || i.accion === 'omitido' && !i.unidad ? '—' : num(i.antes) + u, i.cantidad === null ? '—' : num(i.despues) + u, dif, r];
+      });
+      c.append(impTabla(['Insumo', 'Antes', 'Después', 'Diferencia', 'Resultado'], filas, 200));
+      return { n: t.cambian, etiqueta: `Importar ${plural(t.cambian, 'cambio', 'cambios')}`, bloquea: t.errores > 0 };
+    },
+    importar: (a) => enviar(a, true),
+    pintarFinal: (r, c) => {
+      const grupo = { cambia: 'Existencias que cambiaron', igual: 'Sin cambio', omitido: 'Filas omitidas', error: 'Con error' };
+      impResultadoFinal(c, {
+        unidad: ['insumo', 'insumos'], sub: r.modo === 'conteo' ? `insumos contados en ${r.sucursal.nombre}` : `insumos con entrada en ${r.sucursal.nombre}`,
+        acciones: { cambia: { etq: 'Actualizado', chip: 'ok', kpi: 'Existencias cambiadas', leyenda: 'cambiaron' }, igual: { etq: 'Sin cambio', chip: 'info', kpi: 'Sin cambio', leyenda: 'sin cambio' }, omitido: { etq: 'Omitido', chip: 'warn', kpi: 'Omitidos', leyenda: 'omitidos', malo: true } },
+        items: r.items.filter((i) => i.accion !== 'error').map((i) => ({ nombre: i.insumo, grupo: grupo[i.accion], accion: i.accion, meta: i.accion === 'omitido' ? `fila ${i.fila}` : `${num(i.antes)} → ${num(i.despues)} ${UNIDAD_TXT[i.unidad] || i.unidad}${i.accion === 'cambia' ? ` · ${pesos(i.valor)}` : ''}`, errores: i.accion === 'omitido' ? [i.mensaje] : [] })),
+        csv: { nombre: 'reporte-existencias.csv', cabecera: ['Fila', 'Insumo', 'Antes', 'Después', 'Diferencia', 'Valor', 'Resultado', 'Detalle'], fila: (it) => { const x = r.items.find((q) => q.insumo === it.nombre) || {}; return [x.fila, it.nombre, x.antes, x.despues, x.diferencia, x.valor, it.accion, x.mensaje || '']; } },
+      });
+      const b = el('button', 'btn', 'Ver existencias'); b.type = 'button'; b.addEventListener('click', cerrar); return { botones: [b] };
+    },
+    alImportar: async (r) => { await cargarInventario(); avisar(`Listo: ${plural(r.aplicados, 'insumo actualizado', 'insumos actualizados')} en ${r.sucursal.nombre}`); },
+  });
+
+  // La plantilla depende de la sucursal y del modo; si cambian tras validar, hay que validar otra vez
+  const aPlantilla = sitio.querySelector('.imp-ayuda a.btn');
+  const actualizar = () => {
+    aPlantilla.href = sucursal ? API + `admin/existencias-plantilla.php?sucursal=${encodeURIComponent(sucursal)}&modo=${modo}` : '#';
+    aPlantilla.classList.toggle('imp-sin-sucursal', !sucursal);
+  };
+  aPlantilla.addEventListener('click', (e) => { if (!sucursal) { e.preventDefault(); imp.error('Primero elige la sucursal para descargar su plantilla.'); } });
+  selSuc.addEventListener('change', () => { sucursal = selSuc.value; imp.error(''); imp.invalidar(); actualizar(); });
+  for (const r of Object.values(radios)) r.addEventListener('change', () => { if (r.checked) { modo = r.value; imp.invalidar(); actualizar(); } });
+  actualizar();
+
   const acc = el('div', 'acciones-dialogo'); acc.append(boton('Cerrar', cerrar, 'btn'));
   caja.append(sitio, acc);
   dlg.append(caja); document.body.append(dlg); dlg.showModal();
@@ -1342,27 +1443,25 @@ async function tabMovimientos(c) {
   c.append(r.movimientos.length ? tabla(['Fecha', 'Insumo', 'Tipo', 'Cantidad', 'Detalle', 'Quién'], r.movimientos.map((m) => [new Date(m.fecha).toLocaleString('es-MX'), m.insumo, T[m.tipo] || m.tipo, (m.cantidad > 0 ? '+' : '') + num(m.cantidad) + ' ' + UNIDAD_TXT[m.unidad], m.motivo_texto || m.nota || '', m.usuario || ''])) : el('p', 'ayuda', 'Sin movimientos todavía.'));
 }
 
-/** Sucursales: un desplegable colapsado con «Todas las sucursales» y cada una con su casilla (se pueden marcar varias para ver existencias y caducidad juntas). */
+/** Qué pantallas ven varias sucursales a la vez (columnas por sucursal): Existencias y Por caducar. El resto trabaja con UNA. */
+const VISTA_MULTIPLE = ['existencias', 'caducidad'];
+/** Decide qué sucursales carga la pantalla actual: todas en Existencias/Por caducar; una sola (la de trabajo) en lo que registra algo. */
+function aplicarAlcance() {
+  const ids = inv.sucursales.map((s) => String(s.id));
+  if (!ids.includes(String(inv.trabajo))) inv.trabajo = String((inv.sucursales.find((x) => x.principal) || inv.sucursales[0])?.id ?? '');
+  const multi = inv.sucursales.length > 1 && VISTA_MULTIPLE.includes(inv.tab) && !inv.corrTemporal;
+  inv.sucs = multi ? ids : [String(inv.trabajo)];
+  inv.sucursal = String(inv.trabajo);
+}
+/** Selector único «Sucursal» (sin «Viendo»): solo aparece donde la pantalla trabaja con una sucursal y hay más de una. */
 function pintarSelectorSucursales() {
   const fila = $('inv-suc-fila'); fila.replaceChildren();
-  fila.hidden = inv.sucursales.length < 2;
+  fila.hidden = inv.sucursales.length < 2 || VISTA_MULTIPLE.includes(inv.tab) || !!inv.corrTemporal;
   if (fila.hidden) return;
-  let previo = [...inv.sucs];
-  const chips = el('span', 'inv-chips'), aviso = el('small', 'inv-suc-aviso');
-  const marcar = () => {
-    const n = inv.sucursales.filter((x) => inv.sucs.includes(String(x.id)));
-    chips.replaceChildren(...n.map((x) => el('span', 'inv-chip', x.nombre)));
-    aviso.textContent = n.length > 1 ? 'Para corregir, comprar o registrar mermas deja marcada solo una' : '';
-  };
-  const lp = listaPadre('Todas las sucursales', inv.sucursales.map((s) => ({ valor: String(s.id), nombre: s.nombre + (s.principal ? ' (principal)' : ''), marcado: inv.sucs.includes(String(s.id)) })), () => {
-    const sel = lp.checks.filter((x) => x.input.checked).map((x) => String(x.valor));
-    if (!sel.length) { for (const x of lp.checks) x.input.checked = previo.includes(String(x.valor)); lp.resumen(); return; }   // siempre queda al menos una
-    previo = sel; inv.sucs = sel; inv.sucursal = sel[0]; marcar();
-    cargarInventario().catch((x) => invError(x.message));
-  }, { resumen: (n, cs) => (n === cs.length ? 'todas' : null) });
-  lp.el.classList.add('inv-suc-lista');
-  marcar();
-  fila.append(el('span', 'inv-viendo', 'Viendo'), lp.el, chips, aviso);
+  const sel = selector(inv.sucursales.map((s) => [s.id, s.nombre + (s.principal ? ' (principal)' : '')]), inv.trabajo);
+  sel.setAttribute('aria-label', 'Sucursal');
+  sel.addEventListener('change', () => { inv.trabajo = sel.value; aplicarAlcance(); cargarInventario().catch((x) => invError(x.message)); });
+  fila.append(el('span', 'inv-viendo', 'Sucursal'), sel, tipInv('Esta pantalla registra o corrige datos, y siempre es de una sola sucursal. En Existencias y Por caducar ves todas juntas.'));
 }
 /** Las pantallas que registran algo (compras, mermas, movimientos, producción) trabajan con una sola sucursal. */
 const SOLO_UNA = ['porcomprar', 'compras', 'mermas', 'movimientos', 'preparados'];
@@ -1374,19 +1473,54 @@ async function abrirInventario(pagina = 'existencias') {
   invError('');
   try {
     if (!inv.sucursales.length) inv.sucursales = (await pedir(API + 'admin/sucursales.php')).sucursales.filter((s) => s.activa);
-    const validas = inv.sucs.filter((x) => inv.sucursales.some((s) => String(s.id) === x));
-    inv.sucs = validas.length ? validas : [String((inv.sucursales.find((s) => s.principal) || inv.sucursales[0])?.id ?? '')];
-    inv.sucursal = inv.sucs[0];
-    pintarSelectorSucursales();
+    inv.corrTemporal = false;
+    aplicarAlcance();
     await cargarInventario();
   } catch (err) { invError(err.message); }
 }
 for (const [k, p] of Object.entries(INV_PAGINAS)) $(p.boton).addEventListener('click', () => abrirInventario(k));
 $('inv-cerrar').addEventListener('click', () => dlgInventario.close());
+/* «Importar ▾» y «Corregir existencia» juntos, a la derecha de las pestañas */
+(() => {
+  const corr = $('inv-corregir'); if (!corr || $('inv-importar-caja')) return;
+  const caja = el('span', 'inv-acc-der'); caja.id = 'inv-importar-caja'; caja.hidden = true;
+  caja.append(menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [{ texto: 'Existencias desde Excel', fn: abrirImportarExistencias, titulo: 'Carga el conteo físico o una entrada de varios insumos de una sucursal' }]));
+  corr.style.marginLeft = '.5rem';
+  const der = el('span', 'inv-acc-der-g'); corr.before(der); der.append(caja, corr);
+  der.style.cssText = 'margin-left:auto;display:inline-flex;align-items:center;gap:.5rem';
+})();
+function empezarCorreccion() { invError(''); inv.corr = { vals: new Map(), solo: false, desglose: false, motivo: 'conteo' }; pintarInventario(); }
 $('inv-corregir').addEventListener('click', () => {
-  if (inv.sucs.length > 1) { invError('Para corregir existencia deja marcada una sola sucursal en «Viendo».'); const d = document.querySelector('#inv-suc-fila details'); if (d) d.open = true; return; }
-  invError(''); inv.corr = { vals: new Map(), solo: false, desglose: false, motivo: 'conteo' }; pintarInventario(); });
-$('inv-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; inv.tab = b.dataset.tab; if (inv.datos) pintarInventario(); });
+  if (inv.sucursales.length < 2) { empezarCorreccion(); return; }
+  // Corregir existencia es de UNA sucursal: se pregunta en cuál (la de trabajo viene elegida) y al terminar se vuelve a ver todas
+  pedirSucursal('Corregir existencia', 'Elige la sucursal en la que vas a corregir la existencia.', 'Continuar').then(async (id) => {
+    if (!id) return;
+    inv.trabajo = id; inv.corrTemporal = true; aplicarAlcance();
+    try { await cargarInventario(); empezarCorreccion(); } catch (x) { invError(x.message); }
+  });
+});
+/** Ventanita para elegir UNA sucursal (obligatoria). Devuelve su id o null si se cancela. */
+function pedirSucursal(titulo, texto, si) {
+  return new Promise((resolver) => {
+    const d = el('dialog', 'dlg-confirmar'); const caja = el('div', 'formulario dialogo'); d.append(caja);
+    const sel = selector([['', 'Elige la sucursal…'], ...inv.sucursales.map((s) => [s.id, s.nombre + (s.principal ? ' (principal)' : '')])], '');
+    const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
+    let valor = null;
+    const ok = boton(si, () => { if (!sel.value) { err.textContent = 'Elige una sucursal para continuar.'; return; } valor = sel.value; d.close(); }, 'btn principal');
+    sel.addEventListener('change', () => { err.textContent = ''; });
+    const f = el('div', 'acciones-dialogo'); f.append(boton('Cancelar', () => d.close(), 'btn'), ok);
+    caja.append(el('h3', '', titulo), el('p', 'ayuda', texto), campo('Sucursal', sel), err, f);
+    d.addEventListener('close', () => { d.remove(); resolver(valor); });
+    document.body.append(d); d.showModal();
+  });
+}
+$('inv-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  inv.tab = b.dataset.tab;
+  const antes = inv.sucs.join(',');
+  aplicarAlcance();
+  if (inv.datos) { if (inv.sucs.join(',') !== antes) cargarInventario().catch((x) => invError(x.message)); else pintarInventario(); }
+});
 
 /* Por caducar: lotes vencidos (se dan de baja como merma con confirmación) y los que caducan pronto, con los platillos que los usan */
 async function tabCaducidad(c) {

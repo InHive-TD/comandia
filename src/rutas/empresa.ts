@@ -13,6 +13,7 @@ import { efectivo, estadoPedidosCliente, pestanasCliente, pestanasDe } from '../
 import { rutasAdminProductos } from './admin/productos.js';
 import { rutasAdminImportar } from './admin/importar.js';
 import { rutasAdminInsumosExcel } from './admin/insumosExcel.js';
+import { rutasAdminExistenciasExcel } from './admin/existenciasExcel.js';
 import { rutasCategorias } from './admin/categorias.js';
 import { rutasEstaciones } from './admin/estaciones.js';
 import { rutasParrillas } from './admin/parrillas.js';
@@ -77,7 +78,7 @@ export async function rutasEmpresa(app: FastifyInstance): Promise<void> {
   await app.register(rutasEventos);
   await app.register(rutasManifiesto);
   // Menú y administración del catálogo (cada archivo documenta sus reglas y permisos)
-  for (const grupo of [rutasPerfil, rutasCocinaIngredientes, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasAdminQrMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasReparto, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminHorarios, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminJornada, rutasAdminProduccion, rutasAdminResurtido, rutasAdminMermas, rutasAdminAgotados, rutasCocinaExtra, rutasAdminAparienciaCocina, rutasAdminBitacora, rutasAdminInsumosExcel, rutasAdminRecetas, rutasAcceso]) {
+  for (const grupo of [rutasPerfil, rutasCocinaIngredientes, rutasMenu, rutasCategorias, rutasEstaciones, rutasParrillas, rutasExtras, rutasAdminProductos, rutasAdminImportar, rutasSucursales, rutasAdminMesas, rutasAdminQrMesas, rutasUsuarios, rutasOrdenes, rutasVoz, rutasCocina, rutasCaja, rutasCajaTurno, rutasCajaMp, rutasReparto, rutasAdminCaja, rutasAdminPromociones, rutasAdminCombos, rutasAdminHorarios, rutasAdminConjuntos, rutasAdminCupones, rutasAdminReservas, rutasReservasPersonal, rutasClienteReservas, rutasPrioridades, rutasTiempos, rutasMarca, rutasReportes, rutasReportesExtra, rutasVentasDescuentos, rutasCliente, rutasTema, rutasClientePedidos, rutasClienteConfig, rutasAdminPlano, rutasAdminInventario, rutasAdminJornada, rutasAdminProduccion, rutasAdminResurtido, rutasAdminMermas, rutasAdminAgotados, rutasCocinaExtra, rutasAdminAparienciaCocina, rutasAdminBitacora, rutasAdminInsumosExcel, rutasAdminExistenciasExcel, rutasAdminRecetas, rutasAcceso]) {
     await app.register(grupo);
   }
 

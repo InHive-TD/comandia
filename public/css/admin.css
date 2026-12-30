@@ -2815,3 +2815,11 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 
 /* Importación inicial: título de cada bloque de resultado (Platillos / Modificadores) */
 .res-bloque-titulo { margin: 18px 0 8px; font-size: 15px; font-weight: 700; color: #1d2b24; }
+
+/* Importar existencias: elección de modo (conteo / entrada) dentro del importador estándar */
+.inv-modo { display: flex; gap: 8px; flex-wrap: wrap; }
+.imp-opc label.inv-modo-op { display: flex; align-items: flex-start; gap: 8px; font-weight: 500; border: 1px solid var(--borde, #d9d9d9); border-radius: 8px; padding: 6px 10px; cursor: pointer; flex: 1 1 200px; }
+.inv-modo-op input { width: auto; min-height: 0; margin-top: 3px; }
+.inv-modo-op span { display: grid; }
+.inv-modo-op small { font-weight: 400; opacity: .75; }
+.imp-sin-sucursal { opacity: .55; }
