@@ -42,12 +42,12 @@ function leerCantidad(t: string): number {
   return /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(x) ? Number(x.replace(/,/g, '')) : numeroDe(x);
 }
 
-interface InsumoFila { id: number; nombre: string; categoria: string; unidad: string; costo: number; control: string; actual: number; apagado: boolean }
+interface InsumoFila { id: number; nombre: string; categoria: string; unidad: string; costo: number; control: string; minimo: number; actual: number; apagado: boolean }
 
 /** Insumos que se pueden contar en esa sucursal (los generales y los propios de ella). */
 async function insumosDe(nid: number, sid: number): Promise<InsumoFila[]> {
   const r = await filas(
-    `SELECT i.id, i.nombre, COALESCE(i.categoria, 'Otros') AS categoria, i.unidad, i.costo, i.control,
+    `SELECT i.id, i.nombre, COALESCE(i.categoria, 'Otros') AS categoria, i.unidad, i.costo, i.control, i.minimo,
             COALESCE((SELECT e.cantidad FROM inv_existencias e WHERE e.insumo_id = i.id AND e.sucursal_id = ?), 0) AS actual,
             (SELECT COUNT(*) FROM inv_insumo_off o WHERE o.insumo_id = i.id AND o.sucursal_id = ?) > 0 AS apagado
        FROM inv_insumos i
@@ -55,7 +55,7 @@ async function insumosDe(nid: number, sid: number): Promise<InsumoFila[]> {
       ORDER BY (i.categoria IS NULL OR i.categoria = 'Otros'), i.categoria, i.nombre`,
     [sid, sid, nid, sid],
   );
-  return r.map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), categoria: String(x['categoria']), unidad: String(x['unidad']), costo: Number(x['costo'] ?? 0), control: String(x['control'] ?? 'exacto'), actual: Number(x['actual']), apagado: Number(x['apagado']) === 1 }));
+  return r.map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), categoria: String(x['categoria']), unidad: String(x['unidad']), costo: Number(x['costo'] ?? 0), control: String(x['control'] ?? 'exacto'), minimo: Number(x['minimo'] ?? 0), actual: Number(x['actual']), apagado: Number(x['apagado']) === 1 }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -81,7 +81,7 @@ export async function plantillaExistencias(nid: number, alcance: number | null, 
       : '• En la columna «Cantidad que entra» escribe lo que llegó. Esa cantidad SE SUMA a la existencia que tiene el sistema.',
     '• Una celda vacía significa «no cambia»: ese insumo no se toca.',
     '• No cambies el nombre del insumo (es la llave) ni los títulos de la fila 1. Puedes borrar las filas que no vayas a usar.',
-    '• Las columnas «Categoría», «Unidad» y «Existencia actual» son de referencia: no se leen al importar.',
+    '• Las columnas «Categoría», «Unidad», «Existencia actual» y «Mínimo» son de referencia (el mínimo te ayuda a decidir; se cambia en el insumo): no se leen al importar.',
     '• La cantidad va en la unidad del insumo (la que dice la columna «Unidad»).',
     '• Los insumos de control básico y los deshabilitados en esta sucursal no aparecen.',
     '• Siempre verás una vista previa (antes → después) y no se guarda nada hasta que confirmes.',
@@ -89,7 +89,7 @@ export async function plantillaExistencias(nid: number, alcance: number | null, 
   texto.forEach((t, i) => { const c = hi.getCell(i + 1, 1); c.value = t; c.alignment = { wrapText: true, vertical: 'top' }; if (i === 0) c.font = { bold: true, size: 16, color: { argb: MARRON } }; if (i === 1) c.font = { bold: true }; });
 
   const h = libro.addWorksheet('Existencias', { views: [{ state: 'frozen', ySplit: 1 }] });
-  const cols: [string, number, boolean][] = [['Insumo', 34, true], ['Categoría', 18, false], ['Unidad', 10, false], ['Existencia actual', 16, false], [modo === 'conteo' ? 'Cantidad contada' : 'Cantidad que entra', 18, true]];
+  const cols: [string, number, boolean][] = [['Insumo', 34, true], ['Categoría', 18, false], ['Unidad', 10, false], ['Existencia actual', 16, false], ['Mínimo', 10, false], [modo === 'conteo' ? 'Cantidad contada' : 'Cantidad que entra', 18, true]];
   cols.forEach(([t, w, req], i) => {
     h.getColumn(i + 1).width = w;
     const c = h.getCell(1, i + 1); c.value = req ? `${t} *` : t;
@@ -99,10 +99,10 @@ export async function plantillaExistencias(nid: number, alcance: number | null, 
   h.getRow(1).height = 30;
   insumos.forEach((i, r) => {
     const f = r + 2;
-    h.getCell(f, 1).value = i.nombre; h.getCell(f, 2).value = i.categoria; h.getCell(f, 3).value = i.unidad; h.getCell(f, 4).value = redondo(i.actual, 3);
-    for (const c of [1, 2, 3, 4]) h.getCell(f, c).font = { color: { argb: 'FF6F5F52' } };
-    h.getCell(f, 5).numFmt = '#,##0.###';
-    h.getCell(f, 5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF8E1' } };
+    h.getCell(f, 1).value = i.nombre; h.getCell(f, 2).value = i.categoria; h.getCell(f, 3).value = i.unidad; h.getCell(f, 4).value = redondo(i.actual, 3); h.getCell(f, 5).value = redondo(i.minimo, 3);
+    for (const c of [1, 2, 3, 4, 5]) h.getCell(f, c).font = { color: { argb: 'FF6F5F52' } };
+    h.getCell(f, 6).numFmt = '#,##0.###';
+    h.getCell(f, 6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF8E1' } };
   });
   libro.views = [{ x: 0, y: 0, width: 20000, height: 12000, firstSheet: 0, activeTab: 1, visibility: 'visible' }];
   const limpio = normalizar(suc.nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sucursal';
