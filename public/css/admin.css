@@ -2853,3 +2853,22 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .cm-bit-fila { display: flex; gap: .6rem; padding: 2px 0; }
 .cm-bit-hora { color: #6f5f52; min-width: 8.5rem; }
 .ins-pill.ya-pedido { background: #e6f1fb; color: #0c447c; }
+
+/* Registros: detalle desplegable de cada fila */
+.bt-w { border-top: .5px solid var(--borde, #e5ddd2); }
+.bt-w > .bt-r { border-top: 0; }
+.bt-con-det { cursor: pointer; }
+.bt-con-det:hover { background: rgba(0,0,0,.02); }
+.bt-abre { border: 0; background: none; cursor: pointer; padding: 0 4px 0 0; color: #7a6a5a; font-size: .8rem; }
+.bt-area { font-size: .74rem; }
+.bt-tag.aj { background: #faeeda; color: #633806; }
+.bt-det { margin: 0 0 8px 106px; padding: 8px 10px; background: #faf6f0; border: .5px solid var(--borde, #e5ddd2); border-radius: 10px; font-size: .84rem; }
+.bt-chips-n { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.bt-ch { border: .5px solid #d9cfc4; border-radius: 99px; padding: 1px 9px; font-size: .78rem; background: #fff; }
+.bt-dt { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.bt-dt th { text-align: left; font-weight: 600; color: #7a6a5a; padding: 3px 6px; }
+.bt-dt td { padding: 3px 6px; border-top: .5px solid #e8e0d6; }
+.bt-ant { color: #a32d2d; text-decoration: line-through; }
+.bt-des { color: #0a6b4e; }
+.bt-kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; }
+@media (max-width: 560px) { .bt-det { margin-left: 0; } }

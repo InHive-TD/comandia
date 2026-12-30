@@ -16,5 +16,7 @@ declare module 'fastify' {
     actor?: { id: number; nombre: string; rol: string };
     /** Texto corto de lo que se hizo, para la bitácora (lo escribe la ruta cuando quiere más detalle que «POST /ruta»). */
     resumenBitacora?: string;
+    /** Detalle estructurado para el registro de cambios (lo llena `anotar`, de bitacora.ts). */
+    detalleBitacora?: import('./bitacora.js').DetalleBitacora;
   }
 }

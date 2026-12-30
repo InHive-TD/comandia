@@ -987,6 +987,10 @@ async function actualizarV2(): Promise<void> {
     INDEX idx_bit_usr (negocio_id, usuario_id, creado_en),
     INDEX idx_bit_suc (negocio_id, sucursal_id, creado_en)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Detalle de cada cambio (qué área, qué tipo de cambio, qué se afectó y el antes/después): entra en el código de cada registro cuando existe
+  await asegurarColumna('bitacora', 'area', 'VARCHAR(30) NULL');
+  await asegurarColumna('bitacora', 'tipo', 'VARCHAR(10) NULL');
+  await asegurarColumna('bitacora', 'detalle', 'TEXT NULL');
   for (const [nombre, evento] of [['bitacora_sin_cambios', 'UPDATE'], ['bitacora_sin_borrar', 'DELETE']] as const) {
     const t = await fila('SELECT COUNT(*) AS n FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = ?', [nombre]);
     if (Number(t?.['n']) === 0) {

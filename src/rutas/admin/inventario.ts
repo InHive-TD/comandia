@@ -22,6 +22,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { type Tx, ejecutar, fila, filas, transaccion } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
+import { anotar } from '../../bitacora.js';
 import { entero, esDuplicado, largo } from '../../util.js';
 
 import { unidadesPropiasDe } from '../../unidadesEmpresa.js';
@@ -476,6 +477,7 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
               const [est, fe] = estandarDe(unidad);
               const r = await ejecutar('INSERT INTO inv_insumos (negocio_id, nombre, categoria, unidad, costo, minimo, proveedor_id, sucursal_id, creado_por, estandar, factor_estandar, vida_util, preparacion, rendimiento, vida_abierto, paquete, pieza_gramos, sku, ubicacion, temp_ini, temp_fin, control, merma_pct, envases, densidad, equiv, rend_aprox) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [nid, nombre, categoria, unidad, costo, minimo, prov, await alcanceNuevo(d['sucursal_id']), yo.id, est, fe, vida, esPrep ? 1 : 0, rend, vidaAb, paquete, piezaG, sku, ubicacion, tIni, tFin, control, mermaPct, envases, densidad, equiv, esPrep && d['rend_aprox'] ? 1 : 0]);
               reply.code(201);
+              anotar(req, `Creó el insumo ${nombre}`, { area: 'Inventario', tipo: 'creo', afecta: [nombre] });
               return { ok: true, id: r.insertId };
             }
             const id = entero(d['id']);
@@ -503,6 +505,12 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
                 await tx.ejecutar('UPDATE inv_presentaciones SET factor = factor * ? WHERE insumo_id = ?', [k, id]);
               }
             });
+            const provNom = async (pid: unknown): Promise<string> => (pid === null || pid === undefined ? 'Sin proveedor' : String((await fila('SELECT nombre FROM inv_proveedores WHERE id = ? AND negocio_id = ?', [pid, nid]))?.['nombre'] ?? '—'));
+            anotar(req, `Editó el insumo ${nombre}`, { area: 'Inventario', tipo: 'cambio', afecta: [nombre], cambios: [
+              ['Nombre', previo['nombre'], nombre], ['Categoría', previo['categoria'], categoria], ['Unidad', antes, unidad],
+              ['Costo', Number(previo['costo']), costo], ['Mínimo', Number(previo['minimo']), minimo],
+              ['Proveedor', await provNom(previo['proveedor_id']), await provNom(prov)],
+            ] });
             return { ok: true };
           } catch (e) {
             if (esDuplicado(e)) throw new ErrorHttp(409, 'validacion', 'Ya tienes un insumo con ese nombre.');
@@ -607,10 +615,12 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           if (i['sucursal_id'] !== null && Number(i['sucursal_id']) !== sid) throw new ErrorHttp(404, 'validacion', 'Ese insumo no existe en esta sucursal.');
           if (d['habilitado']) await ejecutar('DELETE FROM inv_insumo_off WHERE insumo_id = ? AND sucursal_id = ?', [id, sid]);
           else await ejecutar('INSERT IGNORE INTO inv_insumo_off (insumo_id, sucursal_id) VALUES (?, ?)', [id, sid]);
+          anotar(req, `${d['habilitado'] ? 'Habilitó' : 'Deshabilitó'} el insumo ${String(i['nombre'])} en esta sucursal`, { area: 'Inventario', tipo: 'cambio', afecta: [String(i['nombre'])] });
           return { ok: true };
         }
         case 'insumo_archivar': {
-          await insumoMio(entero(d['id']));
+          const arch = await insumoMio(entero(d['id']));
+          anotar(req, `Archivó el insumo ${String(arch['nombre'])}`, { area: 'Inventario', tipo: 'elimino', afecta: [String(arch['nombre'])] });
           // Se archiva (no se borra) para no perder el historial de movimientos.
           await ejecutar('UPDATE inv_insumos SET activo = 0, nombre = CONCAT(nombre, \' (archivado \', id, \')\') WHERE id = ? AND negocio_id = ?', [entero(d['id']), nid]);
           return { ok: true };
@@ -626,9 +636,15 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
             if (accion === 'proveedor_crear') {
               const r = await ejecutar('INSERT INTO inv_proveedores (negocio_id, nombre, contacto, telefono, correo, dias_entrega, minimo_compra, notas) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [nid, ...campos]);
               reply.code(201);
+              anotar(req, `Creó el proveedor ${nombre}`, { area: 'Inventario', tipo: 'creo', afecta: [nombre] });
               return { ok: true, id: r.insertId };
             }
+            const pPrev = await fila('SELECT nombre, contacto, telefono, correo, dias_entrega, minimo_compra, notas FROM inv_proveedores WHERE id = ? AND negocio_id = ?', [entero(d['id']), nid]);
             await ejecutar('UPDATE inv_proveedores SET nombre = ?, contacto = ?, telefono = ?, correo = ?, dias_entrega = ?, minimo_compra = ?, notas = ? WHERE id = ? AND negocio_id = ?', [...campos, entero(d['id']), nid]);
+            if (pPrev) anotar(req, `Editó el proveedor ${nombre}`, { area: 'Inventario', tipo: 'cambio', afecta: [nombre], cambios: [
+              ['Nombre', pPrev['nombre'], campos[0]], ['Contacto', pPrev['contacto'], campos[1]], ['Teléfono', pPrev['telefono'], campos[2]], ['Correo', pPrev['correo'], campos[3]],
+              ['Días de entrega', Number(pPrev['dias_entrega']), campos[4]], ['Compra mínima', Number(pPrev['minimo_compra']), campos[5]], ['Notas', pPrev['notas'], campos[6]],
+            ] });
             return { ok: true };
           } catch (e) {
             if (esDuplicado(e)) throw new ErrorHttp(409, 'validacion', 'Ya tienes un proveedor con ese nombre.');
@@ -641,11 +657,16 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const ids = (Array.isArray(d['ids']) ? d['ids'] : []).map((x) => entero(x)).filter((x) => x > 0).slice(0, 500);
           if (!prov) throw fallo('Elige un proveedor.');
           if (!ids.length) throw fallo('No hay insumos para asignar.');
+          const antesIns = await filas(`SELECT i.nombre, p.nombre AS proveedor FROM inv_insumos i LEFT JOIN inv_proveedores p ON p.id = i.proveedor_id WHERE i.negocio_id = ? AND i.id IN (${ids.map(() => '?').join(',')}) ORDER BY i.nombre`, [nid, ...ids]);
           await ejecutar(`UPDATE inv_insumos SET proveedor_id = ? WHERE negocio_id = ? AND id IN (${ids.map(() => '?').join(',')})`, [prov, nid, ...ids]);
+          const provN = String((await fila('SELECT nombre FROM inv_proveedores WHERE id = ? AND negocio_id = ?', [prov, nid]))?.['nombre'] ?? '');
+          anotar(req, `Asignó el proveedor ${provN} a ${antesIns.length} insumo${antesIns.length === 1 ? '' : 's'}`, { area: 'Inventario', tipo: 'cambio', afecta: antesIns.map((x) => String(x['nombre'])), cambios: antesIns.length === 1 ? [['Proveedor', (x => (x ?? 'Sin proveedor'))(antesIns[0]?.['proveedor'] as string | null), provN]] : [] });
           return { ok: true, actualizados: ids.length };
         }
         case 'proveedor_archivar': {
           soloDueno();
+          const pArch = await fila('SELECT nombre FROM inv_proveedores WHERE id = ? AND negocio_id = ?', [entero(d['id']), nid]);
+          if (pArch) anotar(req, `Archivó el proveedor ${String(pArch['nombre'])}`, { area: 'Inventario', tipo: 'elimino', afecta: [String(pArch['nombre'])] });
           await ejecutar("UPDATE inv_proveedores SET activo = 0, nombre = CONCAT(nombre, ' (archivado ', id, ')') WHERE id = ? AND negocio_id = ?", [entero(d['id']), nid]);
           await ejecutar('UPDATE inv_insumos SET proveedor_id = NULL WHERE proveedor_id = ? AND negocio_id = ?', [entero(d['id']), nid]);
           return { ok: true };
@@ -693,6 +714,10 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
             return c.insertId;
           });
           if (recibir) await ejecutar(`UPDATE inv_avisos SET estado = 'atendido', cerrado_en = NOW() WHERE negocio_id = ? AND sucursal_id = ? AND estado = 'abierto' AND insumo_id IN (${lineas.map(() => '?').join(',')})`, [nid, sid, ...lineas.map((l) => l.insumo)]);
+          const dinero = (n: number): string => '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const nomsIns = await filas(`SELECT nombre FROM inv_insumos WHERE negocio_id = ? AND id IN (${lineas.map(() => '?').join(',')}) ORDER BY nombre`, [nid, ...lineas.map((l) => l.insumo)]);
+          const nomProv = prov ? String((await fila('SELECT nombre FROM inv_proveedores WHERE id = ? AND negocio_id = ?', [prov, nid]))?.['nombre'] ?? '') : '';
+          anotar(req, `${recibir ? 'Registró una compra' : 'Creó un pedido'}${nomProv ? ' a ' + nomProv : ' sin proveedor'} · ${dinero(total)}${canal ? ' (enviado por ' + canal + ')' : ''}`, { area: 'Inventario', tipo: 'creo', afecta: nomsIns.map((x) => String(x['nombre'])) });
           reply.code(201);
           return { ok: true, id };
         }
@@ -704,6 +729,12 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
           const c = await fila('SELECT id, sucursal_id, estado FROM inv_compras WHERE id = ? AND negocio_id = ?', [id, nid]);
           if (!c || (yo.alcance !== null && Number(c['sucursal_id']) !== yo.alcance)) throw new ErrorHttp(404, 'validacion', 'Esa compra no existe.');
           if (!['pedida', 'enviada', 'confirmada'].includes(String(c['estado']))) throw new ErrorHttp(409, 'validacion', 'Ese pedido ya no está abierto.');
+          const cInfo = await fila('SELECT c.total, p.nombre AS proveedor FROM inv_compras c LEFT JOIN inv_proveedores p ON p.id = c.proveedor_id WHERE c.id = ?', [id]);
+          const quien = cInfo?.['proveedor'] ? String(cInfo['proveedor']) : 'sin proveedor';
+          const monto = '$' + Number(cInfo?.['total'] ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const insDe = (await filas('SELECT i.nombre FROM inv_compra_items ci JOIN inv_insumos i ON i.id = ci.insumo_id WHERE ci.compra_id = ? ORDER BY i.nombre', [id])).map((x) => String(x['nombre']));
+          const FRASE: Record<string, string> = { compra_recibir: `Recibió el pedido de ${quien} · ${monto} (se sumó al inventario)`, compra_cancelar: `Canceló el pedido a ${quien} · ${monto}`, compra_enviar: `Marcó como enviado el pedido a ${quien} · ${monto}`, compra_confirmar: `Marcó como confirmado el pedido de ${quien} · ${monto}` };
+          anotar(req, FRASE[accion] ?? 'Actualizó un pedido', { area: 'Inventario', tipo: accion === 'compra_cancelar' ? 'cancelo' : 'cambio', afecta: insDe });
           const evento = (tx: { ejecutar: typeof ejecutar }, tipo: string, detalle: string | null) => tx.ejecutar('INSERT INTO inv_compra_eventos (compra_id, tipo, detalle, usuario_id) VALUES (?, ?, ?, ?)', [id, tipo, detalle, yo.id]);
           if (accion === 'compra_cancelar') {
             await ejecutar("UPDATE inv_compras SET estado = 'cancelada' WHERE id = ?", [id]);

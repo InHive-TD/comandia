@@ -279,16 +279,45 @@ function btDia(lista, d) {
 }
 const btIniciales = (n) => (String(n || 'S').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('') || 'S').toUpperCase();
 const btClaseAccion = (a) => /elimin|borr|cancel|quit|baja/i.test(a) ? 'el' : /crear|alta|lote|agreg|nuevo|invit/i.test(a) ? 'cr' : /edit|activ|guard|cambi|renombr|principal|clave|permiso/i.test(a) ? 'ed' : 'ot';
-function btFilaBase(d, nombre, cuerpo, ultimo, tres) {
+function btFilaBase(d, nombre, cuerpo, ultimo, tres, panel = null) {
   const f = el('div', 'bt-r' + (tres ? ' bt-3' : ''));
   f.append(el('span', 'ayuda', d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })), el('span', 'bt-av', btIniciales(nombre)), cuerpo);
   if (ultimo) f.append(ultimo);
-  return f;
+  if (!panel) return f;
+  // Con detalle: la fila se abre y se cierra (antes/después, qué se afectó…)
+  const w = el('div', 'bt-w'); const det = el('div', 'bt-det'); det.hidden = true; det.append(panel);
+  const flecha = el('button', 'bt-abre', '▸'); flecha.type = 'button'; flecha.title = 'Ver el detalle'; flecha.setAttribute('aria-label', 'Ver el detalle'); flecha.setAttribute('aria-expanded', 'false');
+  cuerpo.prepend(flecha);
+  const alterna = () => { det.hidden = !det.hidden; flecha.textContent = det.hidden ? '▸' : '▾'; flecha.setAttribute('aria-expanded', String(!det.hidden)); f.classList.toggle('abierta', !det.hidden); };
+  f.classList.add('bt-con-det'); f.addEventListener('click', (ev) => { if (!ev.target.closest('a,select,input')) alterna(); });
+  w.append(f, det); return w;
+}
+const BT_TIPO = { creo: ['Creó', 'cr'], cambio: ['Cambió', 'ed'], elimino: ['Eliminó', 'el'], cancelo: ['Canceló', 'el'], ajuste: ['Ajuste', 'aj'] };
+/** Panel de un cambio del sistema: lo afectado en chips y el antes → después de cada campo. */
+function btPanelCambio(det) {
+  if (!det) return null;
+  const p = el('div');
+  if (det.n && det.n.length) { const c = el('div', 'bt-chips-n'); for (const n of det.n) c.append(el('span', 'bt-ch', n)); if (det.mas) c.append(el('span', 'bt-ch ayuda', 'y ' + det.mas + ' más')); p.append(c); }
+  if (det.c && det.c.length) {
+    const t = el('table', 'bt-dt'); const h = el('tr'); for (const x of ['Campo', 'Antes', 'Después']) h.append(el('th', '', x)); t.append(h);
+    for (const [campo, antes, despues] of det.c) { const r = el('tr'); r.append(el('td', '', campo), el('td', 'bt-ant', antes), el('td', 'bt-des', despues)); t.append(r); }
+    p.append(t);
+  }
+  return p.childNodes.length ? p : null;
+}
+/** Panel de las otras pestañas: pares «etiqueta · valor». */
+function btPanelPares(pares) {
+  if (!pares || !pares.length) return null;
+  const t = el('div', 'bt-kv'); for (const [k, v] of pares) t.append(el('span', 'ayuda', k), el('span', '', v));
+  return t;
 }
 function btFila(r) {
   const t = el('span', 'bt-cuerpo');
   t.append(el('b', '', `${r.usuario || 'Sistema'}`), el('span', 'ayuda', ` ${ROLES_TXT[r.rol] || r.rol || '—'}${r.sucursal ? ' · ' + r.sucursal : ''}`), el('br'), document.createTextNode(r.resumen || `${r.accion ? r.accion + ' en ' : ''}${String(r.ruta).replace('/:slug/api/', '')}`));
-  return btFilaBase(btFechaDe(r), r.usuario, t, r.accion ? el('span', 'bt-tag ' + btClaseAccion(r.accion), r.accion) : null, false);
+  if (r.area) t.append(el('br'), el('span', 'ayuda bt-area', r.area));
+  const tp = BT_TIPO[r.tipo];
+  const etiqueta = tp ? el('span', 'bt-tag ' + tp[1], tp[0]) : r.accion ? el('span', 'bt-tag ' + btClaseAccion(r.accion), r.accion) : null;
+  return btFilaBase(btFechaDe(r), r.usuario, t, etiqueta, false, btPanelCambio(r.detalle));
 }
 const btDinero = (n) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function btOtraFila(r) {
@@ -297,7 +326,7 @@ function btOtraFila(r) {
   if (r.detalle) t.append(el('br'), el('span', '', r.detalle));
   let monto = null;
   if (bt.tab === 'caja' && r.monto !== undefined) { monto = el('span', 'bt-monto', (r.signo > 0 ? '+ ' : '− ') + btDinero(r.monto)); monto.style.color = r.signo > 0 ? 'var(--text-success, #0a6b4e)' : 'var(--text-danger, #a32d2d)'; }
-  return btFilaBase(btFechaDe(r), r.quien, t, monto, bt.tab !== 'caja');
+  return btFilaBase(btFechaDe(r), r.quien, t, monto, bt.tab !== 'caja', btPanelPares(r.det));
 }
 const BT_COLS = {
   cambios: ['Persona y qué hizo', 'Tipo'], caja: ['Movimiento y motivo', 'Monto'],
@@ -321,7 +350,7 @@ function btSync() {
   const rango = [...document.querySelectorAll('#bt-cols [data-rango]')].some((b) => b.classList.contains('on'));
   $('bt-fechas-btn').classList.toggle('on', (d !== '' || h !== '') && !rango);
   $('bt-fechas').hidden = !($('bt-fechas').dataset.abierto === '1' || ((d !== '' || h !== '') && !rango));
-  const alguno = $('bt-usuario').value || $('bt-sucursal').value || d || h || $('bt-q').value.trim();
+  const alguno = (bt.tab === 'cambios' && ($('bt-usuario').value || $('bt-area').value || $('bt-tipo').value)) || $('bt-sucursal').value || d || h || $('bt-q').value.trim();
   $('bt-limpiar').hidden = !alguno;
 }
 async function btCargar(mas = false) {
@@ -341,6 +370,8 @@ async function btCargar(mas = false) {
     return;
   }
   const p = new URLSearchParams();
+  if ($('bt-area').value) p.set('area', $('bt-area').value);
+  if ($('bt-tipo').value) p.set('tipo', $('bt-tipo').value);
   if ($('bt-usuario').value) p.set('usuario', $('bt-usuario').value);
   if ($('bt-sucursal').value) p.set('sucursal', $('bt-sucursal').value);
   if ($('bt-desde').value) p.set('desde', $('bt-desde').value);
@@ -362,6 +393,11 @@ async function btIniciar() {
     const sel = $('bt-usuario'); const prev = sel.value; sel.replaceChildren(new Option('Todas las personas', ''));
     for (const x of u.usuarios) sel.append(new Option(`${x.nombre} (${ROLES_TXT[x.rol] || x.rol})`, x.id));
     sel.value = prev;
+    try {
+      const a = await pedir(API + 'admin/bitacora/areas.php'); const sa = $('bt-area'); const pa = sa.value; sa.replaceChildren(new Option('Todas las áreas', ''));
+      for (const x of a.areas) sa.append(new Option(x, x));
+      sa.value = pa;
+    } catch { /* sin áreas: queda «Todas» */ }
     if (!esGerente && !bt.listo) {
       if (!jr.sucursales) jr.sucursales = (await pedir(API + 'admin/sucursales.php')).sucursales.filter((s) => s.activa);
       if (jr.sucursales.length > 1) { for (const s of jr.sucursales) $('bt-sucursal').append(new Option(s.nombre, s.id)); $('bt-suc-fila').hidden = false; }
@@ -377,7 +413,7 @@ for (const b of document.querySelectorAll('#bt-tabs [data-bt]')) b.addEventListe
   bt.tab = b.dataset.bt;
   for (const x of document.querySelectorAll('#bt-tabs [data-bt]')) x.classList.toggle('sel', x === b);
   $('bt-titulo').textContent = BT_TITULO[bt.tab];
-  $('bt-usuario-fila').hidden = $('bt-q-fila').hidden = bt.tab !== 'cambios';
+  $('bt-usuario-fila').hidden = $('bt-q-fila').hidden = $('bt-area-fila').hidden = $('bt-tipo-fila').hidden = bt.tab !== 'cambios';
   btCargar();
 });
 for (const b of document.querySelectorAll('#bt-cols [data-rango]')) b.addEventListener('click', () => {
@@ -386,8 +422,8 @@ for (const b of document.querySelectorAll('#bt-cols [data-rango]')) b.addEventLi
   $('bt-fechas').dataset.abierto = ''; btCargar();
 });
 $('bt-fechas-btn').addEventListener('click', () => { const ab = $('bt-fechas').hidden; $('bt-fechas').dataset.abierto = ab ? '1' : ''; $('bt-fechas').hidden = !ab; if (ab) $('bt-desde').focus(); });
-$('bt-limpiar').addEventListener('click', () => { for (const id of ['bt-usuario', 'bt-sucursal', 'bt-desde', 'bt-hasta', 'bt-q']) $(id).value = ''; $('bt-fechas').dataset.abierto = ''; btCargar(); });
-for (const id of ['bt-usuario', 'bt-sucursal', 'bt-desde', 'bt-hasta']) $(id).addEventListener('change', () => btCargar());
+$('bt-limpiar').addEventListener('click', () => { for (const id of ['bt-usuario', 'bt-area', 'bt-tipo', 'bt-sucursal', 'bt-desde', 'bt-hasta', 'bt-q']) $(id).value = ''; $('bt-fechas').dataset.abierto = ''; btCargar(); });
+for (const id of ['bt-usuario', 'bt-area', 'bt-tipo', 'bt-sucursal', 'bt-desde', 'bt-hasta']) $(id).addEventListener('change', () => btCargar());
 $('bt-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') btCargar(); });
 $('bt-mas').addEventListener('click', () => btCargar(true));
 $('btn-bitacora').addEventListener('click', async () => { abrirPagina(dlgBt, 'btn-bitacora'); await btIniciar(); });

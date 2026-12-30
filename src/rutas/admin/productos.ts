@@ -18,6 +18,7 @@ import type { Usuario } from '../../auth.js';
 import { exigirMetodo, requerirGestion } from '../../auth.js';
 import { ejecutar, fila, filas, transaccion } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
+import { anotar } from '../../bitacora.js';
 import { type Formulario, leerFormulario } from '../../formulario.js';
 import { borrarFoto, procesarFoto } from '../../fotos.js';
 import { cartaOrigen } from '../../carta.js';
@@ -348,6 +349,7 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
               return r.insertId;
             });
             reply.code(201);
+            anotar(req, `Creó el platillo ${c.nombre} · $${c.precio}`, { area: 'Menú', tipo: 'creo', afecta: [c.nombre] });
             return { ok: true, id: nuevoId };
           } catch (e) {
             await borrarFoto(foto, nid); // si no se pudo guardar el producto, no deja la foto huérfana
@@ -359,6 +361,7 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
         case 'actualizar': {
           await exigirProductoEditable(nid, alcance, id);
           const anterior = await fotoActual(nid, id);
+          const prev = await fila('SELECT p.nombre, p.precio, p.disponible, p.codigo, k.nombre AS categoria FROM productos p LEFT JOIN categorias k ON k.id = p.categoria_id WHERE p.id = ? AND p.negocio_id = ?', [id, nid]);
           const c = await leerCampos(nid, alcance, f, id);
           const nueva = await recibirFoto();
           // Foto: la nueva si se subió; ninguna si se marcó "quitar foto"; si no, se conserva la anterior.
@@ -378,6 +381,13 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
             throw e;
           }
           if (foto !== anterior) await borrarFoto(anterior, nid); // ya no se usa la foto vieja
+          if (prev) {
+            const catN = String((await fila('SELECT nombre FROM categorias WHERE id = ? AND negocio_id = ?', [c.categoriaId, nid]))?.['nombre'] ?? '');
+            anotar(req, `Editó el platillo ${c.nombre}`, { area: 'Menú', tipo: 'cambio', afecta: [c.nombre], cambios: [
+              ['Nombre', prev['nombre'], c.nombre], ['Precio', Number(prev['precio']), Number(c.precio)], ['Categoría', prev['categoria'], catN],
+              ['Disponible', Number(prev['disponible']) ? 'Sí' : 'No', Number(c.disponible) ? 'Sí' : 'No'], ['Código', prev['codigo'], c.codigo],
+            ] });
+          }
           return { ok: true };
         }
 
@@ -398,6 +408,8 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
           await exigirProductoEditable(nid, alcance, id);
           const disponible = f.texto('disponible') === '1' ? 1 : 0;
           await ejecutar('UPDATE productos SET disponible = ? WHERE id = ? AND negocio_id = ?', [disponible, id, nid]);
+          const pn = String((await fila('SELECT nombre FROM productos WHERE id = ? AND negocio_id = ?', [id, nid]))?.['nombre'] ?? '');
+          anotar(req, `${disponible ? 'Habilitó' : 'Deshabilitó'} el platillo ${pn} en el menú`, { area: 'Menú', tipo: 'cambio', afecta: [pn] });
           return { ok: true, disponible: Boolean(disponible) };
         }
 
@@ -431,6 +443,8 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
         case 'eliminar': {
           await exigirProductoEditable(nid, alcance, id);
           const foto = await fotoActual(nid, id);
+          const pe = String((await fila('SELECT nombre FROM productos WHERE id = ? AND negocio_id = ?', [id, nid]))?.['nombre'] ?? '');
+          anotar(req, `Eliminó el platillo ${pe}`, { area: 'Menú', tipo: 'elimino', afecta: [pe] });
           await ejecutar('DELETE FROM productos WHERE id = ? AND negocio_id = ?', [id, nid]);
           await borrarFoto(foto, nid);
           return { ok: true };
