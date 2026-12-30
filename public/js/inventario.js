@@ -903,25 +903,16 @@ async function abrirDuplicados() {
 
 /** Importar insumos desde Excel con el importador estándar (la plantilla y sus columnas las define el servidor). */
 /**
- * Importar desde Excel como PANTALLA (igual que la de platillos), no como ventana. Arriba a la izquierda lleva una «✕»:
- * si ya hay archivos o resultados sin importar pregunta si se descartan; al salir regresa a la pantalla de Inventario.
+ * Importar desde Excel como PANTALLA (igual que la de platillos), no como ventana: sin botón de cerrar, se sale por el menú;
+ * el botón del resultado final («Ver insumos»…) regresa a la pantalla de Inventario.
  * `montar(sitio, cerrar)` arma el importador y devuelve su api.
  */
 function abrirPantallaImportar(dlg, idBoton, montar) {
   const caja = dlg.querySelector('.dialogo'); caja.replaceChildren();
   const sitio = el('div');
-  let imp = null;
   const salir = () => { const pag = inv.pagina || 'existencias'; abrirInventario(pag); };   // abrir Inventario cierra esta pantalla
-  const x = boton('✕', async () => {
-    const f = imp && imp.fase ? imp.fase() : 'inicio';
-    if (f === 'importando') return;
-    if (f !== 'inicio' && f !== 'hecho' && !(await confirmar('Hay información cargada sin importar. ¿Quieres descartarla y salir?', { si: 'Descartar' }))) return;
-    salir();
-  }, 'btn chico imp-x');
-  x.title = 'Cerrar'; x.setAttribute('aria-label', 'Cerrar');
-  const barra = el('div', 'imp-barra-x'); barra.append(x);
-  caja.append(barra, sitio);
-  imp = montar(sitio, salir);
+  caja.append(sitio);
+  const imp = montar(sitio, salir);
   abrirPagina(dlg, idBoton);
   return imp;
 }
