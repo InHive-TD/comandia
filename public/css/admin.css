@@ -2829,3 +2829,8 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .ins-menu-it.ins-menu-sub { padding-left: 24px; }
 
 #inv-suc-fila.inv-suc-fila { border: 0; padding: 0; margin: 0 0 .5rem; justify-content: flex-start; gap: .5rem; }
+
+/* Listas planas (sin categorías, ej. Proveedores): filas con más sangría y una línea tenue entre ellas */
+.ins-it.plano { padding: .5rem .7rem .5rem 1.9rem; border-radius: 0; border-bottom: 1px solid #efe8de; }
+.ins-it.plano:last-child { border-bottom: 0; }
+.ins-it.plano.on { border-radius: 8px; border-bottom-color: transparent; }
