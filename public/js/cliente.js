@@ -150,9 +150,9 @@ function pintarTiposApp() {
     const info = el('p', 'app-info'); info.id = 'app-info';
     caja.append(seg, info); col.insertBefore(caja, $('cats'));
   }
-  document.body.classList.toggle('app-tipo-arriba', interfaz === 'app' && !mixtoOk && !destino);
-  const ver = interfaz === 'app' && !destino && modalidadesOk.length > 1 && !document.body.classList.contains('qr-mesa-solo');
-  caja.hidden = !(interfaz === 'app') || destino !== null || modalidadesOk.length < 1 || document.body.classList.contains('qr-mesa-solo');
+  // El tipo de pedido ya no va arriba del menú: se elige en «Tu pedido» (por plato si la sucursal lo permite)
+  const ver = false;
+  caja.hidden = true;
   const seg = caja.firstChild; seg.replaceChildren();
   seg.hidden = !ver;
   for (const m of ['aqui', 'recoger', 'domicilio', 'llevar']) {
@@ -537,6 +537,7 @@ function abrirOpciones(p) {
   pintarRequisito(p);
   $('op-cantidad').textContent = '1';
   $('op-titulo').textContent = p.nombre;
+  const fotoOp = $('op-foto'); if (p.foto) { fotoOp.src = p.foto; fotoOp.alt = p.nombre; fotoOp.hidden = false; } else { fotoOp.removeAttribute('src'); fotoOp.hidden = true; }
   $('op-precio').textContent = dinero.format(p.precio) + (p.porcion ? ` · ${p.porcion}` : '');
   $('op-notas').value = '';
   $('op-desc').textContent = p.descripcion || '';
