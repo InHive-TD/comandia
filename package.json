@@ -29,11 +29,13 @@
     "fflate": "^0.8.3",
     "mysql2": "^3.24.6",
     "nodemailer": "^10.6.1",
+    "pdfkit": "^0.21.0",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.17.7",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

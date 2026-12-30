@@ -626,6 +626,15 @@ export async function rutasAdminInventario(app: FastifyInstance): Promise<void> 
             throw e;
           }
         }
+        case 'insumos_proveedor': {   // asignar el proveedor habitual a varios insumos a la vez (Resurtir → «Asignar proveedor»)
+          soloDueno();
+          const prov = await proveedorOpcional(d['proveedor_id']);
+          const ids = (Array.isArray(d['ids']) ? d['ids'] : []).map((x) => entero(x)).filter((x) => x > 0).slice(0, 500);
+          if (!prov) throw fallo('Elige un proveedor.');
+          if (!ids.length) throw fallo('No hay insumos para asignar.');
+          await ejecutar(`UPDATE inv_insumos SET proveedor_id = ? WHERE negocio_id = ? AND id IN (${ids.map(() => '?').join(',')})`, [prov, nid, ...ids]);
+          return { ok: true, actualizados: ids.length };
+        }
         case 'proveedor_archivar': {
           soloDueno();
           await ejecutar("UPDATE inv_proveedores SET activo = 0, nombre = CONCAT(nombre, ' (archivado ', id, ')') WHERE id = ? AND negocio_id = ?", [entero(d['id']), nid]);

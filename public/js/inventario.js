@@ -6,7 +6,8 @@ const INV_PAGINAS = {
   existencias: { titulo: 'Existencias', boton: 'btn-inv-existencias', tabs: ['existencias', 'caducidad'], kpi: true },
   insumos: { titulo: 'Insumos', boton: 'btn-inv-insumos', tabs: ['insumos'], kpi: false },
   preparados: { titulo: 'Preparados', boton: 'btn-inv-preparados', tabs: ['preparados'], kpi: false },
-  proveedores: { titulo: 'Proveedores y compras', boton: 'btn-inv-proveedores', tabs: ['porcomprar', 'compras', 'proveedores'], kpi: false },
+  resurtir: { titulo: 'Resurtir', boton: 'btn-inv-resurtir', tabs: ['porcomprar', 'compras'], kpi: false },
+  proveedores: { titulo: 'Proveedores', boton: 'btn-inv-proveedores', tabs: ['proveedores'], kpi: false },
   mermas: { titulo: 'Mermas', boton: 'btn-inv-mermas', tabs: ['mermas', 'movimientos'], kpi: true },
 };
 /* Unidades estándar con su grupo: se pueden convertir entre sí dentro del mismo grupo (g↔kg, ml↔L…). Las propias de la empresa van aparte. */
@@ -1075,8 +1076,8 @@ const ETQ_COMPRA = { pedida: 'Pendiente', recibida: 'Recibida', cancelada: 'Canc
 function tabPorComprar(c, d) {
   const avisoDe = (i) => (d.avisos || []).find((a) => a.insumo_id === i.id && (!inv.sucursal || Number(a.sucursal_id) === Number(inv.sucursal)));
   const bajos = d.insumos.filter((i) => (i.bajo || avisoDe(i)) && !i.preparacion);
-  c.append(el('p', 'ayuda', 'Lo que ya bajó de su mínimo, agrupado por proveedor. Ajusta cuánto pedir y crea el pedido: queda como compra pendiente hasta que llegue.'));
-  if (!bajos.length) { c.append(el('p', 'ayuda ins-vacio', 'Nada por comprar: ningún insumo está por debajo de su mínimo. El mínimo se define en cada insumo («Avísame cuando queden menos de…»).')); return; }
+  c.append(el('p', 'ayuda', 'Lo que ya bajó de su mínimo, agrupado por proveedor. Ajusta cuánto pedir, mándaselo al proveedor y crea el pedido: queda pendiente hasta que llegue.'));
+  if (!bajos.length) { c.append(el('p', 'ayuda ins-vacio', 'Nada por resurtir: ningún insumo está por debajo de su mínimo. El mínimo se define en cada insumo («Avísame cuando queden menos de…»).')); return; }
   const grupos = new Map();
   for (const i of bajos) { const k = i.proveedor_id ? Number(i.proveedor_id) : 0; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); }
   const orden = [...grupos.keys()].sort((a, b) => (a === 0) - (b === 0) || String(d.proveedores.find((p) => p.id === a)?.nombre).localeCompare(String(d.proveedores.find((p) => p.id === b)?.nombre)));
@@ -1087,7 +1088,9 @@ function tabPorComprar(c, d) {
     const cab = el('div', 'pc-cab'); const tit = el('b', '', prov ? prov.nombre : 'Sin proveedor asignado');
     const dat = el('span', 'ayuda', prov ? [prov.dias_entrega ? 'entrega en ' + prov.dias_entrega + ' día(s)' : 'entrega el mismo día', prov.minimo_compra > 0 ? 'compra mínima ' + dinero.format(prov.minimo_compra) : ''].filter(Boolean).join(' · ') : 'Asígnales uno en Insumos (campo «Proveedor habitual») o crea el pedido sin proveedor.');
     const aviso = el('span', 'pc-aviso');
-    cab.append(tit, dat, aviso); caja.append(cab);
+    cab.append(tit, dat, aviso);
+    const acc = el('span', 'pc-acc'); acc.style.cssText = 'margin-left:auto;display:inline-flex;gap:.4rem';
+    cab.append(acc); caja.append(cab);
     const th = el('div', 'pc-fila pc-th'); for (const t of ['Insumo', 'Hay', 'Mínimo', 'Pedir', 'Costo']) th.append(el('span', '', t)); caja.append(th);
     const filas = [];
     const total = el('b', '', ''); const btn = boton('Crear pedido', () => {}, 'principal chico');
@@ -1113,15 +1116,61 @@ function tabPorComprar(c, d) {
       on.addEventListener('change', calcula); cant.addEventListener('input', calcula);
       filas.push({ i, on, cant, costo }); caja.append(f);
     }
+    const lineasPedido = () => filas.filter((f) => f.on.checked && Number(f.cant.value) > 0).map((f) => ({ i: f.i, cantidad: Number(f.cant.value) }));
+    if (prov) acc.append(menuFlotante(boton('Enviar ▾', () => {}, 'chico'), () => enviarPedidoMenu(prov, lineasPedido())));
+    else if (d.puede_editar_catalogo) acc.append(menuFlotante(boton('Asignar proveedor ▾', () => {}, 'principal chico'), () => [
+      { cabecera: 'Proveedor para los ' + lista.length + ' insumos' },
+      ...d.proveedores.map((p) => ({ texto: p.nombre, sangria: true, fn: () => invEnviar({ accion: 'insumos_proveedor', ids: lista.map((i) => i.id), proveedor_id: p.id }, 'Proveedor asignado a ' + lista.length + (lista.length === 1 ? ' insumo' : ' insumos')) })),
+      'sep',
+      { texto: '＋ Agregar proveedor…', fn: async () => { const np = await abrirAlta('proveedor', {}); if (np) invEnviar({ accion: 'insumos_proveedor', ids: lista.map((i) => i.id), proveedor_id: np.id }, 'Proveedor creado y asignado'); } },
+    ]));
+    else acc.append(el('span', 'ayuda', 'El administrador asigna el proveedor'));
     const pie = el('div', 'pc-pie'); pie.append(el('span', 'ayuda', 'Total estimado'), total, btn);
     btn.addEventListener('click', () => {
       const items = filas.filter((f) => f.on.checked && Number(f.cant.value) > 0).map((f) => ({ insumo_id: f.i.id, cantidad: Number(f.cant.value), costo: f.i.costo || 0 }));
       if (!items.length) return;
       inv.tab = 'compras';
-      invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: k || '', recibir: false, referencia: '', items }, 'Pedido creado: quedó en Compras como pendiente');
+      invEnviar({ accion: 'compra', sucursal_id: inv.sucursal, proveedor_id: k || '', recibir: false, referencia: '', items }, 'Pedido creado: quedó en Pedidos como pendiente');
     });
     caja.append(pie); calcula(); c.append(caja);
   }
+}
+
+/** Menú «Enviar» de un grupo de Por resurtir: WhatsApp, PDF, copiar el mensaje o correo, con lo que esté marcado en ese momento. */
+function enviarPedidoMenu(prov, lineas) {
+  const sucNom = (inv.sucursales.find((x) => String(x.id) === String(inv.sucursal)) || {}).nombre || '';
+  const empresa = ($('menu-negocio') && $('menu-negocio').textContent.trim()) || 'Mi negocio';
+  const hay = lineas.length > 0;
+  const texto = () => {
+    const f = new Date(Date.now() + (prov.dias_entrega || 0) * 86400000).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
+    return `Hola${prov.contacto ? ' ' + prov.contacto : ''}, buen día. Pedido de ${empresa}${sucNom ? ' · ' + sucNom : ''}:\n` +
+      lineas.map((l) => `• ${l.i.nombre} — ${num(l.cantidad)} ${UNIDAD_TXT[l.i.unidad] || l.i.unidad}`).join('\n') +
+      `\n¿Me confirmas disponibilidad y hora de entrega${prov.dias_entrega ? ' (para el ' + f + ')' : ''}? Gracias.`;
+  };
+  const aviso = () => { avisar('Marca al menos un insumo con cantidad para enviar el pedido.', true); };
+  const telefono = () => {
+    const d = String(prov.telefono || '').replace(/\D/g, '');
+    return d.length === 10 ? '52' + d : d;   // 10 dígitos = México
+  };
+  return [
+    { texto: 'Enviar por WhatsApp', titulo: 'Abre WhatsApp con el mensaje ya escrito', fn: () => {
+      if (!hay) return aviso();
+      const t = telefono();
+      if (!t) avisar('Este proveedor no tiene teléfono guardado: elige el contacto en WhatsApp (o agrégalo en Proveedores).', true);
+      window.open(`https://wa.me/${t}?text=${encodeURIComponent(texto())}`, '_blank', 'noopener');
+    } },
+    { texto: 'Descargar PDF', titulo: 'Pedido con las cantidades, para adjuntarlo donde quieras', fn: () => {
+      if (!hay) return aviso();
+      const a = el('a'); a.href = API + `admin/inventario/pedido-pdf.php?proveedor=${prov.id}&sucursal=${encodeURIComponent(inv.sucursal)}&items=` + lineas.map((l) => `${l.i.id}:${l.cantidad}`).join(','); a.download = '';
+      document.body.append(a); a.click(); a.remove();
+    } },
+    { texto: 'Copiar mensaje', fn: async () => { if (!hay) return aviso(); try { await navigator.clipboard.writeText(texto()); avisar('Mensaje copiado'); } catch { avisar('No se pudo copiar: usa WhatsApp o el PDF.', true); } } },
+    { texto: 'Enviar por correo', fn: () => {
+      if (!hay) return aviso();
+      if (!prov.correo) { avisar('Este proveedor no tiene correo guardado: agrégalo en Proveedores.', true); return; }
+      location.href = `mailto:${prov.correo}?subject=${encodeURIComponent('Pedido ' + empresa + (sucNom ? ' · ' + sucNom : ''))}&body=${encodeURIComponent(texto())}`;
+    } },
+  ];
 }
 
 /** Formulario de una compra nueva (insumos, cantidades, presentación, costo y caducidad; flete, descuento e IVA). */

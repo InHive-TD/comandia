@@ -110,7 +110,8 @@
             <button id="btn-inv-existencias" data-titulo="Inventario · Existencias" class="btn nav-ico i-inventario" type="button">Existencias<span class="info-i" title="Cuánto tienes de cada insumo por sucursal y qué está por acabarse o caducar. Con «Corregir existencia» (arriba) cuentas lo que hay y se ajusta, con desglose y motivo.">ⓘ</span></button>
             <button id="btn-inv-insumos" data-titulo="Inventario · Insumos" class="btn nav-ico i-inventario" type="button">Insumos<span class="info-i" title="Catálogo de ingredientes y materiales (carne, tortilla, vasos), agrupado por categoría: elige uno a la izquierda para editarlo a la derecha. Crea con «＋ Insumo» y «＋ Categoría», filtra con el embudo, e importa o exporta Excel en «Importar». Sin categoría, un insumo queda en «Otros». No guarda cantidades; eso es Existencias.">ⓘ</span></button>
             <button id="btn-inv-preparados" data-titulo="Inventario · Preparados" class="btn nav-ico i-inventario" type="button" hidden>Preparados<span class="info-i" title="Bases y salsas que se preparan con otros insumos (ej. base de horchata, salsa roja).">ⓘ</span></button>
-            <button id="btn-inv-proveedores" data-titulo="Inventario · Proveedores y compras" class="btn nav-ico i-inventario" type="button">Proveedores y compras<span class="info-i" title="Tus proveedores y las compras que les haces; al recibir una compra suben las existencias.">ⓘ</span></button>
+            <button id="btn-inv-resurtir" data-titulo="Inventario · Resurtir" class="btn nav-ico i-inventario" type="button">Resurtir<span class="info-i" title="Lo que ya bajó de su mínimo, agrupado por proveedor: asigna proveedor, crea el pedido y mándaselo por WhatsApp, PDF o correo. Al recibir un pedido suben las existencias.">ⓘ</span></button>
+            <button id="btn-inv-proveedores" data-titulo="Inventario · Proveedores" class="btn nav-ico i-inventario" type="button">Proveedores<span class="info-i" title="Tus proveedores y sus datos de contacto (teléfono, correo, tiempos de entrega y compra mínima).">ⓘ</span></button>
             <button id="btn-inv-mermas" data-titulo="Inventario · Mermas" class="btn nav-ico i-inventario" type="button">Mermas<span class="info-i" title="Registro de lo que se pierde (caducó, se cayó, error de cocina…) y la bitácora de todos los movimientos del inventario. Se enciende y se asigna en Inventario → Ajustes.">ⓘ</span></button>
             <button id="btn-inv-ajustes" data-titulo="Inventario · Ajustes" class="btn nav-ico i-inventario" type="button">Ajustes<span class="info-i" title="Reglas del inventario con recetas: cuándo descontar, qué hacer si no alcanza, recetas obligatorias, aviso de caducidad y el control por envase (beta, apagado por defecto).">ⓘ</span></button>
           </div>
@@ -743,8 +744,8 @@
       <div id="inv-tabs" class="inv-tabs">
         <button class="btn chico" data-tab="existencias" type="button">Existencias</button>
         <button class="btn chico" data-tab="caducidad" type="button">Por caducar</button>
-        <button class="btn chico" data-tab="porcomprar" type="button">Por comprar</button>
-        <button class="btn chico" data-tab="compras" type="button">Compras</button>
+        <button class="btn chico" data-tab="porcomprar" type="button">Por resurtir</button>
+        <button class="btn chico" data-tab="compras" type="button">Pedidos</button>
         <button class="btn chico" data-tab="mermas" type="button">Mermas</button>
         <button class="btn chico" data-tab="proveedores" type="button">Proveedores</button>
         <button class="btn chico" data-tab="movimientos" type="button">Bitácora de inventario</button>
@@ -1667,10 +1668,10 @@
   <script src="../js/vendor/qrcode.js?v=e84be42f24"></script>
   <script src="../js/maestro.js?v=35ee952925"></script>
   <script src="../js/importador.js?v=c6267ea2b1"></script>
-  <script src="../js/admin.js?v=5c0520ff1d"></script>
+  <script src="../js/admin.js?v=957dee6567"></script>
   <script src="../js/ticketsVista.js?v=8ae790ffe1"></script>
   <script src="../js/mermas.js?v=10a94f248c"></script>
-  <script src="../js/inventario.js?v=d4c666655f"></script>
+  <script src="../js/inventario.js?v=0890b3eb2f"></script>
   <script src="../js/jornada.js?v=30cd3b99a0"></script>
   <script src="../js/recetas.js?v=61fea190d1"></script>
   <script src="../js/reservas.js?v=7c28911836"></script>
