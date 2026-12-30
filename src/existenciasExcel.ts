@@ -61,7 +61,7 @@ async function insumosDe(nid: number, sid: number): Promise<InsumoFila[]> {
 /* ------------------------------------------------------------------ */
 /*  Plantilla                                                          */
 /* ------------------------------------------------------------------ */
-export async function plantillaExistencias(nid: number, alcance: number | null, sucursalPedida: unknown, modoPedido: unknown): Promise<{ buffer: Buffer; nombre: string }> {
+export async function plantillaExistencias(nid: number, alcance: number | null, sucursalPedida: unknown, modoPedido: unknown, conDatos = false): Promise<{ buffer: Buffer; nombre: string }> {
   const modo = modoDe(modoPedido);
   const suc = await sucursalDeCarga(nid, alcance, sucursalPedida);
   const insumos = (await insumosDe(nid, suc.id)).filter((i) => i.control === 'exacto' && !i.apagado);
@@ -100,13 +100,14 @@ export async function plantillaExistencias(nid: number, alcance: number | null, 
   insumos.forEach((i, r) => {
     const f = r + 2;
     h.getCell(f, 1).value = i.nombre; h.getCell(f, 2).value = i.categoria; h.getCell(f, 3).value = i.unidad; h.getCell(f, 4).value = redondo(i.actual, 3); h.getCell(f, 5).value = redondo(i.minimo, 3);
+    if (conDatos && modo === 'conteo') h.getCell(f, 6).value = redondo(i.actual, 3);   // «Exportar»: la cantidad ya viene con la existencia actual para editarla
     for (const c of [1, 2, 3, 4, 5]) h.getCell(f, c).font = { color: { argb: 'FF6F5F52' } };
     h.getCell(f, 6).numFmt = '#,##0.###';
     h.getCell(f, 6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF8E1' } };
   });
   libro.views = [{ x: 0, y: 0, width: 20000, height: 12000, firstSheet: 0, activeTab: 1, visibility: 'visible' }];
   const limpio = normalizar(suc.nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sucursal';
-  return { buffer: Buffer.from(await libro.xlsx.writeBuffer()), nombre: `${modo === 'conteo' ? 'conteo' : 'entrada'}-existencias-${limpio}.xlsx` };
+  return { buffer: Buffer.from(await libro.xlsx.writeBuffer()), nombre: `${conDatos ? 'existencias' : modo === 'conteo' ? 'conteo-existencias' : 'entrada-existencias'}-${limpio}.xlsx` };
 }
 
 /* ------------------------------------------------------------------ */

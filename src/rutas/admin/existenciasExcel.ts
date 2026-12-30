@@ -1,6 +1,6 @@
 /**
  * Existencias por Excel (dueño y gerente; el gerente solo en su sucursal).
- *   GET  /admin/existencias-plantilla?sucursal=ID&modo=conteo|entrada  → Excel con los insumos de esa sucursal y su existencia actual
+ *   GET  /admin/existencias-plantilla?sucursal=ID&modo=conteo|entrada[&datos=1: la cantidad viene con la existencia actual]  → Excel con los insumos de esa sucursal y su existencia actual
  *   POST /admin/existencias-importar    → multipart: planilla (.xlsx), sucursal, modo, confirmar ("1" guarda; otro valor solo vista previa)
  * La lógica está en src/existenciasExcel.ts.
  */
@@ -20,7 +20,7 @@ export async function rutasAdminExistenciasExcel(app: FastifyInstance): Promise<
   app.get('/admin/existencias-plantilla', async (req, reply) => {
     const yo = await entrada(req);
     const q = req.query as Record<string, string>;
-    const { buffer, nombre } = await plantillaExistencias(req.negocio.id, yo.alcance, q['sucursal'], q['modo']);
+    const { buffer, nombre } = await plantillaExistencias(req.negocio.id, yo.alcance, q['sucursal'], q['datos'] === '1' ? 'conteo' : q['modo'], q['datos'] === '1');
     return reply
       .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .header('Content-Disposition', `attachment; filename="${nombre}"`)

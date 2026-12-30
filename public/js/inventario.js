@@ -1492,7 +1492,12 @@ $('inv-cerrar').addEventListener('click', () => dlgInventario.close());
 (() => {
   const corr = $('inv-corregir'); if (!corr || $('inv-importar-caja')) return;
   const caja = el('span', 'inv-acc-der'); caja.id = 'inv-importar-caja'; caja.hidden = true;
-  caja.append(menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [{ texto: 'Existencias desde Excel', fn: abrirImportarExistencias, titulo: 'Carga el conteo físico o una entrada de varios insumos de una sucursal' }]));
+  caja.append(menuFlotante(boton('Importar ▾', () => {}, 'chico'), () => [
+    { texto: 'Descargar plantilla', fn: () => descargarExistencias(false), titulo: 'Excel con los insumos de una sucursal, listo para llenar la cantidad' },
+    { texto: 'Subir Excel', fn: abrirImportarExistencias },
+    'sep',
+    { texto: 'Exportar a Excel', fn: () => descargarExistencias(true), titulo: 'Descarga las existencias actuales de una sucursal para editarlas y volver a subirlas' },
+  ]));
   corr.style.marginLeft = '.5rem';
   const der = el('span', 'inv-acc-der-g'); corr.before(der); der.append(caja, corr);
   der.style.cssText = 'margin-left:auto;display:inline-flex;align-items:center;gap:.5rem';
@@ -1507,17 +1512,26 @@ $('inv-corregir').addEventListener('click', () => {
     try { await cargarInventario(); empezarCorreccion(); } catch (x) { invError(x.message); }
   });
 });
+/** Descargar la plantilla (o exportar las existencias actuales): siempre de UNA sucursal, así que se pregunta cuál (fija para gerente / una sola sucursal). */
+async function descargarExistencias(conDatos) {
+  try { if (!inv.sucursales.length) inv.sucursales = (await pedir(API + 'admin/sucursales.php')).sucursales.filter((x) => x.activa); } catch (e) { avisar(e.message, true); return; }
+  const ir = (id, modo) => { const a = el('a'); a.href = API + `admin/existencias-plantilla.php?sucursal=${encodeURIComponent(id)}` + (conDatos ? '&datos=1' : `&modo=${modo}`); a.download = ''; document.body.append(a); a.click(); a.remove(); };
+  if (inv.sucursales.length < 2) { ir(inv.sucursales[0]?.id ?? '', 'conteo'); return; }
+  const r = await pedirSucursal(conDatos ? 'Exportar existencias' : 'Descargar plantilla', 'Las existencias son de una sola sucursal. Elige de cuál.', 'Descargar', !conDatos);
+  if (r) ir(conDatos ? r : r.id, conDatos ? 'conteo' : r.modo);
+}
 /** Ventanita para elegir UNA sucursal (obligatoria). Devuelve su id o null si se cancela. */
-function pedirSucursal(titulo, texto, si) {
+function pedirSucursal(titulo, texto, si, conModo = false) {
   return new Promise((resolver) => {
     const d = el('dialog', 'dlg-confirmar'); const caja = el('div', 'formulario dialogo'); d.append(caja);
     const sel = selector([['', 'Elige la sucursal…'], ...inv.sucursales.map((s) => [s.id, s.nombre + (s.principal ? ' (principal)' : '')])], '');
     const err = el('p', 'msg-error'); err.setAttribute('role', 'alert');
     let valor = null;
-    const ok = boton(si, () => { if (!sel.value) { err.textContent = 'Elige una sucursal para continuar.'; return; } valor = sel.value; d.close(); }, 'btn principal');
+    const modos = el('select'); for (const [v, t] of [['conteo', 'Conteo (la cantidad reemplaza la existencia)'], ['entrada', 'Entrada (la cantidad se suma)']]) modos.append(new Option(t, v));
+    const ok = boton(si, () => { if (!sel.value) { err.textContent = 'Elige una sucursal para continuar.'; return; } valor = conModo ? { id: sel.value, modo: modos.value } : sel.value; d.close(); }, 'btn principal');
     sel.addEventListener('change', () => { err.textContent = ''; });
     const f = el('div', 'acciones-dialogo'); f.append(boton('Cancelar', () => d.close(), 'btn'), ok);
-    caja.append(el('h3', '', titulo), el('p', 'ayuda', texto), campo('Sucursal', sel), err, f);
+    caja.append(el('h3', '', titulo), el('p', 'ayuda', texto), campo('Sucursal', sel), ...(conModo ? [campo('Para', modos)] : []), err, f);
     d.addEventListener('close', () => { d.remove(); resolver(valor); });
     document.body.append(d); d.showModal();
   });
