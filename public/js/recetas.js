@@ -771,18 +771,17 @@ const rcImp = montarImportador($('imp-recetas'), {
       tab2: { titulo: 'Creados', secciones: [{ titulo: 'Insumos creados', nombres: r.insumos_nuevos || [], chip: 'ok' }], vacio: 'No se creó ningún insumo nuevo.' },
       csv: { nombre: 'reporte-importacion-recetas.csv', cabecera: ['Receta', 'Resultado', 'Detalle'], fila: (it) => [it.nombre, it.accion === 'crear' ? 'guardada' : 'no guardada', [it.meta, ...(it.errores || [])].filter(Boolean).join(' · ')] },
     });
-    const b = el('button', 'btn', 'Ver recetas'); b.type = 'button'; b.addEventListener('click', () => dlgImp.close());
+    const b = el('button', 'btn', 'Ver recetas'); b.type = 'button'; b.addEventListener('click', () => abrirPagina(dlgRecetas, 'btn-inv-recetas'));
     return { botones: [b] };
   },
   alImportar: async (r) => { await rcCargar(); rcPintar(); avisar(`Listo: ${r.platillos} receta${r.platillos === 1 ? '' : 's'}${r.preparaciones ? `, ${r.preparaciones} preparado(s)` : ''}${r.insumos_creados ? `, ${r.insumos_creados} insumo(s) nuevo(s)` : ''}${r.omitidos.length ? ` · ${r.omitidos.length} omitido(s)` : ''}`); },
 });
-$('rc-importar').addEventListener('click', () => { $('menu-importar-rc').open = false; rcImp.reiniciar(); dlgImp.showModal(); });
+$('rc-importar').addEventListener('click', () => { $('menu-importar-rc').open = false; rcImp.reiniciar(); abrirPagina(dlgImp, 'btn-inv-recetas'); });
 {
   const m = $('menu-importar-rc');
   document.addEventListener('click', (ev) => { if (m.open && !m.contains(ev.target)) m.open = false; });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') m.open = false; });
 }
-$('rci-cancelar').addEventListener('click', () => dlgImp.close());
 async function rciEnviar(a, confirmar) {
   const datos = new FormData();
   datos.append('planilla', a.planilla);
