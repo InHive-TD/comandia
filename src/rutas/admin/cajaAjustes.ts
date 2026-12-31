@@ -11,7 +11,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
-import { CAJA_DEFECTO, efectivaCaja, excesosCaja, limpiarComision, nivelesCaja, topeCaja, validarCaja } from '../../cajaCfg.js';
+import { CAJA_DEFECTO, diffCaja, efectivaCaja, excesosCaja, limpiarComision, nivelesCaja, topeCaja, validarCaja } from '../../cajaCfg.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto } from '../../ordenes.js';
 import { esPas, leerMp, NOMBRE_PAS } from '../../mercadoPago.js';
@@ -78,11 +78,18 @@ export async function rutasAdminCaja(app: FastifyInstance): Promise<void> {
             const fuera = excesosCaja(cfg, topeCaja(efectivaCaja({ general: niv.general, sucursales: new Map() }, 0), propio), propio);
             if (fuera.length) throw new ErrorHttp(403, 'validacion', `No está activado para toda la empresa: ${fuera.join(', ')}. Pídele al administrador que lo active para poder activarlo aquí.`);
           }
-          if (accion === 'caja_cfg') await c.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, clave, JSON.stringify(cfg)]);
+          if (accion === 'caja_cfg' && d === 'general') await c.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, clave, JSON.stringify(cfg)]);
+          else if (accion === 'caja_cfg') {
+            // Una sucursal guarda solo lo que cambia respecto a la empresa: así lo que decida el dueño en lo general sigue llegando, y lo que ella cambió se respeta
+            const niv2 = await nivelesCaja(c.nid);
+            const base = destinos.includes('general') ? cfg : efectivaCaja({ general: niv2.general, sucursales: new Map() }, 0);
+            const dif = diffCaja(cfg, base);
+            if (Object.keys(dif).length === 0) await c.ejecutar('DELETE FROM ajustes WHERE negocio_id = ? AND clave = ?', [c.nid, clave]);
+            else await c.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, clave, JSON.stringify(dif)]);
+          }
           else await c.ejecutar('DELETE FROM ajustes WHERE negocio_id = ? AND clave = ?', [c.nid, clave]);
         }
-        // «Todas las sucursales» = toda la empresa: se quitan los valores propios de las sucursales para que todas (y las nuevas) usen el general
-        if (datos['todas'] === true && destinos.includes('general')) await c.ejecutar("DELETE FROM ajustes WHERE negocio_id = ? AND clave LIKE 'caja\\_cfg@%'", [c.nid]);
+        // Guardar lo general NO borra lo que cada sucursal decidió por su cuenta (para quitarlo está «Quitar los propios»)
         return { ok: true, caja: await estado(c, alcance) };
       }
 

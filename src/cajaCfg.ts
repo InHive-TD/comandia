@@ -166,3 +166,25 @@ export async function aplicarTopeCajaUnaVez(): Promise<void> {
     await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'mig_tope_caja', '1') ON DUPLICATE KEY UPDATE valor = valor", [nid]);
   }
 }
+
+/** Solo lo que una sucursal cambia respecto a la configuración de la empresa: lo demás sigue lo que decida el dueño. */
+export function diffCaja(cfg: CajaCfg, base: CajaCfg): Partial<CajaCfg> {
+  const r: Record<string, unknown> = {};
+  for (const k of Object.keys(cfg) as (keyof CajaCfg)[]) if (JSON.stringify(cfg[k]) !== JSON.stringify(base[k])) r[k] = cfg[k];
+  return r as Partial<CajaCfg>;
+}
+/** Una sola vez por empresa: los valores propios de cada sucursal pasan a guardar solo sus diferencias (así lo que el gerente decidió se respeta aunque el dueño cambie o apague y vuelva a encender lo general). */
+export async function compactarCajaUnaVez(): Promise<void> {
+  const emp = await filas("SELECT DISTINCT negocio_id FROM ajustes WHERE clave LIKE 'caja\\_cfg@%' AND negocio_id NOT IN (SELECT negocio_id FROM ajustes WHERE clave = 'mig_dif_caja')");
+  for (const e of emp) {
+    const nid = Number(e['negocio_id']);
+    const niv = await nivelesCaja(nid);
+    const gen = efectivaCaja({ general: niv.general, sucursales: new Map() }, 0);
+    for (const [sid, propio] of niv.sucursales) {
+      const dif = diffCaja({ ...gen, ...propio }, gen);
+      if (Object.keys(dif).length === 0) await ejecutar('DELETE FROM ajustes WHERE negocio_id = ? AND clave = ?', [nid, `caja_cfg@${sid}`]);
+      else await ejecutar('UPDATE ajustes SET valor = ? WHERE negocio_id = ? AND clave = ?', [JSON.stringify(dif), nid, `caja_cfg@${sid}`]);
+    }
+    await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'mig_dif_caja', '1') ON DUPLICATE KEY UPDATE valor = valor", [nid]);
+  }
+}

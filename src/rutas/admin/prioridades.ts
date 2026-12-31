@@ -354,7 +354,6 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
         if (datos['ambito'] === 'general') {
           if (alcance !== null) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto para toda la empresa.');
           await guardar('cocina_horizontal', activo ? '1' : '0');
-          await c.ejecutar("DELETE FROM ajustes WHERE negocio_id = ? AND clave LIKE 'cocina\\_horizontal@%'", [c.nid]);
         } else {
           const sid = alcance ?? entero(datos['sucursal_id']);
           if ((await c.filas('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [sid, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
