@@ -1569,7 +1569,8 @@ function abrirEditarUsuario(u) {
         sucursal_id: esAdmin ? null : Number(suc.value), ...(extraFila ? { sucursales_extra: extraFila.valor() } : {}), ...(permFila ? { permisos: permFila.valor() } : {}), activo,
       });
       await cargarUsuarios();
-      usVista('lista');
+      const nuevo = usuariosCtx && usuariosCtx.r.usuarios.find((x) => x.id === u.id);
+      if (nuevo) abrirEditarUsuario(nuevo); else usVista('lista');   // se queda en la misma pantalla
       avisar('Usuario actualizado');
     } catch (err) { $('ue-error').textContent = err.message; }
   };
