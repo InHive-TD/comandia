@@ -91,5 +91,6 @@ body.menu-compacto .i-contraer { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22
 .menu-pie .menu-usuario { margin-top: 0; padding-top: 0; border-top: 0; }
 @media (min-width: 901px) {
   .menu-lateral .menu-caja { position: sticky; top: 0; height: 100vh; min-height: 0; }
-  .menu-lateral .menu-fijo, .menu-lateral .menu-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+  .menu-lateral .menu-fijo, .menu-lateral .menu-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -ms-overflow-style: none; }
+  .menu-lateral .menu-fijo::-webkit-scrollbar, .menu-lateral .menu-lista::-webkit-scrollbar { display: none; }
 }
