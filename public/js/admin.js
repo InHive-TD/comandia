@@ -2971,7 +2971,7 @@ async function cargarClientePedidos() {
   cpOriginal = { general: r.general, puede_general: r.puede_general, sucursales: r.sucursales.map((s) => ({ id: s.id, activo: s.activo, ver_pedido: s.ver_pedido, ver_pagar: s.ver_pagar, ver_menu: s.ver_menu !== false })) };
   $('cp-general').checked = r.general;
   $('cp-general').disabled = !r.puede_general;   // solo el dueño enciende o apaga los pedidos por QR de toda la empresa
-  $('cp-general-fila').title = r.puede_general ? '' : 'Solo el dueño de la empresa puede cambiar esto';
+  $('cp-switch-fila').title = r.puede_general ? '' : 'Solo el dueño de la empresa puede cambiar esto';
   cpMostrar();
   const lista = $('cp-lista');
   lista.replaceChildren();
