@@ -25,7 +25,7 @@ export const PERMISOS: Record<string, { nombre: string; ayuda: string; roles?: s
 };
 
 /** Por puesto, mientras el dueño no elija otra cosa en Ajustes de Tomar pedidos. */
-export const ENTREGADAS_DEFECTO: Record<string, string[]> = { entregadas_ver: ['taquero'], entregadas_reabrir: ['taquero', 'caja'] };
+export const ENTREGADAS_DEFECTO: Record<string, string[]> = { entregadas_ver: [], entregadas_reabrir: [] };
 
 export async function permisosDe(usuarioId: number): Promise<string[]> {
   const propios = (await filas('SELECT permiso FROM usuario_permisos WHERE usuario_id = ?', [usuarioId])).map((r) => String(r['permiso']));
