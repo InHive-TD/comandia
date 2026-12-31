@@ -2977,15 +2977,12 @@ async function cargarClientePedidos() {
   cpMostrar();
   const lista = $('cp-lista');
   lista.replaceChildren();
-  for (const s of r.sucursales) {
-    const f = el('label', 'lote-op');
-    const x = document.createElement('input');
-    x.type = 'checkbox'; x.checked = s.activo; x.dataset.id = String(s.id);
-    x.disabled = !r.general && !r.puede_general;   // el gerente no puede encenderlo si la empresa lo apagó
-    x.addEventListener('change', cpActualizarPendiente);
-    f.append(x, el('span', '', s.nombre + (s.activo && !s.efectivo ? ' (apagado por la empresa)' : '')));
-    lista.append(f);
-  }
+  const bloqueada = !r.general && !r.puede_general;   // el gerente no puede encenderlo si la empresa lo apagó
+  lista.append(arbolSel({
+    dato: 'id',
+    alCambiar: cpActualizarPendiente,
+    grupos: [{ id: '*', nombre: 'Todas las sucursales', hijos: r.sucursales.map((s) => ({ id: String(s.id), nombre: s.nombre, marcado: s.activo, disabled: bloqueada, nota: s.activo && !s.efectivo ? 'apagado por la empresa' : '' })) }],
+  }).nodo);
   // Pestañas visibles para el cliente, por sucursal
   const pest = $('cp-pestanas');
   pest.replaceChildren();
@@ -3054,8 +3051,9 @@ $('ct-mesa-nota').addEventListener('click', (ev) => { if (ev.target.closest('but
 /** Apagado: se oculta la lista de sucursales y solo queda el switch (la selección de sucursales se conserva). */
 function cpMostrar() { $('cp-cuerpo').hidden = !$('cp-general').checked; }
 $('cp-general').addEventListener('change', () => {
-  const cajas = [...document.querySelectorAll('#cp-lista input[type="checkbox"]:not([data-grupo])')];
-  if ($('cp-general').checked && cajas.length && !cajas.some((x) => x.checked)) for (const x of cajas) if (!x.disabled) { x.checked = true; x.dispatchEvent(new Event('change', { bubbles: true })); }   // encendido sin ninguna sucursal: se marcan todas
+  const cajas = [...document.querySelectorAll('#cp-lista input[data-id]')];
+  const grupo = document.querySelector('#cp-lista input[data-grupo]');
+  if ($('cp-general').checked && cajas.length && !cajas.some((x) => x.checked) && grupo) { grupo.checked = true; grupo.dispatchEvent(new Event('change', { bubbles: true })); }   // encendido sin ninguna sucursal: se marcan todas
   cpMostrar(); cpActualizarPendiente();
 });
 $('ac-guardar').addEventListener('click', guardarClientePedidos);
