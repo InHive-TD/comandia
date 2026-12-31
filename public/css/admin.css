@@ -2878,12 +2878,6 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .reglas-panel p { margin: 0; }
 .reglas-titulo { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .reglas-preg { font-size: 13px; color: #64748b; font-weight: 600; }
-.reglas-card { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; cursor: pointer; }
-.reglas-card.on { border-color: #86efac; background: #f0fdf4; }
-.reglas-card input { margin-top: 3px; accent-color: #15803d; }
-.reglas-txt { display: grid; gap: 3px; font-size: 14px; }
-.reglas-txt small { color: #64748b; font-size: 12.5px; font-weight: 400; }
-.reglas-max { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: #64748b; }
 .reglas-paso { width: 28px; height: 28px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
 .reglas-paso:disabled { opacity: .4; cursor: default; }
 .reglas-n { min-width: 20px; text-align: center; color: #0f172a; font-size: 15px; }
@@ -2891,3 +2885,15 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .reglas-sw { min-height: 0; align-items: flex-start; gap: 10px; font-weight: 400; }
 .reglas-sw input { width: 50px; }
 .reglas-frase { background: #f1f5f9; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #334155; }
+
+.reglas-segs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: #f1f5f9; border-radius: 10px; padding: 3px; }
+.reglas-seg { display: grid; gap: 1px; text-align: center; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 7px 6px; cursor: pointer; font: inherit; color: #64748b; width: auto; }
+.reglas-seg b { font-weight: 600; font-size: 14px; }
+.reglas-seg small { font-size: 12px; }
+.reglas-seg.on { background: #fff; border-color: #cbd5e1; color: #0f172a; }
+.reglas-seg.on b { color: #166534; }
+.reglas-max { display: flex; align-items: center; justify-content: space-between; background: #f1f5f9; border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+.reglas-max[hidden] { display: none; }
+.reglas-pasos { display: inline-flex; align-items: center; gap: 10px; }
+.reglas-txt { display: grid; gap: 3px; font-size: 14px; }
+.reglas-txt small { color: #64748b; font-size: 12.5px; font-weight: 400; }
