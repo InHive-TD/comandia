@@ -38,20 +38,23 @@ function nuevoToken() {
 const hashInicial = location.hash;   // antes de que mostrar() lo reescriba
 let cajaEnPedidos = true;   // el administrador puede quitar el botón «Caja» de esta pantalla (Ajustes de pedidos)
 function mostrar(vista) {
-  if (vista !== 'vista-seguimiento') detenerSeguimiento();
-  for (const id of ['vista-login', 'vista-aviso', 'vista-pedido', 'vista-seguimiento']) $(id).hidden = id !== vista;
+  for (const id of ['vista-login', 'vista-aviso', 'vista-pedido', 'vista-seguimiento', 'vista-listos']) $(id).hidden = id !== vista;
   $('btn-salir').hidden = vista === 'vista-login';
   $('btn-caja').hidden = vista === 'vista-login' || vista === 'vista-aviso' || !cajaEnPedidos;
-  const sesion = vista === 'vista-pedido' || vista === 'vista-seguimiento';
+  const sesion = vista === 'vista-pedido' || vista === 'vista-seguimiento' || vista === 'vista-listos';
+  if (sesion) iniciarSeguimiento(); else detenerSeguimiento();   // con sesión se vigila siempre lo que está listo (el globito del menú)
   $('btn-tomar').hidden = !sesion;
   $('btn-seguimiento').hidden = !sesion;
+  $('btn-listos').hidden = !sesion;
+  $('btn-listos').classList.toggle('activo', vista === 'vista-listos');
+  $('btn-listos').setAttribute('aria-current', String(vista === 'vista-listos'));
   $('btn-tomar').classList.toggle('activo', vista === 'vista-pedido');
   $('btn-seguimiento').classList.toggle('activo', vista === 'vista-seguimiento');
   $('btn-tomar').setAttribute('aria-current', String(vista === 'vista-pedido'));
   $('btn-seguimiento').setAttribute('aria-current', String(vista === 'vista-seguimiento'));
   document.body.classList.toggle('pedido-activo', vista === 'vista-pedido');
   // La dirección recuerda la pantalla: al recargar en Preparando se queda en Preparando
-  if (sesion) history.replaceState(null, '', location.pathname + location.search + (vista === 'vista-seguimiento' ? '#preparando' : ''));
+  if (sesion) history.replaceState(null, '', location.pathname + location.search + (vista === 'vista-seguimiento' ? '#preparando' : vista === 'vista-listos' ? '#listos' : ''));
 }
 
 let temporizadorAviso;
@@ -162,6 +165,7 @@ async function reabrirYEditar(id, nombre) {
 /* Enlaces desde Caja: ?vista=curso */
 function entrarVista() {
   if (hashInicial === '#preparando') { abrirSeguimiento(); return; }
+  if (hashInicial === '#listos') { abrirListos(); return; }
   const v = new URLSearchParams(location.search).get('vista');
   if (!v) return;
   history.replaceState(null, '', location.pathname);
@@ -1630,7 +1634,7 @@ function agregarAPlato(n) {
 $('ed-agregar-menu').addEventListener('click', () => agregarAPlato(Math.max(1, ...editandoOrden.items.map((i) => i.plato || 1))));
 $('ed-nuevo-plato').addEventListener('click', () => agregarAPlato(Math.max(1, ...editandoOrden.items.map((i) => i.plato || 1)) + 1));
 $('ed-cerrar').addEventListener('click', () => $('dlg-editar').close());
-$('dlg-editar').addEventListener('close', () => { if (!$('vista-seguimiento').hidden) cargarSeguimiento(); });
+$('dlg-editar').addEventListener('close', () => { if (!$('vista-seguimiento').hidden || !$('vista-listos').hidden) cargarSeguimiento(); });
 
 /* ------------------------------------------------------------------ */
 /*  Seguimiento: cómo van los pedidos (para informar al cliente)       */
@@ -1640,14 +1644,29 @@ let segDatos = null, segRecibido = 0, segTimer = null, segCargando = false, segF
 
 function detenerSeguimiento() { if (segTimer) segTimer.detener(); segTimer = null; }
 
-function abrirSeguimiento() {
-  mostrar('vista-seguimiento');
+/** Vigila los pedidos mientras haya sesión (aunque se esté tomando un pedido): alimenta Preparando, Listos y el globito del menú. */
+function iniciarSeguimiento() {
+  if (segTimer) return;
   segDatos = null; segFirma = ''; segEstados = new Map();
   cargarSeguimiento();
-  detenerSeguimiento();
   segTimer = suscribirCambios(cargarSeguimiento, { respaldoMs: 3000, url: API + 'eventos' });
 }
+function abrirSeguimiento() { mostrar('vista-seguimiento'); if (segDatos) pintarSeguimiento(); }
+function abrirListos() { mostrar('vista-listos'); if (segDatos) pintarSeguimiento(); }
 $('btn-seguimiento').addEventListener('click', abrirSeguimiento);
+$('btn-listos').addEventListener('click', abrirListos);
+
+/** Globito con los pedidos listos en el botón «Listos para entregar»; se mueve cuando llega uno nuevo. */
+let listosPrevios = 0;
+function pintarGlobitoListos(n) {
+  let b = $('listos-cuenta');
+  if (!b) { b = el('span', 'listos-cuenta'); b.id = 'listos-cuenta'; $('btn-listos').append(b); }
+  b.hidden = n === 0;
+  b.textContent = String(n);
+  $('btn-listos').classList.toggle('con-listos', n > 0);
+  if (n > listosPrevios) { b.classList.remove('rebota'); void b.offsetWidth; b.classList.add('rebota'); }   // llegó uno nuevo
+  listosPrevios = n;
+}
 $('btn-tomar').addEventListener('click', () => mostrar('vista-pedido'));
 
 async function cargarSeguimiento() {
@@ -1774,9 +1793,10 @@ function pintarSeguimiento() {
   }));
   $('seg-cobrar-bloque').hidden = pc.length === 0;
   $('seg-cobrar-n').textContent = `(${pc.length})`;
-  $('seg-listas').replaceChildren(...r.listas.map((o) => tarjetaSeg(o, true)));
-  $('seg-listas-bloque').hidden = r.listas.length === 0;
-  $('seg-listas-n').textContent = `(${r.listas.length})`;
+  $('lst-tablero').replaceChildren(...r.listas.map((o) => tarjetaSeg(o, true)));
+  if (r.listas.length === 0) $('lst-tablero').append(el('p', 'vacio', 'No hay pedidos listos para entregar.'));
+  $('lst-resumen').textContent = r.listas.length ? `${r.listas.length} por entregar` : '';
+  pintarGlobitoListos(r.listas.length);
   const prog = r.programadas || [];
   $('seg-prog').replaceChildren(...prog.map((o) => tarjetaSeg(o, false, true)));
   $('seg-prog-bloque').hidden = prog.length === 0;
@@ -1784,8 +1804,8 @@ function pintarSeguimiento() {
   const tab = $('seg-tablero');
   tab.replaceChildren(...r.ordenes.map((o) => tarjetaSeg(o, false)));
   if (r.ordenes.length === 0) tab.append(el('p', 'vacio', 'No hay pedidos en preparación.'));
-  $('seg-prep-titulo').hidden = r.listas.length === 0 && prog.length === 0;
-  $('seg-resumen').textContent = `${r.ordenes.length} en preparación · ${r.listas.length} listos · ${prog.length} agendados`;
+  $('seg-prep-titulo').hidden = prog.length === 0;
+  $('seg-resumen').textContent = `${r.ordenes.length} en preparación · ${prog.length} agendados`;
 }
 
 function relojSeguimiento() {

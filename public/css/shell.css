@@ -150,3 +150,14 @@ body.menu-compacto .i-contraer { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22
 }
 @media (max-width: 900px) { .bus-res { width: min(320px, calc(100vw - 24px)); } .bus-caja kbd { display: none; } }
 .bus-r .r-t > span:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Globito de pedidos listos en «Listos para entregar»: llama la atención para que el mesero lo note */
+.menu-lateral .nav-ico { position: relative; }
+.listos-cuenta { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: #f59e0b; color: #3b2300; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; font-style: normal; }
+.listos-cuenta[hidden] { display: none; }
+.nav-ico.con-listos .listos-cuenta { animation: listos-pulso 1.6s ease-in-out infinite; }
+.listos-cuenta.rebota { animation: listos-rebote .9s ease-out 1, listos-pulso 1.6s ease-in-out .9s infinite; }
+@keyframes listos-pulso { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245,158,11,.55); } 50% { transform: scale(1.12); box-shadow: 0 0 0 7px rgba(245,158,11,0); } }
+@keyframes listos-rebote { 0% { transform: scale(.6) rotate(0); } 25% { transform: scale(1.4) rotate(-14deg); } 45% { transform: scale(1.2) rotate(12deg); } 65% { transform: scale(1.3) rotate(-8deg); } 100% { transform: scale(1) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .nav-ico.con-listos .listos-cuenta, .listos-cuenta.rebota { animation: none; } }
+body.menu-compacto .menu-lateral .listos-cuenta { position: absolute; top: 2px; right: 4px; margin: 0; font-size: 11px; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; }

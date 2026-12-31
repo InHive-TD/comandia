@@ -82,6 +82,7 @@
   const iconoDe = (n) => {
     const h = n.getAttribute('href') || '';
     if (n.id === 'btn-seguimiento' || h.includes('vista=curso')) return 'i-preparando';
+    if (n.id === 'btn-listos') return 'i-entregada';
     if (n.id === 'btn-caja' || h.includes('/caja')) return 'i-caja';
     return 'i-pedidos';
   };
@@ -171,10 +172,10 @@
 
   // En Tomar pedidos el título sigue a la pestaña activa (Tomar pedido / Preparando)
   if (pagina === 'pedidos') {
-    const t = document.getElementById('btn-tomar'), s = document.getElementById('btn-seguimiento');
-    const sincronizar = () => { titulo.textContent = s && s.classList.contains('activo') ? 'Preparando' : 'Tomar pedidos'; };
+    const t = document.getElementById('btn-tomar'), s = document.getElementById('btn-seguimiento'), l = document.getElementById('btn-listos');
+    const sincronizar = () => { titulo.textContent = s && s.classList.contains('activo') ? 'Preparando' : l && l.classList.contains('activo') ? 'Listos para entregar' : 'Tomar pedidos'; };
     const ob = new MutationObserver(sincronizar);
-    for (const b of [t, s]) if (b) ob.observe(b, { attributes: true, attributeFilter: ['class'] });
+    for (const b of [t, s, l]) if (b) ob.observe(b, { attributes: true, attributeFilter: ['class'] });
     sincronizar();
   }
 

@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="../css/admin.css?v=c47981ba56">
   <link rel="stylesheet" href="../css/menu-barra.css?v=155b276ade">
   <link rel="stylesheet" href="../css/pedidos.css?v=8001febbef">
-  <link rel="stylesheet" href="../css/shell.css?v=67e767dfcd">
+  <link rel="stylesheet" href="../css/shell.css?v=ddec50982b">
   <link rel="stylesheet" href="../css/acceso.css?v=d7615821b5">
   <link rel="stylesheet" href="../css/plano.css?v=04d38b525c">
   <link rel="stylesheet" href="../api/tema.php">
@@ -39,6 +39,7 @@
       <button id="btn-tomar" class="btn claro" type="button" hidden>➕ Tomar pedido</button>
       <button id="btn-reservas" class="btn claro" type="button" hidden>📅 Reservaciones <span id="rs-cuenta-btn" class="rs-cuenta" hidden></span></button>
       <button id="btn-seguimiento" class="btn claro" type="button" hidden>🍳 Preparando</button>
+      <button id="btn-listos" class="btn claro" type="button" hidden>✅ Listos para entregar</button>
       <button id="btn-entregadas" class="btn claro" type="button" hidden>✅ Entregadas</button>
       <a id="btn-caja" class="btn claro" href="../caja/">💵 Caja</a>
       <button id="btn-salir" class="btn claro" type="button" hidden>🚪 Salir</button>
@@ -183,16 +184,21 @@
         <h3 class="seg-sub">💵 Entregados sin pagar <span id="seg-cobrar-n"></span></h3>
         <div id="seg-cobrar" class="seg-cobrar"></div>
       </div>
-      <div id="seg-listas-bloque" hidden>
-        <h3 class="seg-sub">Listos para entregar <span id="seg-listas-n"></span></h3>
-        <div id="seg-listas" class="seg-rejilla"></div>
-      </div>
       <div id="seg-prog-bloque" hidden>
         <h3 class="seg-sub">📅 Agendados <span id="seg-prog-n"></span></h3>
         <div id="seg-prog" class="seg-rejilla"></div>
       </div>
       <h3 id="seg-prep-titulo" class="seg-sub" hidden>En preparación</h3>
       <div id="seg-tablero" class="seg-rejilla"></div>
+    </section>
+
+    <!-- Listos para entregar: lo que cocina ya terminó y el mesero debe llevar a la mesa -->
+    <section id="vista-listos" hidden>
+      <div class="seg-barra">
+        <h2>Listos para entregar</h2>
+        <span id="lst-resumen" class="ayuda"></span>
+      </div>
+      <div id="lst-tablero" class="seg-rejilla"></div>
     </section>
 
   </main>
@@ -441,12 +447,12 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="../js/comun.js?v=f9e6c4f96a"></script>
-  <script src="../js/shell.js?v=966c34338e"></script>
+  <script src="../js/shell.js?v=3a85dd72d7"></script>
   <script src="../js/login.js?v=ea4540b20b"></script>
   <script src="../js/eventos.js?v=190f140fae"></script>
   <script src="../js/codigos.js?v=3a7c02c75f"></script>
   <script src="../js/selectorMesa.js?v=51c4059425"></script>
-  <script src="../js/pedidos.js?v=8008ccf61e"></script>
+  <script src="../js/pedidos.js?v=ca74b8c920"></script>
   <script src="../js/mermas.js?v=10a94f248c"></script>
   <script src="../js/cocina-equipo.js?v=c2fdc6ae3b"></script>
   <script src="../js/cocina-pantallas.js?v=75f5b86ac4"></script>
