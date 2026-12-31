@@ -2969,8 +2969,10 @@ function cpCambios() {
 async function cargarClientePedidos() {
   const r = await pedir(API + 'admin/cliente-pedidos.php');
   cpOriginal = { general: r.general, puede_general: r.puede_general, sucursales: r.sucursales.map((s) => ({ id: s.id, activo: s.activo, ver_pedido: s.ver_pedido, ver_pagar: s.ver_pagar, ver_menu: s.ver_menu !== false })) };
-  $('cp-general-fila').hidden = !r.puede_general;
   $('cp-general').checked = r.general;
+  $('cp-general').disabled = !r.puede_general;   // solo el dueño enciende o apaga los pedidos por QR de toda la empresa
+  $('cp-general-fila').title = r.puede_general ? '' : 'Solo el dueño de la empresa puede cambiar esto';
+  cpMostrar();
   const lista = $('cp-lista');
   lista.replaceChildren();
   for (const s of r.sucursales) {
@@ -3004,9 +3006,8 @@ async function cargarClientePedidos() {
     const cajas = [...pest.querySelectorAll(`input[data-pest^="${sid}:"]`)];
     if (!cajas.some((c) => c.checked)) { x.checked = true; avisar('Deja al menos una pestaña visible.', true); cpActualizarPendiente(); }
   };
-  const nota = $('cp-nota');
-  nota.hidden = r.general || r.puede_general;
-  nota.textContent = 'El dueño desactivó los pedidos por QR en toda la empresa. Solo él puede volver a activarlos.';
+  $('cp-nota-caja').hidden = r.general || r.puede_general;
+  $('cp-nota').textContent = 'El dueño desactivó los pedidos por QR en toda la empresa. Solo él puede volver a activarlos.';
   cpActualizarPendiente();
 }
 
@@ -3022,7 +3023,9 @@ async function guardarClientePedidos() {
   try { await cargarClientePedidos(); await cargarCfgCliente(); } catch { /* se queda como estaba */ }
   return ok;
 }
-$('cp-general').addEventListener('change', cpActualizarPendiente);
+/** Apagado: se oculta la lista de sucursales y solo queda el switch (la selección de sucursales se conserva). */
+function cpMostrar() { $('cp-cuerpo').hidden = !$('cp-general').checked; }
+$('cp-general').addEventListener('change', () => { cpMostrar(); cpActualizarPendiente(); });
 $('ac-guardar').addEventListener('click', guardarClientePedidos);
 
 /* Al salir de una página de ajustes con cambios sin guardar se pregunta: Guardar / Descartar / Cancelar. */
