@@ -27,6 +27,29 @@
     });
     return b;
   }
+  /* Flecha de scroll del menú: ⌄ si hay más opciones abajo (baja hasta el final); ⌃ al llegar al fondo (sube hasta el inicio); invisible si todo cabe */
+  function crearFlecha(lista) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'menu-flecha';
+    const act = () => {
+      const sobra = lista.scrollHeight - lista.clientHeight > 4;
+      const fondo = lista.scrollTop + lista.clientHeight >= lista.scrollHeight - 3;
+      b.classList.toggle('sin-scroll', !sobra);
+      b.classList.toggle('arriba', sobra && fondo);
+      b.title = fondo ? 'Ir al inicio del menú' : 'Ver más opciones'; b.setAttribute('aria-label', b.title);
+      b.tabIndex = sobra ? 0 : -1;
+    };
+    b.addEventListener('click', () => {
+      const fondo = lista.scrollTop + lista.clientHeight >= lista.scrollHeight - 3;
+      lista.scrollTo({ top: fondo ? 0 : lista.scrollHeight, behavior: 'smooth' });
+    });
+    lista.addEventListener('scroll', act, { passive: true });
+    window.addEventListener('resize', act);
+    new MutationObserver(act).observe(lista, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'open', 'style'] });
+    if (window.ResizeObserver) new ResizeObserver(act).observe(lista);
+    act(); setTimeout(act, 400); setTimeout(act, 1500);
+    return b;
+  }
   const poner = (nodo, clase) => { if (clase) nodo.classList.add(...clase.split(' ')); return nodo; };
   const ponerTitulos = (raiz) => { for (const n of raiz.querySelectorAll('.nav-ico')) if (!n.title) n.title = n.textContent.trim(); };
 
@@ -34,7 +57,7 @@
   const menuAdmin = document.getElementById('menu-principal');
   if (menuAdmin) {
     const pieAdmin = menuAdmin.querySelector('.menu-usuario');
-    if (pieAdmin) { const pie = document.createElement('div'); pie.className = 'menu-pie'; pieAdmin.before(pie); pie.append(crearInterruptor(), pieAdmin); }
+    if (pieAdmin) { const pie = document.createElement('div'); pie.className = 'menu-pie'; pieAdmin.before(pie); pie.append(crearInterruptor(), pieAdmin); const fijo = menuAdmin.querySelector('.menu-fijo'); if (fijo) pie.before(crearFlecha(fijo)); }
     document.body.classList.add('shell-admin');
     ponerTitulos(menuAdmin);
     fijarCompacto(iniciarCompacto);
@@ -97,7 +120,7 @@
     usuarioCaja.append(salir);
   }
   const pie = nodo('div', 'menu-pie'); pie.append(crearInterruptor(), usuarioCaja);
-  caja.append(marca, lista, pie);
+  caja.append(marca, lista, crearFlecha(lista), pie);
   nav.append(caja);
 
   // Barra superior: título de la pantalla, sucursal y las acciones propias (sonido, ver por nombre…)

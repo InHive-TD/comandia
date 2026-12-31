@@ -94,3 +94,16 @@ body.menu-compacto .i-contraer { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22
   .menu-lateral .menu-fijo, .menu-lateral .menu-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -ms-overflow-style: none; }
   .menu-lateral .menu-fijo::-webkit-scrollbar, .menu-lateral .menu-lista::-webkit-scrollbar { display: none; }
 }
+
+/* Flecha de scroll del menú (escritorio): centrada sobre la línea del pie */
+.menu-flecha { display: none; }
+@media (min-width: 901px) {
+  .menu-flecha { display: flex; flex: none; align-self: center; align-items: center; justify-content: center; width: 28px; height: 24px; margin: 2px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; opacity: .85; }
+  .menu-flecha:hover { background: rgba(255,255,255,.14); opacity: 1; }
+  .menu-flecha:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .menu-flecha.sin-scroll { visibility: hidden; pointer-events: none; }
+  .menu-flecha::before { content: ''; width: 18px; height: 18px; background: currentColor; transition: transform .2s;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 9l6 6 6-6%22/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 9l6 6 6-6%22/%3E%3C/svg%3E") center / contain no-repeat; }
+  .menu-flecha.arriba::before { transform: rotate(180deg); }
+}
