@@ -197,3 +197,172 @@ for (const [, , id] of CA_PAGINAS) {
   const d = $(id);
   if (d) d.addEventListener('close', () => { if (caEmb.dlg === d && caDlg.open) { caDevolver(); caSel = ''; caPintarRiel(); caVista(); } });
 }
+
+
+/* =====================================================================
+   Buscador del menú lateral: «Ir a» (secciones) + «Ajustes» (páginas y opciones) + salida al Centro de ajustes.
+   Reutiliza el índice del Centro (caAreas, caIndice, caNorm). Atajos: Ctrl K o «/».
+   ===================================================================== */
+const BUS_SIN = {
+  'btn-reportes': 'inicio reportes ventas resumen estadisticas dashboard',
+  'btn-productos': 'platillo plato platos comida producto carta menu precio foto categoria',
+  'btn-extras': 'modificador modificadores extra extras opcion opciones sin queso tamano complemento',
+  'btn-inv-recetas': 'receta recetas ingredientes costo porcion',
+  'btn-horarios': 'horario horarios turno turnos desayuno comida cena',
+  'btn-combos': 'combo combos paquete paquetes',
+  'btn-conjuntos': 'conjunto conjuntos lista grupo',
+  'btn-promos': 'promocion promociones descuento descuentos oferta ofertas 2x1',
+  'btn-cupones': 'cupon cupones codigo descuento',
+  'btn-inv-existencias': 'existencias stock cuanto tengo conteo',
+  'btn-inv-insumos': 'insumo insumos ingredientes catalogo unidades proveedor',
+  'btn-inv-preparados': 'preparado preparados base bases salsa salsas produccion',
+  'btn-inv-resurtir': 'resurtir resurtido comprar compras pedir agotado por comprar',
+  'btn-inv-proveedores': 'proveedor proveedores compras',
+  'btn-inv-mermas': 'merma mermas perdida desperdicio',
+  'btn-pago': 'pago pagos transferencia cuenta clabe terminal mercado pago',
+  'btn-control': 'descuento descuentos cancelacion cancelaciones cortesia permisos autorizar reembolso',
+  'btn-carriles': 'carril carriles cocina estaciones',
+  'btn-parrillas': 'parrilla parrillas cocina estacion',
+  'btn-sucursales': 'sucursal sucursales direccion horario',
+  'btn-plano': 'plano mesas zonas mesa qr',
+  'btn-usuarios': 'usuario usuarios persona personas empleado empleados gerente mesero cajero taquero repartidor permisos contrasena acceso',
+  'btn-bitacora': 'registro registros actividad bitacora auditoria historial cambios movimientos agotados cancelo reembolso',
+  'btn-carga-completa': 'importacion importar carga inicial excel plantilla',
+  'btn-centro-ajustes': 'configuracion configurar ajustes preferencias',
+};
+let busSel = -1;
+
+function busGrupoDe(b) {
+  const g = b.closest('.menu-desp');
+  if (!g) return '';
+  const s = g.querySelector('.nav-sum > span'); if (!s) return '';
+  let t = ''; for (const n of s.childNodes) if (n.nodeType === 3) t += n.textContent;
+  return t.trim();
+}
+function busPropio(b) { let t = ''; for (const n of b.childNodes) if (n.nodeType === 3) t += n.textContent; return t.trim(); }
+
+/** Secciones del menú visibles para esta persona (las páginas de «Ajustes» se buscan aparte, con el Centro). */
+function busSecciones() {
+  const out = [];
+  for (const b of document.querySelectorAll('#menu-principal .nav-ico[id^="btn-"]')) {
+    if (CA_PAGINAS.some((p) => p[1] === b.id)) continue;
+    if (b.hidden || b.closest('[hidden]')) continue;
+    const titulo = busPropio(b); if (!titulo) continue;
+    const grupo = busGrupoDe(b);
+    out.push({ id: b.id, titulo, ruta: grupo, clases: [...b.classList].filter((c) => /^i-/.test(c)), texto: titulo + ' ' + grupo + ' ' + (BUS_SIN[b.id] || '') });
+  }
+  return out;
+}
+
+function busResaltar(texto, palabras) {
+  const n = caNorm(texto); const frag = document.createDocumentFragment();
+  if (n.length !== texto.length) { frag.append(texto); return frag; }
+  const marcas = new Array(texto.length).fill(false);
+  for (const w of palabras) { let i = n.indexOf(w); while (i >= 0) { for (let k = i; k < i + w.length; k++) marcas[k] = true; i = n.indexOf(w, i + w.length); } }
+  let i = 0;
+  while (i < texto.length) { let j = i; while (j < texto.length && marcas[j] === marcas[i]) j++; const trozo = texto.slice(i, j); if (marcas[i]) { const m = document.createElement('mark'); m.textContent = trozo; frag.append(m); } else frag.append(trozo); i = j; }
+  return frag;
+}
+function busPuntaje(titulo, palabras) {
+  const t = caNorm(titulo); let p = 0;
+  for (const w of palabras) { if (t.startsWith(w)) p += 3; else if (t.split(/\s+/).some((x) => x.startsWith(w))) p += 2; else if (t.includes(w)) p += 1; }
+  return p;
+}
+
+function busCerrar() {
+  const r = $('bus-res'); r.hidden = true; r.replaceChildren(); busSel = -1;
+  $('bus-q').setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('bus-flotante');
+}
+function busPosicion() {
+  const r = $('bus-res'), c = $('bus-q').closest('.bus-caja').getBoundingClientRect();
+  const compacto = document.body.classList.contains('menu-compacto') && window.innerWidth > 900;
+  r.style.left = (compacto ? c.left : c.left) + 'px';
+  r.style.top = (c.bottom + 6) + 'px';
+  r.style.width = (compacto ? 320 : Math.max(c.width, 300)) + 'px';
+}
+function busElegir(i) {
+  const filas = [...$('bus-res').querySelectorAll('.bus-r')];
+  filas.forEach((f, k) => { f.classList.toggle('sel', k === i); f.setAttribute('aria-selected', String(k === i)); });
+  busSel = i; if (filas[i]) filas[i].scrollIntoView({ block: 'nearest' });
+}
+function busIrACentro(q) {
+  $('btn-centro-ajustes').click();
+  $('ca-q').value = q; caVista();
+}
+
+function busPintar() {
+  const q = $('bus-q').value.trim();
+  const r = $('bus-res');
+  if (!q) { busCerrar(); if (document.activeElement === $('bus-q')) {} return; }
+  const palabras = caNorm(q).split(/\s+/).filter(Boolean);
+  const todas = (t) => { const n = caNorm(t); return palabras.every((w) => n.includes(w)); };
+  const filas = [];   // { grupo, titulo, ruta, clases, accion }
+  const ir = busSecciones().filter((x) => todas(x.texto)).map((x) => ({ ...x, p: busPuntaje(x.titulo, palabras) })).sort((a, b) => b.p - a.p).slice(0, 6);
+  for (const x of ir) filas.push({ grupo: 'Ir a', titulo: x.titulo, ruta: x.ruta, clases: x.clases, accion: () => $(x.id).click() });
+  const aj = [];
+  for (const [nombre, btn, , claves] of caAreas()) if (todas(nombre + ' ' + caDesc(btn) + ' ' + claves)) aj.push({ titulo: 'Ajustes de ' + nombre, ruta: 'Centro de ajustes', p: busPuntaje(nombre, palabras) + 1, accion: () => caIr(btn) });
+  const vistos = new Set();
+  for (const f of caIndice()) {
+    if (!todas(f.texto + ' ' + f.ayuda)) continue;
+    const k = f.btn + '|' + caNorm(f.texto); if (vistos.has(k)) continue; vistos.add(k);
+    aj.push({ titulo: f.texto.replace(/\s+[iⓘ]$/, ''), ruta: f.area + ' · Ajustes', p: busPuntaje(f.texto, palabras), accion: () => caIr(f.btn, f.el) });
+  }
+  aj.sort((a, b) => b.p - a.p);
+  for (const x of aj.slice(0, 6)) filas.push({ grupo: 'Ajustes', titulo: x.titulo, ruta: x.ruta, clases: ['i-centro'], accion: x.accion });
+
+  r.replaceChildren();
+  let grupoActual = '';
+  filas.forEach((f) => {
+    if (f.grupo !== grupoActual) { grupoActual = f.grupo; r.append(el('div', 'bus-g', f.grupo)); }
+    const b = el('button', 'bus-r'); b.type = 'button'; b.setAttribute('role', 'option');
+    const ico = el('span', 'r-ico ' + (f.clases || []).join(' ')); ico.setAttribute('aria-hidden', 'true');
+    const t = el('span', 'r-t'); const s = el('span'); s.append(busResaltar(f.titulo, palabras)); t.append(s);
+    if (f.ruta) t.append(el('small', '', f.ruta));
+    b.append(ico, t);
+    b.addEventListener('mousedown', (ev) => ev.preventDefault());
+    b.addEventListener('click', () => { busCerrar(); $('bus-q').value = ''; $('bus-q').blur(); if (typeof menuAbierto === 'function') menuAbierto(false); f.accion(); });
+    r.append(b);
+  });
+  if (!filas.length) r.append(el('div', 'bus-vacio', 'Sin resultados para «' + q + '»'));
+  const pie = el('div', 'bus-pie'); const bp = el('button', 'bus-r'); bp.type = 'button'; bp.setAttribute('role', 'option');
+  const ico = el('span', 'r-ico i-centro'); ico.setAttribute('aria-hidden', 'true');
+  bp.append(ico, el('span', 'r-t', filas.length ? 'Ver todo sobre «' + q + '» en el Centro de ajustes' : 'Buscar «' + q + '» en el Centro de ajustes'));
+  bp.addEventListener('mousedown', (ev) => ev.preventDefault());
+  bp.addEventListener('click', () => { busCerrar(); $('bus-q').value = ''; $('bus-q').blur(); if (typeof menuAbierto === 'function') menuAbierto(false); busIrACentro(q); });
+  pie.append(bp); r.append(pie);
+  r.querySelectorAll('.bus-r').forEach((f, k) => f.addEventListener('mouseenter', () => busElegir(k)));
+  r.hidden = false; $('bus-q').setAttribute('aria-expanded', 'true');
+  busPosicion(); busElegir(0);
+}
+
+function busAbrirEntrada() {
+  if (document.body.classList.contains('menu-compacto') && window.innerWidth > 900) {
+    const c = $('bus-lupa').getBoundingClientRect();
+    document.body.classList.add('bus-flotante');
+    const caja = $('bus-q').closest('.bus-caja'); caja.style.top = c.top + 'px';
+  }
+  $('bus-q').focus();
+}
+
+$('bus-q').addEventListener('input', busPintar);
+$('bus-q').addEventListener('focus', () => { if ($('bus-q').value.trim()) busPintar(); });
+$('bus-q').addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== $('bus-q')) busCerrar(); }, 120); });
+$('bus-q').addEventListener('keydown', (ev) => {
+  const filas = [...$('bus-res').querySelectorAll('.bus-r')];
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); if (filas.length) busElegir((busSel + 1) % filas.length); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); if (filas.length) busElegir((busSel - 1 + filas.length) % filas.length); }
+  else if (ev.key === 'Enter') { ev.preventDefault(); if (filas[busSel]) filas[busSel].click(); }
+  else if (ev.key === 'Escape') { ev.preventDefault(); $('bus-q').value = ''; busCerrar(); $('bus-q').blur(); }
+});
+$('bus-lupa').addEventListener('click', busAbrirEntrada);
+window.addEventListener('resize', () => { if (!$('bus-res').hidden) busPosicion(); });
+document.addEventListener('keydown', (ev) => {
+  const escribiendo = /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target.tagName || '')) || ev.target.isContentEditable;
+  const atajo = ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') || (ev.key === '/' && !escribiendo && !ev.ctrlKey && !ev.metaKey && !ev.altKey);
+  if (!atajo || !$('menu-principal') || !$('menu-principal').offsetParent && window.innerWidth > 900) return;
+  if (document.querySelector('dialog[open]:not(.pagina)')) return;   // no se cruza con ventanas modales
+  ev.preventDefault();
+  if (window.innerWidth <= 900 && typeof menuAbierto === 'function') menuAbierto(true);
+  busAbrirEntrada();
+});
