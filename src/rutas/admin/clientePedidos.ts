@@ -67,9 +67,7 @@ export async function rutasClientePedidos(app: FastifyInstance): Promise<void> {
           const sid = alcance ?? entero(d['sucursal_id']);
           const s = await filas('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [sid, nid]);
           if (s.length === 0) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
-          const vm = d['ver_menu'] === undefined ? true : noVacio(d['ver_menu']);
-          if (!vm && !noVacio(d['ver_pedido']) && !noVacio(d['ver_pagar'])) throw fallo('Deja al menos una pestaña visible para el cliente (Menú, Mi pedido o Pagar).');
-          await guardar(nid, `cliente_ver_menu@${sid}`, vm);
+          await guardar(nid, `cliente_ver_menu@${sid}`, true);   // «Menú» siempre visible
           await guardar(nid, `cliente_ver_pedido@${sid}`, noVacio(d['ver_pedido']));
           await guardar(nid, `cliente_ver_pagar@${sid}`, noVacio(d['ver_pagar']));
           return estado();

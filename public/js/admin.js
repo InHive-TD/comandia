@@ -2995,7 +2995,7 @@ async function cargarClientePedidos() {
     alCambiar: cpActualizarPendiente,
     grupos: r.sucursales.map((s) => ({
       id: String(s.id), nombre: s.nombre,
-      hijos: [['menu', 'Menú', s.ver_menu !== false], ['pedido', 'Mi pedido', s.ver_pedido], ['pagar', 'Pagar', s.ver_pagar]].map(([campo, nombre, marcado]) => ({ id: `${s.id}:${campo}`, nombre, marcado })),
+      hijos: [['menu', 'Menú', true], ['pedido', 'Mi pedido', s.ver_pedido], ['pagar', 'Pagar', s.ver_pagar]].map(([campo, nombre, marcado]) => ({ id: `${s.id}:${campo}`, nombre, marcado, ...(campo === 'menu' ? { disabled: true, razon: 'El menú siempre se muestra' } : {}) })),
     })),
   });
   pest.append(arbol.nodo);

@@ -65,7 +65,7 @@ export async function pestanasCliente(negocioId: number): Promise<Map<number, Pe
     const visible = String(f['valor']) !== '0';
     if (campo === 'cliente_ver_pedido') actual.verPedido = visible;
     else if (campo === 'cliente_ver_pagar') actual.verPagar = visible;
-    else if (campo === 'cliente_ver_menu') actual.verMenu = visible;
+    else if (campo === 'cliente_ver_menu') actual.verMenu = true;   // la pestaña «Menú» siempre se ve (ya no se puede ocultar)
     mapa.set(id, actual);
   }
   return mapa;
