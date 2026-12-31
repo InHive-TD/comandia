@@ -1677,15 +1677,34 @@ $('btn-finalizados').addEventListener('click', abrirFinalizados);
 
 /** Globito con la cantidad en cada pestaña. tono: 'ambar' (algo por entregar) y 'rojo' (dinero por cobrar) se mueven; 'gris' es solo informativo. */
 const globitoPrevio = {};
-function pintarGlobito(idBoton, n, tono) {
+/** n = cantidad que se muestra; accion = cuántos piden acción ya (con tono ámbar/rojo, solo estos hacen que se mueva; sin ellos queda gris). */
+function pintarGlobito(idBoton, n, tono, accion = n) {
   let b = $('cuenta-' + idBoton);
-  if (!b) { b = el('span', 'nav-cuenta ' + tono); b.id = 'cuenta-' + idBoton; $(idBoton).append(b); }
+  if (!b) { b = el('span', 'nav-cuenta', ''); b.id = 'cuenta-' + idBoton; $(idBoton).append(b); }
+  const t = accion > 0 ? tono : 'gris';
+  b.classList.remove('ambar', 'rojo', 'gris'); b.classList.add(t);
   b.hidden = n === 0;
   b.textContent = String(n);
-  b.classList.toggle('pulsa', n > 0 && tono !== 'gris');
-  if (n > (globitoPrevio[idBoton] || 0) && tono !== 'gris') { b.classList.remove('rebota'); void b.offsetWidth; b.classList.add('rebota'); }   // llegó uno nuevo
-  globitoPrevio[idBoton] = n;
+  b.classList.toggle('pulsa', accion > 0 && t !== 'gris');
+  if (accion > (globitoPrevio[idBoton] || 0) && t !== 'gris') { b.classList.remove('rebota'); void b.offsetWidth; b.classList.add('rebota'); }   // llegó uno nuevo
+  globitoPrevio[idBoton] = accion;
 }
+
+/** Resumen compacto de otra etapa (solo nombres): al tocarlo lleva a la pestaña de esa etapa. */
+function franja(titulo, ordenes, destino, detalle) {
+  const f = el('div', 'seg-franja'); f.tabIndex = 0; f.setAttribute('role', 'button');
+  const hd = el('div', 'seg-franja-hd'); hd.append(el('span', '', `${titulo} (${ordenes.length})`), el('span', 'ver', 'Ver ›'));
+  f.append(hd);
+  for (const o of ordenes) {
+    const fila = el('div', 'seg-franja-fila');
+    fila.append(el('span', '', `#${o.turno.slice(-3)} ${o.cliente || (o.mesa ? 'Mesa ' + o.mesa : '')}`), el('small', '', detalle(o)));
+    f.append(fila);
+  }
+  f.addEventListener('click', destino);
+  f.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); destino(); } });
+  return f;
+}
+const avancePrep = (o) => `${o.items.filter((i) => i.estado === 'listo').length}/${o.items.length} listos${o.pagado ? ' · pagado' : ''}`;
 
 async function cargarSeguimiento() {
   if (segCargando) return;
@@ -1809,9 +1828,17 @@ function pintarSeguimiento() {
     t.append(ed, cb);
     return t;
   }));
-  if (pc.length === 0) $('seg-cobrar').append(el('p', 'vacio', 'No hay pedidos por cobrar.'));
-  $('cob-resumen').textContent = pc.length ? `${pc.length} sin pagar` : '';
-  pintarGlobito('btn-cobrar', pc.length, 'rojo');
+  if (pc.length === 0) $('seg-cobrar').append(el('p', 'vacio', 'No hay entregados por cobrar.'));
+  $('cob-n').textContent = `(${pc.length})`;
+  // Cascada: todo pedido abierto y sin pagar (aunque siga en cocina o por entregar) cuenta como por cobrar
+  const listasSin = r.listas.filter((o) => !o.pagado), prepSin = r.ordenes.filter((o) => !o.pagado);
+  const totalCobrar = pc.length + listasSin.length + prepSin.length;
+  $('cob-resumen').textContent = totalCobrar ? `${totalCobrar} sin pagar` : '';
+  $('cob-franjas').replaceChildren(
+    ...(listasSin.length ? [franja('Por entregar', listasSin, abrirListos, (o) => dinero.format(o.total))] : []),
+    ...(prepSin.length ? [franja('Preparando', prepSin, abrirSeguimiento, (o) => `${avancePrep(o)} · ${dinero.format(o.total)}`)] : []),
+  );
+  pintarGlobito('btn-cobrar', totalCobrar, 'rojo', pc.length);
   const fin = r.finalizadas || [];
   $('fin-lista').replaceChildren(...fin.map((o) => {
     const t = el('div', 'seg-cobrar-item finalizado');
@@ -1833,8 +1860,10 @@ function pintarSeguimiento() {
   pintarGlobito('btn-finalizados', fin.length, 'gris');
   $('lst-tablero').replaceChildren(...r.listas.map((o) => tarjetaSeg(o, true)));
   if (r.listas.length === 0) $('lst-tablero').append(el('p', 'vacio', 'No hay pedidos listos para entregar.'));
-  $('lst-resumen').textContent = r.listas.length ? `${r.listas.length} por entregar` : '';
-  pintarGlobito('btn-listos', r.listas.length, 'ambar');
+  const faltan = r.listas.length + r.ordenes.length;   // cascada: lo que aún no se entrega (listo o todavía en cocina)
+  $('lst-resumen').textContent = faltan ? `${r.listas.length} listos · ${r.ordenes.length} en preparación` : '';
+  $('lst-franjas').replaceChildren(...(r.ordenes.length ? [franja('Preparando', r.ordenes, abrirSeguimiento, avancePrep)] : []));
+  pintarGlobito('btn-listos', faltan, 'ambar', r.listas.length);
   const prog = r.programadas || [];
   $('seg-prog').replaceChildren(...prog.map((o) => tarjetaSeg(o, false, true)));
   $('seg-prog-bloque').hidden = prog.length === 0;

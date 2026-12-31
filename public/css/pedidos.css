@@ -693,3 +693,12 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
 #dlg-opciones .op-cuerpo label.opcion:first-child, #dlg-combo .op-cuerpo label.opcion:first-child { border-top: 0; }
 #dlg-opciones .op-cuerpo label.opcion input, #dlg-combo .op-cuerpo label.opcion input { width: 18px; height: 18px; accent-color: var(--color-oscuro); }
 #dlg-opciones .op-cuerpo label.opcion .precio-extra, #dlg-combo .op-cuerpo label.opcion .precio-extra { font-weight: 600; font-size: .9rem; color: #4d6157; }
+
+/* Resumen compacto de otras etapas (cascada entre pestañas) */
+.seg-franjas { display: grid; gap: 10px; margin-top: 14px; }
+.seg-franja { background: #fff; border: 1px solid #cfe3d8; border-radius: 12px; overflow: hidden; cursor: pointer; }
+.seg-franja:hover, .seg-franja:focus-visible { border-color: #3f9a68; }
+.seg-franja-hd { display: flex; justify-content: space-between; align-items: center; padding: 9px 14px; font-weight: 600; font-size: 14px; background: #e3f1e9; color: #14442f; }
+.seg-franja-hd .ver { font-weight: 400; color: #2f6b4b; font-size: 13px; }
+.seg-franja-fila { display: flex; justify-content: space-between; gap: 10px; padding: 8px 14px; font-size: 14px; border-top: 1px solid #e1efe7; }
+.seg-franja-fila small { color: #5b8a72; font-size: 13px; }
