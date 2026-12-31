@@ -19,7 +19,7 @@ import { PRIORIDAD_DEFECTO, efectivaPrioridad, nivelesPrioridad, validarPriorida
 import { bonosModalidad, categoriasLote, contexto, enTransaccion, minutosPreparacion, modificadoresLote, productosLote } from '../../ordenes.js';
 import { enteros, entero, noVacio } from '../../util.js';
 import { filas } from '../../db.js';
-import { exigirTope } from '../../tope.js';
+import { exigirTope, heredarEnSucursal } from '../../tope.js';
 import { planoActivoEn } from '../../plano.js';
 
 /** ¿El dueño dejó el código rápido activo para toda la empresa? (por defecto sí) */
@@ -328,7 +328,8 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
           const sid = alcance ?? entero(datos['sucursal_id']);
           if ((await c.filas('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [sid, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
           await exigirTope(alcance, c.nid, 'plano_mesas', sid, activo, 'Plano de mesas');
-          await guardar(`plano_mesas@${sid}`, activo ? '1' : '0');
+          if (await heredarEnSucursal(alcance, c.nid, 'plano_mesas', sid, activo)) await c.ejecutar('DELETE FROM ajustes WHERE negocio_id = ? AND clave = ?', [c.nid, `plano_mesas@${sid}`]);
+          else await guardar(`plano_mesas@${sid}`, activo ? '1' : '0');
         }
         return { ok: true, plano_mesas: await estadoPlanoMesas(c.nid, alcance) };
       }
@@ -342,7 +343,8 @@ export async function rutasPrioridades(app: FastifyInstance): Promise<void> {
           const sid = alcance ?? entero(datos['sucursal_id']);
           if ((await c.filas('SELECT id FROM sucursales WHERE id = ? AND negocio_id = ?', [sid, c.nid])).length === 0) throw new ErrorHttp(404, 'validacion', 'Esa sucursal no existe.');
           await exigirTope(alcance, c.nid, 'pedir_por_mesa', sid, activo, 'Pedir por mesa');
-          await guardar(`pedir_por_mesa@${sid}`, activo ? '1' : '0');
+          if (await heredarEnSucursal(alcance, c.nid, 'pedir_por_mesa', sid, activo)) await c.ejecutar('DELETE FROM ajustes WHERE negocio_id = ? AND clave = ?', [c.nid, `pedir_por_mesa@${sid}`]);
+          else await guardar(`pedir_por_mesa@${sid}`, activo ? '1' : '0');
         }
         return { ok: true, pedir_por_mesa: await estadoPedirPorMesa(c.nid, alcance) };
       }

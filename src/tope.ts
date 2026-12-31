@@ -22,3 +22,13 @@ export async function exigirTope(alcance: number | null, nid: number, clave: str
   if (String(propio[0]?.['valor'] ?? '') === '1') return;
   throw new ErrorHttp(403, 'validacion', `«${nombre}» no está activado para toda la empresa. Pídele al administrador que lo active para poder activarlo aquí.`);
 }
+
+/** Cuando un gerente ENCIENDE algo que la empresa ya tiene encendido, su sucursal no guarda un «sí» propio: simplemente hereda.
+ *  Así, si el dueño lo apaga para toda la empresa, se apaga también en esa sucursal; y solo queda guardado lo que el gerente APAGÓ,
+ *  que se respeta aunque el dueño apague y vuelva a encender. Un «sí» propio ya guardado por el dueño se conserva. */
+export async function heredarEnSucursal(alcance: number | null, nid: number, clave: string, sid: number, activo: boolean): Promise<boolean> {
+  if (alcance === null || !activo) return false;
+  if (!(await generalEncendido(nid, clave))) return false;
+  const propio = await filas('SELECT valor FROM ajustes WHERE negocio_id = ? AND clave = ?', [nid, `${clave}@${sid}`]);
+  return String(propio[0]?.['valor'] ?? '') !== '1';
+}

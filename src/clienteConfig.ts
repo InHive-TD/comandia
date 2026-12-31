@@ -152,11 +152,14 @@ export function eligeMesaDe(a: AjustesCliente): boolean {
 export function configEfectiva(a: AjustesCliente, sucursalId: number): ConfigCliente {
   const s = nivelCliente(a, sucursalId);
   const g = nivelCliente(a, null);
-  const modalidades = s.modalidades ?? g.modalidades ?? [...TIPOS_POR_DEFECTO];
+  // Lo que la empresa apaga manda: la sucursal solo puede quedarse con tipos que la empresa también tiene (lo que ella apagó se conserva aunque la empresa lo vuelva a encender)
+  const tiposEmpresa = g.modalidades ?? [...TIPOS_POR_DEFECTO];
+  const propios = s.modalidades?.filter((t) => tiposEmpresa.includes(t)) ?? [];
+  const modalidades = propios.length > 0 ? propios : tiposEmpresa;
   // "Uno aquí y otro para llevar" necesita que existan los dos tipos
-  const mixto = (s.mixto ?? g.mixto ?? false) && modalidades.includes('aqui') && modalidades.includes('llevar');
+  const mixto = (g.mixto === true ? (s.mixto ?? true) : false) && modalidades.includes('aqui') && modalidades.includes('llevar');
   // Transferencia: deben permitirla la empresa Y la sucursal (por defecto NO: la empresa debe activarla; los negocios anteriores a la versión nueva ya quedan con ella activada)
-  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', eligeMesa: eligeMesaDe(a), verMods: a.get('cliente_ver_mods') !== '0', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0, ubicacion: s.ubicacion ?? g.ubicacion ?? false };
+  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', eligeMesa: eligeMesaDe(a), verMods: a.get('cliente_ver_mods') !== '0', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0, ubicacion: g.ubicacion === true ? (s.ubicacion ?? true) : false };
 }
 
 export async function configClienteDe(negocioId: number, sucursalId: number): Promise<ConfigCliente> {
