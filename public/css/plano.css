@@ -28,7 +28,7 @@
 .fila-mesa-nombre { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: start; }
 .fila-mesa-nombre #mesa-fila { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
 .fila-mesa-nombre #mesa-fila[hidden] { display: none; }
-.fila-mesa-nombre #mesa-plano-btn { min-height: 48px; font-weight: 700; justify-content: center; text-align: center; }
+.fila-mesa-nombre #mesa-plano-btn { width: 100%; box-sizing: border-box; height: 48px; min-height: 48px; padding: 0 6px; font-weight: 700; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 48px; }
 .tipo-bloque { margin: 10px 0 12px; display: grid; gap: 6px; }
 .tipo-bloque[hidden] { display: none; }
 .tipo-plato { margin: 0; font-weight: 700; }
@@ -56,3 +56,4 @@
 .plano-medida { position: absolute; font-size: .72rem; color: #6b5a4a; background: rgba(255,255,255,.85); padding: 0 6px; border-radius: 6px; pointer-events: none; z-index: 2; white-space: nowrap; }
 .plano-medida.mx { top: 4px; left: 50%; transform: translateX(-50%); }
 .plano-medida.my { left: 4px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: left top; margin-left: 8px; }
+.fila-mesa-nombre > * { min-width: 0; }

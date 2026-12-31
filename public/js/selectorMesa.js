@@ -106,6 +106,17 @@ function etiquetaMesaLista(m, zonas) {
   return z ? `${m.nombre} · ${z.nombre}` : m.nombre;
 }
 
+/** Achica la letra (hasta 11 px) para que el texto quepa en una línea dentro del botón. */
+function ajustarLetraMesa(btn) {
+  btn.style.fontSize = '';
+  requestAnimationFrame(() => {
+    if (!btn.clientWidth) return;
+    let px = parseFloat(getComputedStyle(btn).fontSize) || 16;
+    while (btn.scrollWidth > btn.clientWidth && px > 11) { px -= 0.5; btn.style.fontSize = px + 'px'; }
+  });
+}
+window.addEventListener('resize', () => { for (const b of document.querySelectorAll('#mesa-plano-btn, #voz-mesa-plano')) if (b.style.display !== 'none' && b.textContent) ajustarLetraMesa(b); });
+
 /** `opciones.bloquear`: la mesa con reservación cercana no se puede elegir (pantalla del cliente). Sin eso (personal) se puede, confirmando que llegó quien reservó. */
 function crearCampoMesa(sel, btn, alCambiar, opciones = {}) {
   let datos = { mesas: [], zonas: [], plano: false };
@@ -126,7 +137,11 @@ function crearCampoMesa(sel, btn, alCambiar, opciones = {}) {
     if (!datos.plano) return;
     const m = datos.mesas.find((x) => String(x.id) === sel.value);
     const z = m && datos.zonas.find((q) => q.id === m.zona_id);
-    btn.textContent = m ? `🪑 Mesa ${m.nombre}${z ? ' · ' + z.nombre : ''} (cambiar)` : '🪑 Elegir mesa';
+    // Una sola línea del mismo alto que «Elegir mesa»: «Mesa 2 p · Patio» (sin repetir «Mesa» si el nombre ya lo trae); la letra se achica si no cabe
+    const nom = m ? (/^\s*mesa\b/i.test(m.nombre) ? m.nombre : 'Mesa ' + m.nombre) : '';
+    btn.textContent = m ? `${nom}${z ? ' · ' + z.nombre : ''}` : 'Elegir mesa';
+    btn.title = m ? btn.textContent + ' (toca para cambiar de mesa)' : '';
+    ajustarLetraMesa(btn);
   }
   sel.addEventListener('change', async () => { if (!(await permitir(sel.value))) sel.value = ''; refrescar(); alCambiar(); });
   btn.addEventListener('click', async () => {
