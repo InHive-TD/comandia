@@ -1676,7 +1676,97 @@ document.addEventListener('click', (ev) => {
   const m = /orden=(\d+)/.exec(a.getAttribute('href'));
   abrirCaja(m ? m[1] : '');
 });
-function abrirFinalizados() { mostrar('vista-finalizados'); if (segDatos) pintarSeguimiento(); }
+function abrirFinalizados() { mostrar('vista-finalizados'); if (segDatos) pintarSeguimiento(); finHoy(); }
+
+/* ---- Finalizados: tabla por día o rango; cada fila se expande con el desglose. Reabrir solo vale para pedidos de hoy. ---- */
+let finModo = 'dia', finDia = '', finDatos = [], finAbiertos = new Set(), finTodo = false, finPuedeReabrir = false, finUltimoN = -1, finSolicitud = 0;
+const fISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fDesdeISO = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+const fSumar = (iso, n) => { const d = fDesdeISO(iso); d.setDate(d.getDate() + n); return fISO(d); };
+const fTexto = (iso) => fDesdeISO(iso).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '');
+const METODO_FIN = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
+function finRango() {
+  const hoy = fISO(new Date());
+  if (finModo === '7') return [fSumar(hoy, -6), hoy];
+  if (finModo === 'rango') return [$('fin-desde').value || hoy, $('fin-hasta').value || $('fin-desde').value || hoy];
+  return [finDia, finDia];
+}
+function finHoy() { finModo = 'dia'; finDia = fISO(new Date()); $('fin-modo').value = 'dia'; cargarFinalizados(); }
+async function cargarFinalizados() {
+  const [d, h] = finRango(); const hoy = fISO(new Date());
+  $('fin-ant').hidden = $('fin-sig').hidden = finModo !== 'dia'; $('fin-hoy').hidden = finModo === 'dia' && finDia === hoy;
+  $('fin-sig').disabled = finDia >= hoy; $('fin-custom').hidden = finModo !== 'rango';
+  $('fin-dia').textContent = finModo === 'dia' ? (finDia === hoy ? 'Hoy · ' : '') + fTexto(finDia) : finModo === '7' ? 'Últimos 7 días' : '';
+  $('fin-aviso').hidden = h >= hoy && d >= hoy;
+  const n = ++finSolicitud;
+  try {
+    const r = await pedir(API + `cocina/finalizados.php?desde=${d}&hasta=${h}`);
+    if (n !== finSolicitud) return;
+    finDatos = r.ordenes; finPuedeReabrir = !!r.puede_reabrir;
+    pintarFinalizados();
+  } catch (err) { if (n === finSolicitud) { $('fin-lista').replaceChildren(el('p', 'vacio', err.message)); } }
+}
+function pintarFinalizados() {
+  const q = $('fin-q').value.trim().toLowerCase();
+  const ords = finDatos.filter((o) => !q || `${o.turno.slice(-3)} ${o.mesa || ''} ${o.cliente}`.toLowerCase().includes(q));
+  const varios = new Set(finDatos.map((o) => o.dia)).size > 1;
+  const filas = []; let diaActual = '';
+  for (const o of ords) {
+    if (varios && o.dia !== diaActual) {
+      diaActual = o.dia; const delDia = ords.filter((x) => x.dia === o.dia);
+      filas.push(el('div', 'fz-dia-cab', `${fTexto(o.dia)} · ${delDia.length} ${delDia.length === 1 ? 'pedido' : 'pedidos'} · ${dinero.format(delDia.reduce((t, x) => t + x.total, 0))}`));
+    }
+    filas.push(filaFinalizado(o));
+  }
+  $('fin-lista').replaceChildren(...filas);
+  if (!ords.length) $('fin-lista').append(el('p', 'vacio', q ? 'Ningún pedido coincide con la búsqueda.' : 'No hay pedidos finalizados en esta fecha.'));
+  const tot = ords.reduce((t, o) => t + o.total, 0);
+  $('fin-pie-n').textContent = `${ords.length} ${ords.length === 1 ? 'pedido' : 'pedidos'}`; $('fin-pie-t').textContent = dinero.format(tot);
+  $('fin-resumen').textContent = ords.length ? `${ords.length} en total` : '';
+}
+function filaFinalizado(o) {
+  const it = el('div', 'fz-item'); const abierto = finTodo || finAbiertos.has(o.id); if (abierto) it.classList.add('abierto');
+  const fila = el('div', 'fz-row'); fila.tabIndex = 0; fila.setAttribute('role', 'button'); fila.setAttribute('aria-expanded', abierto);
+  const mesa = o.mesa ? 'Mesa ' + o.mesa : o.modalidad === 'domicilio' ? 'A domicilio' : o.modalidad === 'recoger' ? 'Para llevar' : '';
+  const quien = el('span', 'fz-mesa', mesa || o.cliente || '—'); if (mesa && o.cliente) quien.append(el('small', '', o.cliente)); else if (!mesa && o.cliente) quien.textContent = o.cliente;
+  const pago = el('span', '', ''); if (o.metodo) pago.append(el('span', 'fz-pill', METODO_FIN[o.metodo] || o.metodo));
+  fila.append(el('span', 'fz-chev', '›'), el('span', 'fz-num', '#' + o.turno.slice(-3)), quien, el('span', 'fz-hora', o.hora), el('strong', 'fz-tot', dinero.format(o.total)), pago);
+  if (finPuedeReabrir && o.de_hoy) {
+    const rb = el('button', 'btn chico fz-reabrir', 'Reabrir'); rb.type = 'button';
+    rb.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      if (!(await confirmar(`¿Reabrir el pedido #${o.turno.slice(-3)}? Vuelve a cocina con prioridad.`, { si: 'Reabrir' }))) return;
+      try { await enviarJson(API + 'cocina.php', { accion: 'reabrir_entregada', orden_id: o.id }); avisar('Pedido reabierto'); }
+      catch (err) { avisar(err.message, true); }
+      cargarSeguimiento(); cargarFinalizados();
+    });
+    fila.append(rb);
+  } else fila.append(el('span', ''));
+  const det = el('div', 'fz-det'); const tabla = el('table');
+  for (const l of o.items) {
+    const tr = el('tr'); const c2 = el('td', '', l.nombre);
+    const extra = [...l.extras.map((x) => '+ ' + x), ...(l.notas ? ['Nota: ' + l.notas] : [])].join(' · '); if (extra) c2.append(el('span', 'fz-x', extra));
+    tr.append(el('td', 'fz-c', l.cantidad + '×'), c2, el('td', 'fz-p', dinero.format(l.precio))); tabla.append(tr);
+  }
+  const meta = el('div', 'fz-meta'); if (o.mesero) meta.append(el('span', '', 'Mesero '), el('b', '', o.mesero)); if (o.hora_cobro) meta.append(el('span', '', ` · Cobrado ${o.hora_cobro}`));
+  det.append(tabla, meta); it.append(fila, det);
+  const alternar = () => { const a = !it.classList.contains('abierto'); it.classList.toggle('abierto', a); fila.setAttribute('aria-expanded', a); if (a) finAbiertos.add(o.id); else finAbiertos.delete(o.id); };
+  fila.addEventListener('click', alternar);
+  fila.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === fila) { ev.preventDefault(); alternar(); } });
+  return it;
+}
+$('fin-ant').addEventListener('click', () => { finDia = fSumar(finDia, -1); cargarFinalizados(); });
+$('fin-sig').addEventListener('click', () => { if (finDia < fISO(new Date())) { finDia = fSumar(finDia, 1); cargarFinalizados(); } });
+$('fin-hoy').addEventListener('click', finHoy);
+$('fin-modo').addEventListener('change', () => {
+  finModo = $('fin-modo').value;
+  if (finModo === 'rango' && !$('fin-desde').value) { const hoy = fISO(new Date()); $('fin-desde').value = fSumar(hoy, -6); $('fin-hasta').value = hoy; }
+  if (finModo === 'dia' && !finDia) finDia = fISO(new Date());
+  cargarFinalizados();
+});
+for (const id of ['fin-desde', 'fin-hasta']) $(id).addEventListener('change', cargarFinalizados);
+$('fin-q').addEventListener('input', pintarFinalizados);
+$('fin-todo').addEventListener('click', () => { finTodo = !finTodo; if (!finTodo) finAbiertos.clear(); $('fin-todo').textContent = finTodo ? 'Contraer todo' : 'Expandir todo'; pintarFinalizados(); });
 $('btn-tomar').addEventListener('click', () => mostrar('vista-pedido'));
 $('btn-seguimiento').addEventListener('click', abrirSeguimiento);
 $('btn-listos').addEventListener('click', abrirListos);
@@ -1849,23 +1939,9 @@ function pintarSeguimiento() {
   );
   pintarGlobito('btn-cobrar', totalCobrar, 'rojo', pc.length);
   const fin = r.finalizadas || [];
-  $('fin-lista').replaceChildren(...fin.map((o) => {
-    const t = el('div', 'seg-cobrar-item finalizado');
-    t.append(el('span', 'nombre', `#${o.turno.slice(-3)} ${o.cliente || (o.mesa ? 'Mesa ' + o.mesa : '')}`), el('small', 'ayuda', o.hora), el('strong', '', dinero.format(o.total)));
-    if (r.puede_reabrir) {
-      const rb = el('button', 'btn', 'Reabrir'); rb.type = 'button';
-      rb.addEventListener('click', async () => {
-        if (!(await confirmar(`¿Reabrir el pedido #${o.turno.slice(-3)}? Vuelve a cocina con prioridad.`, { si: 'Reabrir' }))) return;
-        try { await enviarJson(API + 'cocina.php', { accion: 'reabrir_entregada', orden_id: o.id }); avisar('Pedido reabierto'); }
-        catch (err) { avisar(err.message, true); }
-        cargarSeguimiento();
-      });
-      t.append(rb);
-    }
-    return t;
-  }));
-  if (fin.length === 0) $('fin-lista').append(el('p', 'vacio', 'Todavía no hay pedidos finalizados hoy.'));
-  $('fin-resumen').textContent = fin.length ? `${fin.length} en el día` : '';
+  finPuedeReabrir = !!r.puede_reabrir;
+  if (!$('vista-finalizados').hidden && fin.length !== finUltimoN) cargarFinalizados();
+  finUltimoN = fin.length;
   pintarGlobito('btn-finalizados', fin.length, 'gris');
   $('lst-tablero').replaceChildren(...r.listas.map((o) => tarjetaSeg(o, true)));
   if (r.listas.length === 0) $('lst-tablero').append(el('p', 'vacio', 'No hay pedidos listos para entregar.'));

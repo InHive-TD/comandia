@@ -912,8 +912,9 @@ export async function hacerPrioritaria(c: Cx, ordenId: number): Promise<void> {
  */
 export async function reabrirEntregada(c: Cx, ordenId: number): Promise<void> {
   await enTransaccion(c, async (t) => {
-    const o = await una(t, 'SELECT estado FROM ordenes WHERE id = ? AND negocio_id = ? FOR UPDATE', [ordenId, t.nid]);
+    const o = await una(t, 'SELECT estado, (fecha_turno = CURDATE()) AS de_hoy FROM ordenes WHERE id = ? AND negocio_id = ? FOR UPDATE', [ordenId, t.nid]);
     if (!o) throw fallo('Ese pedido ya no existe.', 404);
+    if (o['estado'] === 'entregada' && !Number(o['de_hoy'])) throw fallo('Los pedidos de días anteriores ya no se pueden reabrir.', 409);
     if (o['estado'] !== 'entregada') {
       throw fallo(o['estado'] === 'cancelada' ? 'Ese pedido está cancelado.' : 'Ese pedido todavía está en cocina: edítalo directamente.', 409);
     }

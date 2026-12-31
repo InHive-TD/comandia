@@ -98,6 +98,54 @@ export async function rutasCocinaExtra(app: FastifyInstance): Promise<void> {
     };
   });
 
+  // Finalizados: entregados y cobrados, por día o por rango (hasta 31 días). Solo consulta; reabrir solo vale para pedidos de hoy.
+  app.get('/cocina/finalizados', async (req) => {
+    const yo = await requerirRol(req);
+    const c = contexto(req);
+    const q = req.query as Record<string, unknown>;
+    const f = (v: unknown): string | null => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null);
+    const desde = f(q['desde']), hasta = f(q['hasta']) ?? desde;
+    const lim = desde ? await filas('SELECT DATEDIFF(?, ?) AS d, DATEDIFF(CURDATE(), ?) AS atras, CURDATE() AS hoy', [hasta, desde, desde]) : [];
+    const dias = Number(lim[0]?.['d'] ?? -1);
+    if (!desde || !hasta || dias < 0) throw fallo('Elige un rango de fechas válido.', 400);
+    if (dias > 30) throw fallo('Puedes consultar hasta 31 días a la vez.', 400);
+    const ords = await c.filas(
+      `SELECT o.id, o.fecha_turno, o.turno, o.nombre_cliente, o.modalidad, o.mesa, o.total, DATE_FORMAT(o.fecha_turno, '%Y-%m-%d') AS dia,
+              DATE_FORMAT(COALESCE(t.entregado_en, o.creado_en), '%H:%i') AS hora, u.nombre AS mesero,
+              (SELECT p.metodo FROM pagos p WHERE p.orden_id = o.id AND p.anulado = 0 ORDER BY p.id DESC LIMIT 1) AS metodo,
+              (SELECT DATE_FORMAT(p.creado_en, '%H:%i') FROM pagos p WHERE p.orden_id = o.id AND p.anulado = 0 ORDER BY p.id DESC LIMIT 1) AS hora_cobro
+         FROM ordenes o
+         LEFT JOIN tiempos_pedido t ON t.orden_id = o.id AND t.entrega_n = 1
+         LEFT JOIN usuarios u ON u.id = o.creado_por
+        WHERE o.negocio_id = ? AND o.sucursal_id = ? AND o.estado = 'entregada' AND (o.pagado = 1 OR o.total = 0) AND o.fecha_turno BETWEEN ? AND ?
+        ORDER BY o.fecha_turno DESC, COALESCE(t.entregado_en, o.creado_en) DESC, o.id DESC LIMIT 300`,
+      [c.nid, c.sid, desde, hasta],
+    );
+    const ids = ords.map((o) => Number(o['id']));
+    const lineas = new Map<number, { cantidad: number; nombre: string; notas: string; extras: string[]; precio: number }[]>();
+    if (ids.length) {
+      const marcas = ids.map(() => '?').join(',');
+      const items = await c.filas(`SELECT id, orden_id, nombre_producto, cantidad, notas, precio_unitario, extras_precio FROM orden_items WHERE orden_id IN (${marcas}) ORDER BY plato, id`, ids);
+      const xs = items.length ? await c.filas(`SELECT item_id, nombre FROM orden_item_extras WHERE item_id IN (${items.map(() => '?').join(',')}) ORDER BY id`, items.map((i) => Number(i['id']))) : [];
+      const exPorItem = new Map<number, string[]>();
+      for (const x of xs) exPorItem.set(Number(x['item_id']), [...(exPorItem.get(Number(x['item_id'])) ?? []), String(x['nombre'])]);
+      for (const i of items) {
+        const k = Number(i['orden_id']);
+        lineas.set(k, [...(lineas.get(k) ?? []), { cantidad: Number(i['cantidad']), nombre: String(i['nombre_producto']), notas: String(i['notas'] ?? ''), extras: exPorItem.get(Number(i['id'])) ?? [], precio: Number(i['cantidad']) * (Number(i['precio_unitario']) + Number(i['extras_precio'])) }]);
+      }
+    }
+    const hoy = String(lim[0]?.['hoy'] ?? '').slice(0, 10);
+    const puede = yo.rol === 'admin' || yo.rol === 'gerente' || (await permisosDe(yo.id)).includes('entregadas_reabrir');
+    return {
+      ok: true, puede_reabrir: puede,
+      ordenes: ords.map((o) => ({
+        id: Number(o['id']), turno: `${o['fecha_turno']}-${String(o['turno']).padStart(3, '0')}`, dia: String(o['dia']), cliente: o['nombre_cliente'] ?? '', modalidad: String(o['modalidad']), mesa: o['mesa'] ?? null,
+        total: Number(o['total']), hora: o['hora'] ?? '', mesero: o['mesero'] ?? '', metodo: o['metodo'] ?? '', hora_cobro: o['hora_cobro'] ?? '',
+        de_hoy: String(o['dia']) === hoy, items: lineas.get(Number(o['id'])) ?? [],
+      })),
+    };
+  });
+
   app.get('/admin/cocina/velocidad', async (req) => {
     const yo = await requerirGestion(req);
     const nid = req.negocio.id;

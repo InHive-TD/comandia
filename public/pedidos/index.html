@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../css/estilos.css?v=bcba96f357">
   <link rel="stylesheet" href="../css/admin.css?v=c47981ba56">
   <link rel="stylesheet" href="../css/menu-barra.css?v=155b276ade">
-  <link rel="stylesheet" href="../css/pedidos.css?v=3216538a60">
+  <link rel="stylesheet" href="../css/pedidos.css?v=1af69aa5e2">
   <link rel="stylesheet" href="../css/shell.css?v=f5a5c7f029">
   <link rel="stylesheet" href="../css/acceso.css?v=d7615821b5">
   <link rel="stylesheet" href="../css/plano.css?v=04d38b525c">
@@ -205,13 +205,29 @@
       <div id="cob-franjas" class="seg-franjas"></div>
     </section>
 
-    <!-- Finalizados: entregados y cobrados hoy (para consultar) -->
+    <!-- Finalizados: entregados y cobrados, por día o por rango (solo consulta; reabrir solo vale para hoy) -->
     <section id="vista-finalizados" hidden>
-      <div class="seg-barra">
-        <h2>Finalizados de hoy</h2>
-        <span id="fin-resumen" class="ayuda"></span>
+      <div class="fz">
+        <div class="fz-top">
+          <h2>Finalizados</h2>
+          <div class="fz-fecha">
+            <button type="button" class="btn chico" id="fin-ant" aria-label="Día anterior">‹</button>
+            <span class="fz-dia" id="fin-dia"></span>
+            <button type="button" class="btn chico" id="fin-sig" aria-label="Día siguiente">›</button>
+            <button type="button" class="btn chico" id="fin-hoy">Hoy</button>
+            <select id="fin-modo" aria-label="Rango de fechas"><option value="dia">Un día</option><option value="7">Últimos 7 días</option><option value="rango">Personalizado</option></select>
+            <span id="fin-custom" class="fz-custom" hidden><input type="date" id="fin-desde" aria-label="Desde"> – <input type="date" id="fin-hasta" aria-label="Hasta"></span>
+          </div>
+          <span id="fin-resumen" class="ayuda"></span>
+          <span class="fz-sp"></span>
+          <input id="fin-q" class="fz-buscar" type="search" placeholder="Buscar # o mesa" aria-label="Buscar pedido">
+          <button type="button" class="btn chico" id="fin-todo">Expandir todo</button>
+        </div>
+        <div id="fin-aviso" class="fz-aviso" hidden>Días anteriores: solo consulta. Los pedidos de otros días no se pueden reabrir.</div>
+        <div class="fz-head"><span></span><span>Pedido</span><span>Mesa / cliente</span><span>Hora</span><span class="der">Total</span><span>Pago</span><span></span></div>
+        <div id="fin-lista"></div>
+        <div class="fz-pie"><span id="fin-pie-n"></span><span>Total <b id="fin-pie-t"></b></span></div>
       </div>
-      <div id="fin-lista" class="seg-cobrar"></div>
     </section>
 
     <!-- Listos para entregar: lo que cocina ya terminó y el mesero debe llevar a la mesa -->
@@ -475,7 +491,7 @@
   <script src="../js/eventos.js?v=190f140fae"></script>
   <script src="../js/codigos.js?v=3a7c02c75f"></script>
   <script src="../js/selectorMesa.js?v=51c4059425"></script>
-  <script src="../js/pedidos.js?v=7e1d77cec4"></script>
+  <script src="../js/pedidos.js?v=150874d28f"></script>
   <script src="../js/mermas.js?v=10a94f248c"></script>
   <script src="../js/cocina-equipo.js?v=c2fdc6ae3b"></script>
   <script src="../js/cocina-pantallas.js?v=75f5b86ac4"></script>
