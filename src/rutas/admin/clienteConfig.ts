@@ -60,11 +60,13 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
       switch (String(d['accion'] ?? '')) {
         case 'tipos': {
           const suf = await sufijo();
-          const pedidas = Array.isArray(d['modalidades']) ? d['modalidades'] : [];
-          const mods = TIPOS_PEDIDO.filter((t) => pedidas.includes(t));
-          if (mods.length === 0) throw fallo('Deja al menos un tipo de pedido activo.');
-          await guardar(`cliente_modalidades${suf}`, JSON.stringify(mods));
-          await guardar(`cliente_mixto${suf}`, noVacio(d['mixto']) ? '1' : '0');
+          if (d['modalidades'] !== undefined) {   // sin «modalidades» solo se cambian los demás campos (ej. la mesa desde Cliente)
+            const pedidas = Array.isArray(d['modalidades']) ? d['modalidades'] : [];
+            const mods = TIPOS_PEDIDO.filter((t) => pedidas.includes(t));
+            if (mods.length === 0) throw fallo('Deja al menos un tipo de pedido activo.');
+            await guardar(`cliente_modalidades${suf}`, JSON.stringify(mods));
+          }
+          if (d['mixto'] !== undefined) await guardar(`cliente_mixto${suf}`, noVacio(d['mixto']) ? '1' : '0');
           const mesa = MODOS_MESA.find((m) => m === d['mesa']);
           if (mesa) await guardar(`cliente_mesa${suf}`, mesa);
           if (d['envio'] !== undefined) {

@@ -2872,3 +2872,5 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .bt-des { color: #0a6b4e; }
 .bt-kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; }
 @media (max-width: 560px) { .bt-det { margin-left: 0; } }
+
+.enlace-ir { background: none; border: 0; padding: 0; font: inherit; color: var(--color-vino); text-decoration: underline; cursor: pointer; }

@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=bcba96f357">
   <link rel="stylesheet" href="../css/plano.css?v=d130d4889f">
-  <link rel="stylesheet" href="../css/admin.css?v=c5d4f70ec4">
+  <link rel="stylesheet" href="../css/admin.css?v=9bf3445090">
   <link rel="stylesheet" href="../css/tablero.css?v=fe145df87f">
   <link rel="stylesheet" href="../css/shell.css?v=1f5989a2fb">
   <link rel="stylesheet" href="../css/acceso.css?v=d7615821b5">
@@ -1315,6 +1315,7 @@
         <div class="sec-cuerpo">
           <div class="ja-seg" id="ct-mesa-seg" role="group" aria-label="Mesa en pedidos para comer aquí"><button type="button" data-v="no">Solo el nombre</button><button type="button" data-v="opcional">Mesa opcional</button><button type="button" data-v="obligatoria">Mesa obligatoria</button></div>
           <p id="ct-mesa-frase" class="ia-pista"></p>
+          <p id="ct-mesa-nota" class="ia-pista"></p>
           <select id="ct-mesa" hidden><option value="no">No pedir mesa (solo el nombre)</option><option value="opcional">Mesa opcional: el cliente puede elegirla</option><option value="obligatoria">Mesa obligatoria (el nombre pasa a ser opcional)</option></select>
           <div class="ja-bloque"><span class="fa-et">Pedir por mesa <span class="tip" tabindex="0" data-tip="Si marcas «por mesa», al levantar un pedido «Aquí» la mesa es obligatoria y el nombre del cliente es opcional (si no lo escriben, el pedido se llama «Mesa N»). Para llevar y recoger siempre se pide el nombre.">i</span></span>
             <label id="tm-general-fila" class="lote-op" hidden><input id="tm-general" type="checkbox"><span><strong>Toda la empresa</strong> pide por mesa <span class="tip" tabindex="0" data-tip="Cada sucursal puede cambiarlo abajo.">i</span></span></label>
@@ -1632,6 +1633,14 @@
         </div>
         <div class="sec-cuerpo" id="cp-nota-caja" hidden><p id="cp-nota" class="ayuda"></p></div>
       </section>
+      <section class="sec" id="cp-mesa-sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>El cliente elige su mesa <span class="tip" tabindex="0" data-tip="Encendido, quien pide para comer aquí puede elegir su mesa en lugar de solo escribir su nombre (si escanea el QR de una mesa, ya viene con ella). Funciona en las sucursales que tienen mesas. Equivale a «Mesa opcional» en Tomar pedido; ahí mismo la cambias a «Mesa obligatoria». Se aplica al presionar Guardar.">i</span></h3><p class="sec-sub">Que el cliente indique en qué mesa está.</p></div>
+          <label class="switch sec-switch" id="cp-mesa-fila"><input id="cp-mesa" type="checkbox" aria-label="El cliente elige su mesa"><span class="slider"></span></label></div>
+        <div class="sec-cuerpo" id="cp-mesa-cuerpo" hidden>
+          <p id="cp-mesa-modo" class="ayuda"></p>
+          <button id="cp-mesa-ir" class="btn chico" type="button">Hacerla obligatoria o ajustarla en Tomar pedido →</button>
+        </div>
+      </section>
       <section class="sec">
         <div class="sec-cab"><div class="sec-tit"><h3>Pestañas que ve el cliente <span class="tip" tabindex="0" data-tip="Elige cuáles aparecen: Menú, Mi pedido y Pagar. Debe quedar al menos una por sucursal. Si solo queda una, desaparece la barra de pestañas. Sin Menú, el cliente no puede armar pedidos.">i</span></h3><p class="sec-sub">Menú, Mi pedido y Pagar, por sucursal.</p></div></div>
         <div class="sec-cuerpo"><div id="cp-pestanas"></div></div>
@@ -1659,7 +1668,7 @@
   <script src="../js/vendor/qrcode.js?v=e84be42f24"></script>
   <script src="../js/maestro.js?v=af76b51aab"></script>
   <script src="../js/importador.js?v=c6267ea2b1"></script>
-  <script src="../js/admin.js?v=84914f7a8d"></script>
+  <script src="../js/admin.js?v=47b7219a07"></script>
   <script src="../js/ticketsVista.js?v=8ae790ffe1"></script>
   <script src="../js/mermas.js?v=10a94f248c"></script>
   <script src="../js/inventario.js?v=57b48f1084"></script>
