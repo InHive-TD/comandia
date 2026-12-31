@@ -519,7 +519,7 @@ function abrirDetalle(p) {
   let primero = true;
   for (const [g, lista] of grupos) {
     const d = el('details', 'dt-grupo'); d.open = primero; primero = false;
-    const sm = el('summary', ''); sm.append(el('span', '', g), el('span', 'dt-n', String(lista.length)));
+    const sm = el('summary', ''); sm.append(el('span', '', g), el('span', 'dt-flecha', '⌄'));
     const cuerpo = el('div', 'dt-grupo-cuerpo');
     for (const x of lista) { const f = el('div', 'dt-op'); f.append(el('span', '', x.nombre), el('span', 'dt-pre', x.precio > 0 ? `+${dinero.format(x.precio)}` : '')); cuerpo.append(f); }
     d.append(sm, cuerpo); cajaEx.append(d);
