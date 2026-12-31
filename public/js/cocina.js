@@ -22,7 +22,7 @@ let vistos = new Set();
 let primeraCarga = true;
 let cargando = false;
 let detallesAbiertos = new Set();
-let nombresCompletos = false;
+let nombresCompletos = true;   // por defecto se ve por nombre; el botón cambia a código
 let silenciado = false;
 let temporizadorPeticion = null;
 
@@ -819,6 +819,8 @@ function filaItem(o, i) {
   return fila;
 }
 
+$('btn-nombres').setAttribute('aria-pressed', String(nombresCompletos));
+$('btn-nombres').textContent = nombresCompletos ? 'Ver por código' : 'Ver por nombre';
 $('btn-nombres').addEventListener('click', () => {
   nombresCompletos = !nombresCompletos;
   $('btn-nombres').setAttribute('aria-pressed', String(nombresCompletos));
