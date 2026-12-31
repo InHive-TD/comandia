@@ -34,7 +34,7 @@
   const menuAdmin = document.getElementById('menu-principal');
   if (menuAdmin) {
     const pieAdmin = menuAdmin.querySelector('.menu-usuario');
-    if (pieAdmin) pieAdmin.before(crearInterruptor());
+    if (pieAdmin) { const pie = document.createElement('div'); pie.className = 'menu-pie'; pieAdmin.before(pie); pie.append(crearInterruptor(), pieAdmin); }
     document.body.classList.add('shell-admin');
     ponerTitulos(menuAdmin);
     fijarCompacto(iniciarCompacto);
@@ -96,7 +96,8 @@
     salir.className = 'btn-salir-menu'; salir.textContent = ''; salir.title = 'Salir'; salir.setAttribute('aria-label', 'Salir');
     usuarioCaja.append(salir);
   }
-  caja.append(marca, lista, crearInterruptor(), usuarioCaja);
+  const pie = nodo('div', 'menu-pie'); pie.append(crearInterruptor(), usuarioCaja);
+  caja.append(marca, lista, pie);
   nav.append(caja);
 
   // Barra superior: título de la pantalla, sucursal y las acciones propias (sonido, ver por nombre…)

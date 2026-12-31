@@ -58,11 +58,6 @@ body.shell-pagina:has(#vista-login:not([hidden])) .panel-lateral { display: bloc
   /* El ⓘ (margen automático a la derecha) empujaba el icono a la izquierda: en modo iconos no se muestra (el nombre sale al pasar el cursor) */
   body.menu-compacto .menu-lateral .nav-ico .info-i { display: none; }
   body.menu-compacto .menu-lateral .nav-ico::before { margin: 0; }
-  /* Interruptor: contraído → arriba, justo debajo del logo; expandido → hasta abajo, bajo el usuario */
-  .menu-caja .menu-pie-toggle { order: 9; }
-  body.menu-compacto .menu-caja .menu-marca { order: -2; }
-  body.menu-compacto .menu-caja .menu-pie-toggle { order: -1; margin: 10px 0 0; }
-  body.menu-compacto .menu-lateral .menu-fijo, body.menu-compacto .menu-lateral .menu-lista { margin-top: 10px; }
   body.menu-compacto .usuario-datos { display: none; }
   body.menu-compacto .menu-usuario { flex-direction: column; gap: 6px; padding: 12px 0 0; }
 }
@@ -79,7 +74,7 @@ body.shell-pagina:has(#vista-login:not([hidden])) .panel-lateral { display: bloc
 }
 
 /* Interruptor "Contraer menú" dentro de la barra lateral (escritorio) */
-.menu-lateral .menu-pie-toggle { margin-top: 8px; opacity: .85; }
+.menu-lateral .menu-pie-toggle { margin: 0 0 6px; opacity: .85; }
 .i-contraer { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%2216%22 rx=%222%22/%3E%3Cpath d=%22M9 4v16M16 10l-2 2 2 2%22/%3E%3C/svg%3E"); }
 body.menu-compacto .i-contraer { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%2216%22 rx=%222%22/%3E%3Cpath d=%22M9 4v16M13 10l2 2-2 2%22/%3E%3C/svg%3E"); }
 #menu-mostrar { display: none; }
@@ -90,3 +85,11 @@ body.menu-compacto .i-contraer { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22
   body.menu-oculto #menu-mostrar { display: grid; }
 }
 @media (max-width: 900px) { .menu-lateral .menu-pie-toggle { display: none; } }
+
+/* Pie del menú (interruptor + usuario): siempre visible; solo las opciones hacen scroll (escritorio y tablet horizontal) */
+.menu-pie { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.16); flex: none; }
+.menu-pie .menu-usuario { margin-top: 0; padding-top: 0; border-top: 0; }
+@media (min-width: 901px) {
+  .menu-lateral .menu-caja { position: sticky; top: 0; height: 100vh; min-height: 0; }
+  .menu-lateral .menu-fijo, .menu-lateral .menu-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+}
