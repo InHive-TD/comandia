@@ -2907,7 +2907,7 @@ function ctPoblarAmbitos(previas) {
   if (cfgCliente.puede_general) opciones.push(['general', 'Toda la empresa (valor por defecto)']);
   for (const s of cfgCliente.sucursales) opciones.push([String(s.id), s.nombre]);
   const quedan = (previas || []).filter((v) => opciones.some(([o]) => o === v));
-  ambitoArbol(cont, opciones, quedan.length ? quedan : [opciones[0][0]], 'v', cfgCliente.puede_general ? 'Toda la empresa y sucursales' : 'Todas las sucursales');
+  ambitoArbol(cont, opciones, quedan.length ? quedan : opciones.map(([o]) => o), 'v', cfgCliente.puede_general ? 'Toda la empresa y sucursales' : 'Todas las sucursales');
   ctSincronizarPrincipal();
 }
 const ctSucio = () => ctBase !== null && ctSnap() !== ctBase;
@@ -3823,7 +3823,15 @@ $('ct-mods').addEventListener('change', (ev) => {
 /** Guarda los tipos de pedido de lo que está seleccionado en «¿Para quién?». Lanza el error si falla. */
 async function guardarTiposPedido() {
   const modalidades = [...document.querySelectorAll('#ct-mods input[data-mod]')].filter((x) => x.checked).map((x) => x.dataset.mod);
-  for (const v of ctSeleccion()) await enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ...cfgAmbitoV(v), modalidades, mixto: $('ct-mixto').checked, mesa: $('ct-mesa').value, envio: Number($('ct-envio').value) || 0, envio_gratis: Number($('ct-envio-gratis').value) || 0, ubicacion: $('ct-ubicacion').checked });
+  const sel = ctSeleccion();
+  for (const v of sel) {
+    // Con «Toda la empresa» marcada, las sucursales que usan la de la empresa no necesitan una copia propia: ya la heredan
+    if (v !== 'general' && sel.includes('general')) {
+      const p = (cfgCliente.sucursales.find((s) => String(s.id) === v) || {}).propio;
+      if (p && p.modalidades === null && p.mixto === null && p.mesa === null && p.envio === null && p.envioGratis === null && p.ubicacion === null) continue;
+    }
+    await enviarJson(API + 'admin/cliente-config.php', { accion: 'tipos', ...cfgAmbitoV(v), modalidades, mixto: $('ct-mixto').checked, mesa: $('ct-mesa').value, envio: Number($('ct-envio').value) || 0, envio_gratis: Number($('ct-envio-gratis').value) || 0, ubicacion: $('ct-ubicacion').checked });
+  }
 }
 
 const dlgPago = $('dlg-pago');
@@ -3837,7 +3845,7 @@ function pgPoblarAmbitos(previas) {
   if (cfgCliente.puede_general) opciones.push(['general', 'Toda la empresa (valor por defecto)']);
   for (const s of cfgCliente.sucursales) opciones.push([String(s.id), s.nombre]);
   const quedan = (previas || []).filter((v) => opciones.some(([o]) => o === v));
-  ambitoArbol(cont, opciones, quedan.length ? quedan : [opciones[0][0]], 'v', cfgCliente.puede_general ? 'Toda la empresa y sucursales' : 'Todas las sucursales');
+  ambitoArbol(cont, opciones, quedan.length ? quedan : opciones.map(([o]) => o), 'v', cfgCliente.puede_general ? 'Toda la empresa y sucursales' : 'Todas las sucursales');
   pgSincronizarPrincipal();
 }
 /** El «principal» (el primero marcado) es el que se usa para mostrar los datos en el formulario. */
@@ -6050,7 +6058,8 @@ PAG['dlg-parrillas'] = { sucio: paSucio, guardar: guardarParrillas };
     const sm = document.createElement('summary');
     const t = el('span', 'desp-titulo', titulo);
     const r = el('span', 'desp-resumen ayuda', '');
-    sm.append(t, r);
+    const ayudaTip = origen.dataset.tip;
+    if (ayudaTip) { const i = el('span', 'tip', 'i'); i.tabIndex = 0; i.dataset.tip = ayudaTip; sm.append(t, i, r); } else sm.append(t, r);
     let cuerpo;
     if (esFs) {
       cuerpo = el('div', 'desp-cuerpo');
