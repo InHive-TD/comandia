@@ -894,6 +894,7 @@ function abrirOpciones(p, linea = null) {
   const caja = $('op-extras');
   pintarExtrasPlegables(caja, p, linea ? linea.extras : null, true);
   limitarCarnes(caja, p, p.extras);
+  limitarSecciones(caja, p);
   prepararDefectos(caja, p, !linea);
   $('op-extras-caja').hidden = p.extras.length === 0;
   $('op-agregar').dataset.base = linea ? 'Guardar cambios' : 'Agregar';

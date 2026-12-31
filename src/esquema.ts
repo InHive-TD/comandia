@@ -88,6 +88,8 @@ export async function asegurarEsquema(): Promise<void> {
   // Platillos con opción obligatoria (ej. el burrito: hay que elegir de qué). grupo_obligatorio: NULL = cualquier opción; con nombre = una de esa sección.
   await asegurarColumna('productos', 'opciones_obligatorias', 'TINYINT(1) NOT NULL DEFAULT 0');
   await asegurarColumna('productos', 'grupo_obligatorio', 'VARCHAR(40) NULL');
+  // Límite de opciones por sección de modificadores en este platillo: JSON {"Sabor": 1}. Vacío = sin límite.
+  await asegurarColumna('productos', 'limites_extras', 'VARCHAR(500) NULL');
   // Combos: modificadores que se pueden elegir en cada platillo del combo (ids separados por coma; vacío = todos los del platillo)
   await asegurarColumna('sucursales', 'principal', 'TINYINT(1) NOT NULL DEFAULT 0');
   await asegurarColumna('sucursales', 'telefono', 'VARCHAR(30) NULL');

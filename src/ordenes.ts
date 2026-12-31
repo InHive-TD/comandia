@@ -409,7 +409,7 @@ export interface Linea {
   combo?: { id: number; nombre: string; grupo: number };
 }
 
-const COLUMNAS_PRODUCTO = (c: Cx): string => `p.id, p.nombre, ${CARTA_PRECIO} AS precio, COALESCE(p.codigo_cocina, p.codigo) AS codigo, p.max_carnes, p.disponible, p.opciones_obligatorias, p.grupo_obligatorio,
+const COLUMNAS_PRODUCTO = (c: Cx): string => `p.id, p.nombre, ${CARTA_PRECIO} AS precio, COALESCE(p.codigo_cocina, p.codigo) AS codigo, p.max_carnes, p.disponible, p.opciones_obligatorias, p.grupo_obligatorio, p.limites_extras,
               ${CARTA_AGOTADO} AS agotado_hoy, p.estacion_id, c.nombre AS categoria`;
 
 async function esDefecto(c: Cx, productoId: number, extraId: number): Promise<boolean> {
@@ -455,14 +455,28 @@ async function leerExtrasDe(c: Cx, p: Fila, productoId: number, listaExtras: unk
   // Opción obligatoria (ej. burrito): debe venir al menos una (de la sección indicada, si la hay). Solo se exige si el platillo tiene opciones que elegir.
   if (n(p['opciones_obligatorias']) === 1) {
     const grupos = ((p['grupo_obligatorio'] as string | null) ?? '').split('|').filter((x) => x !== '');
-    const hay = await una(
-      c,
-      `SELECT COUNT(*) AS n FROM extras e JOIN producto_extras pe ON pe.extra_id = e.id WHERE pe.producto_id = ? AND e.negocio_id = ${c.nid} AND e.activo = 1${c.sid > 0 ? ` AND ${extraVisible(c.sid)}` : ''}${grupos.length === 0 ? '' : ` AND e.grupo IN (${grupos.map(() => '?').join(',')})`}`,
-      [productoId, ...grupos],
-    );
-    if (n(hay?.['n']) > 0 && !extrasElegidos.some((x) => grupos.length === 0 || (x.grupo !== null && grupos.includes(x.grupo)))) {
-      const lista = grupos.map((g) => `“${g}”`).join(' o ');
-      throw fallo(grupos.length === 0 ? `Elige una opción para “${p['nombre']}”.` : `Elige una opción de ${lista} para “${p['nombre']}”.`);
+    // Sin secciones indicadas (platillos antiguos): basta cualquier opción. Con secciones: hay que elegir al menos una de CADA sección marcada.
+    const lotes = grupos.length === 0 ? [[] as string[]] : grupos.map((g) => [g]);
+    for (const lote of lotes) {
+      const hay = await una(
+        c,
+        `SELECT COUNT(*) AS n FROM extras e JOIN producto_extras pe ON pe.extra_id = e.id WHERE pe.producto_id = ? AND e.negocio_id = ${c.nid} AND e.activo = 1${c.sid > 0 ? ` AND ${extraVisible(c.sid)}` : ''}${lote.length === 0 ? '' : ' AND e.grupo = ?'}`,
+        [productoId, ...lote],
+      );
+      if (n(hay?.['n']) > 0 && !extrasElegidos.some((x) => lote.length === 0 || x.grupo === lote[0])) {
+        throw fallo(lote.length === 0 ? `Elige una opción para “${p['nombre']}”.` : `Elige una opción de “${lote[0]}” para “${p['nombre']}”.`);
+      }
+    }
+  }
+
+  // Máximo de opciones por sección (se define en cada platillo, junto a la sección de modificadores)
+  if (p['limites_extras']) {
+    let lim: Record<string, unknown> = {};
+    try { lim = JSON.parse(String(p['limites_extras'])) as Record<string, unknown>; } catch { lim = {}; }
+    for (const [g, max] of Object.entries(lim)) {
+      const m = Number(max);
+      if (!Number.isInteger(m) || m < 1) continue;
+      if (extrasElegidos.filter((x) => x.grupo === g).length > m) throw fallo(`“${p['nombre']}” permite elegir hasta ${m} de «${g}».`);
     }
   }
 
@@ -686,7 +700,7 @@ export async function validarLineas(c: Cx, entrada: unknown, modalidad?: string,
 
     const p = await una(
       c,
-      `SELECT p.id, p.nombre, ${CARTA_PRECIO} AS precio, COALESCE(p.codigo_cocina, p.codigo) AS codigo, p.max_carnes, p.disponible, p.opciones_obligatorias, p.grupo_obligatorio,
+      `SELECT p.id, p.nombre, ${CARTA_PRECIO} AS precio, COALESCE(p.codigo_cocina, p.codigo) AS codigo, p.max_carnes, p.disponible, p.opciones_obligatorias, p.grupo_obligatorio, p.limites_extras,
               ${CARTA_AGOTADO} AS agotado_hoy, p.estacion_id, c.nombre AS categoria
          FROM productos p JOIN categorias c ON c.id = p.categoria_id${cartaUnir(c.sid)}
         WHERE p.id = ? AND p.negocio_id = ${c.nid} AND c.negocio_id = p.negocio_id${cartaVisible(c.sid)}`,

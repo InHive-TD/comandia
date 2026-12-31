@@ -1473,13 +1473,6 @@ dialog.dlg-alta { width: min(94vw, 520px); }
 .pf-mods .fila-extra-prod > span { flex: 1 1 auto; min-width: 0; }
 .pf-mods .fila-extra-prod .precio-extra-prod { width: 4.8rem; }
 .def-pin.tenue { opacity: .45; }
-.desp-oblig { border: 1px solid var(--color-borde, #e2e8f0); border-radius: 10px; padding: 0; }
-.desp-oblig > summary { cursor: pointer; padding: 8px 12px; list-style: none; font-weight: 600; }
-.desp-oblig > summary::-webkit-details-marker { display: none; }
-.desp-oblig > summary::before { content: '▸ '; color: #64748b; }
-.desp-oblig[open] > summary::before { content: '▾ '; }
-.desp-oblig-lista { padding: 0 12px 10px; display: grid; gap: 2px; }
-.desp-oblig-lista .agm-fila, .desp-oblig-lista .agm-cab { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 
 /* Promociones: lista de renglones con editor en tres columnas, sin fondo de tarjeta */
 #dlg-promos #promo-lista { gap: 0; margin: 6px 0; }
@@ -2874,3 +2867,14 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 @media (max-width: 560px) { .bt-det { margin-left: 0; } }
 
 .enlace-ir { background: none; border: 0; padding: 0; font: inherit; color: var(--color-vino); text-decoration: underline; cursor: pointer; }
+
+/* Ajustes de cada sección de modificadores en el platillo (máximo y obligatorio) */
+.grupo-cab.con-reglas { position: relative; }
+.reglas-btn { white-space: nowrap; }
+.reglas-btn.on { background: #dcfce7; border-color: #86efac; color: #166534; font-weight: 600; }
+.reglas-panel { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: min(360px, 92vw); background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 10px 28px rgba(15, 23, 42, .18); padding: 12px; display: grid; gap: 6px; }
+.reglas-panel p { margin: 0; }
+.reglas-op { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; min-height: 30px; cursor: pointer; }
+.reglas-n { min-width: 22px; text-align: center; }
+.reglas-sep { border: 0; border-top: 1px solid #e2e8f0; margin: 4px 0; width: 100%; }
+.reglas-frase { background: #f1f5f9; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #334155; }

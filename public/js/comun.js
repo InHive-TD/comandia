@@ -963,8 +963,12 @@ function cmbFalta(p, pz) {
   if (!p) return 'Platillo no disponible.';
   if (p.obligatorias) {
     const grupos = (p.grupo_obligatorio || '').split('|').filter(Boolean);
-    const hay = (p.extras || []).some((x) => grupos.length === 0 || grupos.includes(x.grupo));
-    if (hay && !(p.extras || []).some((x) => pz.extras.includes(x.id) && (grupos.length === 0 || grupos.includes(x.grupo)))) return grupos.length ? `Elige ${grupos.join(' o ')} para ${p.nombre}.` : `Elige una opción para ${p.nombre}.`;
+    const falta = faltaOpcion({ obligatorias: 1, grupo_obligatorio: p.grupo_obligatorio, extras: p.extras || [] }, pz.extras);
+    if (falta) return grupos.length ? `${falta.replace(/\.$/, '')} para ${p.nombre}.` : `Elige una opción para ${p.nombre}.`;
+  }
+  for (const [g, max] of Object.entries(limitesDe(p))) {
+    const n = (p.extras || []).filter((x) => pz.extras.includes(x.id) && (x.grupo || 'Otros') === g).length;
+    if (n > Number(max)) return `${p.nombre} permite elegir hasta ${max} de «${g}».`;
   }
   if (p.max_carnes !== null && p.max_carnes !== undefined) {
     const n = (p.extras || []).filter((x) => pz.extras.includes(x.id) && x.grupo === 'Carne a elegir').length;
@@ -1151,12 +1155,22 @@ function cmbPintarEspacios(caja, k, estado, prod, repintar) {
           const oblig = (p.grupo_obligatorio || '').split('|').filter(Boolean);
           for (const [gn, xs] of grupos2) {
             const esOb = !!p.obligatorias && (oblig.length === 0 || oblig.includes(gn));
-            cuerpo.append(el('div', 'cmb-etq', gn + (esOb ? ' *' : '')));
+            cuerpo.append(el('div', 'cmb-etq', gn + (esOb ? ' *' : '') + (Number(limitesDe(p)[gn]) ? ` (hasta ${Number(limitesDe(p)[gn])})` : '')));
             const chips = el('div', 'cmb-chips');
             for (const x of xs) {
               const on = pz0.extras.includes(x.id);
               const l = el('label', 'cmb-chip' + (on ? ' on' : '')); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = on;
-              c.addEventListener('change', () => { for (const q of piezas) q.extras = c.checked ? [...new Set([...q.extras, x.id])] : q.extras.filter((id) => id !== x.id); repintar(); });
+              const maxG = Number(limitesDe(p)[gn]) || 0;
+              if (maxG > 1 && !on && xs.filter((y) => pz0.extras.includes(y.id)).length >= maxG) c.disabled = true;
+              c.addEventListener('change', () => {
+                const otros = xs.filter((y) => y.id !== x.id).map((y) => y.id);
+                for (const q of piezas) {
+                  let ex = c.checked ? [...new Set([...q.extras, x.id])] : q.extras.filter((id) => id !== x.id);
+                  if (c.checked && maxG === 1) ex = ex.filter((id) => !otros.includes(id));   // máximo 1: elegir otra cambia la opción
+                  q.extras = ex;
+                }
+                repintar();
+              });
               l.append(c, el('span', '', x.nombre + (x.defecto ? ' ★' : '')));
               if (x.precio > 0) l.append(el('span', 'cmb-extra', '+' + dinero.format(x.precio)));
               chips.append(l);
@@ -1402,17 +1416,44 @@ function enlaceMapa(o) {
 
 function gruposObligatorios(p) { return String(p.grupo_obligatorio || '').split('|').filter(Boolean); }
 
+/** Obligatorio: sin secciones indicadas (platillos antiguos) basta cualquier opción; con secciones, hay que elegir al menos una de CADA una. */
 function faltaOpcion(p, ids) {
   if (!p.obligatorias || !p.extras.length) return '';
   const gs = gruposObligatorios(p);
-  const validas = gs.length ? p.extras.filter((x) => gs.includes(x.grupo || 'Otros')) : p.extras;
-  if (!validas.length || ids.some((id) => validas.some((x) => x.id === id))) return '';
-  return gs.length ? `Elige una opción de ${gs.map((g) => `«${g}»`).join(' o ')}.` : 'Elige una opción.';
+  if (!gs.length) return ids.some((id) => p.extras.some((x) => x.id === id)) ? '' : 'Elige una opción.';
+  for (const g of gs) {
+    const validas = p.extras.filter((x) => (x.grupo || 'Otros') === g);
+    if (validas.length && !ids.some((id) => validas.some((x) => x.id === id))) return `Elige una opción de «${g}».`;
+  }
+  return '';
+}
+
+/** Máximo por sección que definió el dueño en el platillo ({sección: n}); vacío si no hay. */
+function limitesDe(p) { return (p && p.limites && typeof p.limites === 'object') ? p.limites : {}; }
+
+/** Pone en la hoja de opciones el máximo por sección: con máximo 1 funciona como selección única; con más, bloquea el resto al llegar al tope. */
+function limitarSecciones(caja, p) {
+  const lim = limitesDe(p);
+  const por = new Map(p.extras.map((x) => [String(x.id), x]));
+  for (const sec of caja.querySelectorAll('.op-sec')) {
+    const titulo = sec.querySelector('.grupo-titulo'); if (!titulo) continue;
+    const g = titulo.textContent.replace(/ \(hasta \d+\)$/, '');
+    const max = Number(lim[g]);
+    if (!(max >= 1)) continue;
+    const cajas = [...sec.querySelectorAll('input[type=checkbox]')].filter((c) => { const x = por.get(c.value); return x && (x.grupo || 'Otros') === g; });
+    titulo.textContent = max === 1 ? `${g} (elige 1)` : `${g} (hasta ${max})`;
+    const ajustar = () => { const n = cajas.filter((c) => c.checked).length; for (const c of cajas) c.disabled = !c.checked && n >= max && max > 1; };
+    for (const c of cajas) c.addEventListener('change', () => {
+      if (max === 1 && c.checked) for (const o of cajas) if (o !== c) o.checked = false;
+      ajustar();
+    });
+    ajustar();
+  }
 }
 
 function pintarRequisito(p) {
   const r = $('op-requisito');
-  r.textContent = p.obligatorias && p.extras.length ? (gruposObligatorios(p).length ? `Obligatorio: elige una opción de ${gruposObligatorios(p).map((g) => `«${g}»`).join(' o ')}.` : 'Obligatorio: elige una opción.') : '';
+  r.textContent = p.obligatorias && p.extras.length ? (gruposObligatorios(p).length ? `Obligatorio: elige una opción de ${gruposObligatorios(p).map((g) => `«${g}»`).join(' y de ')}.` : 'Obligatorio: elige una opción.') : '';
   r.hidden = !r.textContent;
   $('op-error').textContent = '';
 }

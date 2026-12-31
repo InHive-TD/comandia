@@ -573,6 +573,7 @@ function abrirOpciones(p) {
   const caja = $('op-extras');
   pintarExtrasPlegables(caja, p, null, false);
   limitarCarnes(caja, p, p.extras);
+  limitarSecciones(caja, p);
   prepararDefectos(caja, p, true);
   $('op-extras-caja').hidden = p.extras.length === 0;
   $('op-agregar').dataset.base = 'Agregar';

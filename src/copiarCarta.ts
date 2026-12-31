@@ -14,7 +14,7 @@ import type { Tx } from './db.js';
 export async function copiarCartaGeneral(tx: Tx, negocioId: number, sucursalId: number, fotosNuevas: string[]): Promise<number> {
   const origen = await tx.filas(
     `SELECT id, categoria_id, nombre, descripcion, precio, foto, disponible, codigo_cocina, pedir_opciones, opciones_obligatorias,
-            grupo_obligatorio, max_carnes, porcion, estacion_id, orden
+            grupo_obligatorio, limites_extras, max_carnes, porcion, estacion_id, orden
        FROM productos WHERE negocio_id = ? AND sucursal_id IS NULL ORDER BY id`,
     [negocioId],
   );
@@ -31,10 +31,10 @@ export async function copiarCartaGeneral(tx: Tx, negocioId: number, sucursalId: 
     }
     const r = await tx.ejecutar(
       `INSERT INTO productos (negocio_id, categoria_id, nombre, descripcion, precio, foto, disponible, codigo, codigo_cocina, pedir_opciones,
-                              opciones_obligatorias, grupo_obligatorio, max_carnes, porcion, estacion_id, sucursal_id, orden)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              opciones_obligatorias, grupo_obligatorio, limites_extras, max_carnes, porcion, estacion_id, sucursal_id, orden)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [negocioId, p['categoria_id'], p['nombre'], p['descripcion'], p['precio'], foto, p['disponible'], p['codigo_cocina'], p['pedir_opciones'],
-       p['opciones_obligatorias'], p['grupo_obligatorio'], p['max_carnes'], p['porcion'], p['estacion_id'], sucursalId, p['orden']],
+       p['opciones_obligatorias'], p['grupo_obligatorio'], p['limites_extras'], p['max_carnes'], p['porcion'], p['estacion_id'], sucursalId, p['orden']],
     );
     const nuevo = r.insertId;
     await tx.ejecutar('INSERT INTO producto_extras (producto_id, extra_id, precio) SELECT ?, extra_id, precio FROM producto_extras WHERE producto_id = ?', [nuevo, p['id']]);

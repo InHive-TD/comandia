@@ -35,6 +35,8 @@ export interface CamposProducto {
   extras: number[];
   /** Precio propio de algunos extras en este platillo: extra_id → precio (los demás usan el precio general). */
   preciosExtra: Map<number, number>;
+  /** Máximo de opciones por sección de modificadores (JSON {"Sabor": 1}); null = sin límites */
+  limites: string | null;
   /** Modificadores que vienen marcados solo en este platillo (subconjunto de `extras`); undefined = no tocar */
   defectos?: number[];
   nombre: string;
@@ -122,6 +124,25 @@ export async function leerCampos(nid: number, alcance: number | null, f: Formula
     try { const a: unknown = JSON.parse(crudoDef); if (Array.isArray(a)) defectos = [...new Set(a.map(Number).filter((n) => Number.isInteger(n) && extras.includes(n)))]; } catch { throw fallo('Los modificadores marcados por defecto no son válidos.'); }
   }
 
+  // Máximo de opciones por sección: JSON {"Sabor": 1}. Solo cuentan las secciones que el platillo tiene marcadas.
+  let limites: string | null = null;
+  const crudoLim = f.texto('limites_extras').trim();
+  if (crudoLim !== '') {
+    let o: unknown;
+    try { o = JSON.parse(crudoLim); } catch { throw fallo('Los límites de los modificadores no son válidos.'); }
+    if (o === null || typeof o !== 'object' || Array.isArray(o)) throw fallo('Los límites de los modificadores no son válidos.');
+    const sal: Record<string, number> = {};
+    for (const [g, v] of Object.entries(o as Record<string, unknown>)) {
+      const n = Number(v);
+      if (largo(g) > 40 || g.includes('|') || !Number.isInteger(n) || n < 1 || n > 20) throw fallo('Un límite de modificadores no es válido (de 1 a 20).');
+      if (extras.length === 0) continue;
+      const marcas = extras.map(() => '?').join(',');
+      const hay = await fila(`SELECT COUNT(*) AS n FROM extras WHERE negocio_id = ? AND grupo = ? AND id IN (${marcas})`, [nid, g, ...extras]);
+      if (Number(hay?.['n']) > 0) sal[g] = n;
+    }
+    if (Object.keys(sal).length) limites = JSON.stringify(sal);
+  }
+
   // Opción obligatoria: hay que tener extras marcados y, si se elige una sección, que alguno sea de ella.
   const obligatorias = f.texto('opciones_obligatorias', '0') === '1' ? 1 : 0;
   let grupoObligatorio: string | null = null;
@@ -148,6 +169,7 @@ export async function leerCampos(nid: number, alcance: number | null, f: Formula
   return {
     obligatorias,
     grupoObligatorio,
+    limites,
     gruposOrden,
     codigo: codigo === '' ? null : codigo,
     porcion: porcion === '' ? null : porcion,
@@ -205,7 +227,7 @@ async function listar(nid: number, alcance: number | null): Promise<Record<strin
   const soloVisibles = alcance !== null ? ` AND ${cartaOrigen(alcance)}` : '';
   const prods = await filas(
     `SELECT p.id, p.categoria_id, c.nombre AS categoria, p.nombre, p.descripcion, p.precio, p.foto, p.disponible, p.codigo, p.porcion,
-            p.estacion_id, p.pedir_opciones, p.opciones_obligatorias, p.grupo_obligatorio, p.sucursal_id, sx.nombre AS sucursal, ps.oculto, ps.precio AS precio_sucursal
+            p.estacion_id, p.pedir_opciones, p.opciones_obligatorias, p.grupo_obligatorio, p.limites_extras, p.sucursal_id, sx.nombre AS sucursal, ps.oculto, ps.precio AS precio_sucursal
        FROM productos p
        JOIN categorias c ON c.id = p.categoria_id
        LEFT JOIN sucursales sx ON sx.id = p.sucursal_id${unirAjuste}
@@ -250,6 +272,7 @@ async function listar(nid: number, alcance: number | null): Promise<Record<strin
     pedir_opciones: Boolean(Number(f['pedir_opciones'])),
     opciones_obligatorias: Boolean(Number(f['opciones_obligatorias'])),
     grupo_obligatorio: f['grupo_obligatorio'] ?? null,
+    limites_extras: (() => { try { return f['limites_extras'] ? JSON.parse(String(f['limites_extras'])) : {}; } catch { return {}; } })(),
     extras: asignados.get(Number(f['id'])) ?? [],
     extras_precios: precios.get(Number(f['id'])) ?? {},
     extras_defecto: defectos.get(Number(f['id'])) ?? [],
@@ -341,9 +364,9 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
             const sig = await fila('SELECT COALESCE(MAX(orden), 0) + 1 AS n FROM productos WHERE negocio_id = ? AND categoria_id = ?', [nid, c.categoriaId]);
             const nuevoId = await transaccion(async (tx) => {
               const r = await tx.ejecutar(
-                `INSERT INTO productos (negocio_id, sucursal_id, categoria_id, nombre, descripcion, precio, foto, disponible, codigo, porcion, estacion_id, pedir_opciones, opciones_obligatorias, grupo_obligatorio, orden)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                [nid, destino, c.categoriaId, c.nombre, c.descripcion, c.precio, foto, c.disponible, c.codigo, c.porcion, c.estacionId, c.pedirOpciones, c.obligatorias, c.grupoObligatorio, Number(sig?.['n'])],
+                `INSERT INTO productos (negocio_id, sucursal_id, categoria_id, nombre, descripcion, precio, foto, disponible, codigo, porcion, estacion_id, pedir_opciones, opciones_obligatorias, grupo_obligatorio, limites_extras, orden)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [nid, destino, c.categoriaId, c.nombre, c.descripcion, c.precio, foto, c.disponible, c.codigo, c.porcion, c.estacionId, c.pedirOpciones, c.obligatorias, c.grupoObligatorio, c.limites, Number(sig?.['n'])],
               );
               await guardarExtras(tx, r.insertId, c.extras, c.preciosExtra, c.gruposOrden, c.defectos);
               return r.insertId;
@@ -370,8 +393,8 @@ export async function rutasAdminProductos(app: FastifyInstance): Promise<void> {
             await transaccion(async (tx) => {
               await tx.ejecutar(
                 `UPDATE productos SET categoria_id = ?, nombre = ?, descripcion = ?, precio = ?, foto = ?, disponible = ?,
-                        codigo = ?, porcion = ?, estacion_id = ?, pedir_opciones = ?, opciones_obligatorias = ?, grupo_obligatorio = ? WHERE id = ? AND negocio_id = ?`,
-                [c.categoriaId, c.nombre, c.descripcion, c.precio, foto, c.disponible, c.codigo, c.porcion, c.estacionId, c.pedirOpciones, c.obligatorias, c.grupoObligatorio, id, nid],
+                        codigo = ?, porcion = ?, estacion_id = ?, pedir_opciones = ?, opciones_obligatorias = ?, grupo_obligatorio = ?, limites_extras = ? WHERE id = ? AND negocio_id = ?`,
+                [c.categoriaId, c.nombre, c.descripcion, c.precio, foto, c.disponible, c.codigo, c.porcion, c.estacionId, c.pedirOpciones, c.obligatorias, c.grupoObligatorio, c.limites, id, nid],
               );
               await guardarExtras(tx, id, c.extras, c.preciosExtra, c.gruposOrden, c.defectos);
             });

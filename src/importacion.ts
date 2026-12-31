@@ -54,7 +54,8 @@ const COLUMNAS: Columna[] = [
   { clave: 'extras', titulo: 'Modificadores', ancho: 34, nota: 'Opcional. Modificadores que se pueden pedir con este platillo, separados por punto y coma. Usa el nombre o el código del modificador, tal como están en la hoja “Listas”. Ej.: Queso; Aguacate' },
   { clave: 'pide opciones', titulo: 'Pide opciones', ancho: 14, nota: 'Opcional. Sí = al tocar el platillo siempre se abre la ventana de opciones. Vacío = No.' },
   { clave: 'opcion obligatoria', titulo: 'Opción obligatoria', ancho: 18, nota: 'Opcional. Sí = el cliente debe elegir una opción antes de agregarlo (ej. el burrito: la carne). Necesita modificadores en la columna “Modificadores”. Vacío = No (al actualizar, vacío conserva el valor actual).' },
-  { clave: 'seccion obligatoria', titulo: 'Sección obligatoria', ancho: 22, nota: 'Opcional. Solo con “Opción obligatoria = Sí”. Nombre de la sección de modificadores de la que hay que elegir (ej. Carne a elegir); si son varias, sepáralas con | (basta elegir de una). Vacío = vale cualquier opción. Las secciones están en la hoja “Listas”.' },
+  { clave: 'seccion obligatoria', titulo: 'Sección obligatoria', ancho: 22, nota: 'Opcional. Solo con “Opción obligatoria = Sí”. Nombre de la sección de modificadores de la que hay que elegir (ej. Carne a elegir); si son varias, sepáralas con | (hay que elegir de cada una). Vacío = vale cualquier opción. Las secciones están en la hoja “Listas”.' },
+  { clave: 'limite por seccion', titulo: 'Máximo por sección', ancho: 22, nota: 'Opcional. Cuántas opciones se pueden elegir como máximo en cada sección, con el nombre de la sección y un número; varias separadas con punto y coma. Ej. Sabor=1; Extras=2. Vacío = sin límite (al actualizar, vacío conserva lo actual).' },
   { clave: 'disponible', titulo: 'Disponible', ancho: 12, nota: 'Opcional. Sí / No. Vacío = Sí (al actualizar, vacío conserva el valor actual).' },
   { clave: 'foto', titulo: 'Foto', ancho: 26, nota: 'Opcional. Nombre del archivo de la foto dentro del ZIP, con extensión (p. ej. taco-arrachera.jpg). Si lo dejas vacío pero el platillo tiene Código, se busca una foto llamada <código>.jpg (o .png / .webp).' },
 ];
@@ -358,7 +359,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
         const repetido = codigosVistos.has(p.codigo);
         if (repetido) p.errores.push(`El código ${p.codigo} se repite en la planilla.`);
         codigosVistos.add(p.codigo);
-        if (!repetido) previo = await fila('SELECT id, nombre, categoria_id, descripcion, precio, foto, disponible, porcion, estacion_id, pedir_opciones, opciones_obligatorias, grupo_obligatorio FROM productos WHERE negocio_id = ? AND codigo = ?', [nid, p.codigo]);
+        if (!repetido) previo = await fila('SELECT id, nombre, categoria_id, descripcion, precio, foto, disponible, porcion, estacion_id, pedir_opciones, opciones_obligatorias, grupo_obligatorio, limites_extras FROM productos WHERE negocio_id = ? AND codigo = ?', [nid, p.codigo]);
         if (previo) {
           p.accion = 'actualizar';
           p.idExistente = Number(previo['id']);
@@ -405,6 +406,18 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
 
       /* Sí/No */
       const sPide = siNo(valor(r, 'pide opciones')), sDisp = siNo(valor(r, 'disponible'));
+      // Máximo por sección: «Sabor=1; Extras=2» → JSON; vacío conserva el valor actual al actualizar
+      const crudoLim = valor(r, 'limite por seccion');
+      let limitesTexto = actualiza ? prev('limites_extras') : '';
+      if (crudoLim !== '') {
+        const o: Record<string, number> = {};
+        for (const trozo of crudoLim.split(';').map((x) => x.trim()).filter((x) => x !== '')) {
+          const m = /^(.+?)\s*[=:]\s*(\d{1,2})$/.exec(trozo);
+          if (!m || Number(m[2]) < 1 || Number(m[2]) > 20) { p.errores.push(`“Máximo por sección” no se entiende: «${trozo}». Usa Sección=número, por ejemplo Sabor=1 (de 1 a 20).`); continue; }
+          o[String(m[1]).trim()] = Number(m[2]);
+        }
+        limitesTexto = Object.keys(o).length ? JSON.stringify(o) : '';
+      }
       const sObl = siNo(valor(r, 'opcion obligatoria'));
       if (sPide === 'raro') p.errores.push('“Pide opciones” debe ser Sí o No.');
       if (sObl === 'raro') p.errores.push('“Opción obligatoria” debe ser Sí o No.');
@@ -426,6 +439,7 @@ export async function analizarCarga(ctx: Contexto, planilla: Buffer, zip: Buffer
         ['pedir_opciones', [sPide ?? (actualiza ? prev('pedir_opciones') : '0')]],
         ['opciones_obligatorias', [sObl ?? (actualiza ? prev('opciones_obligatorias') : '0')]],
         ['grupo_obligatorio', [sObl === '0' ? '' : celda('seccion obligatoria', actualiza ? prev('grupo_obligatorio') : '')]],
+        ['limites_extras', [limitesTexto]],
       ]), null);
       // Nombre, precio, porción, etc.: se revisan aunque haya otros errores (salvo si la categoría falló: sus reglas dependen de ella)
       if (!categoriaOk) { const pr = Number(p.precio.replace(',', '.')); if (!(pr > 0)) p.errores.push('El precio debe ser un número mayor que cero, por ejemplo 25 o 25.50.'); }

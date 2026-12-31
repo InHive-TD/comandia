@@ -457,46 +457,82 @@ function controlesSucursal(p) {
 /*  Formulario de producto                                             */
 /* ------------------------------------------------------------------ */
 
-/** Opción obligatoria: el interruptor muestra la lista de tipos (Carne, Quitar…) de la que hay que elegir; vacío = cualquier opción. */
-let fObl = new Set();   // secciones elegidas para la opción obligatoria
-function pintarGrupoObligatorio(actual) {
-  fObl = new Set(String(actual || '').split('|').filter(Boolean));
-  renderGrupoObligatorio();
-  alCambiarObligatoria();
+/** Reglas de cada sección de modificadores en este platillo: máximo de opciones y si es obligatorio elegir (botón ⚙ Ajustes de la sección). */
+let fObl = new Set();      // secciones donde es obligatorio elegir al menos una opción
+let fLim = {};             // sección → máximo de opciones (sin entrada = sin límite)
+let fOblTodas = false;     // platillo antiguo con «cualquier opción»: al pintar se marcan todas sus secciones
+function cargarReglas(obligatoria, grupos, limites) {
+  fObl = new Set(String(grupos || '').split('|').filter(Boolean));
+  fOblTodas = !!obligatoria && fObl.size === 0;
+  fLim = {};
+  for (const [g, n] of Object.entries(limites || {})) if (Number(n) >= 1) fLim[g] = Number(n);
+  aplicarObligatoria();
 }
-/** Solo se ofrecen las secciones de los modificadores que el platillo tiene marcados; se refresca al marcar o quitar modificadores. */
-function renderGrupoObligatorio() {
+/** Secciones de los modificadores que el platillo tiene marcados. */
+function seccionesMarcadas() {
   const marcados = new Set(leerExtrasForm().marcados);
-  const secciones = [...new Set(extras.filter((x) => marcados.has(x.id)).map((x) => x.grupo || 'Otros'))];
-  const oculto = $('f-grupo-oblig'), lista = $('f-grupo-lista');
-  const cajas = [];
-  const actualizar = () => {
-    const v = cajas.filter(([, c]) => c.checked).map(([g]) => g);
-    fObl = new Set(v);
-    const nuevo = v.join('|'); const cambio = oculto.value !== nuevo; oculto.value = nuevo;
-    $('f-grupo-res').textContent = v.length ? v.join(', ') : 'Cualquier opción';
-    todas.checked = v.length === cajas.length && cajas.length > 0; todas.indeterminate = v.length > 0 && v.length < cajas.length;
-    return cambio;
+  return [...new Set(extras.filter((x) => marcados.has(x.id)).map((x) => x.grupo || 'Otros'))];
+}
+/** Si alguna sección es obligatoria, las opciones se abren siempre (la casilla «Pedir las opciones» queda marcada y fija). */
+function aplicarObligatoria() {
+  const hay = seccionesMarcadas().some((g) => fObl.has(g));
+  if (hay) $('f-pedir').checked = true;
+  $('f-pedir').disabled = hay;
+}
+function fraseReglas(max, ob) {
+  if (!max && !ob) return 'Se pueden elegir los modificadores que quieran de esta sección, o ninguno.';
+  if (!max) return 'Debe elegir al menos 1 modificador de esta sección, y puede elegir los que quiera.';
+  if (!ob) return `Puede elegir hasta ${max} modificador${max === 1 ? '' : 'es'} de esta sección, o ninguno.`;
+  if (max === 1) return 'Debe elegir exactamente 1 modificador de esta sección.';
+  return `Debe elegir de 1 a ${max} modificadores de esta sección.`;
+}
+function textoBotonReglas(g) {
+  const max = fLim[g] || 0, ob = fObl.has(g);
+  if (!max && !ob) return '⚙ Ajustes ▾';
+  return [max ? `Máx. ${max}` : '', ob ? 'obligatorio' : ''].filter(Boolean).join(' · ') + ' ▾';
+}
+function cerrarReglas() { document.querySelectorAll('.reglas-panel').forEach((x) => x.remove()); }
+document.addEventListener('click', (ev) => { if (!ev.target.closest('.reglas-panel') && !ev.target.closest('.reglas-btn')) cerrarReglas(); });
+function abrirReglas(g, cab, boton) {
+  const ya = cab.querySelector('.reglas-panel');
+  cerrarReglas();
+  if (ya) return;
+  const panel = el('div', 'reglas-panel');
+  let max = fLim[g] || 0, ob = fObl.has(g);
+  const titulo = el('p', 'reglas-titulo'); titulo.append(el('strong', '', `Ajustes de «${g}»`), document.createTextNode(' '));
+  const info = el('span', 'info-i', 'ⓘ'); info.title = 'Solo afecta a este platillo. Se aplica al levantar el pedido.'; titulo.append(info);
+  const pregunta = el('p', 'ayuda', 'Al levantar el pedido, ¿cuántos de esta sección se pueden elegir?');
+  const rSin = document.createElement('input'); rSin.type = 'radio'; rSin.name = 'reg-' + g;
+  const rLim = document.createElement('input'); rLim.type = 'radio'; rLim.name = 'reg-' + g;
+  const fSin = el('label', 'reglas-op'); fSin.append(rSin, el('span', '', 'Los que quiera — sin límite'));
+  const fLimite = el('label', 'reglas-op');
+  const menos = el('button', 'btn-mini', '−'); menos.type = 'button';
+  const mas = el('button', 'btn-mini', '+'); mas.type = 'button';
+  const valor = el('b', 'reglas-n', String(max || 1));
+  fLimite.append(rLim, el('span', '', 'Limitar la cantidad — máximo '), menos, valor, mas);
+  const sw = document.createElement('input'); sw.type = 'checkbox';
+  const fOb = el('label', 'reglas-op reglas-ob'); fOb.append(sw, el('span', '', 'Es obligatorio elegir — no se puede agregar el platillo sin elegir al menos una'));
+  const frase = el('p', 'reglas-frase');
+  const pintar = () => {
+    rSin.checked = !max; rLim.checked = !!max; valor.textContent = String(max || 1); sw.checked = ob;
+    menos.disabled = !max || max <= 1; mas.disabled = !max || max >= 20;
+    frase.textContent = 'Así se pedirá: ' + fraseReglas(max, ob);
   };
-  const cab = el('label', 'agm-cab'); const todas = document.createElement('input'); todas.type = 'checkbox';
-  cab.append(todas, el('strong', '', 'Seleccionar todo'));
-  todas.addEventListener('change', () => { for (const [, c] of cajas) c.checked = todas.checked; actualizar(); acActualizar(); });
-  lista.replaceChildren(cab);
-  if (!secciones.length) lista.append(el('p', 'ayuda', 'Marca primero los modificadores del platillo.'));
-  for (const g of secciones) {
-    const f = el('label', 'agm-fila'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = fObl.has(g);
-    c.addEventListener('change', () => { actualizar(); acActualizar(); });
-    f.append(c, el('span', '', g)); lista.append(f); cajas.push([g, c]);
-  }
-  actualizar();
+  const guardar = () => {
+    if (max) fLim[g] = max; else delete fLim[g];
+    if (ob) fObl.add(g); else fObl.delete(g);
+    boton.textContent = textoBotonReglas(g); boton.classList.toggle('on', !!max || ob);
+    aplicarObligatoria(); pintar(); acActualizar();
+  };
+  rSin.addEventListener('change', () => { max = 0; guardar(); });
+  rLim.addEventListener('change', () => { max = max || 1; guardar(); });
+  menos.addEventListener('click', (ev) => { ev.preventDefault(); if (max > 1) { max--; guardar(); } });
+  mas.addEventListener('click', (ev) => { ev.preventDefault(); if (max && max < 20) { max++; guardar(); } });
+  sw.addEventListener('change', () => { ob = sw.checked; guardar(); });
+  panel.append(titulo, pregunta, fSin, fLimite, el('hr', 'reglas-sep'), fOb, frase);
+  pintar();
+  cab.append(panel);
 }
-function alCambiarObligatoria() {
-  const obligatoria = $('f-obligatoria').checked;
-  $('f-grupo-fila').hidden = !obligatoria;
-  if (obligatoria) $('f-pedir').checked = true;   // si es obligatoria, las opciones se abren siempre
-  $('f-pedir').disabled = obligatoria;
-}
-$('f-obligatoria').addEventListener('change', alCambiarObligatoria);
 
 /** Casillas con los extras (los desactivados se muestran solo si el producto los tiene). */
 let fGruposOrden = null;   // orden propio de los tipos en el platillo que se edita (null = el estándar de la pestaña Modificadores)
@@ -661,6 +697,12 @@ function pintarExtrasProducto(marcados, precios = {}) {
     const ninguno = el('button', 'btn-mini', 'Ninguno');
     ninguno.type = 'button';
     cab.append(todos, ninguno);
+    if (fOblTodas) { fOblTodas = false; for (const [gg] of mostrados) fObl.add(gg); }   // platillo antiguo: «cualquier opción» = todas sus secciones
+    const ajustes = el('button', 'btn-mini reglas-btn', textoBotonReglas(g)); ajustes.type = 'button';
+    ajustes.classList.toggle('on', !!fLim[g] || fObl.has(g));
+    ajustes.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); abrirReglas(g, cab, ajustes); });
+    cab.classList.add('con-reglas');
+    cab.append(ajustes);
     caja.append(cab);
     const filas = [];
     for (const x of lista) {
@@ -708,7 +750,7 @@ function resumenMods() {
   const ids = new Set(cajas.map((c) => Number(c.value)));
   const tipos = new Set(cajas.map((c) => (extras.find((x) => x.id === Number(c.value)) || {}).grupo || 'Otros'));
   const marc = [...ids].filter((id) => { const x = extras.find((q) => q.id === id); return x && (x.defecto || fDefectos.has(id)); }).map((id) => (extras.find((q) => q.id === id) || {}).nombre);
-  renderGrupoObligatorio();
+  aplicarObligatoria();
   $('f-mods-res').textContent = ids.size ? `${ids.size} modificador${ids.size === 1 ? '' : 'es'} · ${tipos.size} tipo${tipos.size === 1 ? '' : 's'}` + (marc.length ? ' · ★ ' + marc.join(', ') : '') : 'Ninguno';
 }
 
@@ -866,16 +908,14 @@ function abrirFormulario(p = null, categoriaId = null) {
     $('f-descripcion').value = p.descripcion || '';
     $('f-disponible').checked = p.disponible;
     $('f-pedir').checked = !!p.pedir_opciones;
-    $('f-obligatoria').checked = !!p.opciones_obligatorias;
-    pintarGrupoObligatorio(p.grupo_obligatorio || '');
+    cargarReglas(!!p.opciones_obligatorias, p.grupo_obligatorio || '', p.limites_extras || {});
     fotoGuardada = p.foto ? RUTA_FOTOS + encodeURIComponent(p.foto) : null;
     ponerVistaPrevia(fotoGuardada);
   } else {
     if (categoriaId !== null) select.value = String(categoriaId);
     $('f-disponible').checked = true;
     $('f-pedir').checked = false;
-    $('f-obligatoria').checked = false;
-    pintarGrupoObligatorio('');
+    cargarReglas(false, '', {});
     fotoGuardada = null;
     ponerVistaPrevia(null);
   }
@@ -903,11 +943,11 @@ $('f-cancelar').addEventListener('click', () => { if (mp.nuevo) { mp.nuevo = nul
 // Cambios sin guardar del platillo: foto de la ficha tal como se abrió contra como está ahora
 let prBase = null;
 const productoSnap = () => JSON.stringify([
-  ['f-nombre', 'f-codigo', 'f-porcion', 'f-categoria', 'f-precio', 'f-descripcion', 'f-grupo-oblig'].map((i) => $(i).value),
-  ['f-disponible', 'f-pedir', 'f-obligatoria', 'f-quitar'].map((i) => $(i).checked),
+  ['f-nombre', 'f-codigo', 'f-porcion', 'f-categoria', 'f-precio', 'f-descripcion'].map((i) => $(i).value),
+  ['f-disponible', 'f-pedir', 'f-quitar'].map((i) => $(i).checked),
   [...$('f-extras').querySelectorAll('input[type=checkbox]')].map((c) => c.checked),
   [...$('f-extras').querySelectorAll('input.precio-extra-prod')].map((c) => c.value),
-  fGruposOrden || [], $('f-foto').files.length, [...fDefectos].sort(),
+  fGruposOrden || [], $('f-foto').files.length, [...fDefectos].sort(), [...fObl].sort(), JSON.stringify(fLim),
   platRec && platRec.sucio() ? 'receta' : '',
 ]);
 PAG['dlg-producto'] = {
@@ -985,8 +1025,12 @@ formProducto.addEventListener('submit', async (ev) => {
     datos.append('descripcion', $('f-descripcion').value.trim());
     datos.append('disponible', $('f-disponible').checked ? '1' : '0');
     datos.append('pedir_opciones', $('f-pedir').checked ? '1' : '0');
-    datos.append('opciones_obligatorias', $('f-obligatoria').checked ? '1' : '0');
-    datos.append('grupo_obligatorio', $('f-obligatoria').checked ? $('f-grupo-oblig').value : '');
+    const secs = seccionesMarcadas();
+    const oblig = secs.filter((g) => fObl.has(g));
+    datos.append('opciones_obligatorias', oblig.length ? '1' : '0');
+    datos.append('grupo_obligatorio', oblig.join('|'));
+    const lims = Object.fromEntries(secs.filter((g) => fLim[g]).map((g) => [g, fLim[g]]));
+    datos.append('limites_extras', Object.keys(lims).length ? JSON.stringify(lims) : '');
     datos.append('codigo', $('f-codigo').value.trim());
     datos.append('porcion', $('f-porcion').value.trim());
     datos.append('extras', [...$('f-extras').querySelectorAll('input[type=checkbox]:checked')].map((c) => c.value).join(','));
