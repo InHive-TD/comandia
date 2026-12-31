@@ -685,3 +685,11 @@ main.contenedor:has(#vista-pedido:not([hidden])) { padding-top: 0; }
   #vista-pedido.ui-panel .cats { flex-wrap: nowrap; overflow-x: auto; }
   #vista-pedido.ui-panel .cat { flex: none; }
 }
+
+/* Opciones y extras de la hoja de pedido: filas planas con sangría (casilla chica, sin tarjetas por fila) */
+#dlg-opciones .op-sec > summary, #dlg-combo .op-sec > summary { min-height: 38px; }
+#dlg-opciones .op-cuerpo, #dlg-combo .op-cuerpo { gap: 0; padding: 0 0 8px 24px; }
+#dlg-opciones .op-cuerpo label.opcion, #dlg-combo .op-cuerpo label.opcion { min-height: 38px; padding: 4px 2px; gap: 10px; border: 0; border-top: 1px solid var(--color-borde); border-radius: 0; font-weight: 500; font-size: .95rem; background: transparent; }
+#dlg-opciones .op-cuerpo label.opcion:first-child, #dlg-combo .op-cuerpo label.opcion:first-child { border-top: 0; }
+#dlg-opciones .op-cuerpo label.opcion input, #dlg-combo .op-cuerpo label.opcion input { width: 18px; height: 18px; accent-color: var(--color-oscuro); }
+#dlg-opciones .op-cuerpo label.opcion .precio-extra, #dlg-combo .op-cuerpo label.opcion .precio-extra { font-weight: 600; font-size: .9rem; color: #4d6157; }
