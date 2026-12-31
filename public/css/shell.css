@@ -164,3 +164,9 @@ body.menu-compacto .i-contraer { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22
 @media (prefers-reduced-motion: reduce) { .nav-cuenta.pulsa, .nav-cuenta.rebota { animation: none; } }
 body.menu-compacto .menu-lateral .nav-cuenta { position: absolute; top: 2px; right: 4px; margin: 0; font-size: 11px; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; }
 .menu-lista #btn-caja { margin-top: 8px; border-top: 1px solid rgba(255,255,255,.2); border-radius: 0 0 8px 8px; }
+
+/* Pantalla incrustada dentro de otra (Caja en Tomar pedidos): solo el contenido */
+html.embebido .menu-lateral, html.embebido .barra-panel, html.embebido .barra-movil, html.embebido .menu-velo { display: none !important; }
+html.embebido body.shell-pagina .panel-lateral { display: block !important; min-height: 0; }
+.vista-caja { margin: -8px; }
+.caja-marco { width: 100%; height: calc(100vh - 70px); min-height: 480px; border: 0; display: block; background: transparent; }

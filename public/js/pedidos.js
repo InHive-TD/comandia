@@ -37,16 +37,16 @@ function nuevoToken() {
 
 const hashInicial = location.hash;   // antes de que mostrar() lo reescriba
 let cajaEnPedidos = true;   // el administrador puede quitar el botón «Caja» de esta pantalla (Ajustes de pedidos)
-const VISTAS = { 'vista-pedido': 'btn-tomar', 'vista-seguimiento': 'btn-seguimiento', 'vista-listos': 'btn-listos', 'vista-cobrar': 'btn-cobrar', 'vista-finalizados': 'btn-finalizados' };
-const HASH_VISTA = { 'vista-seguimiento': '#preparando', 'vista-listos': '#listos', 'vista-cobrar': '#cobrar', 'vista-finalizados': '#finalizados' };
+const VISTAS = { 'vista-pedido': 'btn-tomar', 'vista-seguimiento': 'btn-seguimiento', 'vista-listos': 'btn-listos', 'vista-cobrar': 'btn-cobrar', 'vista-finalizados': 'btn-finalizados', 'vista-caja': 'btn-caja' };
+const HASH_VISTA = { 'vista-caja': '#caja', 'vista-seguimiento': '#preparando', 'vista-listos': '#listos', 'vista-cobrar': '#cobrar', 'vista-finalizados': '#finalizados' };
 function mostrar(vista) {
   for (const id of ['vista-login', 'vista-aviso', ...Object.keys(VISTAS)]) $(id).hidden = id !== vista;
   $('btn-salir').hidden = vista === 'vista-login';
-  $('btn-caja').hidden = vista === 'vista-login' || vista === 'vista-aviso' || !cajaEnPedidos;
+  $('btn-caja').hidden = vista === 'vista-login' || vista === 'vista-aviso' || !cajaEnPedidos;   // (se vuelve a calcular abajo en el ciclo)
   const sesion = vista in VISTAS;
   if (sesion) iniciarSeguimiento(); else detenerSeguimiento();   // con sesión se vigilan siempre los pedidos (los globitos del menú)
   for (const [v, b] of Object.entries(VISTAS)) {
-    $(b).hidden = !sesion || (b === 'btn-cobrar' && !cajaEnPedidos);   // «Por cobrar» solo si la persona tiene Caja a la mano
+    $(b).hidden = !sesion || ((b === 'btn-cobrar' || b === 'btn-caja') && !cajaEnPedidos);   // «Por cobrar» solo si la persona tiene Caja a la mano
     $(b).classList.toggle('activo', vista === v);
     $(b).setAttribute('aria-current', String(vista === v));
   }
@@ -166,6 +166,7 @@ function entrarVista() {
   if (hashInicial === '#listos') { abrirListos(); return; }
   if (hashInicial === '#cobrar' && cajaEnPedidos) { abrirCobrar(); return; }
   if (hashInicial === '#finalizados') { abrirFinalizados(); return; }
+  if (hashInicial === '#caja' && cajaEnPedidos) { abrirCaja(); return; }
   const v = new URLSearchParams(location.search).get('vista');
   if (!v) return;
   history.replaceState(null, '', location.pathname);
@@ -1429,7 +1430,7 @@ async function levantar(pagarAhora = false) {
     $('carrito').classList.remove('abierto');
     vaciarTodo();
     if (pagarAhora) {   // directo a Caja con la ventana de cobro de este pedido abierta
-      location.href = '../caja/?orden=' + r.orden.id;
+      if (cajaEnPedidos) abrirCaja(r.orden.id); else location.href = '../caja/?orden=' + r.orden.id;
       return;
     }
     if (venimosDeCocina) {   // vienen de editar en cocina: regresan solos a la cocina (no levantan pedidos nuevos)
@@ -1654,7 +1655,23 @@ function iniciarSeguimiento() {
 function abrirSeguimiento() { mostrar('vista-seguimiento'); if (segDatos) pintarSeguimiento(); }
 function abrirListos() { mostrar('vista-listos'); if (segDatos) pintarSeguimiento(); }
 function abrirCobrar() { mostrar('vista-cobrar'); if (segDatos) pintarSeguimiento(); }
+/** Caja se abre dentro de esta misma pantalla (sin perder el menú); «orden» abre directo la ventana de cobro de ese pedido. */
+function abrirCaja(ordenId) {
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  $('caja-marco').src = '../caja/?embed=1' + (ordenId ? '&orden=' + encodeURIComponent(ordenId) : '');
+  mostrar('vista-caja');
+}
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest('a[href^="../caja/"]');
+  if (!a || !cajaEnPedidos || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+  ev.preventDefault();
+  const m = /orden=(\d+)/.exec(a.getAttribute('href'));
+  abrirCaja(m ? m[1] : '');
+});
 function abrirFinalizados() { mostrar('vista-finalizados'); if (segDatos) pintarSeguimiento(); }
+$('btn-tomar').addEventListener('click', () => mostrar('vista-pedido'));
+$('btn-seguimiento').addEventListener('click', abrirSeguimiento);
+$('btn-listos').addEventListener('click', abrirListos);
 $('btn-cobrar').addEventListener('click', abrirCobrar);
 $('btn-finalizados').addEventListener('click', abrirFinalizados);
 
