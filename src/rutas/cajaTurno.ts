@@ -11,6 +11,7 @@
  */
 import { leerMp } from '../mercadoPago.js';
 import type { FastifyInstance } from 'fastify';
+import { puedeCobrar } from '../permisos.js';
 import { cuerpoJson, exigirMetodo, requerirRol, type Usuario } from '../auth.js';
 import { cajaDe, type CajaCfg } from '../cajaCfg.js';
 import { abrirTurno, dinero, sumasTurno, tarjetaPorTerminal, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
@@ -47,8 +48,8 @@ export async function rutasCajaTurno(app: FastifyInstance): Promise<void> {
       const u = await requerirRol(req, 'caja', 'admin', 'gerente', 'mesero', 'repartidor');
       const c = contexto(req);
       const cfg = await cajaDe(c.nid, c.sid);
-      const puedeCobrar = u.rol !== 'mesero' || cfg.mesero_cobra;
-      if (!puedeCobrar) throw fallo('Tu usuario no cobra en este negocio.', 403);
+      const cobra = await puedeCobrar(u, cfg.mesero_cobra);
+      if (!cobra) throw fallo('Tu usuario no cobra en este negocio.', 403);
 
       if (req.method === 'GET') {
         const pub = { turnos: cfg.turnos, modo: cfg.modo, ciego: cfg.ciego, pedir_fondo: cfg.pedir_fondo, terminales: cfg.terminales, ref_tarjeta: cfg.ref_tarjeta, propina: cfg.propina, propina_pct: cfg.propina_pct, comisiones: { mercadopago: (await leerMp(c.nid, 'mercadopago')).comision, stripe: (await leerMp(c.nid, 'stripe')).comision, clip: (await leerMp(c.nid, 'clip')).comision } };

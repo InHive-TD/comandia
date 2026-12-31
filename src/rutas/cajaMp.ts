@@ -10,6 +10,7 @@
  *
  *   POST /mp-webhook            → aviso de Mercado Pago (público; se verifica la firma si hay clave secreta y siempre se consulta el estado real)
  */
+import { puedeCobrar } from '../permisos.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion, requerirRol } from '../auth.js';
 import { cajaDe } from '../cajaCfg.js';
@@ -38,7 +39,7 @@ export async function rutasCajaMp(app: FastifyInstance): Promise<void> {
       const u = await requerirRol(req, 'caja', 'admin', 'gerente', 'mesero');
       const c = contexto(req);
       const cfg = await cajaDe(c.nid, c.sid);
-      if (u.rol === 'mesero' && !cfg.mesero_cobra) throw new ErrorHttp(403, 'sin_permiso', 'No tienes permiso para hacer esto.');
+      if (!(await puedeCobrar(u, cfg.mesero_cobra))) throw new ErrorHttp(403, 'sin_permiso', 'No tienes permiso para hacer esto.');
       if (req.method === 'GET') {
         const id = Number((req.query as Record<string, unknown>)['id'] ?? 0) || 0;
         if (id > 0) return { ok: true, cobro: await consultarCobroMp(c.nid, id) };

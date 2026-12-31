@@ -11,6 +11,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirRol, type Usuario } from '../auth.js';
+import { puedeCobrar } from '../permisos.js';
 import { cajaDe, calcularComision, type CajaCfg, type Comision } from '../cajaCfg.js';
 import { leerMp, type Pas } from '../mercadoPago.js';
 import { abrirTurno, terminalesVisibles, turnoAbierto } from '../cajaTurnos.js';
@@ -175,7 +176,7 @@ export async function rutasCaja(app: FastifyInstance): Promise<void> {
       const usuario = await requerirRol(req, 'caja', 'admin', 'gerente', 'mesero');
       const c = contexto(req);
       const cfgCaja = await cajaDe(c.nid, c.sid);
-      if (usuario.rol === 'mesero' && !cfgCaja.mesero_cobra) throw new ErrorHttp(403, 'sin_permiso', 'No tienes permiso para hacer esto.');
+      if (!(await puedeCobrar(usuario, cfgCaja.mesero_cobra))) throw new ErrorHttp(403, 'sin_permiso', 'No tienes permiso para hacer esto.');
 
       // ------------------------------------------------------------ GET
       if (req.method === 'GET') {

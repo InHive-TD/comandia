@@ -66,9 +66,9 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
         for (const id of ids) if (!activas.some((s) => s.id === id)) throw fallo('Una de las sucursales elegidas ya no existe.');
         return ids;
       };
-      /** Permisos adicionales que envía el dueño (solo claves del catálogo). undefined = no se mandó, no se toca. */
+      /** Permisos adicionales que envía el dueño o el gerente de la sucursal (solo claves del catálogo). undefined = no se mandó, no se toca. */
       const permisosDeCuerpo = (v: unknown): string[] | undefined => {
-        if (alcance !== null || v === undefined) return undefined;
+        if (v === undefined) return undefined;
         const claves = [...new Set((Array.isArray(v) ? v : []).map(String))];
         for (const c of claves) if (!Object.hasOwn(PERMISOS, c)) throw fallo('Uno de los permisos elegidos no existe.');
         return claves;
@@ -94,7 +94,7 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           alcance !== null ? [nid, alcance] : [nid],
         );
         const extras = await filas('SELECT usuario_id, sucursal_id FROM usuario_sucursales WHERE negocio_id = ?', [nid]);
-        const permisosFilas = alcance === null ? await filas('SELECT p.usuario_id, p.permiso FROM usuario_permisos p JOIN usuarios u ON u.id = p.usuario_id WHERE u.negocio_id = ?', [nid]) : [];
+        const permisosFilas = await filas('SELECT p.usuario_id, p.permiso FROM usuario_permisos p JOIN usuarios u ON u.id = p.usuario_id WHERE u.negocio_id = ?', [nid]);
         const permisosDeUsuario = (id: number): string[] => permisosFilas.filter((x) => Number(x['usuario_id']) === id).map((x) => String(x['permiso']));
         const extrasDeUsuario = (id: number): number[] => extras.filter((x) => Number(x['usuario_id']) === id).map((x) => Number(x['sucursal_id']));
         return {
@@ -108,7 +108,7 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           })),
           sucursales: alcance === null ? activas : activas.filter((s) => s.id === alcance),
           roles,
-          permisos_catalogo: alcance === null ? Object.entries(PERMISOS).map(([id, p]) => ({ id, nombre: p.nombre, ayuda: p.ayuda, roles: p.roles ?? null })) : [],
+          permisos_catalogo: Object.entries(PERMISOS).map(([id, p]) => ({ id, nombre: p.nombre, ayuda: p.ayuda, roles: p.roles ?? null })),
           correo_listo: correoListo(),
         };
       }

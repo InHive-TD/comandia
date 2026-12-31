@@ -20,6 +20,7 @@ export const PERMISOS: Record<string, { nombre: string; ayuda: string; roles?: s
   entregadas_reabrir: { nombre: 'Reabrir pedidos entregados', ayuda: 'Regresar a Cocina, con prioridad, un pedido ya entregado. El tiempo de entrega original no cambia.' },
   mermas_registrar: { nombre: 'Registrar mermas', ayuda: 'Anotar lo que se perdió (caducó, se cayó, error de cocina…). Solo funciona si Mermas está activado en Inventario → Ajustes.' },
   reparto: { nombre: 'Repartir pedidos a domicilio', ayuda: 'Usar la pantalla de Repartidor: tomar pedidos a domicilio, llamar o avisar al cliente y marcarlos entregados. Solo en sucursales con reparto activo.' },
+  caja_cobrar: { nombre: 'Cobrar en Caja', ayuda: 'Cobrar pedidos desde Tomar pedidos (Caja y Por cobrar), aunque los meseros en general no cobren en esta sucursal.', roles: ['mesero'] },
   inventario_entradas: { nombre: 'Agregar inventario', ayuda: 'Registrar lo que llegó (entradas) a mano o por Excel.' },
 };
 
@@ -57,4 +58,9 @@ export async function requerirPermiso(req: FastifyRequest, ...claves: string[]):
   const tiene = await permisosDe(u.id);
   if (!claves.some((c) => tiene.includes(c))) throw new ErrorHttp(403, 'sin_permiso', 'No tienes permiso para hacer esto. Pídelo al administrador.');
   return { ...u, alcance: u.sucursalActiva };
+}
+
+/** ¿Esta persona puede cobrar? Caja, gerente y administrador siempre; el mesero si Caja lo permite a todos los meseros o si se le dio el permiso «Cobrar en Caja». */
+export async function puedeCobrar(u: { id: number; rol: string }, meseroCobra: boolean): Promise<boolean> {
+  return u.rol !== 'mesero' || meseroCobra || (await permisosDe(u.id)).includes('caja_cobrar');
 }

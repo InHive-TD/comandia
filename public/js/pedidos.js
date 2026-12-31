@@ -36,17 +36,25 @@ function nuevoToken() {
 /* ------------------------------------------------------------------ */
 
 const hashInicial = location.hash;   // antes de que mostrar() lo reescriba
+let puedeCobrarYo = true;   // la sucursal puede dejar cobrar solo a algunas personas (permiso «Cobrar en Caja»); llega con los pedidos
 let cajaEnPedidos = true;   // el administrador puede quitar el botón «Caja» de esta pantalla (Ajustes de pedidos)
+/** Caja y «Por cobrar» se ofrecen si el administrador dejó la Caja en esta pantalla y esta persona puede cobrar. */
+function conCaja() { return cajaEnPedidos && puedeCobrarYo; }
+function aplicarCaja() {
+  const sesion = Object.keys(VISTAS).some((id) => !$(id).hidden);
+  $('btn-caja').hidden = !sesion || !conCaja();
+  $('btn-cobrar').hidden = !sesion || !conCaja();
+}
 const VISTAS = { 'vista-pedido': 'btn-tomar', 'vista-seguimiento': 'btn-seguimiento', 'vista-listos': 'btn-listos', 'vista-cobrar': 'btn-cobrar', 'vista-finalizados': 'btn-finalizados', 'vista-caja': 'btn-caja' };
 const HASH_VISTA = { 'vista-caja': '#caja', 'vista-seguimiento': '#preparando', 'vista-listos': '#listos', 'vista-cobrar': '#cobrar', 'vista-finalizados': '#finalizados' };
 function mostrar(vista) {
   for (const id of ['vista-login', 'vista-aviso', ...Object.keys(VISTAS)]) $(id).hidden = id !== vista;
   $('btn-salir').hidden = vista === 'vista-login';
-  $('btn-caja').hidden = vista === 'vista-login' || vista === 'vista-aviso' || !cajaEnPedidos;   // (se vuelve a calcular abajo en el ciclo)
+  $('btn-caja').hidden = vista === 'vista-login' || vista === 'vista-aviso' || !conCaja();   // (se vuelve a calcular abajo en el ciclo)
   const sesion = vista in VISTAS;
   if (sesion) iniciarSeguimiento(); else detenerSeguimiento();   // con sesión se vigilan siempre los pedidos (los globitos del menú)
   for (const [v, b] of Object.entries(VISTAS)) {
-    $(b).hidden = !sesion || ((b === 'btn-cobrar' || b === 'btn-caja') && !cajaEnPedidos);   // «Por cobrar» solo si la persona tiene Caja a la mano
+    $(b).hidden = !sesion || ((b === 'btn-cobrar' || b === 'btn-caja') && !conCaja());   // «Por cobrar» solo si la persona tiene Caja a la mano
     $(b).classList.toggle('activo', vista === v);
     $(b).setAttribute('aria-current', String(vista === v));
   }
@@ -164,9 +172,9 @@ async function reabrirYEditar(id, nombre) {
 function entrarVista() {
   if (hashInicial === '#preparando') { abrirSeguimiento(); return; }
   if (hashInicial === '#listos') { abrirListos(); return; }
-  if (hashInicial === '#cobrar' && cajaEnPedidos) { abrirCobrar(); return; }
+  if (hashInicial === '#cobrar' && conCaja()) { abrirCobrar(); return; }
   if (hashInicial === '#finalizados') { abrirFinalizados(); return; }
-  if (hashInicial === '#caja' && cajaEnPedidos) { abrirCaja(); return; }
+  if (hashInicial === '#caja' && conCaja()) { abrirCaja(); return; }
   const v = new URLSearchParams(location.search).get('vista');
   if (!v) return;
   history.replaceState(null, '', location.pathname);
@@ -1663,7 +1671,7 @@ function abrirCaja(ordenId) {
 }
 document.addEventListener('click', (ev) => {
   const a = ev.target.closest('a[href^="../caja/"]');
-  if (!a || !cajaEnPedidos || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+  if (!a || !conCaja() || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
   ev.preventDefault();
   const m = /orden=(\d+)/.exec(a.getAttribute('href'));
   abrirCaja(m ? m[1] : '');
@@ -1816,6 +1824,7 @@ function tarjetaSeg(o, lista, programada = false) {
 
 function pintarSeguimiento() {
   const r = segDatos;
+  if (r.puede_cobrar !== undefined && r.puede_cobrar !== puedeCobrarYo) { puedeCobrarYo = r.puede_cobrar; aplicarCaja(); }
   const pc = r.por_cobrar || [];
   $('seg-cobrar').replaceChildren(...pc.map((o) => {
     const t = el('div', 'seg-cobrar-item');

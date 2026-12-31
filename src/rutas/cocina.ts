@@ -10,7 +10,7 @@
  * para ese producto en esa parrilla (Normal 0 · Alta +10 · Urgente +20) + el bono de la modalidad del pedido.
  * Así lo urgente pasa adelante, pero nada se queda esperando para siempre.
  */
-import { permisosDe } from '../permisos.js';
+import { permisosDe, puedeCobrar } from '../permisos.js';
 import { configClienteDe } from '../clienteConfig.js';
 import { prioridadDe } from '../prioridadCfg.js';
 import type { FastifyInstance } from 'fastify';
@@ -262,7 +262,7 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
         const puedeReabrir = yo.rol === 'admin' || yo.rol === 'gerente' || (await permisosDe(yo.id)).includes('entregadas_reabrir');
 
         return {
-          ok: true, estaciones, estacion: estacionId, canceladas, por_cobrar: porCobrar, finalizadas, puede_reabrir: puedeReabrir,
+          ok: true, estaciones, estacion: estacionId, canceladas, por_cobrar: porCobrar, finalizadas, puede_reabrir: puedeReabrir, puede_cobrar: await puedeCobrar(yo, (await cajaDe(c.nid, c.sid)).mesero_cobra),
           ordenes: activas, listas: listas.reverse(),
           programadas: programadas.sort((a, b) => Number(a.faltan) - Number(b.faltan)),
           min_preparacion: prep,
