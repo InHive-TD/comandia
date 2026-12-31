@@ -2958,7 +2958,7 @@ function cpCambios() {
     if (antes && x.checked !== antes.activo) cambios.push({ accion: 'sucursal', sucursal_id: id, activo: x.checked });
   });
   // «El cliente elige su mesa»: ajuste propio de la empresa (solo el dueño)
-  if (cfgCliente && cfgCliente.puede_general && $('cp-mesa').checked !== cpMesaBase) cambios.push({ _cfg: true, accion: 'elige_mesa', activo: $('cp-mesa').checked });
+  if (cfgCliente && cfgCliente.puede_general && cpMesaElegido !== cpMesaBase) cambios.push({ _cfg: true, accion: 'elige_mesa', activo: cpMesaElegido });
   // Pestañas «Menú» / «Mi pedido» / «Pagar» de cada sucursal (se mandan juntas si cambió cualquiera)
   for (const s of cpOriginal.sucursales) {
     const v = (campo) => document.querySelector(`#cp-pestanas input[data-pest="${s.id}:${campo}"]`);
@@ -3023,15 +3023,21 @@ async function guardarClientePedidos() {
   return ok;
 }
 /* El cliente elige su mesa: interruptor de la empresa. Para que se vea también hace falta «Mesa opcional» u «Mesa obligatoria» en Tomar pedido */
-let cpMesaBase = false;
+let cpMesaBase = false, cpMesaElegido = false;   // guardado / lo que el usuario dejó elegido (se conserva aunque el interruptor quede bloqueado)
 const cpModosMesa = () => [...new Set(cfgCliente.sucursales.map((s) => (s.efectivo && s.efectivo.mesa) || 'opcional'))];
 function cpMesaPintar() {
   if (!cfgCliente) return;
-  cpMesaBase = !!cfgCliente.elige_mesa;
-  $('cp-mesa').checked = cpMesaBase;
-  $('cp-mesa').disabled = !cfgCliente.puede_general;
-  $('cp-mesa-fila').title = cfgCliente.puede_general ? '' : 'Solo el dueño de la empresa puede cambiar esto';
+  cpMesaBase = !!cfgCliente.elige_mesa; cpMesaElegido = cpMesaBase;
+  cpMesaSync();
   cpMesaMostrar();
+}
+/** Depende de que el cliente pueda levantar su pedido: si eso está apagado, queda apagado y deshabilitado (con aviso al pasar el cursor). */
+function cpMesaSync() {
+  if (!cfgCliente) return;
+  const pedidos = $('cp-general').checked;
+  $('cp-mesa').checked = pedidos && cpMesaElegido;
+  $('cp-mesa').disabled = !pedidos || !cfgCliente.puede_general;
+  $('cp-mesa-fila').title = !cfgCliente.puede_general ? 'Solo el dueño de la empresa puede cambiar esto' : !pedidos ? 'Primero permite que el cliente levante su propio pedido' : '';
 }
 function cpMesaMostrar() {
   if (!cfgCliente) return;
@@ -3044,7 +3050,7 @@ function cpMesaMostrar() {
   const ir = document.createElement('button'); ir.type = 'button'; ir.className = 'enlace-ir'; ir.textContent = 'Ir allí →';
   nota.append(ir);
 }
-$('cp-mesa').addEventListener('change', cpActualizarPendiente);
+$('cp-mesa').addEventListener('change', () => { cpMesaElegido = $('cp-mesa').checked; cpActualizarPendiente(); });
 $('cp-mesa-modo').addEventListener('click', (ev) => { if (ev.target.closest('button')) caIr('btn-toma-pedidos', $('ct-mesa-seg').closest('.sec')); });
 $('ct-mesa-nota').addEventListener('click', (ev) => { if (ev.target.closest('button')) caIr('btn-pedidos-qr', $('cp-mesa-sec')); });
 
@@ -3054,7 +3060,7 @@ $('cp-general').addEventListener('change', () => {
   const cajas = [...document.querySelectorAll('#cp-lista input[data-id]')];
   const grupo = document.querySelector('#cp-lista input[data-grupo]');
   if ($('cp-general').checked && cajas.length && !cajas.some((x) => x.checked) && grupo) { grupo.checked = true; grupo.dispatchEvent(new Event('change', { bubbles: true })); }   // encendido sin ninguna sucursal: se marcan todas
-  cpMostrar(); cpActualizarPendiente();
+  cpMostrar(); cpMesaSync(); cpActualizarPendiente();
 });
 $('ac-guardar').addEventListener('click', guardarClientePedidos);
 
