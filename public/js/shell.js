@@ -176,7 +176,7 @@
 
   // En Tomar pedidos el título sigue a la pestaña activa (Tomar pedido / Preparando)
   if (pagina === 'pedidos') {
-    const TITULOS = { 'btn-seguimiento': 'Preparando', 'btn-listos': 'Listos para entregar', 'btn-cobrar': 'Por cobrar', 'btn-finalizados': 'Finalizados', 'btn-caja': 'Caja' };
+    const TITULOS = { 'btn-seguimiento': 'Preparando', 'btn-listos': 'Por entregar', 'btn-cobrar': 'Por cobrar', 'btn-finalizados': 'Finalizados', 'btn-caja': 'Caja' };
     const botones = ['btn-tomar', ...Object.keys(TITULOS)].map((id) => document.getElementById(id)).filter(Boolean);
     const sincronizar = () => { const a = botones.find((b) => b.classList.contains('activo') && TITULOS[b.id]); titulo.textContent = a ? TITULOS[a.id] : 'Tomar pedidos'; };
     const ob = new MutationObserver(sincronizar);
