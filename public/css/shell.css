@@ -107,3 +107,10 @@ body.menu-compacto .i-contraer { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22
     mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 9l6 6 6-6%22/%3E%3C/svg%3E") center / contain no-repeat; }
   .menu-flecha.arriba::before { transform: rotate(180deg); }
 }
+
+/* Inicio ya no es una pestaña del menú: lo reemplazan el logo y el nombre del negocio (botón oculto, sigue existiendo para el código) */
+#menu-principal #btn-reportes { display: none; }
+.menu-marca .menu-negocio[role="link"] { cursor: pointer; }
+.menu-marca .menu-negocio[role="link"]:hover { opacity: 1; text-decoration: underline; }
+.menu-marca .menu-negocio[role="link"]:focus-visible, .menu-marca .marca-logo:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
+.menu-lateral .menu-marca.activo .marca-logo span { text-decoration: underline; text-decoration-color: var(--color-amarillo); text-decoration-thickness: 2px; text-underline-offset: 5px; }

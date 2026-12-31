@@ -746,6 +746,7 @@ document.querySelectorAll('.menu-desp').forEach((g) => {
 
 function marcarMenu(idBoton) {
   for (const b of document.querySelectorAll('.menu-lateral .nav-ico')) b.classList.toggle('activo', b.id === idBoton);
+  document.querySelectorAll('.menu-lateral .menu-marca').forEach((m) => m.classList.toggle('activo', idBoton === 'btn-reportes'));   // Inicio ya no es una pestaña: se marca el logo
   document.querySelectorAll('.menu-desp').forEach((g) => {
     const dentro = !!idBoton && !!g.querySelector('#' + idBoton);
     g.classList.toggle('tiene-activo', dentro);
@@ -5872,6 +5873,16 @@ $('pl-punto-quitar').addEventListener('click', () => {
 
 // El logo lleva a Inicio de ESTA misma sucursal y empresa; ya no saca del portal
 document.querySelectorAll('.marca-logo').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); $('btn-reportes').click(); }));
+{
+  // El nombre del negocio también lleva a Inicio (la pestaña «Inicio» del menú se quitó: el logo y el nombre la reemplazan)
+  const nom = $('menu-negocio');
+  if (nom) {
+    nom.setAttribute('role', 'link'); nom.tabIndex = 0; nom.title = 'Ir a Inicio: tu resumen y los reportes del negocio';
+    nom.addEventListener('click', () => $('btn-reportes').click());
+    nom.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); $('btn-reportes').click(); } });
+  }
+  document.querySelectorAll('.menu-marca .marca-logo').forEach((a) => { a.title = 'Ir a Inicio: tu resumen y los reportes del negocio'; });
+}
 
 /* ---- Parrillas de cocina (solo el dueño): puestos con sus reglas y los cocineros que los atienden ---- */
 const dlgParrillas = $('dlg-parrillas');
