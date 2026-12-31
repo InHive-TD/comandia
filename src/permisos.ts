@@ -16,7 +16,7 @@ export const PERMISOS: Record<string, { nombre: string; ayuda: string; roles?: s
   produccion_registrar: { nombre: 'Registrar producción', ayuda: 'Producir preparados (bases y salsas) y registrar sus mermas.' },
   resurtido_pedir: { nombre: 'Pedir resurtido', ayuda: 'Avisar desde Cocina qué insumos se están acabando. El aviso le llega a quien compra.' },
   agotados_indicar: { nombre: 'Gestionar agotados', ayuda: 'Ver los agotados del día desde Cocina e indicar qué insumo se acabó, para que llegue a Resurtir y a Por comprar.' },
-  entregadas_ver: { nombre: 'Ver pedidos entregados', ayuda: 'Ver la lista de pedidos entregados de las últimas 24 horas en la pantalla de Cocina. En Tomar pedidos, todos ven los «Finalizados» del día.' },
+  entregadas_ver: { nombre: 'Ver pedidos entregados', ayuda: 'Ver la lista de pedidos entregados de las últimas 24 horas en la pantalla de Cocina. En Tomar pedidos, todos ven los «Finalizados» del día.', roles: ['taquero', 'caja'] },
   entregadas_reabrir: { nombre: 'Reabrir pedidos entregados', ayuda: 'Regresar a Cocina, con prioridad, un pedido ya entregado: aparece el botón «Reabrir» en «Finalizados» de Tomar pedidos. El tiempo de entrega original no cambia.' },
   mermas_registrar: { nombre: 'Registrar mermas', ayuda: 'Anotar lo que se perdió (caducó, se cayó, error de cocina…). Solo funciona si Mermas está activado en Inventario → Ajustes.' },
   reparto: { nombre: 'Repartir pedidos a domicilio', ayuda: 'Usar la pantalla de Repartidor: tomar pedidos a domicilio, llamar o avisar al cliente y marcarlos entregados. Solo en sucursales con reparto activo.' },

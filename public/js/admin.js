@@ -1385,6 +1385,9 @@ function casillasPermisos(catalogo, marcadas, rolActual) {
     if (todo) for (const g of grupos) for (const h of g.hijos) { h.disabled = true; h.marcado = false; }
     extra.hidden = todo; a.nodo.hidden = todo;
     a.refrescar(); resumen();
+    // Lo que no corresponde a este puesto no se muestra (ni la categoría si se queda vacía)
+    for (const cb of a.nodo.querySelectorAll('input[data-perm]')) { const x = info.get(cb.dataset.perm); const f = cb.closest('.as-fila'); if (f) f.style.display = (x && x.roles && !x.roles.includes(rol)) ? 'none' : ''; }
+    for (const gr of a.nodo.querySelectorAll('.as-grupo')) { const fs = [...gr.querySelectorAll('.as-cuerpo input[data-perm]')]; if (fs.length) gr.style.display = fs.every((c) => { const x = info.get(c.dataset.perm); return x && x.roles && !x.roles.includes(rol); }) ? 'none' : ''; }
     for (const cb of a.nodo.querySelectorAll('input[data-perm]')) { const fila = cb.closest('.as-fila'); fila.title = cb.disabled ? (grupos.flatMap((g) => g.hijos).find((h) => h.id === cb.dataset.perm) || {}).razon || '' : ''; fila.style.opacity = cb.disabled ? '.5' : ''; }
   };
   refrescar();
