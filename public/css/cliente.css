@@ -262,6 +262,12 @@ body.qr-mesa-solo #tipo-bloque { display: none !important; }
   body.ui-app .barra-carrito { left: 12px; right: 12px; bottom: 12px; width: auto; border-radius: 16px; min-height: 54px; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
 }
 
-.dt-extras { margin: 4px 0 8px; display: grid; gap: 4px; }
-.dt-extra-grupo { margin: 0; font-size: .9rem; color: var(--color-oscuro); }
-.dt-extra-grupo strong { font-weight: 700; }
+.dt-extras { margin: 4px 0 8px; display: grid; }
+.dt-grupo { border-bottom: 1px solid var(--color-borde); padding: 6px 0; }
+.dt-grupo:last-child { border-bottom: 0; }
+.dt-grupo summary { display: flex; justify-content: space-between; font-weight: 700; font-size: .92rem; cursor: pointer; list-style: none; }
+.dt-grupo summary::-webkit-details-marker { display: none; }
+.dt-n { font-weight: 400; color: #4d6157; }
+.dt-grupo-cuerpo { padding: 4px 0 2px 16px; display: grid; gap: 3px; font-size: .9rem; }
+.dt-op { display: flex; justify-content: space-between; gap: 12px; }
+.dt-pre { color: #4d6157; white-space: nowrap; }

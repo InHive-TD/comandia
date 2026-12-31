@@ -2959,6 +2959,7 @@ function cpCambios() {
   });
   // «El cliente elige su mesa»: ajuste propio de la empresa (solo el dueño)
   if (cfgCliente && cfgCliente.puede_general && cpMesaElegido !== cpMesaBase) cambios.push({ _cfg: true, accion: 'elige_mesa', activo: cpMesaElegido });
+  if (cfgCliente && cfgCliente.puede_general && $('cp-mods').checked !== cpModsBase) cambios.push({ _cfg: true, accion: 'ver_mods', activo: $('cp-mods').checked });
   // Pestañas «Menú» / «Mi pedido» / «Pagar» de cada sucursal (se mandan juntas si cambió cualquiera)
   for (const s of cpOriginal.sucursales) {
     const v = (campo) => document.querySelector(`#cp-pestanas input[data-pest="${s.id}:${campo}"]`);
@@ -3023,10 +3024,14 @@ async function guardarClientePedidos() {
   return ok;
 }
 /* El cliente elige su mesa: interruptor de la empresa. Para que se vea también hace falta «Mesa opcional» u «Mesa obligatoria» en Tomar pedido */
+let cpModsBase = true;   // «El cliente ve los modificadores» tal como está guardado
 let cpMesaBase = false, cpMesaElegido = false;   // guardado / lo que el usuario dejó elegido (se conserva aunque el interruptor quede bloqueado)
 const cpModosMesa = () => [...new Set(cfgCliente.sucursales.map((s) => (s.efectivo && s.efectivo.mesa) || 'opcional'))];
 function cpMesaPintar() {
   if (!cfgCliente) return;
+  cpModsBase = cfgCliente.ver_mods !== false;
+  $('cp-mods').checked = cpModsBase; $('cp-mods').disabled = !cfgCliente.puede_general;
+  $('cp-mods-fila').title = cfgCliente.puede_general ? '' : 'Solo el dueño de la empresa puede cambiar esto';
   cpMesaBase = !!cfgCliente.elige_mesa; cpMesaElegido = cpMesaBase;
   cpMesaSync();
   cpMesaMostrar();
@@ -3050,6 +3055,7 @@ function cpMesaMostrar() {
   const ir = document.createElement('button'); ir.type = 'button'; ir.className = 'enlace-ir'; ir.textContent = 'Ir allí →';
   nota.append(ir);
 }
+$('cp-mods').addEventListener('change', cpActualizarPendiente);
 $('cp-mesa').addEventListener('change', () => { cpMesaElegido = $('cp-mesa').checked; cpActualizarPendiente(); });
 $('cp-mesa-modo').addEventListener('click', (ev) => { if (ev.target.closest('button')) caIr('btn-toma-pedidos', $('ct-mesa-seg').closest('.sec')); });
 $('ct-mesa-nota').addEventListener('click', (ev) => { if (ev.target.closest('button')) caIr('btn-pedidos-qr', $('cp-mesa-sec')); });

@@ -330,9 +330,10 @@ async function cargarNegocio() {
 
 /* Pestañas "Mi pedido" y "Pagar": cada sucursal puede ocultarlas. Si se ocultan las dos, desaparece toda la barra
    (la de "Menú" sola no sirve de nada) y el menú sube hasta arriba. */
-let verPedido = true, verPagar = true, verMenu = true;
+let verPedido = true, verPagar = true, verMenu = true, verMods = true;
 function aplicarPestanas(suc) {
   verMenu = suc.ver_menu !== false;
+  verMods = suc.ver_mods !== false;
   verPedido = suc.ver_pedido !== false;
   verPagar = suc.ver_pagar !== false && suc.transferencia !== false;   // sin pago por transferencia, la pestaña «Pagar» no tiene nada que mostrar
   const formas = $('formas-pago');
@@ -511,14 +512,17 @@ function abrirDetalle(p) {
   $('dt-desc').textContent = p.descripcion || '';
   $('dt-desc').hidden = !p.descripcion;
   $('dt-precio').textContent = dinero.format(p.precio);
-  // Extras y modificadores disponibles (solo para ver, una línea por grupo); se muestran aunque no se pueda pedir desde aquí
+  // Modificadores disponibles (solo para ver), en grupos plegables; se muestran aunque no se pueda pedir desde aquí si el negocio lo permite
   const cajaEx = $('dt-extras'); cajaEx.replaceChildren();
   const grupos = new Map();
-  for (const x of p.extras || []) { const g = x.grupo || 'Extras'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(x); }
+  for (const x of verMods ? (p.extras || []) : []) { const g = x.grupo || 'Extras'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(x); }
+  let primero = true;
   for (const [g, lista] of grupos) {
-    const linea = el('p', 'dt-extra-grupo');
-    linea.append(el('strong', '', g + ': '), lista.map((x) => x.nombre + (x.precio > 0 ? ` (+${dinero.format(x.precio)})` : '')).join(', '));
-    cajaEx.append(linea);
+    const d = el('details', 'dt-grupo'); d.open = primero; primero = false;
+    const sm = el('summary', ''); sm.append(el('span', '', g), el('span', 'dt-n', String(lista.length)));
+    const cuerpo = el('div', 'dt-grupo-cuerpo');
+    for (const x of lista) { const f = el('div', 'dt-op'); f.append(el('span', '', x.nombre), el('span', 'dt-pre', x.precio > 0 ? `+${dinero.format(x.precio)}` : '')); cuerpo.append(f); }
+    d.append(sm, cuerpo); cajaEx.append(d);
   }
   cajaEx.hidden = grupos.size === 0;
   const img = $('dt-foto');

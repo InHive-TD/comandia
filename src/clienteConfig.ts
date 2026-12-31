@@ -39,6 +39,8 @@ export interface ConfigCliente {
   mesa: ModoMesa;
   /** ¿Se le deja al cliente elegir su mesa? (interruptor de Ajustes de cliente; además la mesa no debe estar en «solo el nombre»). */
   eligeMesa: boolean;
+  /** El detalle del platillo muestra los modificadores disponibles (por defecto SÍ). */
+  verMods: boolean;
   envio: number;
   /** Compras desde este monto llevan el envío gratis (0 = sin envío gratis). */
   envioGratis: number;
@@ -60,7 +62,7 @@ export interface NivelCliente {
 export type AjustesCliente = Map<string, string>;
 
 export async function cargarAjustesCliente(negocioId: number): Promise<AjustesCliente> {
-  const r = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND (clave LIKE 'cliente\\_modalidades%' OR clave LIKE 'cliente\\_mixto%' OR clave LIKE 'cliente\\_pago%' OR clave = 'cliente_cuentas' OR clave LIKE 'cliente\\_transferencia%' OR clave LIKE 'cliente\\_mesa%' OR clave LIKE 'cliente\\_envio%' OR clave LIKE 'cliente\\_ubicacion%')", [negocioId]);
+  const r = await filas("SELECT clave, valor FROM ajustes WHERE negocio_id = ? AND (clave LIKE 'cliente\\_modalidades%' OR clave LIKE 'cliente\\_mixto%' OR clave LIKE 'cliente\\_pago%' OR clave = 'cliente_cuentas' OR clave LIKE 'cliente\\_transferencia%' OR clave LIKE 'cliente\\_mesa%' OR clave = 'cliente_ver_mods' OR clave LIKE 'cliente\\_envio%' OR clave LIKE 'cliente\\_ubicacion%')", [negocioId]);
   return new Map(r.map((f) => [String(f['clave']), String(f['valor'] ?? '')]));
 }
 
@@ -154,7 +156,7 @@ export function configEfectiva(a: AjustesCliente, sucursalId: number): ConfigCli
   // "Uno aquí y otro para llevar" necesita que existan los dos tipos
   const mixto = (s.mixto ?? g.mixto ?? false) && modalidades.includes('aqui') && modalidades.includes('llevar');
   // Transferencia: deben permitirla la empresa Y la sucursal (por defecto NO: la empresa debe activarla; los negocios anteriores a la versión nueva ya quedan con ella activada)
-  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', eligeMesa: eligeMesaDe(a), envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0, ubicacion: s.ubicacion ?? g.ubicacion ?? false };
+  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', eligeMesa: eligeMesaDe(a), verMods: a.get('cliente_ver_mods') !== '0', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0, ubicacion: s.ubicacion ?? g.ubicacion ?? false };
 }
 
 export async function configClienteDe(negocioId: number, sucursalId: number): Promise<ConfigCliente> {
