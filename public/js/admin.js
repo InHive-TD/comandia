@@ -1277,7 +1277,7 @@ const PERM_GRUPOS = [
   ['Pedidos', ['entregadas_ver', 'entregadas_reabrir']],
   ['Cocina y producción', ['produccion_registrar', 'resurtido_pedir', 'agotados_indicar', 'mermas_registrar']],
   ['Inventario y sucursal', ['inventario_conteo', 'inventario_entradas', 'jornada']],
-  ['Reparto y administración', ['reparto', 'bitacora_ver']],
+  ['Reparto y administración', ['reparto']],
 ];
 /** Lo que ya trae cada puesto (solo para mostrar: lo extra se marca aparte). */
 const PUESTO_INCLUYE = {
@@ -1285,7 +1285,7 @@ const PUESTO_INCLUYE = {
   caja: ['Levantar pedidos', 'Entregar pedidos', 'Cobrar'],
   taquero: ['Usar el tablero de cocina', 'Marcar pedidos como listos'],
   repartidor: ['Usar la pantalla de Repartidor'],
-  gerente: ['Administrar su sucursal'],
+  gerente: ['Administrar su sucursal', 'Cocina', 'Tomar pedidos', 'Caja y cobros', 'Cancelar, descuentos y cortesías', 'Reparto', 'Inventario y producción', 'Abrir y cerrar sucursal', 'Registro de actividad', 'Su equipo'],
 };
 const PUESTO_YA_TIENE = { repartidor: ['reparto'] };
 
@@ -1327,6 +1327,10 @@ function casillasPermisos(catalogo, marcadas, rolActual) {
       h.razon = noAplica ? 'Solo para gerentes.' : yaTiene ? 'Ya viene incluida en su puesto.' : '';
       if (h.disabled) h.marcado = false;
     }
+    // El gerente ya trae todas las funciones: no hay nada que delegarle
+    const todo = rol === 'gerente';
+    if (todo) for (const g of grupos) for (const h of g.hijos) { h.disabled = true; h.marcado = false; }
+    extra.hidden = todo; a.nodo.hidden = todo;
     a.refrescar(); resumen();
     for (const cb of a.nodo.querySelectorAll('input[data-perm]')) { const fila = cb.closest('.as-fila'); fila.title = cb.disabled ? (grupos.flatMap((g) => g.hijos).find((h) => h.id === cb.dataset.perm) || {}).razon || '' : ''; fila.style.opacity = cb.disabled ? '.5' : ''; }
   };

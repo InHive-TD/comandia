@@ -13,7 +13,6 @@ import { ErrorHttp } from './errores.js';
 export const PERMISOS: Record<string, { nombre: string; ayuda: string; roles?: string[] }> = {
   jornada: { nombre: 'Abrir y cerrar la sucursal', ayuda: 'Confirmar la apertura y hacer el cierre de inventario del día.' },
   inventario_conteo: { nombre: 'Contar inventario', ayuda: 'Capturar el conteo físico de insumos.' },
-  bitacora_ver: { nombre: 'Ver registro de actividad', ayuda: 'Ver lo que hacen las personas de su sucursal. Solo lectura: no se puede editar ni borrar.', roles: ['gerente'] },
   produccion_registrar: { nombre: 'Registrar producción', ayuda: 'Producir preparados (bases y salsas) y registrar sus mermas.' },
   resurtido_pedir: { nombre: 'Pedir resurtido', ayuda: 'Avisar desde Cocina qué insumos se están acabando. El aviso le llega a quien compra.' },
   agotados_indicar: { nombre: 'Gestionar agotados', ayuda: 'Ver los agotados del día desde Cocina e indicar qué insumo se acabó, para que llegue a Resurtir y a Por comprar.' },
