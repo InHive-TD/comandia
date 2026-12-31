@@ -37,24 +37,22 @@ function nuevoToken() {
 
 const hashInicial = location.hash;   // antes de que mostrar() lo reescriba
 let cajaEnPedidos = true;   // el administrador puede quitar el botón «Caja» de esta pantalla (Ajustes de pedidos)
+const VISTAS = { 'vista-pedido': 'btn-tomar', 'vista-seguimiento': 'btn-seguimiento', 'vista-listos': 'btn-listos', 'vista-cobrar': 'btn-cobrar', 'vista-finalizados': 'btn-finalizados' };
+const HASH_VISTA = { 'vista-seguimiento': '#preparando', 'vista-listos': '#listos', 'vista-cobrar': '#cobrar', 'vista-finalizados': '#finalizados' };
 function mostrar(vista) {
-  for (const id of ['vista-login', 'vista-aviso', 'vista-pedido', 'vista-seguimiento', 'vista-listos']) $(id).hidden = id !== vista;
+  for (const id of ['vista-login', 'vista-aviso', ...Object.keys(VISTAS)]) $(id).hidden = id !== vista;
   $('btn-salir').hidden = vista === 'vista-login';
   $('btn-caja').hidden = vista === 'vista-login' || vista === 'vista-aviso' || !cajaEnPedidos;
-  const sesion = vista === 'vista-pedido' || vista === 'vista-seguimiento' || vista === 'vista-listos';
-  if (sesion) iniciarSeguimiento(); else detenerSeguimiento();   // con sesión se vigila siempre lo que está listo (el globito del menú)
-  $('btn-tomar').hidden = !sesion;
-  $('btn-seguimiento').hidden = !sesion;
-  $('btn-listos').hidden = !sesion;
-  $('btn-listos').classList.toggle('activo', vista === 'vista-listos');
-  $('btn-listos').setAttribute('aria-current', String(vista === 'vista-listos'));
-  $('btn-tomar').classList.toggle('activo', vista === 'vista-pedido');
-  $('btn-seguimiento').classList.toggle('activo', vista === 'vista-seguimiento');
-  $('btn-tomar').setAttribute('aria-current', String(vista === 'vista-pedido'));
-  $('btn-seguimiento').setAttribute('aria-current', String(vista === 'vista-seguimiento'));
+  const sesion = vista in VISTAS;
+  if (sesion) iniciarSeguimiento(); else detenerSeguimiento();   // con sesión se vigilan siempre los pedidos (los globitos del menú)
+  for (const [v, b] of Object.entries(VISTAS)) {
+    $(b).hidden = !sesion || (b === 'btn-cobrar' && !cajaEnPedidos);   // «Por cobrar» solo si la persona tiene Caja a la mano
+    $(b).classList.toggle('activo', vista === v);
+    $(b).setAttribute('aria-current', String(vista === v));
+  }
   document.body.classList.toggle('pedido-activo', vista === 'vista-pedido');
   // La dirección recuerda la pantalla: al recargar en Preparando se queda en Preparando
-  if (sesion) history.replaceState(null, '', location.pathname + location.search + (vista === 'vista-seguimiento' ? '#preparando' : vista === 'vista-listos' ? '#listos' : ''));
+  if (sesion) history.replaceState(null, '', location.pathname + location.search + (HASH_VISTA[vista] || ''));
 }
 
 let temporizadorAviso;
@@ -166,6 +164,8 @@ async function reabrirYEditar(id, nombre) {
 function entrarVista() {
   if (hashInicial === '#preparando') { abrirSeguimiento(); return; }
   if (hashInicial === '#listos') { abrirListos(); return; }
+  if (hashInicial === '#cobrar' && cajaEnPedidos) { abrirCobrar(); return; }
+  if (hashInicial === '#finalizados') { abrirFinalizados(); return; }
   const v = new URLSearchParams(location.search).get('vista');
   if (!v) return;
   history.replaceState(null, '', location.pathname);
@@ -224,7 +224,7 @@ async function cargarMenu() {
     $('form-codigo').hidden = r.codigo_rapido === false;
     cajaEnPedidos = r.caja_en_pedidos !== false;
     COMISION_CFG = r.comision || { activa: false, fija: 0, pct: 0 };
-    if (cajaEnPedidos === false) $('btn-caja').hidden = true;
+    if (cajaEnPedidos === false) { $('btn-caja').hidden = true; $('btn-cobrar').hidden = true; }
     pedirPorMesa = r.pedir_por_mesa === true;
     tiposOk = Array.isArray(r.tipos_pedido) && r.tipos_pedido.length ? r.tipos_pedido : ['aqui', 'llevar', 'recoger'];
     envioDom = Number(r.envio) || 0; envioGratisDesde = Number(r.envio_gratis) || 0;
@@ -1634,7 +1634,7 @@ function agregarAPlato(n) {
 $('ed-agregar-menu').addEventListener('click', () => agregarAPlato(Math.max(1, ...editandoOrden.items.map((i) => i.plato || 1))));
 $('ed-nuevo-plato').addEventListener('click', () => agregarAPlato(Math.max(1, ...editandoOrden.items.map((i) => i.plato || 1)) + 1));
 $('ed-cerrar').addEventListener('click', () => $('dlg-editar').close());
-$('dlg-editar').addEventListener('close', () => { if (!$('vista-seguimiento').hidden || !$('vista-listos').hidden) cargarSeguimiento(); });
+$('dlg-editar').addEventListener('close', () => { if ($('vista-pedido').hidden) cargarSeguimiento(); });
 
 /* ------------------------------------------------------------------ */
 /*  Seguimiento: cómo van los pedidos (para informar al cliente)       */
@@ -1653,21 +1653,22 @@ function iniciarSeguimiento() {
 }
 function abrirSeguimiento() { mostrar('vista-seguimiento'); if (segDatos) pintarSeguimiento(); }
 function abrirListos() { mostrar('vista-listos'); if (segDatos) pintarSeguimiento(); }
-$('btn-seguimiento').addEventListener('click', abrirSeguimiento);
-$('btn-listos').addEventListener('click', abrirListos);
+function abrirCobrar() { mostrar('vista-cobrar'); if (segDatos) pintarSeguimiento(); }
+function abrirFinalizados() { mostrar('vista-finalizados'); if (segDatos) pintarSeguimiento(); }
+$('btn-cobrar').addEventListener('click', abrirCobrar);
+$('btn-finalizados').addEventListener('click', abrirFinalizados);
 
-/** Globito con los pedidos listos en el botón «Listos para entregar»; se mueve cuando llega uno nuevo. */
-let listosPrevios = 0;
-function pintarGlobitoListos(n) {
-  let b = $('listos-cuenta');
-  if (!b) { b = el('span', 'listos-cuenta'); b.id = 'listos-cuenta'; $('btn-listos').append(b); }
+/** Globito con la cantidad en cada pestaña. tono: 'ambar' (algo por entregar) y 'rojo' (dinero por cobrar) se mueven; 'gris' es solo informativo. */
+const globitoPrevio = {};
+function pintarGlobito(idBoton, n, tono) {
+  let b = $('cuenta-' + idBoton);
+  if (!b) { b = el('span', 'nav-cuenta ' + tono); b.id = 'cuenta-' + idBoton; $(idBoton).append(b); }
   b.hidden = n === 0;
   b.textContent = String(n);
-  $('btn-listos').classList.toggle('con-listos', n > 0);
-  if (n > listosPrevios) { b.classList.remove('rebota'); void b.offsetWidth; b.classList.add('rebota'); }   // llegó uno nuevo
-  listosPrevios = n;
+  b.classList.toggle('pulsa', n > 0 && tono !== 'gris');
+  if (n > (globitoPrevio[idBoton] || 0) && tono !== 'gris') { b.classList.remove('rebota'); void b.offsetWidth; b.classList.add('rebota'); }   // llegó uno nuevo
+  globitoPrevio[idBoton] = n;
 }
-$('btn-tomar').addEventListener('click', () => mostrar('vista-pedido'));
 
 async function cargarSeguimiento() {
   if (segCargando) return;
@@ -1791,12 +1792,32 @@ function pintarSeguimiento() {
     t.append(ed, cb);
     return t;
   }));
-  $('seg-cobrar-bloque').hidden = pc.length === 0;
-  $('seg-cobrar-n').textContent = `(${pc.length})`;
+  if (pc.length === 0) $('seg-cobrar').append(el('p', 'vacio', 'No hay pedidos por cobrar.'));
+  $('cob-resumen').textContent = pc.length ? `${pc.length} sin pagar` : '';
+  pintarGlobito('btn-cobrar', pc.length, 'rojo');
+  const fin = r.finalizadas || [];
+  $('fin-lista').replaceChildren(...fin.map((o) => {
+    const t = el('div', 'seg-cobrar-item finalizado');
+    t.append(el('span', 'nombre', `#${o.turno.slice(-3)} ${o.cliente || (o.mesa ? 'Mesa ' + o.mesa : '')}`), el('small', 'ayuda', o.hora), el('strong', '', dinero.format(o.total)));
+    if (r.puede_reabrir) {
+      const rb = el('button', 'btn', 'Reabrir'); rb.type = 'button';
+      rb.addEventListener('click', async () => {
+        if (!(await confirmar(`¿Reabrir el pedido #${o.turno.slice(-3)}? Vuelve a cocina con prioridad.`, { si: 'Reabrir' }))) return;
+        try { await enviarJson(API + 'cocina.php', { accion: 'reabrir_entregada', orden_id: o.id }); avisar('Pedido reabierto'); }
+        catch (err) { avisar(err.message, true); }
+        cargarSeguimiento();
+      });
+      t.append(rb);
+    }
+    return t;
+  }));
+  if (fin.length === 0) $('fin-lista').append(el('p', 'vacio', 'Todavía no hay pedidos finalizados hoy.'));
+  $('fin-resumen').textContent = fin.length ? `${fin.length} en el día` : '';
+  pintarGlobito('btn-finalizados', fin.length, 'gris');
   $('lst-tablero').replaceChildren(...r.listas.map((o) => tarjetaSeg(o, true)));
   if (r.listas.length === 0) $('lst-tablero').append(el('p', 'vacio', 'No hay pedidos listos para entregar.'));
   $('lst-resumen').textContent = r.listas.length ? `${r.listas.length} por entregar` : '';
-  pintarGlobitoListos(r.listas.length);
+  pintarGlobito('btn-listos', r.listas.length, 'ambar');
   const prog = r.programadas || [];
   $('seg-prog').replaceChildren(...prog.map((o) => tarjetaSeg(o, false, true)));
   $('seg-prog-bloque').hidden = prog.length === 0;
@@ -1806,6 +1827,7 @@ function pintarSeguimiento() {
   if (r.ordenes.length === 0) tab.append(el('p', 'vacio', 'No hay pedidos en preparación.'));
   $('seg-prep-titulo').hidden = prog.length === 0;
   $('seg-resumen').textContent = `${r.ordenes.length} en preparación · ${prog.length} agendados`;
+  pintarGlobito('btn-seguimiento', r.ordenes.length, 'gris');
 }
 
 function relojSeguimiento() {

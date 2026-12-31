@@ -83,6 +83,8 @@
     const h = n.getAttribute('href') || '';
     if (n.id === 'btn-seguimiento' || h.includes('vista=curso')) return 'i-preparando';
     if (n.id === 'btn-listos') return 'i-entregada';
+    if (n.id === 'btn-cobrar') return 'i-caja';
+    if (n.id === 'btn-finalizados') return 'i-lista';
     if (n.id === 'btn-caja' || h.includes('/caja')) return 'i-caja';
     return 'i-pedidos';
   };
@@ -172,10 +174,11 @@
 
   // En Tomar pedidos el título sigue a la pestaña activa (Tomar pedido / Preparando)
   if (pagina === 'pedidos') {
-    const t = document.getElementById('btn-tomar'), s = document.getElementById('btn-seguimiento'), l = document.getElementById('btn-listos');
-    const sincronizar = () => { titulo.textContent = s && s.classList.contains('activo') ? 'Preparando' : l && l.classList.contains('activo') ? 'Listos para entregar' : 'Tomar pedidos'; };
+    const TITULOS = { 'btn-seguimiento': 'Preparando', 'btn-listos': 'Listos para entregar', 'btn-cobrar': 'Por cobrar', 'btn-finalizados': 'Finalizados' };
+    const botones = ['btn-tomar', ...Object.keys(TITULOS)].map((id) => document.getElementById(id)).filter(Boolean);
+    const sincronizar = () => { const a = botones.find((b) => b.classList.contains('activo') && TITULOS[b.id]); titulo.textContent = a ? TITULOS[a.id] : 'Tomar pedidos'; };
     const ob = new MutationObserver(sincronizar);
-    for (const b of [t, s, l]) if (b) ob.observe(b, { attributes: true, attributeFilter: ['class'] });
+    for (const b of botones) ob.observe(b, { attributes: true, attributeFilter: ['class'] });
     sincronizar();
   }
 

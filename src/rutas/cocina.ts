@@ -250,8 +250,19 @@ export async function rutasCocina(app: FastifyInstance): Promise<void> {
           )
         ).map((x) => ({ id: Number(x['id']), turno: textoTurno(String(x['fecha_turno']), x['turno'] === null ? null : Number(x['turno'])), cliente: x['nombre_cliente'], total: Number(x['total']) }));
 
+        // Finalizados de hoy: entregados y ya cobrados (solo para consultar; reabrir pide el permiso «entregadas_reabrir»)
+        const finalizadas = (
+          await c.filas(
+            `SELECT o.id, o.fecha_turno, o.turno, o.nombre_cliente, o.modalidad, o.mesa, o.total, DATE_FORMAT(COALESCE(t.entregado_en, o.creado_en), '%H:%i') AS hora
+               FROM ordenes o LEFT JOIN tiempos_pedido t ON t.orden_id = o.id AND t.entrega_n = 1
+              WHERE o.negocio_id = ${c.nid} AND o.sucursal_id = ${c.sid} AND o.estado = 'entregada' AND (o.pagado = 1 OR o.total = 0) AND o.fecha_turno = CURDATE()
+              ORDER BY COALESCE(t.entregado_en, o.creado_en) DESC, o.id DESC LIMIT 100`,
+          )
+        ).map((x) => ({ id: Number(x['id']), turno: textoTurno(String(x['fecha_turno']), x['turno'] === null ? null : Number(x['turno'])), cliente: x['nombre_cliente'] ?? '', modalidad: String(x['modalidad']), mesa: x['mesa'] ?? null, total: Number(x['total']), hora: x['hora'] ?? '' }));
+        const puedeReabrir = yo.rol === 'admin' || yo.rol === 'gerente' || (await permisosDe(yo.id)).includes('entregadas_reabrir');
+
         return {
-          ok: true, estaciones, estacion: estacionId, canceladas, por_cobrar: porCobrar,
+          ok: true, estaciones, estacion: estacionId, canceladas, por_cobrar: porCobrar, finalizadas, puede_reabrir: puedeReabrir,
           ordenes: activas, listas: listas.reverse(),
           programadas: programadas.sort((a, b) => Number(a.faltan) - Number(b.faltan)),
           min_preparacion: prep,
