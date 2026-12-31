@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../css/estilos.css?v=bcba96f357">
   <link rel="stylesheet" href="../css/admin.css?v=4a2418699e">
   <link rel="stylesheet" href="../css/menu-barra.css?v=155b276ade">
-  <link rel="stylesheet" href="../css/caja.css?v=716a7ad8d9">
+  <link rel="stylesheet" href="../css/caja.css?v=e40a5170bc">
   <link rel="stylesheet" href="../css/shell.css?v=f5a5c7f029">
   <link rel="stylesheet" href="../css/acceso.css?v=d7615821b5">
   <link rel="stylesheet" href="../api/tema.php">
@@ -66,19 +66,19 @@
     <section id="vista-caja" hidden>
       <section id="barra-turno" class="barra-turno" hidden></section>
       <div class="caja-fecha">
-        <label>Día
-          <input id="fecha" type="date">
-        </label>
+        <button id="btn-dia-ant" class="btn sq" type="button" aria-label="Día anterior">‹</button>
+        <input id="fecha" type="date" aria-label="Día">
+        <button id="btn-dia-sig" class="btn sq" type="button" aria-label="Día siguiente">›</button>
         <button id="btn-hoy" class="btn" type="button">Hoy</button>
       </div>
 
-      <div class="tiles" id="tiles"></div>
-
       <div class="pestanas" role="tablist">
-        <button class="btn pestana" type="button" data-tab="cobrar" aria-pressed="true">Por cobrar <span id="n-cobrar"></span></button>
-        <button class="btn pestana" type="button" data-tab="cobrados" aria-pressed="false">Cobrados</button>
-        <button class="btn pestana" type="button" data-tab="propinas" aria-pressed="false">Propinas y corte</button>
+        <button class="btn pestana" type="button" role="tab" data-tab="cobrar" aria-pressed="true">Por cobrar <span id="n-cobrar" class="n-pest"></span></button>
+        <button class="btn pestana" type="button" role="tab" data-tab="cobrados" aria-pressed="false">Cobrados <span id="n-cobrados" class="n-pest"></span></button>
+        <button class="btn pestana" type="button" role="tab" data-tab="propinas" aria-pressed="false">Propinas y corte</button>
       </div>
+
+      <div class="tiles" id="tiles"></div>
 
       <div id="panel" class="panel-caja"></div>
     </section>
@@ -185,6 +185,6 @@
   <script src="../js/mermas.js?v=10a94f248c"></script>
   <script src="../js/cocina-equipo.js?v=c2fdc6ae3b"></script>
   <script src="../js/cocina-pantallas.js?v=75f5b86ac4"></script>
-  <script src="../js/caja.js?v=4aedcddfd7"></script>
+  <script src="../js/caja.js?v=712b3c423d"></script>
 </body>
 </html>

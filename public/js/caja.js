@@ -123,6 +123,14 @@ async function cargar() {
 
 $('fecha').addEventListener('change', () => { fecha = $('fecha').value || hoyLocal(); cargar(); });
 $('btn-hoy').addEventListener('click', () => { fecha = hoyLocal(); $('fecha').value = fecha; cargar(); });
+function moverDia(n) {
+  const [a, m, d] = (fecha || hoyLocal()).split('-').map(Number);
+  const x = new Date(a, m - 1, d + n);
+  fecha = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  $('fecha').value = fecha; cargar();
+}
+$('btn-dia-ant').addEventListener('click', () => moverDia(-1));
+$('btn-dia-sig').addEventListener('click', () => moverDia(1));
 for (const b of document.querySelectorAll('.pestana')) {
   b.addEventListener('click', () => {
     pestana = b.dataset.tab;
@@ -144,12 +152,14 @@ function pintar() {
   if (!datos) return;
   const r = datos.resumen;
   $('tiles').replaceChildren(
-    tile(`Por cobrar (${r.n_por_cobrar})`, dinero.format(r.por_cobrar), r.por_cobrar > 0 ? 'alerta' : ''),
+    tile(`Por cobrar · ${r.n_por_cobrar}`, dinero.format(r.por_cobrar), r.por_cobrar > 0 ? 'alerta' : ''),
     tile('Ya cobrado', dinero.format(r.cobrado), 'ok'),
     tile('Propinas', dinero.format(r.propinas)),
     tile('Entregadas sin pagar', String(r.entregadas_sin_pagar), r.entregadas_sin_pagar ? 'alerta' : ''),
   );
-  $('n-cobrar').textContent = r.n_por_cobrar ? ` (${r.n_por_cobrar})` : '';
+  $('n-cobrar').textContent = r.n_por_cobrar ? String(r.n_por_cobrar) : '';
+  const nCobrados = datos.ordenes.filter((o) => o.pagos.some((p) => !p.anulado)).length;
+  $('n-cobrados').textContent = nCobrados ? String(nCobrados) : '';
   if (pestana === 'cobrar') pintarPorCobrar();
   else if (pestana === 'cobrados') pintarCobrados();
   else pintarCorte();
@@ -344,7 +354,7 @@ function pintarPorCobrar() {
     t.append(el('p', 'cobro-aviso', o.estado === 'cancelada'
       ? `Pedido cancelado con pago: devolver ${dinero.format(o.devolver)}`
       : `Se pagó de más: devolver ${dinero.format(o.devolver)}`));
-    for (const p of o.pagos.filter((x) => !x.anulado)) t.append(filaPago(p));
+    { const bp = bloquePagos(o, true); if (bp) t.append(bp); }
     caja.append(t);
   }
 
@@ -364,7 +374,7 @@ function pintarPorCobrar() {
     t.append(m);
     t.append(bloquePromos(o));
     if (datos.control) t.append(bloqueDescuento(o, true));
-    for (const p of o.pagos.filter((x) => !x.anulado)) t.append(filaPago(p));
+    { const bp = bloquePagos(o, true); if (bp) t.append(bp); }
     const b = el('button', 'btn principal', '💵 Cobrar');
     b.type = 'button';
     b.addEventListener('click', () => abrirCobro(o));
@@ -417,6 +427,16 @@ function filaPago(p) {
   return f;
 }
 
+/** Los pagos de un pedido (con su botón Anular) juntos en un recuadro, para que se entiendan de un vistazo */
+function bloquePagos(o, soloVigentes = false) {
+  const lista_ = soloVigentes ? o.pagos.filter((x) => !x.anulado) : o.pagos;
+  if (!lista_.length) return null;
+  const c = el('div', 'cobro-pagos');
+  c.append(el('small', 'cobro-pagos-tit', 'Pagos'));
+  for (const p of lista_) c.append(filaPago(p));
+  return c;
+}
+
 function pintarCobrados() {
   const caja = $('panel');
   caja.replaceChildren();
@@ -441,7 +461,7 @@ function pintarCobrados() {
       t.append(b);
     }
     if (o.estado === 'entregada') t.append(enlaceReabrir(o));
-    for (const p of o.pagos) t.append(filaPago(p));
+    { const bp = bloquePagos(o); if (bp) t.append(bp); }
     caja.append(t);
   }
 }

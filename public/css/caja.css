@@ -144,3 +144,55 @@
 
 /* Reparto a domicilio: asignar repartidor desde Caja */
 .cobro-repartidor { width: 100%; min-height: 40px; margin: 6px 0 2px; padding: 4px 10px; border: 1px solid var(--color-borde, #d9e3dc); border-radius: 10px; background: #fff; font: inherit; font-size: .85rem; }
+
+/* ── Caja, diseño para celular primero (todo lo anterior se conserva; esto solo lo acomoda) ── */
+.barra-turno { padding: 8px 10px; margin: 0 0 8px; }
+.turno-fila { gap: 6px 10px; }
+.turno-fila .btn.chico { min-height: 38px; padding: 4px 12px; }
+
+.caja-fecha { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; flex-wrap: nowrap; }
+.caja-fecha input { flex: 1; min-width: 0; min-height: 44px; font-size: 1rem; text-align: center; }
+.caja-fecha .btn { min-height: 44px; }
+.caja-fecha .btn.sq { width: 44px; min-width: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
+
+/* Pestañas subrayadas */
+.pestanas { display: flex; gap: 0; margin: 0 0 10px; border-bottom: 1px solid var(--color-borde); flex-wrap: nowrap; }
+.pestana { flex: 1 1 0; min-height: 46px; padding: 6px 2px; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; font-weight: 600; font-size: .9rem; color: #5a4636; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.pestana[aria-pressed="true"] { background: transparent; color: var(--color-vino); border-color: transparent; border-bottom-color: var(--color-vino); font-weight: 800; }
+.n-pest { font-size: .75rem; font-weight: 700; min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--color-suave, #eee); color: #5a4636; text-align: center; }
+.n-pest:empty { display: none; }
+.pestana[aria-pressed="true"] .n-pest { background: var(--color-vino); color: #fff; }
+
+/* Resumen compacto */
+.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.tile { padding: 8px 10px; }
+.tile small { font-size: .78rem; }
+.tile strong { font-size: 1.2rem; }
+
+/* Tarjetas de pedido en una columna, más ligeras */
+.panel-caja { grid-template-columns: 1fr; gap: 10px; }
+.cobro-tarjeta { border-left-width: 6px; padding: 10px 12px; gap: 8px; }
+.cobro-cab .nombre { font-size: 1.15rem; }
+.cobro-monto strong { font-size: 1.5rem; }
+.cobro-tarjeta .btn { min-height: 48px; font-size: 1rem; }
+.cobro-tarjeta > .btn.principal { width: 100%; }
+
+/* Pagos agrupados, con Anular a la derecha */
+.cobro-pagos { border: 1px solid var(--color-borde); border-radius: 10px; padding: 4px 10px; background: rgba(0,0,0,.02); }
+.cobro-pagos-tit { display: block; padding-top: 4px; font-weight: 700; color: #5a4636; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+.cobro-pagos .pago-fila { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--color-borde); }
+.cobro-pagos .pago-fila:first-of-type { border-top: 0; }
+.cobro-pagos .pago-fila > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cobro-pagos .pago-fila .pago-partes { order: 3; flex-basis: 100%; }
+.cobro-pagos .pago-fila { flex-wrap: wrap; }
+.cobro-pagos .pago-fila .btn { flex: none; min-height: 36px; background: transparent; }
+
+.corte table { font-size: .9rem; }
+
+@media (min-width: 720px) {
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .panel-caja { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+  .caja-fecha input { flex: 0 1 220px; }
+  .pestana { flex: 0 0 auto; padding: 6px 18px; font-size: 1rem; }
+  .cobro-tarjeta > .btn.principal { width: auto; }
+}

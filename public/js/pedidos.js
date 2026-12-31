@@ -1722,14 +1722,15 @@ function pintarFinalizados() {
   if (!ords.length) $('fin-lista').append(el('p', 'vacio', q ? 'Ningún pedido coincide con la búsqueda.' : 'No hay pedidos finalizados en esta fecha.'));
   const tot = ords.reduce((t, o) => t + o.total, 0);
   $('fin-pie-n').textContent = `${ords.length} ${ords.length === 1 ? 'pedido' : 'pedidos'}`; $('fin-pie-t').textContent = dinero.format(tot);
-  $('fin-resumen').textContent = ords.length ? `${ords.length} en total` : '';
+  $('fin-resumen').textContent = ords.length ? `${ords.length} ${ords.length === 1 ? 'pedido' : 'pedidos'} · Total ${dinero.format(tot)}` : '';
+  $('fin-btn-q').classList.toggle('on', !!q); $('fin-btn-fil').classList.toggle('on', finModo !== 'dia' || finTodo);
 }
 function filaFinalizado(o) {
   const it = el('div', 'fz-item'); const abierto = finTodo || finAbiertos.has(o.id); if (abierto) it.classList.add('abierto');
   const fila = el('div', 'fz-row'); fila.tabIndex = 0; fila.setAttribute('role', 'button'); fila.setAttribute('aria-expanded', abierto);
-  const mesa = o.mesa ? 'Mesa ' + o.mesa : o.modalidad === 'domicilio' ? 'A domicilio' : o.modalidad === 'recoger' ? 'Para llevar' : '';
-  const quien = el('span', 'fz-mesa', mesa || o.cliente || '—'); if (mesa && o.cliente) quien.append(el('small', '', o.cliente)); else if (!mesa && o.cliente) quien.textContent = o.cliente;
-  const pago = el('span', '', ''); if (o.metodo) pago.append(el('span', 'fz-pill', METODO_FIN[o.metodo] || o.metodo));
+  const mesa = o.mesa ? (/^mesa\b/i.test(o.mesa) ? o.mesa : 'Mesa ' + o.mesa) : o.modalidad === 'domicilio' ? 'A domicilio' : o.modalidad === 'recoger' ? 'Para llevar' : '';
+  const quien = el('span', 'fz-mesa', mesa || o.cliente || '—'); if (mesa && o.cliente && o.cliente !== mesa && o.cliente !== o.mesa) quien.append(el('small', '', o.cliente)); else if (!mesa && o.cliente) quien.textContent = o.cliente;
+  const pago = el('span', 'fz-pago', ''); if (o.metodo) pago.append(el('span', 'fz-pill', METODO_FIN[o.metodo] || o.metodo));
   fila.append(el('span', 'fz-chev', '›'), el('span', 'fz-num', '#' + o.turno.slice(-3)), quien, el('span', 'fz-hora', o.hora), el('strong', 'fz-tot', dinero.format(o.total)), pago);
   if (finPuedeReabrir && o.de_hoy) {
     const rb = el('button', 'btn chico fz-reabrir', 'Reabrir'); rb.type = 'button';
@@ -1741,7 +1742,7 @@ function filaFinalizado(o) {
       cargarSeguimiento(); cargarFinalizados();
     });
     fila.append(rb);
-  } else fila.append(el('span', ''));
+  } else fila.append(el('span', 'fz-vacio', ''));
   const det = el('div', 'fz-det'); const tabla = el('table');
   for (const l of o.items) {
     const tr = el('tr'); const c2 = el('td', '', l.nombre);
@@ -1766,6 +1767,14 @@ $('fin-modo').addEventListener('change', () => {
 });
 for (const id of ['fin-desde', 'fin-hasta']) $(id).addEventListener('change', cargarFinalizados);
 $('fin-q').addEventListener('input', pintarFinalizados);
+/* En celular la búsqueda y los filtros van tras un icono (lupa y embudo) para ocupar menos espacio */
+for (const [btn, cls, foco] of [['fin-btn-q', 'con-q', 'fin-q'], ['fin-btn-fil', 'con-fil', null]]) {
+  $(btn).addEventListener('click', () => {
+    const top = $(btn).closest('.fz-top'); const abrir = !top.classList.contains(cls);
+    top.classList.toggle(cls, abrir); $(btn).setAttribute('aria-expanded', String(abrir));
+    if (abrir && foco) $(foco).focus();
+  });
+}
 $('fin-todo').addEventListener('click', () => { finTodo = !finTodo; if (!finTodo) finAbiertos.clear(); $('fin-todo').textContent = finTodo ? 'Contraer todo' : 'Expandir todo'; pintarFinalizados(); });
 $('btn-tomar').addEventListener('click', () => mostrar('vista-pedido'));
 $('btn-seguimiento').addEventListener('click', abrirSeguimiento);
