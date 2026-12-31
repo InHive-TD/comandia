@@ -5077,15 +5077,9 @@ function cjPonerValores(cfg) {
   $('cj-propina').checked = cfg.propina !== false; $('cj-pct').value = (cfg.propina_pct || [5, 10, 15]).join(', ');
 }
 function cjVista() {
-  const on = $('cj-turnos').checked;
-  $('cj-detalle').hidden = !on;
-  $('cj-cajas-desp').hidden = !on || $('cj-modo').value !== 'cajas';
+  $('cj-cajas-desp').hidden = $('cj-modo').value !== 'cajas';
   $('cj-fondo').disabled = $('cj-modo').value === 'cajas';
   if ($('cj-modo').value === 'cajas') $('cj-fondo').checked = true;
-  $('cj-pct-fila').hidden = !$('cj-propina').checked;
-  $('cc-desp').hidden = !$('cj-control').checked;
-  $('cj-propia-fila').hidden = !$('cj-terminales').checked;
-  $('cj-term-desp').hidden = !$('cj-terminales').checked;
   // botones segmentados que reflejan los selects ocultos (fuente de verdad)
   const mv = $('cj-modo').value;
   for (const bt of $('cj-modo-seg').querySelectorAll('button')) bt.classList.toggle('on', bt.dataset.v === mv);
@@ -7604,3 +7598,18 @@ for (const b of $('f-mods-det').querySelectorAll('summary button')) b.addEventLi
   new MutationObserver(buscar).observe(document.body, { childList: true, subtree: true });
   buscar();
 })();
+
+/* Dependencias entre ajustes (ver dependeDe en comun.js): lo que solo sirve con otra opción encendida se ve bloqueado, con aviso */
+for (const [dest, prin, nombre] of [
+  ['cj-detalle', 'cj-turnos', 'Turnos y corte de caja'],
+  ['cj-pct-fila', 'cj-propina', 'Propinas'],
+  ['cj-propia-fila', 'cj-terminales', 'Registrar la terminal en cada cobro con tarjeta'],
+  ['cj-term-desp', 'cj-terminales', 'Registrar la terminal en cada cobro con tarjeta'],
+  ['cc-desp', 'cj-control', 'Autorizaciones'],
+  ['rv-reglas-sec', 'rv-global', 'Reservaciones'],
+  ['rv-hor-sec', 'rv-global', 'Reservaciones'],
+  ['rv-cli-sec', 'rv-global', 'Reservaciones'],
+  ['oa-cuerpo', 'oa-promo', 'Promociones'],
+  ['cp-mods-sec', 'cp-general', 'Permitir que el cliente levante su pedido'],
+  ['cp-pestanas', 'cp-general', 'Permitir que el cliente levante su pedido'],
+]) dependeDe(dest, prin, nombre);

@@ -947,7 +947,6 @@ for (const [btn, dlg, pares] of [['btn-ofertas-ajustes', 'dlg-ofertas-ajustes', 
   const modoPintar = () => {
     const v = $('oa-modo').value, on = $('oa-promo').checked, puede = !modEst.promos || modEst.promos.puede;
     for (const b of $('oa-modo-seg').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.v === v); b.disabled = !puede; }
-    $('oa-cuerpo').classList.toggle('ja-apagado', !on);
     $('oa-modo-frase').textContent = { auto: 'Pieza por pieza gana la promoción que más ahorra; las marcadas «Exclusiva» compiten solas.', una: 'En cada pedido se aplica solo la promoción que más ahorra.', elegir: 'Si hay más de una opción, el cliente o el personal escoge cuál aplicar (o ninguna); sin elegir se aplica la mejor.' }[v] || '';
   };
   $('oa-modo-seg').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-v]'); if (!b || b.disabled) return; $('oa-modo').value = b.dataset.v; $('oa-modo').dispatchEvent(new Event('change', { bubbles: true })); });

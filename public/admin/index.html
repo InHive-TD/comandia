@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/estilos.css?v=bcba96f357">
   <link rel="stylesheet" href="../css/plano.css?v=04d38b525c">
-  <link rel="stylesheet" href="../css/admin.css?v=c47981ba56">
+  <link rel="stylesheet" href="../css/admin.css?v=4a2418699e">
   <link rel="stylesheet" href="../css/tablero.css?v=fe145df87f">
   <link rel="stylesheet" href="../css/shell.css?v=f5a5c7f029">
   <link rel="stylesheet" href="../css/acceso.css?v=d7615821b5">
@@ -597,12 +597,12 @@
         <div class="sec-cab"><div class="sec-tit"><h3>Cobro con tarjeta <span class="tip" tabindex="0" data-tip="Terminales, comisiones y datos que se piden al cobrar con tarjeta.">i</span></h3><p class="sec-sub">Terminales, comisiones y registro por cobro.</p></div></div>
         <div class="sec-cuerpo">
           <label class="switch"><input id="cj-terminales" type="checkbox"><span class="slider"></span><span>Registrar la terminal en cada cobro con tarjeta <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta se elige con qué terminal. Así sabes desde qué terminal y quién hizo cada cobro, y el corte muestra la tarjeta por terminal para conciliar con cada aparato.">i</span></span></label>
-      <label id="cj-propia-fila" class="switch" hidden><input id="cj-propia" type="checkbox"><span class="slider"></span><span>Cada persona o caja solo ve sus terminales <span class="tip" tabindex="0" data-tip="Apagado, la terminal asignada solo viene preseleccionada y cualquiera puede elegir otra. Encendido, quien tiene una terminal asignada la usa; las terminales sin asignar (libres) las ven todos.">i</span></span></label>
+      <label id="cj-propia-fila" class="switch"><input id="cj-propia" type="checkbox"><span class="slider"></span><span>Cada persona o caja solo ve sus terminales <span class="tip" tabindex="0" data-tip="Apagado, la terminal asignada solo viene preseleccionada y cualquiera puede elegir otra. Encendido, quien tiene una terminal asignada la usa; las terminales sin asignar (libres) las ven todos.">i</span></span></label>
       
           <div class="ja-bloque"><span class="fa-et">Últimos dígitos de la transacción <span class="tip" tabindex="0" data-tip="Al cobrar con tarjeta, quien cobra captura los últimos dígitos del folio o autorización que muestra el aparato (útil con terminales Bluetooth o sin conexión al sistema). Quedan en el pago y sirven para conciliar con el comprobante.">i</span></span>
             <div class="ja-seg" id="cj-ref-seg" role="group" aria-label="Últimos dígitos de la transacción"><button type="button" data-v="no">No pedir</button><button type="button" data-v="opcional">Opcional</button><button type="button" data-v="obligatorio">Obligatorio</button></div>
             <select id="cj-ref" hidden><option value="no">No pedir</option><option value="opcional">Pedir (opcional)</option><option value="obligatorio">Pedir (obligatorio)</option></select></div>
-          <details id="cj-term-desp" class="desplegable" hidden>
+          <details id="cj-term-desp" class="desplegable">
         <summary><span class="desp-titulo">💳 Terminales</span><span id="cj-term-resumen" class="desp-resumen ayuda"></span></summary>
         <div id="cj-terminales-lista" class="desp-cuerpo"></div>
       </details>
@@ -625,7 +625,7 @@
       </section>
       <section class="sec">
         <div class="sec-cab"><div class="sec-tit"><h3>Autorizaciones <span class="tip" tabindex="0" data-tip="Apagado, todo funciona como siempre. Encendido, descontar, regalar o cancelar exige que el rol tenga permiso y un motivo, y todo queda en una bitácora con quién lo pidió, quién lo autorizó, el monto y el pedido.">i</span></h3><p class="sec-sub">Descuentos, cortesías y cancelaciones piden autorización.</p></div><label class="switch sec-switch"><input id="cj-control" type="checkbox" aria-label="Controlar descuentos, cortesías y cancelaciones"><span class="slider"></span></label></div>
-        <div class="sec-cuerpo sec-cuerpo-auto"><details id="cc-desp" class="desplegable" hidden>
+        <div class="sec-cuerpo sec-cuerpo-auto"><details id="cc-desp" class="desplegable">
         <summary><span class="desp-titulo">🛡️ Quién puede autorizar</span><span id="cc-resumen" class="desp-resumen ayuda"></span></summary>
         <div class="desp-cuerpo" id="cc-grupos"></div>
       </details></div>
@@ -1659,7 +1659,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="../js/comun.js?v=f9e6c4f96a"></script>
+  <script src="../js/comun.js?v=9193fcebef"></script>
   <script src="../js/selectorMesa.js?v=51c4059425"></script>
   <script src="../js/tablero.js?v=841e488218"></script>
   <script src="../js/shell.js?v=270df52ead"></script>
@@ -1667,13 +1667,13 @@
   <script src="../js/vendor/qrcode.js?v=e84be42f24"></script>
   <script src="../js/maestro.js?v=af76b51aab"></script>
   <script src="../js/importador.js?v=c6267ea2b1"></script>
-  <script src="../js/admin.js?v=56129353d1"></script>
+  <script src="../js/admin.js?v=87093549ef"></script>
   <script src="../js/ticketsVista.js?v=8ae790ffe1"></script>
   <script src="../js/mermas.js?v=10a94f248c"></script>
   <script src="../js/inventario.js?v=57b48f1084"></script>
   <script src="../js/jornada.js?v=07ca93df4d"></script>
-  <script src="../js/recetas.js?v=357e6258df"></script>
-  <script src="../js/reservas.js?v=7c28911836"></script>
+  <script src="../js/recetas.js?v=69a7580879"></script>
+  <script src="../js/reservas.js?v=9e25f659ed"></script>
   <script src="../js/cocina-apariencia.js?v=2c2ad0db1b"></script>
   <script src="../js/centro.js?v=78b3159b5f"></script>
   <script src="../js/cargaCompleta.js?v=6cf351dd9b"></script>

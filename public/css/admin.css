@@ -2897,3 +2897,7 @@ label.lote-op.as-grupo-fila { cursor: pointer; }
 .reglas-pasos { display: inline-flex; align-items: center; gap: 10px; }
 .reglas-txt { display: grid; gap: 3px; font-size: 14px; }
 .reglas-txt small { color: #64748b; font-size: 12.5px; font-weight: 400; }
+
+/* Opción que depende de otra apagada: opaca y bloqueada, con aviso al pasar el cursor (ver dependeDe en comun.js) */
+.dep-bloq { opacity: .5; cursor: not-allowed; }
+.dep-bloq * { cursor: not-allowed; }

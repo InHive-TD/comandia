@@ -90,7 +90,6 @@ function rvPintar() {
 }
 function rvApagado() {
   const on = $('rv-global').checked;
-  for (const id of ['rv-reglas-sec', 'rv-hor-sec']) $(id).classList.toggle('ja-apagado', !on);
 }
 async function rvCargar(sucursal) {
   const q = sucursal ? '?sucursal=' + encodeURIComponent(sucursal) : '';

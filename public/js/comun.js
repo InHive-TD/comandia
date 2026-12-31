@@ -1579,3 +1579,30 @@ function horaSel(valor = '', { titulo = '' } = {}) {
   });
   return b;
 }
+
+/* ── Dependencias entre ajustes ──────────────────────────────────────────────────────────────────
+ * Regla: si una opción solo tiene sentido con otra encendida, y esa otra está apagada, la opción NO se esconde:
+ * se ve opaca y bloqueada, y al pasar el cursor dice qué hay que activar primero. Se conserva lo que estaba elegido
+ * (al encender la principal vuelve todo como estaba). Uso: dependeDe(elemento o id, id del interruptor principal, 'Nombre de la opción principal'). */
+const _dependencias = [];
+function dependeDe(destino, principalId, nombre, texto) {
+  _dependencias.push({ destino, principalId, texto: texto || `Para activar esta opción, primero activa «${nombre}».` });
+  dependenciasAplicar();
+}
+function dependenciasAplicar() {
+  for (const d of _dependencias) {
+    const caja = typeof d.destino === 'string' ? document.getElementById(d.destino) : d.destino;
+    const prin = document.getElementById(d.principalId);
+    if (!caja || !prin) continue;
+    const bloquear = !prin.checked;
+    if (bloquear) {
+      caja.classList.add('dep-bloq'); caja.title = d.texto;
+      for (const c of caja.querySelectorAll('input, select, textarea, button')) if (!c.disabled) { c.disabled = true; c.dataset.depOff = '1'; }
+    } else if (caja.classList.contains('dep-bloq')) {
+      caja.classList.remove('dep-bloq'); if (caja.title === d.texto) caja.removeAttribute('title');
+      for (const c of caja.querySelectorAll('[data-dep-off]')) { c.disabled = false; delete c.dataset.depOff; }
+    }
+  }
+}
+setInterval(dependenciasAplicar, 300);
+document.addEventListener('change', () => setTimeout(dependenciasAplicar, 0));
