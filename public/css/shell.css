@@ -55,6 +55,14 @@ body.shell-pagina:has(#vista-login:not([hidden])) .panel-lateral { display: bloc
   body.menu-compacto .menu-grupo, body.menu-compacto .menu-sub { display: none; }
   body.menu-compacto .menu-lateral .nav-ico { font-size: 0; gap: 0; justify-content: center; padding: 0; min-height: 44px; }
   body.menu-compacto .menu-lateral .nav-ico::before { width: 22px; height: 22px; }
+  /* El ⓘ (margen automático a la derecha) empujaba el icono a la izquierda: en modo iconos no se muestra (el nombre sale al pasar el cursor) */
+  body.menu-compacto .menu-lateral .nav-ico .info-i { display: none; }
+  body.menu-compacto .menu-lateral .nav-ico::before { margin: 0; }
+  /* Interruptor: contraído → arriba, justo debajo del logo; expandido → hasta abajo, bajo el usuario */
+  .menu-caja .menu-pie-toggle { order: 9; }
+  body.menu-compacto .menu-caja .menu-marca { order: -2; }
+  body.menu-compacto .menu-caja .menu-pie-toggle { order: -1; margin: 10px 0 0; }
+  body.menu-compacto .menu-lateral .menu-fijo, body.menu-compacto .menu-lateral .menu-lista { margin-top: 10px; }
   body.menu-compacto .usuario-datos { display: none; }
   body.menu-compacto .menu-usuario { flex-direction: column; gap: 6px; padding: 12px 0 0; }
 }
