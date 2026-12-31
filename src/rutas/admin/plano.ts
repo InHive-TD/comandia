@@ -13,6 +13,7 @@ import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { ejecutar, fila, filas, transaccion } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { formaMesa, leerPoligono, planoActivoEn, planoDe } from '../../plano.js';
+import { exigirTope } from '../../tope.js';
 import { esDuplicado, entero, largo, noVacio } from '../../util.js';
 
 export async function rutasAdminPlano(app: FastifyInstance): Promise<void> {
@@ -77,6 +78,7 @@ export async function rutasAdminPlano(app: FastifyInstance): Promise<void> {
             return estado(await sucursalPropia(entero(d['sucursal_id'])));
           }
           const sid = await sucursalPropia(entero(d['sucursal_id']));
+          await exigirTope(alcance, nid, 'plano_mesas', sid, activo === '1', 'Plano de mesas');
           await guardarAjuste(`plano_mesas@${sid}`, activo);
           return estado(sid);
         }

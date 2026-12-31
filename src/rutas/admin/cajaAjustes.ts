@@ -11,7 +11,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
-import { CAJA_DEFECTO, efectivaCaja, limpiarComision, nivelesCaja, validarCaja } from '../../cajaCfg.js';
+import { CAJA_DEFECTO, efectivaCaja, excesosCaja, limpiarComision, nivelesCaja, topeCaja, validarCaja } from '../../cajaCfg.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import { contexto } from '../../ordenes.js';
 import { esPas, leerMp, NOMBRE_PAS } from '../../mercadoPago.js';
@@ -36,6 +36,7 @@ async function estado(c: ReturnType<typeof contexto>, alcance: number | null) {
       const id = Number(s['id']);
       return {
         id, nombre: String(s['nombre']), propio: niv.sucursales.get(id) ?? null, efectivo: efectivaCaja(niv, id),
+        tope: alcance === null ? null : topeCaja(efectivaCaja({ general: niv.general, sucursales: new Map() }, 0), niv.sucursales.get(id) ?? {}),
         cajas: cajas.filter((x) => Number(x['sucursal_id']) === id).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), activa: Boolean(Number(x['activa'])) })),
         terminales: terms.filter((x) => Number(x['sucursal_id']) === id).map((x) => ({ id: Number(x['id']), nombre: String(x['nombre']), proveedor: x['proveedor'] === null ? '' : String(x['proveedor']), tipo: String(x['tipo']), pasarela: esPas(x['pasarela']) ? x['pasarela'] : String(x['tipo']) === 'conectada' ? 'mercadopago' : null, mp_terminal_id: x['mp_terminal_id'] === null ? '' : String(x['mp_terminal_id']), predeterminada: Number(x['predeterminada']) === 1, caja_id: x['caja_id'] === null ? null : Number(x['caja_id']), usuario_id: x['usuario_id'] === null ? null : Number(x['usuario_id']), activa: Boolean(Number(x['activa'])) })),
         turnos_abiertos: Number(abiertos.find((a) => Number(a['sucursal_id']) === id)?.['n'] ?? 0),
@@ -71,6 +72,12 @@ export async function rutasAdminCaja(app: FastifyInstance): Promise<void> {
           const clave = d === 'general' ? 'caja_cfg' : `caja_cfg@${Math.trunc(Number(d))}`;
           if (d === 'general') { if (alcance !== null) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto para toda la empresa.'); }
           else await sucOk(Math.trunc(Number(d)));
+          if (accion === 'caja_cfg' && alcance !== null) {
+            const niv = await nivelesCaja(c.nid);
+            const propio = niv.sucursales.get(alcance) ?? {};
+            const fuera = excesosCaja(cfg, topeCaja(efectivaCaja({ general: niv.general, sucursales: new Map() }, 0), propio), propio);
+            if (fuera.length) throw new ErrorHttp(403, 'validacion', `No está activado para toda la empresa: ${fuera.join(', ')}. Pídele al administrador que lo active para poder activarlo aquí.`);
+          }
           if (accion === 'caja_cfg') await c.ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [c.nid, clave, JSON.stringify(cfg)]);
           else await c.ejecutar('DELETE FROM ajustes WHERE negocio_id = ? AND clave = ?', [c.nid, clave]);
         }

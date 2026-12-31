@@ -24,6 +24,8 @@ import { CORREO_VALIDO, exigirCorreoListo, mandarEnlace } from '../../acceso.js'
 import { correoListo } from '../../correo.js';
 import { randomBytes } from 'node:crypto';
 import { PERMISOS } from '../../permisos.js';
+import { ajuste } from './inventario.js';
+import { pantallasActivas } from '../cocinaExtra.js';
 import { repartoCfg } from '../../reparto.js';
 import { entero, largo, noVacio } from '../../util.js';
 
@@ -73,10 +75,25 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
         for (const c of claves) if (!Object.hasOwn(PERMISOS, c)) throw fallo('Uno de los permisos elegidos no existe.');
         return claves;
       };
+      /** Tope del dueño: funciones cuyo módulo no está activado para la empresa. El gerente no puede delegarlas (el dueño sí). */
+      const permisosBloqueados = async (): Promise<Set<string>> => {
+        if (alcance === null) return new Set();
+        const inv = (await ajuste(nid, 'inventario_activo')) === '1';
+        const cocinaInv = inv && (await ajuste(nid, 'inv_cocina')) === '1';
+        const b = new Set<string>();
+        if (!inv) for (const k of ['inventario_conteo', 'inventario_entradas', 'jornada']) b.add(k);
+        if (!inv || (await ajuste(nid, 'inv_mermas')) !== '1') b.add('mermas_registrar');
+        if (!cocinaInv) for (const k of ['resurtido_pedir', 'agotados_indicar']) b.add(k);
+        if (!inv || (await ajuste(nid, 'inventario_recetas')) !== '1') b.add('produccion_registrar');
+        if (!(await pantallasActivas(nid)).entregadas) b.add('entregadas_ver');
+        return b;
+      };
       const guardarPermisos = async (usuarioId: number, claves: string[] | undefined, rol: string): Promise<void> => {
         if (claves === undefined) return;
+        const bloq = await permisosBloqueados();
+        const previos = new Set((await filas('SELECT permiso FROM usuario_permisos WHERE usuario_id = ?', [usuarioId])).map((r) => String(r['permiso'])));
         await ejecutar('DELETE FROM usuario_permisos WHERE usuario_id = ?', [usuarioId]);
-        for (const c of claves.filter((x) => !PERMISOS[x]?.roles || PERMISOS[x]?.roles?.includes(rol))) await ejecutar('INSERT INTO usuario_permisos (usuario_id, permiso) VALUES (?, ?)', [usuarioId, c]);
+        for (const c of claves.filter((x) => (!PERMISOS[x]?.roles || PERMISOS[x]?.roles?.includes(rol)) && (!bloq.has(x) || previos.has(x)))) await ejecutar('INSERT INTO usuario_permisos (usuario_id, permiso) VALUES (?, ?)', [usuarioId, c]);
       };
       /** Reemplaza las sucursales adicionales de un usuario. */
       const guardarExtras = async (usuarioId: number, ids: number[] | undefined): Promise<void> => {
@@ -108,6 +125,7 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           })),
           sucursales: alcance === null ? activas : activas.filter((s) => s.id === alcance),
           roles,
+          permisos_bloqueados: [...(await permisosBloqueados())],
           permisos_catalogo: Object.entries(PERMISOS).map(([id, p]) => ({ id, nombre: p.nombre, ayuda: p.ayuda, roles: p.roles ?? null })),
           correo_listo: correoListo(),
         };

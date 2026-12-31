@@ -5,6 +5,7 @@
  */
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { bd, ejecutar, fila } from './db.js';
+import { aplicarTopeCajaUnaVez } from './cajaCfg.js';
 
 /** Corre cambios de esquema en una conexión que espera pocos segundos por candados; si falla, avisa y sigue (no tumba el servidor). */
 async function esquemaSuave(paso: (c: PoolConnection) => Promise<void>): Promise<void> {
@@ -193,6 +194,7 @@ export async function asegurarEsquema(): Promise<void> {
     expira_en DATETIME NOT NULL,
     INDEX idx_sesiones_expira (expira_en)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await aplicarTopeCajaUnaVez();   // lo que un gerente encendió sin que la empresa lo tuviera encendido se apaga (una sola vez)
 }
 
 /** Agrega una columna si falta (bases creadas con una versión anterior de schema.sql). */

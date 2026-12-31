@@ -4,7 +4,7 @@
  *   ajustes.caja_cfg@<sid>  → JSON propio de una sucursal (sobrescribe a la empresa)
  * Todo llega apagado: sin `turnos` la caja funciona exactamente como antes.
  */
-import { filas } from './db.js';
+import { ejecutar, filas } from './db.js';
 
 export type ModoCaja = 'compartida' | 'personal' | 'cajas';
 export type RefTarjeta = 'no' | 'opcional' | 'obligatorio';
@@ -125,4 +125,44 @@ export const efectivaCaja = (n: NivelesCaja, sid: number): CajaCfg =>
 /** La configuración de caja que se usa en una sucursal (propia > empresa > de fábrica). */
 export async function cajaDe(negocioId: number, sucursalId: number): Promise<CajaCfg> {
   return efectivaCaja(await nivelesCaja(negocioId), sucursalId);
+}
+
+
+/* ---- Tope del dueño ---- */
+const ACTIVADORES: readonly [keyof CajaCfg, string][] = [
+  ['turnos', 'Turnos y corte de caja'], ['pedir_fondo', 'Pedir el fondo al abrir'], ['mesero_cobra', 'Los meseros cobran'], ['terminales', 'Registrar la terminal'],
+  ['terminal_propia', 'Terminal propia por persona'], ['control', 'Autorizaciones'], ['propina', 'Propinas'],
+];
+export interface TopeCaja { turnos: boolean; pedir_fondo: boolean; mesero_cobra: boolean; terminales: boolean; terminal_propia: boolean; control: boolean; propina: boolean; ciego_libre: boolean; ref_libre: boolean; perm: PermControl }
+/** Lo que un gerente puede encender en su sucursal: lo que la empresa tiene encendido o lo que el dueño ya dejó encendido ahí. */
+export function topeCaja(general: CajaCfg, propio: Partial<CajaCfg>): TopeCaja {
+  const t = { turnos: false, pedir_fondo: false, mesero_cobra: false, terminales: false, terminal_propia: false, control: false, propina: false, ciego_libre: general.ciego !== true || propio.ciego === false, ref_libre: general.ref_tarjeta !== 'no' || (propio.ref_tarjeta ?? 'no') !== 'no', perm: { descuento: [], cortesia: [], cancelar: [] } } as TopeCaja;
+  for (const [k] of ACTIVADORES) (t as unknown as Record<string, boolean>)[k as string] = general[k] === true || propio[k] === true;
+  for (const a of ['descuento', 'cortesia', 'cancelar'] as const) t.perm[a] = [...new Set([...general.perm[a], ...(propio.perm?.[a] ?? [])])];
+  return t;
+}
+/** Nombres de lo que se quiere encender por encima del tope. */
+export function excesosCaja(cfg: CajaCfg, t: TopeCaja, propio: Partial<CajaCfg>): string[] {
+  const r: string[] = [];
+  for (const [k, n] of ACTIVADORES) if (cfg[k] === true && (t as unknown as Record<string, boolean>)[k as string] !== true) r.push(n);
+  if (cfg.ciego === false && !t.ciego_libre) r.push('Conteo ciego apagado');
+  if (cfg.ref_tarjeta !== 'no' && !t.ref_libre && propio.ref_tarjeta !== cfg.ref_tarjeta) r.push('Últimos dígitos de la transacción');
+  for (const a of ['descuento', 'cortesia', 'cancelar'] as const) if (cfg.perm[a].some((x) => !t.perm[a].includes(x))) { r.push('Quién autoriza descuentos, cortesías y cancelaciones'); break; }
+  return r;
+}
+/** Una sola vez por empresa: quita de cada sucursal lo que se encendió sin estar encendido para toda la empresa. */
+export async function aplicarTopeCajaUnaVez(): Promise<void> {
+  const emp = await filas("SELECT DISTINCT negocio_id FROM ajustes WHERE clave LIKE 'caja\\_cfg@%' AND negocio_id NOT IN (SELECT negocio_id FROM ajustes WHERE clave = 'mig_tope_caja')");
+  for (const e of emp) {
+    const nid = Number(e['negocio_id']);
+    const niv = await nivelesCaja(nid);
+    const gen = efectivaCaja({ general: niv.general, sucursales: new Map() }, 0);
+    for (const [sid, propio] of niv.sucursales) {
+      const nuevo: Partial<CajaCfg> = { ...propio }; let cambio = false;
+      for (const [k] of ACTIVADORES) if (nuevo[k] === true && gen[k] !== true) { (nuevo as Record<string, unknown>)[k] = false; cambio = true; }
+      if (nuevo.ref_tarjeta && nuevo.ref_tarjeta !== 'no' && gen.ref_tarjeta === 'no') { nuevo.ref_tarjeta = 'no'; cambio = true; }
+      if (cambio) await ejecutar('UPDATE ajustes SET valor = ? WHERE negocio_id = ? AND clave = ?', [JSON.stringify(nuevo), nid, `caja_cfg@${sid}`]);
+    }
+    await ejecutar("INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, 'mig_tope_caja', '1') ON DUPLICATE KEY UPDATE valor = valor", [nid]);
+  }
 }

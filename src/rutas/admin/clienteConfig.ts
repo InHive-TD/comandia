@@ -70,6 +70,14 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
           return estado();
         case 'tipos': {
           const suf = await sufijo();
+          if (alcance !== null) {   // tope del dueño: el gerente no enciende en su sucursal lo que la empresa no tiene
+            const a0 = await cargarAjustesCliente(nid), gen = nivelCliente(a0, null), prop = nivelCliente(a0, alcance);
+            const permitidos = new Set([...(gen.modalidades ?? TIPOS_PEDIDO), ...(prop.modalidades ?? [])]);
+            const pedidas0 = Array.isArray(d['modalidades']) ? (d['modalidades'] as unknown[]) : [];
+            if (pedidas0.some((t) => TIPOS_PEDIDO.includes(t as never) && !permitidos.has(t as never))) throw fallo('Ese tipo de pedido no está activado para toda la empresa. Pídele al administrador que lo active.', 403);
+            if (d['mixto'] !== undefined && noVacio(d['mixto']) && gen.mixto !== true && prop.mixto !== true) throw fallo('Elegir plato por plato no está activado para toda la empresa. Pídele al administrador que lo active para poder activarlo aquí.', 403);
+            if (d['ubicacion'] !== undefined && noVacio(d['ubicacion']) && gen.ubicacion !== true && prop.ubicacion !== true) throw fallo('Pedir la ubicación no está activado para toda la empresa. Pídele al administrador que lo active para poder activarlo aquí.', 403);
+          }
           if (d['modalidades'] !== undefined) {   // sin «modalidades» solo se cambian los demás campos (ej. la mesa desde Cliente)
             const pedidas = Array.isArray(d['modalidades']) ? d['modalidades'] : [];
             const mods = TIPOS_PEDIDO.filter((t) => pedidas.includes(t));

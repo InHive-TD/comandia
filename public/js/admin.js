@@ -1343,7 +1343,7 @@ const PUESTO_INCLUYE = {
 const PUESTO_YA_TIENE = { repartidor: ['reparto'] };
 
 /** «Qué puede hacer»: lo que incluye el puesto (solo lectura) y las funciones extra en cascada. Devuelve { caja, refrescar, valor }. */
-function casillasPermisos(catalogo, marcadas, rolActual) {
+function casillasPermisos(catalogo, marcadas, rolActual, bloqueados = []) {
   const caja = el('div', 'us-extra us-perm');
   const incluye = el('div', 'us-incluye');
   const extra = el('div', 'us-extra-cab');
@@ -1376,8 +1376,9 @@ function casillasPermisos(catalogo, marcadas, rolActual) {
       const x = info.get(h.id);
       const noAplica = !!(x && x.roles && !x.roles.includes(rol));
       const yaTiene = (PUESTO_YA_TIENE[rol] || []).includes(h.id);
-      h.disabled = noAplica || yaTiene;
-      h.razon = noAplica ? 'Solo para gerentes.' : yaTiene ? 'Ya viene incluida en su puesto.' : '';
+      const tope = bloqueados.includes(h.id);
+      h.disabled = noAplica || yaTiene || tope;
+      h.razon = noAplica ? 'Solo para gerentes.' : yaTiene ? 'Ya viene incluida en su puesto.' : tope ? 'Lo activa el administrador de la empresa.' : '';
       if (h.disabled) h.marcado = false;
     }
     // El gerente ya trae todas las funciones: no hay nada que delegarle
@@ -1423,7 +1424,7 @@ async function cargarUsuarios() {
   const permPrevios = permisosNuevo ? permisosNuevo.valor() : [];
   $('us-permisos-caja').replaceChildren(); permisosNuevo = null;
   $('us-permisos-caja').hidden = !r.permisos_catalogo.length;
-  if (r.permisos_catalogo.length) { permisosNuevo = casillasPermisos(r.permisos_catalogo, permPrevios, () => $('us-rol').value); $('us-rol').onchange = () => permisosNuevo?.refrescar(); $('us-permisos-caja').append(...permisosNuevo.caja.childNodes); }
+  if (r.permisos_catalogo.length) { permisosNuevo = casillasPermisos(r.permisos_catalogo, permPrevios, () => $('us-rol').value, r.permisos_bloqueados || []); $('us-rol').onchange = () => permisosNuevo?.refrescar(); $('us-permisos-caja').append(...permisosNuevo.caja.childNodes); }
   usuariosCtx = { r, ROLES_PERSONAL, hayVarias };
   pintarUsuarios();
 }
@@ -1557,7 +1558,7 @@ function abrirEditarUsuario(u) {
   const cajaPerm = $('ue-permisos'); cajaPerm.replaceChildren();
   let permFila = null;
   cajaPerm.hidden = esAdmin || !r.permisos_catalogo.length;
-  if (!esAdmin && r.permisos_catalogo.length) { permFila = casillasPermisos(r.permisos_catalogo, u.permisos || [], () => $('ue-rol').value); $('ue-rol').onchange = () => permFila?.refrescar(); cajaPerm.append(...permFila.caja.childNodes); }
+  if (!esAdmin && r.permisos_catalogo.length) { permFila = casillasPermisos(r.permisos_catalogo, u.permisos || [], () => $('ue-rol').value, r.permisos_bloqueados || []); $('ue-rol').onchange = () => permFila?.refrescar(); cajaPerm.append(...permFila.caja.childNodes); }
 
   $('ue-guardar').onclick = async () => {
     const activo = esAdmin ? u.activo : $('ue-activo').checked;
@@ -3351,8 +3352,10 @@ function pintarPedirPorMesa(pm) {
   lista.replaceChildren();
   for (const s of pm.sucursales) {
     const x = el('input'); x.type = 'checkbox'; x.checked = s.activo;
+    const topado = !pm.puede_general && !pm.general && !s.activo;   // el dueño no lo activó para toda la empresa
+    x.disabled = topado;
     x.addEventListener('change', () => { tmEstado.set(s.id, x.checked); acActualizar(); });
-    const fila = el('label', 'lote-op'); fila.append(x, el('span', '', s.nombre));
+    const fila = el('label', 'lote-op'); fila.append(x, el('span', '', s.nombre)); if (topado) fila.title = 'Lo activa el administrador de la empresa.';
     lista.append(fila);
   }
 }
@@ -3361,7 +3364,7 @@ function pintarPlanoMesas(pm) {
   $('pm-sec').hidden = !planoDisponible() || !pm;
   if (!pm) return;
   pmOrig = { general: pm.general, puede_general: pm.puede_general, sucursales: pm.sucursales.map((x) => ({ id: x.id, activo: x.activo })) };
-  pmGrupo = pm.sucursales.map((x) => ({ id: String(x.id), nombre: x.nombre, propio: true, marcado: x.activo, hijos: [] }));
+  pmGrupo = pm.sucursales.map((x) => { const topado = !pm.puede_general && !pm.general && !x.activo; return { id: String(x.id), nombre: x.nombre, propio: true, marcado: x.activo, hijos: [], disabled: topado, razon: topado ? 'Lo activa el administrador de la empresa.' : '' }; });
   pmArbol = arbolSel({ raiz: pm.puede_general ? 'Toda la empresa' : '', grupos: pmGrupo, abierto: pm.sucursales.length < 4, alCambiar: acActualizar });
   $('pm-arbol').replaceChildren(pmArbol.nodo);
 }
@@ -5086,6 +5089,18 @@ function cjVista() {
   for (const bt of $('cj-modo-seg').querySelectorAll('button')) bt.classList.toggle('on', bt.dataset.v === mv);
   $('cj-modo-frase').textContent = { compartida: 'Todos los que cobran usan un solo cajón, con un fondo y un corte para toda la sucursal.', personal: 'Cada persona que levanta pedidos tiene su propia caja, su fondo y su corte.', cajas: 'Defines cajas con nombre (Caja 1, Caja 2…) y cada quien elige la suya al abrir turno.' }[mv] || '';
   for (const bt of $('cj-ref-seg').querySelectorAll('button')) bt.classList.toggle('on', bt.dataset.v === $('cj-ref').value);
+  cjTope();
+}
+/** Tope del dueño: el gerente solo enciende lo que la empresa tiene encendido; lo demás se ve, pero bloqueado, con aviso. */
+function cjTope() {
+  const suc = datosCaja && !datosCaja.puede_general ? datosCaja.sucursales.find((x) => String(x.id) === cjSeleccion()[0]) : null;
+  const t = suc && suc.tope;
+  const AVISO = 'Lo activa el administrador de la empresa.';
+  const poner = (id, bloquear) => { const i = $(id); if (!i) return; const caja = i.closest('.switch') || i.closest('label') || i; if (bloquear) { i.disabled = true; caja.title = AVISO; caja.classList.add('bloqueado-tope'); } else if (caja.classList.contains('bloqueado-tope')) { caja.classList.remove('bloqueado-tope'); caja.removeAttribute('title'); if (id !== 'cj-fondo' || $('cj-modo').value !== 'cajas') i.disabled = false; } };
+  for (const [id, k] of [['cj-turnos', 'turnos'], ['cj-fondo', 'pedir_fondo'], ['cj-mesero', 'mesero_cobra'], ['cj-terminales', 'terminales'], ['cj-propia', 'terminal_propia'], ['cj-control', 'control'], ['cj-propina', 'propina']]) poner(id, !!t && !t[k] && !$(id).checked);
+  poner('cj-ciego', !!t && !t.ciego_libre && $('cj-ciego').checked);
+  for (const bt of $('cj-ref-seg').querySelectorAll('button')) { const b = !!t && !t.ref_libre && bt.dataset.v !== 'no' && $('cj-ref').value === 'no'; bt.disabled = b; if (b) bt.title = AVISO; else bt.removeAttribute('title'); }
+  for (const c of ccCasillas()) { const b = !!t && !c.checked && !(t.perm[c.dataset.cc] || []).includes(c.dataset.rol); c.disabled = b; const l = c.closest('label') || c; if (b) l.title = AVISO; else if (l.title === AVISO) l.removeAttribute('title'); }
 }
 for (const [seg, sel] of [['cj-modo-seg', 'cj-modo'], ['cj-ref-seg', 'cj-ref']]) $(seg).addEventListener('click', (ev) => { const bt = ev.target.closest('button[data-v]'); if (!bt) return; $(sel).value = bt.dataset.v; $(sel).dispatchEvent(new Event('change', { bubbles: true })); });
 /** Con todas las sucursales marcadas (y siendo el dueño) se guarda para toda la empresa; con algunas, solo para esas. */
