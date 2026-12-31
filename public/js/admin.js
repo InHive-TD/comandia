@@ -1329,6 +1329,7 @@ const PERM_GRUPOS = [
   ['Pedidos', ['entregadas_ver', 'entregadas_reabrir']],
   ['Cocina y producción', ['produccion_registrar', 'resurtido_pedir', 'agotados_indicar', 'mermas_registrar']],
   ['Inventario y sucursal', ['inventario_conteo', 'inventario_entradas', 'jornada']],
+  ['Caja', ['caja_cobrar']],
   ['Reparto y administración', ['reparto']],
 ];
 /** Lo que ya trae cada puesto (solo para mostrar: lo extra se marca aparte). */
