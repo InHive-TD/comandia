@@ -1032,73 +1032,15 @@ $('ui-coc').addEventListener('change', () => acActualizar());
   } };
   $('btn-prioridades').addEventListener('click', icCargar);
 }
-// Interfaz de la pantalla del cliente: propia, o la misma de Tomar pedidos (interruptor en las dos pantallas, mismo valor)
-const uc = { baseIgual: false, baseInterfaz: 'app', puede: true };
-{
-  const ops = $('uc-ops');
-  const app = document.createElement('label'); app.className = 'ui-op';
-  app.innerHTML = '<input type="radio" name="ui-cli" value="app"><span class="ui-vista"><span class="ui-mini ui-lista"><i></i><i></i><i></i><i></i></span><span class="ui-cuenta"></span></span><span class="ui-nom"><strong>App</strong> <span class="info-i" title="Por defecto. Estilo de las apps de comida: tipo de pedido arriba, categorías en una tira, tarjetas con foto a la derecha y barra «Ver pedido» abajo.">ⓘ</span></span>';
-  ops.append(app);
-  for (const l of $('ui-ped').querySelectorAll('label.ui-op')) {
-    const c = l.cloneNode(true);
-    c.querySelector('input').name = 'ui-cli';
-    ops.append(c);
-  }
-}
-const ucIgual = () => $('uc-igual').checked;
-const ucActual = () => (document.querySelector('input[name="ui-cli"]:checked') || {}).value || 'app';
-const ucSucio = () => uc.puede && (ucIgual() !== uc.baseIgual || (!ucIgual() && ucActual() !== uc.baseInterfaz));
-function ucPintar() {
-  const igual = ucIgual();
-  $('ui-igual').checked = igual;
-  for (const x of document.querySelectorAll('input[name="ui-cli"]')) {
-    x.checked = x.value === (igual ? uiActual() : (uc.elegida || uc.baseInterfaz));
-    x.disabled = !uc.puede || igual;
-  }
-  $('uc-igual').disabled = !uc.puede; $('ui-igual').disabled = !uc.puede;
-  $('uc-ops').classList.toggle('apagado', igual);
-  $('uc-ops').title = !uc.puede ? 'Solo el administrador de la empresa cambia la interfaz.' : igual ? 'Usa la misma interfaz que Tomar pedidos. Apaga el interruptor para elegir otra.' : '';
-}
-async function ucCargar() {
-  try {
-    const d = await pedir(API + 'admin/cliente/interfaz.php');
-    uc.baseIgual = d.igual; uc.baseInterfaz = d.interfaz; uc.elegida = d.interfaz; uc.puede = !!d.puede;
-    $('uc-igual').checked = d.igual;
-    ucPintar();
-  } catch { /* sin acceso */ }
-}
-async function ucGuardar(idError) {
-  if (!ucSucio()) return;
-  try {
-    const cuerpo = { igual: ucIgual() };
-    if (!ucIgual()) cuerpo.interfaz = ucActual();
-    await enviarJson(API + 'admin/cliente/interfaz.php', cuerpo);
-    uc.baseIgual = ucIgual(); if (!ucIgual()) { uc.baseInterfaz = ucActual(); uc.elegida = ucActual(); }
-  } catch (e) { $(idError).textContent = e.message; avisar(e.message, true); throw e; }
-}
-$('uc-ops').addEventListener('change', (ev) => { if (ev.target.name === 'ui-cli') uc.elegida = ucActual(); acActualizar(); });
-$('uc-igual').addEventListener('change', () => { ucPintar(); acActualizar(); });
-$('ui-igual').addEventListener('change', () => { $('uc-igual').checked = $('ui-igual').checked; ucPintar(); acActualizar(); });
-$('ui-ped').addEventListener('change', () => ucPintar());
-{
-  const prev = PAG['dlg-pedidos-qr'];
-  PAG['dlg-pedidos-qr'] = { ...prev, sucio: () => prev.sucio() || ucSucio(), guardar: async () => {
-    const a = await prev.guardar(); if (a === false) return false;
-    try { await ucGuardar('uc-error'); } catch { return false; }
-    return a;
-  } };
-  $('btn-pedidos-qr').addEventListener('click', async () => { await uiCargar(); await ucCargar(); });
-}
 {
   const TE = [['te-activo', 'entregadas']], previa = PAG['dlg-toma-pedidos'];
-  PAG['dlg-toma-pedidos'] = { ...previa, sucio: () => previa.sucio() || modSucio(TE) || enSucio() || uiSucio() || ucSucio(), guardar: async () => {
+  PAG['dlg-toma-pedidos'] = { ...previa, sucio: () => previa.sucio() || modSucio(TE) || enSucio() || uiSucio(), guardar: async () => {
     const a = await previa.guardar(); if (a === false) return false;
     try { await uiGuardar(); } catch (e) { $('ui-error').textContent = e.message; avisar(e.message, true); return false; }
-    try { await ucGuardar('ui-error'); } catch { return false; }
     try { await enGuardar(); } catch (e) { $('te-error').textContent = e.message; avisar(e.message, true); return false; }
     return modGuardar(TE, 'te-error');
   } };
-  $('btn-toma-pedidos').addEventListener('click', async () => { await modulosCargar(); modPintar(TE); await enCargar(); await uiCargar(); await ucCargar(); });
+  $('btn-toma-pedidos').addEventListener('click', async () => { await modulosCargar(); modPintar(TE); await enCargar(); await uiCargar(); });
   $('te-activo').addEventListener('change', () => { $('te-bloques').hidden = !$('te-activo').checked; acActualizar(); });
 }
 // Cocina → Ajustes: resumen de lo elegido en los desplegables «Distribución de las comandas» y «Preparar en lote»

@@ -410,7 +410,7 @@ function irANuevoPedido() {
 async function cargarMenu() {
   const r = await pedir(API + 'productos.php');
   menu = r.menu;
-  interfaz = ['app', 'mosaico', 'panel'].includes(r.interfaz_cliente) ? r.interfaz_cliente : 'clasica';
+  interfaz = 'app';   // la pantalla del cliente usa siempre la interfaz App (las otras ya no se ofrecen)
   aplicarInterfaz();
   combosMenu = r.combos || [];
   porIdCmb = new Map(menu.flatMap((c) => c.productos.map((p) => [p.id, p])));
