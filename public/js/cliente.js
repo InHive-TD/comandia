@@ -511,6 +511,16 @@ function abrirDetalle(p) {
   $('dt-desc').textContent = p.descripcion || '';
   $('dt-desc').hidden = !p.descripcion;
   $('dt-precio').textContent = dinero.format(p.precio);
+  // Extras y modificadores disponibles (solo para ver, una línea por grupo); se muestran aunque no se pueda pedir desde aquí
+  const cajaEx = $('dt-extras'); cajaEx.replaceChildren();
+  const grupos = new Map();
+  for (const x of p.extras || []) { const g = x.grupo || 'Extras'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(x); }
+  for (const [g, lista] of grupos) {
+    const linea = el('p', 'dt-extra-grupo');
+    linea.append(el('strong', '', g + ': '), lista.map((x) => x.nombre + (x.precio > 0 ? ` (+${dinero.format(x.precio)})` : '')).join(', '));
+    cajaEx.append(linea);
+  }
+  cajaEx.hidden = grupos.size === 0;
   const img = $('dt-foto');
   if (p.foto) { img.src = p.foto; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
   const puede = pedidosActivos && !p.agotado;

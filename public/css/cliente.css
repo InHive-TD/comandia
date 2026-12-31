@@ -261,3 +261,7 @@ body.qr-mesa-solo #tipo-bloque { display: none !important; }
 @media (max-width: 899px) {
   body.ui-app .barra-carrito { left: 12px; right: 12px; bottom: 12px; width: auto; border-radius: 16px; min-height: 54px; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
 }
+
+.dt-extras { margin: 4px 0 8px; display: grid; gap: 4px; }
+.dt-extra-grupo { margin: 0; font-size: .9rem; color: var(--color-oscuro); }
+.dt-extra-grupo strong { font-weight: 700; }
