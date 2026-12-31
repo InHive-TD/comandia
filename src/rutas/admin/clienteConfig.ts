@@ -14,7 +14,7 @@ import { cuerpoJson, exigirMetodo, requerirGestion } from '../../auth.js';
 import { ejecutar, filas } from '../../db.js';
 import { ErrorHttp, fallo } from '../../errores.js';
 import type { CuentaPago } from '../../clienteConfig.js';
-import { MAX_CUENTAS, MODOS_MESA, TIPOS_CUENTA, TIPOS_PEDIDO, cargarAjustesCliente, configEfectiva, leerCuentas, nivelCliente } from '../../clienteConfig.js';
+import { MAX_CUENTAS, MODOS_MESA, TIPOS_CUENTA, TIPOS_PEDIDO, cargarAjustesCliente, configEfectiva, eligeMesaDe, leerCuentas, nivelCliente } from '../../clienteConfig.js';
 import { entero, largo, noVacio } from '../../util.js';
 
 export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
@@ -32,6 +32,7 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
         return {
           ok: true,
           puede_general: alcance === null,
+          elige_mesa: eligeMesaDe(a),
           general: nivelCliente(a, null),
           sucursales: sucs.map((s) => ({ id: Number(s['id']), slug: s['slug'], nombre: s['nombre'], propio: nivelCliente(a, Number(s['id'])), efectivo: configEfectiva(a, Number(s['id'])) })),
           // Cuentas de transferencia: el dueño ve todas; un gerente solo las que se le asignaron a su sucursal (no las de toda la empresa)
@@ -58,6 +59,10 @@ export async function rutasClienteConfig(app: FastifyInstance): Promise<void> {
         ejecutar('INSERT INTO ajustes (negocio_id, clave, valor) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [nid, clave, valor]);
 
       switch (String(d['accion'] ?? '')) {
+        case 'elige_mesa':
+          if (alcance !== null) throw new ErrorHttp(403, 'validacion', 'Solo el dueño de la empresa puede cambiar esto.');
+          await guardar('cliente_mesa_elige', noVacio(d['activo']) ? '1' : '0');
+          return estado();
         case 'tipos': {
           const suf = await sufijo();
           if (d['modalidades'] !== undefined) {   // sin «modalidades» solo se cambian los demás campos (ej. la mesa desde Cliente)

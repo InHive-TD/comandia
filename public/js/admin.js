@@ -2957,10 +2957,8 @@ function cpCambios() {
     const antes = cpOriginal.sucursales.find((s) => s.id === id);
     if (antes && x.checked !== antes.activo) cambios.push({ accion: 'sucursal', sucursal_id: id, activo: x.checked });
   });
-  // «El cliente elige su mesa»: se guarda en la configuración de tipos de pedido (solo cambia la mesa)
-  if (cfgCliente && $('cp-mesa').checked !== cpMesaBase) {
-    for (const [v, mesa] of cpMesaObjetivos($('cp-mesa').checked)) cambios.push({ _cfg: true, accion: 'tipos', ...cfgAmbitoV(v), mesa });
-  }
+  // «El cliente elige su mesa»: ajuste propio de la empresa (solo el dueño)
+  if (cfgCliente && cfgCliente.puede_general && $('cp-mesa').checked !== cpMesaBase) cambios.push({ _cfg: true, accion: 'elige_mesa', activo: $('cp-mesa').checked });
   // Pestañas «Menú» / «Mi pedido» / «Pagar» de cada sucursal (se mandan juntas si cambió cualquiera)
   for (const s of cpOriginal.sucursales) {
     const v = (campo) => document.querySelector(`#cp-pestanas input[data-pest="${s.id}:${campo}"]`);
@@ -3027,47 +3025,39 @@ async function guardarClientePedidos() {
   try { await cargarClientePedidos(); await cargarCfgCliente(); cpMesaPintar(); } catch { /* se queda como estaba */ }
   return ok;
 }
-/* El cliente elige su mesa: lo mismo que «Mesa opcional/obligatoria» de Tomar pedido, visto desde Cliente (encendido = no es «Solo el nombre») */
+/* El cliente elige su mesa: interruptor de la empresa. Para que se vea también hace falta «Mesa opcional» u «Mesa obligatoria» en Tomar pedido */
 let cpMesaBase = false;
-const cpMesaDe = (s) => (s.efectivo && s.efectivo.mesa) || 'opcional';
-function cpMesaEstado() {
-  const modos = cfgCliente.sucursales.map(cpMesaDe);
-  return { on: modos.some((m) => m !== 'no'), modos: [...new Set(modos.filter((m) => m !== 'no'))] };
-}
-/** Qué valores de mesa hay que escribir para encender o apagar: solo donde hace falta (lo ya encendido conserva «opcional» u «obligatoria»). */
-function cpMesaObjetivos(on) {
-  const nuevo = on ? 'opcional' : 'no';
-  const cambia = (act) => (on ? act === 'no' : act !== 'no');
-  const out = [];
-  if (cfgCliente.puede_general && cambia(cfgCliente.general.mesa || 'opcional')) out.push(['general', nuevo]);
-  for (const s of cfgCliente.sucursales) {
-    if (!cambia(cpMesaDe(s))) continue;
-    if (s.propio.mesa !== null || !cfgCliente.puede_general) out.push([String(s.id), nuevo]);   // las que heredan siguen a la empresa
-  }
-  return out;
-}
+const cpModosMesa = () => [...new Set(cfgCliente.sucursales.map((s) => (s.efectivo && s.efectivo.mesa) || 'opcional'))];
 function cpMesaPintar() {
   if (!cfgCliente) return;
-  const e = cpMesaEstado();
-  cpMesaBase = e.on;
-  $('cp-mesa').checked = e.on;
+  cpMesaBase = !!cfgCliente.elige_mesa;
+  $('cp-mesa').checked = cpMesaBase;
+  $('cp-mesa').disabled = !cfgCliente.puede_general;
+  $('cp-mesa-fila').title = cfgCliente.puede_general ? '' : 'Solo el dueño de la empresa puede cambiar esto';
   cpMesaMostrar();
 }
 function cpMesaMostrar() {
-  const on = $('cp-mesa').checked;
-  $('cp-mesa-cuerpo').hidden = !on;   // apagado: solo el switch
-  if (!on || !cfgCliente) return;
-  const modos = cpMesaEstado().modos;
-  const t = { opcional: 'Mesa opcional: puede elegirla o solo poner su nombre.', obligatoria: 'Mesa obligatoria: debe elegirla y el nombre pasa a ser opcional.' };
-  $('cp-mesa-modo').textContent = modos.length === 1 ? t[modos[0]] : 'Según la sucursal: algunas con mesa opcional y otras obligatoria.';
+  if (!cfgCliente) return;
+  const nota = $('cp-mesa-modo');
+  nota.replaceChildren();
+  const soloNombre = cpModosMesa().every((m) => m === 'no');
+  nota.append(soloNombre
+    ? 'Para activar esta opción, elige «Mesa opcional» o «Mesa obligatoria» en Mesa en pedidos para comer aquí (Tomar pedido). '
+    : 'La mesa opcional u obligatoria se elige en Mesa en pedidos para comer aquí (Tomar pedido). ');
+  const ir = document.createElement('button'); ir.type = 'button'; ir.className = 'enlace-ir'; ir.textContent = 'Ir allí →';
+  nota.append(ir);
 }
-$('cp-mesa').addEventListener('change', () => { cpMesaMostrar(); cpActualizarPendiente(); });
-$('cp-mesa-ir').addEventListener('click', () => caIr('btn-toma-pedidos', $('ct-mesa-seg').closest('.sec')));
+$('cp-mesa').addEventListener('change', cpActualizarPendiente);
+$('cp-mesa-modo').addEventListener('click', (ev) => { if (ev.target.closest('button')) caIr('btn-toma-pedidos', $('ct-mesa-seg').closest('.sec')); });
 $('ct-mesa-nota').addEventListener('click', (ev) => { if (ev.target.closest('button')) caIr('btn-pedidos-qr', $('cp-mesa-sec')); });
 
 /** Apagado: se oculta la lista de sucursales y solo queda el switch (la selección de sucursales se conserva). */
 function cpMostrar() { $('cp-cuerpo').hidden = !$('cp-general').checked; }
-$('cp-general').addEventListener('change', () => { cpMostrar(); cpActualizarPendiente(); });
+$('cp-general').addEventListener('change', () => {
+  const cajas = [...document.querySelectorAll('#cp-lista input[type="checkbox"]:not([data-grupo])')];
+  if ($('cp-general').checked && cajas.length && !cajas.some((x) => x.checked)) for (const x of cajas) if (!x.disabled) { x.checked = true; x.dispatchEvent(new Event('change', { bubbles: true })); }   // encendido sin ninguna sucursal: se marcan todas
+  cpMostrar(); cpActualizarPendiente();
+});
 $('ac-guardar').addEventListener('click', guardarClientePedidos);
 
 /* Al salir de una página de ajustes con cambios sin guardar se pregunta: Guardar / Descartar / Cancelar. */
@@ -3837,9 +3827,12 @@ const ctMesaPintar = () => {
   $('ct-mesa-frase').textContent = { no: 'Solo se pide el nombre del cliente.', opcional: 'La mesa es opcional: el cliente o el mesero puede elegirla.', obligatoria: 'La mesa es obligatoria y el nombre pasa a ser opcional (si no lo escriben, el pedido se llama «Mesa N»).' }[v] || '';
   const nota = $('ct-mesa-nota');
   nota.replaceChildren();
-  nota.append(v === 'no' ? 'El cliente no puede elegir mesa. Para permitirlo, activa «El cliente elige su mesa» en Cliente. ' : 'El cliente ya puede elegir su mesa; se enciende o apaga también desde Cliente → «El cliente elige su mesa». ');
-  const ir = document.createElement('button'); ir.type = 'button'; ir.className = 'enlace-ir'; ir.textContent = 'Ir a Cliente →';
-  nota.append(ir);
+  nota.hidden = v === 'no' || !cfgCliente || cfgCliente.elige_mesa;   // solo con mesa opcional u obligatoria y mientras el cliente aún no pueda elegirla
+  if (!nota.hidden) {
+    nota.append('Si quieres que el cliente también elija su mesa, activa «El cliente elige su mesa» en Ajustes del cliente. ');
+    const ir = document.createElement('button'); ir.type = 'button'; ir.className = 'enlace-ir'; ir.textContent = 'Ir a Cliente →';
+    nota.append(ir);
+  }
 };
 $('ct-mesa-seg').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-v]'); if (!b) return; $('ct-mesa').value = b.dataset.v; $('ct-mesa').dispatchEvent(new Event('change', { bubbles: true })); });
 $('ct-mesa').addEventListener('change', ctMesaPintar);

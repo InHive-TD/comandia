@@ -262,9 +262,10 @@ export async function rutasCliente(app: FastifyInstance): Promise<void> {
         if (!cfg.modalidades.includes(modalidad)) throw fallo('Ese tipo de pedido no está disponible. Elige otro.');
         // Mesa: solo en «comer aquí», si la sucursal tiene mesas y el ajuste no es «no». Obligatoria = el nombre es opcional.
         const hayMesas = Number((await c.filas('SELECT COUNT(*) AS n FROM mesas WHERE negocio_id = ? AND sucursal_id = ? AND activa = 1', [nid, c.sid]))[0]?.['n']) > 0;
-        const pideMesa = modalidad === 'aqui' && hayMesas && (cfg.mesa !== 'no' || qrm !== null);
+        const modoMesa = cfg.eligeMesa ? cfg.mesa : 'no';   // sin «El cliente elige su mesa» solo cuenta la mesa del QR
+        const pideMesa = modalidad === 'aqui' && hayMesas && (modoMesa !== 'no' || qrm !== null);
         const mesa = pideMesa ? await leerMesa(c, qrm !== null && qrm.fija ? qrm.mesa_id : (datos['mesa_id'] ?? qrm?.mesa_id)) : null;
-        if (pideMesa && cfg.mesa === 'obligatoria' && !mesa) throw fallo('Elige tu mesa.');
+        if (pideMesa && modoMesa === 'obligatoria' && !mesa) throw fallo('Elige tu mesa.');
         if (nombre === '') {
           if (!(pideMesa && mesa)) throw fallo('Escribe tu nombre (máximo 80 caracteres) para entregarte tu pedido.');
           nombre = mesa ? (/mesa/i.test(mesa.nombre) ? mesa.nombre : `Mesa ${mesa.nombre}`) : 'Mesa';

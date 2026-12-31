@@ -37,6 +37,8 @@ export interface ConfigCliente {
   pago: PagoPublico[] | null;
   transferencia: boolean;
   mesa: ModoMesa;
+  /** ¿Se le deja al cliente elegir su mesa? (interruptor de Ajustes de cliente; además la mesa no debe estar en «solo el nombre»). */
+  eligeMesa: boolean;
   envio: number;
   /** Compras desde este monto llevan el envío gratis (0 = sin envío gratis). */
   envioGratis: number;
@@ -137,6 +139,14 @@ export function nivelCliente(a: AjustesCliente, sucursalId: number | null): Nive
 }
 
 /** Lo que de verdad ve el cliente de una sucursal. */
+/** «El cliente elige su mesa»: interruptor de la empresa. Sin valor guardado, queda encendido solo si la empresa ya tenía la mesa activada (para no cambiar lo que ya funcionaba). */
+export function eligeMesaDe(a: AjustesCliente): boolean {
+  const v = a.get('cliente_mesa_elige');
+  if (v !== undefined) return v === '1';
+  for (const [k, val] of a) if ((k === 'cliente_mesa' || k.startsWith('cliente_mesa@')) && (val === 'opcional' || val === 'obligatoria')) return true;
+  return false;
+}
+
 export function configEfectiva(a: AjustesCliente, sucursalId: number): ConfigCliente {
   const s = nivelCliente(a, sucursalId);
   const g = nivelCliente(a, null);
@@ -144,7 +154,7 @@ export function configEfectiva(a: AjustesCliente, sucursalId: number): ConfigCli
   // "Uno aquí y otro para llevar" necesita que existan los dos tipos
   const mixto = (s.mixto ?? g.mixto ?? false) && modalidades.includes('aqui') && modalidades.includes('llevar');
   // Transferencia: deben permitirla la empresa Y la sucursal (por defecto NO: la empresa debe activarla; los negocios anteriores a la versión nueva ya quedan con ella activada)
-  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0, ubicacion: s.ubicacion ?? g.ubicacion ?? false };
+  return { modalidades, mixto, pago: cuentasDeSucursal(a, sucursalId), transferencia: (g.transferencia ?? false) && (s.transferencia ?? true), mesa: s.mesa ?? g.mesa ?? 'no', eligeMesa: eligeMesaDe(a), envio: s.envio ?? g.envio ?? 0, envioGratis: s.envioGratis ?? g.envioGratis ?? 0, ubicacion: s.ubicacion ?? g.ubicacion ?? false };
 }
 
 export async function configClienteDe(negocioId: number, sucursalId: number): Promise<ConfigCliente> {

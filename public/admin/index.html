@@ -1629,17 +1629,14 @@
         <div class="sec-cab"><div class="sec-tit"><h3>Pedidos por QR <span class="tip" tabindex="0" data-tip="Activado: el cliente escanea el QR, arma y envía su propio pedido, y tú eliges en qué sucursales. Desactivado: no hay pedidos por QR en ninguna sucursal; el cliente solo ve el menú (y consulta sus pedidos) y pide en el mostrador. Se aplica al presionar Guardar.">i</span></h3><p class="sec-sub">Que el cliente arme y envíe su propio pedido desde el celular.</p></div>
           <label id="cp-switch-fila" class="switch sec-switch"><input id="cp-general" type="checkbox" aria-label="Pedidos por QR"><span class="slider"></span></label></div>
         <div class="sec-cuerpo" id="cp-cuerpo">
-          <div id="cp-lista" class="lote-lista" data-sin-seltodo="1"></div>
+          <div id="cp-lista" class="lote-lista" data-raiz="Todas las sucursales"></div>
         </div>
         <div class="sec-cuerpo" id="cp-nota-caja" hidden><p id="cp-nota" class="ayuda"></p></div>
       </section>
       <section class="sec" id="cp-mesa-sec">
-        <div class="sec-cab"><div class="sec-tit"><h3>El cliente elige su mesa <span class="tip" tabindex="0" data-tip="Encendido, quien pide para comer aquí puede elegir su mesa en lugar de solo escribir su nombre (si escanea el QR de una mesa, ya viene con ella). Funciona en las sucursales que tienen mesas. Equivale a «Mesa opcional» en Tomar pedido; ahí mismo la cambias a «Mesa obligatoria». Se aplica al presionar Guardar.">i</span></h3><p class="sec-sub">Que el cliente indique en qué mesa está.</p></div>
+        <div class="sec-cab"><div class="sec-tit"><h3>El cliente elige su mesa <span class="tip" tabindex="0" data-tip="Encendido, quien pide para comer aquí puede elegir su mesa en lugar de solo escribir su nombre. Funciona en las sucursales con mesas y requiere «Mesa opcional» u «Mesa obligatoria» en Tomar pedido. Si escanea el QR de una mesa, ya viene con ella aunque esto esté apagado. Se aplica al presionar Guardar.">i</span></h3><p class="sec-sub">Que el cliente indique en qué mesa está.</p></div>
           <label class="switch sec-switch" id="cp-mesa-fila"><input id="cp-mesa" type="checkbox" aria-label="El cliente elige su mesa"><span class="slider"></span></label></div>
-        <div class="sec-cuerpo" id="cp-mesa-cuerpo" hidden>
-          <p id="cp-mesa-modo" class="ayuda"></p>
-          <button id="cp-mesa-ir" class="btn chico" type="button">Hacerla obligatoria o ajustarla en Tomar pedido →</button>
-        </div>
+        <div class="sec-cuerpo"><p id="cp-mesa-modo" class="ayuda"></p></div>
       </section>
       <section class="sec">
         <div class="sec-cab"><div class="sec-tit"><h3>Pestañas que ve el cliente <span class="tip" tabindex="0" data-tip="Elige cuáles aparecen: Menú, Mi pedido y Pagar. Debe quedar al menos una por sucursal. Si solo queda una, desaparece la barra de pestañas. Sin Menú, el cliente no puede armar pedidos.">i</span></h3><p class="sec-sub">Menú, Mi pedido y Pagar, por sucursal.</p></div></div>
@@ -1668,7 +1665,7 @@
   <script src="../js/vendor/qrcode.js?v=e84be42f24"></script>
   <script src="../js/maestro.js?v=af76b51aab"></script>
   <script src="../js/importador.js?v=c6267ea2b1"></script>
-  <script src="../js/admin.js?v=47b7219a07"></script>
+  <script src="../js/admin.js?v=7ebf9a8401"></script>
   <script src="../js/ticketsVista.js?v=8ae790ffe1"></script>
   <script src="../js/mermas.js?v=10a94f248c"></script>
   <script src="../js/inventario.js?v=57b48f1084"></script>
