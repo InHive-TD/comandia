@@ -488,8 +488,8 @@ function fraseReglas(max, ob) {
 }
 function textoBotonReglas(g) {
   const max = fLim[g] || 0, ob = fObl.has(g);
-  if (!max && !ob) return '⚙ Ajustes ▾';
-  return [max ? `Máx. ${max}` : '', ob ? 'obligatorio' : ''].filter(Boolean).join(' · ') + ' ▾';
+  if (!max && !ob) return '⚙ Ajustes ⌄';
+  return '⚙ ' + [max ? `Máx. ${max}` : '', ob ? 'obligatorio' : ''].filter(Boolean).join(' · ') + ' ⌄';
 }
 function cerrarReglas() { document.querySelectorAll('.reglas-panel').forEach((x) => x.remove()); }
 document.addEventListener('click', (ev) => { if (!ev.target.closest('.reglas-panel') && !ev.target.closest('.reglas-btn')) cerrarReglas(); });
@@ -499,22 +499,29 @@ function abrirReglas(g, cab, boton) {
   if (ya) return;
   const panel = el('div', 'reglas-panel');
   let max = fLim[g] || 0, ob = fObl.has(g);
-  const titulo = el('p', 'reglas-titulo'); titulo.append(el('strong', '', `Ajustes de «${g}»`), document.createTextNode(' '));
-  const info = el('span', 'info-i', 'ⓘ'); info.title = 'Solo afecta a este platillo. Se aplica al levantar el pedido.'; titulo.append(info);
-  const pregunta = el('p', 'ayuda', 'Al levantar el pedido, ¿cuántos de esta sección se pueden elegir?');
+  const titulo = el('p', 'reglas-titulo');
+  const tip = el('span', 'tip', 'i'); tip.tabIndex = 0; tip.dataset.tip = 'Solo afecta a este platillo. Se aplica al levantar el pedido.';
+  titulo.append(el('strong', '', `Ajustes de «${g}»`), tip);
+  const pregunta = el('p', 'reglas-preg', 'Al levantar el pedido, ¿cuántos de esta sección se pueden elegir?');
   const rSin = document.createElement('input'); rSin.type = 'radio'; rSin.name = 'reg-' + g;
   const rLim = document.createElement('input'); rLim.type = 'radio'; rLim.name = 'reg-' + g;
-  const fSin = el('label', 'reglas-op'); fSin.append(rSin, el('span', '', 'Los que quiera — sin límite'));
-  const fLimite = el('label', 'reglas-op');
-  const menos = el('button', 'btn-mini', '−'); menos.type = 'button';
-  const mas = el('button', 'btn-mini', '+'); mas.type = 'button';
-  const valor = el('b', 'reglas-n', String(max || 1));
-  fLimite.append(rLim, el('span', '', 'Limitar la cantidad — máximo '), menos, valor, mas);
+  const opSin = el('label', 'reglas-card'); const tSin = el('span', 'reglas-txt'); tSin.append(el('strong', '', 'Los que quiera'), el('small', '', 'Sin límite'));
+  opSin.append(rSin, tSin);
+  const opLim = el('label', 'reglas-card'); const tLim = el('span', 'reglas-txt'); tLim.append(el('strong', '', 'Limitar la cantidad'));
+  const menos = el('button', 'reglas-paso', '−'); menos.type = 'button';
+  const mas = el('button', 'reglas-paso', '+'); mas.type = 'button';
+  const valor = el('b', 'reglas-n', '1');
+  const lineaMax = el('span', 'reglas-max'); lineaMax.append(document.createTextNode('Máximo '), menos, valor, mas, el('span', '', ' opción de esta sección'));
+  tLim.append(lineaMax);
+  opLim.append(rLim, tLim);
   const sw = document.createElement('input'); sw.type = 'checkbox';
-  const fOb = el('label', 'reglas-op reglas-ob'); fOb.append(sw, el('span', '', 'Es obligatorio elegir — no se puede agregar el platillo sin elegir al menos una'));
+  const fOb = el('label', 'switch reglas-sw'); fOb.append(sw, el('span', 'slider', ''));
+  const tOb = el('span', 'reglas-txt'); tOb.append(el('strong', '', 'Es obligatorio elegir'), el('small', '', 'No se puede agregar el platillo sin elegir al menos una'));
+  fOb.append(tOb);
   const frase = el('p', 'reglas-frase');
   const pintar = () => {
     rSin.checked = !max; rLim.checked = !!max; valor.textContent = String(max || 1); sw.checked = ob;
+    opSin.classList.toggle('on', !max); opLim.classList.toggle('on', !!max);
     menos.disabled = !max || max <= 1; mas.disabled = !max || max >= 20;
     frase.textContent = 'Así se pedirá: ' + fraseReglas(max, ob);
   };
@@ -526,11 +533,12 @@ function abrirReglas(g, cab, boton) {
   };
   rSin.addEventListener('change', () => { max = 0; guardar(); });
   rLim.addEventListener('change', () => { max = max || 1; guardar(); });
-  menos.addEventListener('click', (ev) => { ev.preventDefault(); if (max > 1) { max--; guardar(); } });
-  mas.addEventListener('click', (ev) => { ev.preventDefault(); if (max && max < 20) { max++; guardar(); } });
+  menos.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (max > 1) { max--; guardar(); } });
+  mas.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (!max) max = 1; else if (max < 20) max++; guardar(); });
   sw.addEventListener('change', () => { ob = sw.checked; guardar(); });
-  panel.append(titulo, pregunta, fSin, fLimite, el('hr', 'reglas-sep'), fOb, frase);
+  panel.append(titulo, pregunta, opSin, opLim, el('hr', 'reglas-sep'), fOb, frase);
   pintar();
+  cab.append(panel);
   cab.append(panel);
 }
 
@@ -696,13 +704,14 @@ function pintarExtrasProducto(marcados, precios = {}) {
     todos.type = 'button';
     const ninguno = el('button', 'btn-mini', 'Ninguno');
     ninguno.type = 'button';
+    todos.classList.add('reglas-todos');
     cab.append(todos, ninguno);
     if (fOblTodas) { fOblTodas = false; for (const [gg] of mostrados) fObl.add(gg); }   // platillo antiguo: «cualquier opción» = todas sus secciones
     const ajustes = el('button', 'btn-mini reglas-btn', textoBotonReglas(g)); ajustes.type = 'button';
     ajustes.classList.toggle('on', !!fLim[g] || fObl.has(g));
     ajustes.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); abrirReglas(g, cab, ajustes); });
     cab.classList.add('con-reglas');
-    cab.append(ajustes);
+    cab.insertBefore(ajustes, todos);
     caja.append(cab);
     const filas = [];
     for (const x of lista) {
