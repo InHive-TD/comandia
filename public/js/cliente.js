@@ -521,10 +521,24 @@ function abrirDetalle(p) {
     const d = el('details', 'dt-grupo'); d.open = primero; primero = false;
     const sm = el('summary', ''); sm.append(el('span', '', g), el('span', 'dt-flecha', '⌄'));
     const cuerpo = el('div', 'dt-grupo-cuerpo');
-    for (const x of lista) { const f = el('div', 'dt-op'); f.append(el('span', '', x.nombre), el('span', 'dt-pre', x.precio > 0 ? `+${dinero.format(x.precio)}` : '')); cuerpo.append(f); }
+    for (const x of lista) {
+      const f = el('label', 'dt-op'); const c = document.createElement('input'); c.type = 'checkbox'; c.dataset.precio = String(x.precio || 0);
+      f.append(c, el('span', 'dt-nom', x.nombre), el('span', 'dt-pre', x.precio > 0 ? `+${dinero.format(x.precio)}` : '')); cuerpo.append(f);
+    }
     d.append(sm, cuerpo); cajaEx.append(d);
   }
   cajaEx.hidden = grupos.size === 0;
+  // Al tocar extras con costo, el precio sube y debajo dice cuántos incluye (solo es un cálculo: no se agrega nada al pedido)
+  const base = Number(p.precio) || 0, nota = $('dt-nota');
+  const sumar = () => {
+    const con = [...cajaEx.querySelectorAll('input:checked')].filter((c) => Number(c.dataset.precio) > 0);
+    const extra = con.reduce((t, c) => t + Number(c.dataset.precio), 0);
+    $('dt-precio').textContent = dinero.format(base + extra);
+    nota.hidden = grupos.size === 0 || !grupos.size;
+    nota.textContent = con.length ? `Incluye ${con.length} ${con.length === 1 ? 'extra' : 'extras'} (+${dinero.format(extra)})` : 'Precio base, sin extras';
+  };
+  cajaEx.onchange = sumar;
+  sumar();
   const img = $('dt-foto');
   if (p.foto) { img.src = p.foto; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
   const puede = pedidosActivos && !p.agotado;

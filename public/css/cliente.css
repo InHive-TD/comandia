@@ -270,5 +270,8 @@ body.qr-mesa-solo #tipo-bloque { display: none !important; }
 .dt-flecha { font-weight: 400; color: #4d6157; font-size: 1.1rem; line-height: 1; transition: transform .15s; }
 .dt-grupo[open] .dt-flecha { transform: rotate(180deg); }
 .dt-grupo-cuerpo { padding: 4px 0 2px 16px; display: grid; gap: 3px; font-size: .9rem; }
-.dt-op { display: flex; justify-content: space-between; gap: 12px; }
+.dt-op { display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 30px; }
+.dt-op input { width: 18px; height: 18px; flex: none; accent-color: var(--color-oscuro); }
+.dt-nom { flex: 1; }
+.dt-nota { margin: 2px 0 6px; font-size: .85rem; color: #4d6157; }
 .dt-pre { color: #4d6157; white-space: nowrap; }
