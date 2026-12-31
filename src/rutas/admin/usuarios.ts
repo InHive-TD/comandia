@@ -24,6 +24,7 @@ import { CORREO_VALIDO, exigirCorreoListo, mandarEnlace } from '../../acceso.js'
 import { correoListo } from '../../correo.js';
 import { randomBytes } from 'node:crypto';
 import { PERMISOS } from '../../permisos.js';
+import { cajaDe } from '../../cajaCfg.js';
 import { ajuste } from './inventario.js';
 import { pantallasActivas } from '../cocinaExtra.js';
 import { repartoCfg } from '../../reparto.js';
@@ -126,6 +127,8 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
           sucursales: alcance === null ? activas : activas.filter((s) => s.id === alcance),
           roles,
           permisos_bloqueados: [...(await permisosBloqueados())],
+          // sucursales donde el administrador activó «los meseros cobran»: allí «Cobrar en Caja» viene marcado y no se puede quitar
+          mesero_cobra_en: (await Promise.all((await filas('SELECT id FROM sucursales WHERE negocio_id = ?', [nid])).map(async (s) => ((await cajaDe(nid, Number(s['id']))).mesero_cobra ? Number(s['id']) : 0)))).filter((x) => x > 0),
           permisos_catalogo: Object.entries(PERMISOS).map(([id, p]) => ({ id, nombre: p.nombre, ayuda: p.ayuda, roles: p.roles ?? null })),
           correo_listo: correoListo(),
         };

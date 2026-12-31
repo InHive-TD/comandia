@@ -1343,7 +1343,7 @@ const PUESTO_INCLUYE = {
 const PUESTO_YA_TIENE = { repartidor: ['reparto'] };
 
 /** «Qué puede hacer»: lo que incluye el puesto (solo lectura) y las funciones extra en cascada. Devuelve { caja, refrescar, valor }. */
-function casillasPermisos(catalogo, marcadas, rolActual, bloqueados = []) {
+function casillasPermisos(catalogo, marcadas, rolActual, bloqueados = [], cobraEn = [], sucActual = () => '') {
   const caja = el('div', 'us-extra us-perm');
   const incluye = el('div', 'us-incluye');
   const extra = el('div', 'us-extra-cab');
@@ -1381,6 +1381,8 @@ function casillasPermisos(catalogo, marcadas, rolActual, bloqueados = []) {
       h.razon = noAplica ? 'Solo para gerentes.' : yaTiene ? 'Ya viene incluida en su puesto.' : tope ? 'Lo activa el administrador de la empresa.' : '';
       if (h.disabled) h.marcado = false;
     }
+    // Si el administrador activó «los meseros cobran» en esa sucursal, todo mesero ya cobra: la casilla viene marcada y no se puede quitar
+    if (rol === 'mesero' && cobraEn.includes(Number(sucActual()))) for (const g of grupos) for (const h of g.hijos) if (h.id === 'caja_cobrar') { h.marcado = true; h.disabled = true; h.razon = 'El administrador activó que todos los meseros cobren.'; }
     // El gerente ya trae todas las funciones: no hay nada que delegarle
     const todo = rol === 'gerente';
     if (todo) for (const g of grupos) for (const h of g.hijos) { h.disabled = true; h.marcado = false; }
@@ -1424,7 +1426,7 @@ async function cargarUsuarios() {
   const permPrevios = permisosNuevo ? permisosNuevo.valor() : [];
   $('us-permisos-caja').replaceChildren(); permisosNuevo = null;
   $('us-permisos-caja').hidden = !r.permisos_catalogo.length;
-  if (r.permisos_catalogo.length) { permisosNuevo = casillasPermisos(r.permisos_catalogo, permPrevios, () => $('us-rol').value, r.permisos_bloqueados || []); $('us-rol').onchange = () => permisosNuevo?.refrescar(); $('us-permisos-caja').append(...permisosNuevo.caja.childNodes); }
+  if (r.permisos_catalogo.length) { permisosNuevo = casillasPermisos(r.permisos_catalogo, permPrevios, () => $('us-rol').value, r.permisos_bloqueados || [], r.mesero_cobra_en || [], () => $('us-sucursal').value); $('us-rol').onchange = () => permisosNuevo?.refrescar(); $('us-sucursal').onchange = () => permisosNuevo?.refrescar(); $('us-permisos-caja').append(...permisosNuevo.caja.childNodes); }
   usuariosCtx = { r, ROLES_PERSONAL, hayVarias };
   pintarUsuarios();
 }
@@ -1558,7 +1560,7 @@ function abrirEditarUsuario(u) {
   const cajaPerm = $('ue-permisos'); cajaPerm.replaceChildren();
   let permFila = null;
   cajaPerm.hidden = esAdmin || !r.permisos_catalogo.length;
-  if (!esAdmin && r.permisos_catalogo.length) { permFila = casillasPermisos(r.permisos_catalogo, u.permisos || [], () => $('ue-rol').value, r.permisos_bloqueados || []); $('ue-rol').onchange = () => permFila?.refrescar(); cajaPerm.append(...permFila.caja.childNodes); }
+  if (!esAdmin && r.permisos_catalogo.length) { permFila = casillasPermisos(r.permisos_catalogo, u.permisos || [], () => $('ue-rol').value, r.permisos_bloqueados || [], r.mesero_cobra_en || [], () => $('ue-sucursal').value); $('ue-rol').onchange = () => permFila?.refrescar(); suc.onchange = () => permFila?.refrescar(); cajaPerm.append(...permFila.caja.childNodes); }
 
   $('ue-guardar').onclick = async () => {
     const activo = esAdmin ? u.activo : $('ue-activo').checked;

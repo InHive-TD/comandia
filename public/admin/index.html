@@ -570,6 +570,10 @@
       </div>
       </section>
       <section class="sec">
+        <div class="sec-cab"><div class="sec-tit"><h3>Quién cobra <span class="tip" tabindex="0" data-tip="Los cajeros y gerentes siempre cobran. Aquí decides si también cobran los meseros. Sirve aunque no uses turnos de caja.">i</span></h3><p class="sec-sub">Los meseros pueden entrar a Caja y cobrar.</p></div></div>
+        <div class="sec-cuerpo"><label class="switch"><input id="cj-mesero" type="checkbox"><span class="slider"></span><span>Quien levanta pedidos (mesero) también cobra <span class="tip" tabindex="0" data-tip="Le permite entrar a la pantalla de Caja y cobrar. A todos los meseros de la sucursal se les marca «Cobrar en Caja» y no se puede quitar. Con «Caja personal» lleva su propio efectivo.">i</span></span></label></div>
+      </section>
+      <section class="sec">
         <div class="sec-cab"><div class="sec-tit"><h3>Turnos y corte de caja <span class="tip" tabindex="0" data-tip="Cada turno se abre con un fondo, registra entradas y salidas de efectivo y se cierra contando lo que hay. El sistema compara contra lo que debería haber.">i</span></h3><p class="sec-sub">Control del efectivo: fondo, movimientos y corte. Apagado, la caja funciona como siempre.</p></div><label class="switch sec-switch"><input id="cj-turnos" type="checkbox" aria-label="Turnos y corte de caja"><span class="slider"></span></label></div>
         <div id="cj-detalle" class="sec-cuerpo">
           <div class="ja-bloque"><span class="fa-et">¿Cómo se maneja el dinero? <span class="tip" tabindex="0" data-tip="Caja compartida: todos los que cobran usan el mismo cajón (un conteo). Caja personal: quien levanta pedidos y cobra trae su propia caja y la entrega a la principal al cerrar. Cajas con nombre: «Caja 1», «Caja 2»… cada una con su turno y su conteo.">i</span></span>
@@ -577,8 +581,7 @@
             <p id="cj-modo-frase" class="ia-pista"></p>
             <select id="cj-modo" hidden><option value="compartida">Caja compartida (un solo cajón)</option><option value="personal">Caja personal de quien levanta pedidos</option><option value="cajas">Cajas con nombre (Caja 1, Caja 2…)</option></select></div>
           <label class="switch"><input id="cj-ciego" type="checkbox"><span class="slider"></span><span>Conteo ciego <span class="tip" tabindex="0" data-tip="Quien cierra cuenta el efectivo antes de ver cuánto debería haber. Solo el gerente y el dueño ven el esperado mientras el turno está abierto.">i</span></span></label>
-        <label class="switch"><input id="cj-fondo" type="checkbox"><span class="slider"></span><span>Pedir el fondo al abrir el turno <span class="tip" tabindex="0" data-tip="Apagado, el turno compartido o personal se abre solo con $0 al primer cobro en efectivo. Con cajas con nombre siempre se pide.">i</span></span></label>
-        <label class="switch"><input id="cj-mesero" type="checkbox"><span class="slider"></span><span>Quien levanta pedidos (mesero) también cobra <span class="tip" tabindex="0" data-tip="Le permite entrar a la pantalla de Caja y cobrar. Con «Caja personal» lleva su propio efectivo.">i</span></span></label>
+        <label class="switch"><input id="cj-fondo" type="checkbox"><span class="slider"></span><span>Pedir el fondo al abrir el turno <span class="tip" tabindex="0" data-tip="Encendido, quien abre el turno (en caja compartida, caja personal o cajas con nombre) escribe con cuánto efectivo empieza, aunque sea $0. Apagado, en caja compartida y personal el turno se abre solo con $0 al primer cobro en efectivo. Con cajas con nombre siempre se pide.">i</span></span></label>
         <details id="cj-cajas-desp" class="desplegable" hidden>
           <summary><span class="desp-titulo">🗄 Cajas con nombre</span><span id="cj-cajas-resumen" class="desp-resumen ayuda"></span></summary>
           <div id="cj-cajas" class="desp-cuerpo"></div>
@@ -1665,7 +1668,7 @@
   <script src="../js/vendor/qrcode.js?v=e84be42f24"></script>
   <script src="../js/maestro.js?v=af76b51aab"></script>
   <script src="../js/importador.js?v=c6267ea2b1"></script>
-  <script src="../js/admin.js?v=266b6b670d"></script>
+  <script src="../js/admin.js?v=56129353d1"></script>
   <script src="../js/ticketsVista.js?v=8ae790ffe1"></script>
   <script src="../js/mermas.js?v=10a94f248c"></script>
   <script src="../js/inventario.js?v=57b48f1084"></script>
